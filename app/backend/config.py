@@ -168,6 +168,9 @@ class Configuration:
     editorial: EditorialSettings | None = None
     intake_url: str | None = None
 
+    community_geocoder_cache: Path | None = None
+    community_geocoders: tuple[str, ...] = ('nominatim.openstreetmap.org', 'photon.komoot.io')
+
     @classmethod
     def load(cls):
         """Validate current environment without constructing readers or network clients."""
@@ -190,4 +193,6 @@ class Configuration:
             rate_file=Path(os.environ.get('EGI_GEOCODER_RATE_FILE', ROOT.parent / '.local/geocoding/request.lock')),
             preview_dsn=os.environ.get('EGI_PREVIEW_DSN'),
             psql=os.environ.get('EGI_PSQL', '/Library/PostgreSQL/18/bin/psql'),
+            community_geocoder_cache=Path(os.environ['EGI_COMMUNITY_GEOCODER_CACHE']) if os.environ.get('EGI_COMMUNITY_GEOCODER_CACHE') else None,
+            community_geocoders=tuple(filter(None, os.environ.get('EGI_COMMUNITY_GEOCODERS', 'nominatim.openstreetmap.org,photon.komoot.io').split(','))),
             editorial=editorial_settings(), intake_url=os.environ.get('EGI_INTAKE_DATABASE_URL') or None)

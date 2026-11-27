@@ -1,0 +1,27 @@
+{% extends 'moderation/base.html' %}
+{% set s = 'moderation.workspace.shared_site.' %}
+{% block title %}{{ t(s ~ 'title') }}{% endblock %}
+{% block body %}
+<section class="desk-card">
+  <a href="/moderazione/servizi">{{ t('moderation.services.back') }}</a>
+  <h1>{{ t(s ~ 'title') }} · {{ body.name or t('moderation.workspace.unnamed') }}</h1>
+  {% if request.query_params.get('salvata') %}<p role="status">{{ t(s ~ 'saved') }}</p>{% endif %}
+  <h2>{{ t(s ~ 'affected') }} ({{ names|length }})</h2>
+  <ul>{% for item in names %}<li><a href="/moderazione/servizio/{{ item.id }}">{{ item.name or item.id }}</a></li>{% endfor %}</ul>
+  <form method="post" class="desk-form">
+    <input type="hidden" name="form_token" value="{{ form_token }}" />
+    <input type="hidden" name="preview" value="{{ digest }}" />
+    {% if body.addresses %}<label>{{ t(s ~ 'address') }}<select name="address">{% for a in body.addresses %}<option value="{{ a.component_id }}">{{ a.formatted }}</option>{% endfor %}</select></label>{% endif %}
+    <label>{{ t('moderation.workspace.location.street') }}<input name="location_street" required /></label>
+    <label>{{ t('moderation.workspace.location.locality') }}<input name="location_locality" required /></label>
+    <label>{{ t('moderation.workspace.location.latitude') }}<input name="location_latitude" value="{{ body.latitude if body.latitude is not none else '' }}" required /></label>
+    <label>{{ t('moderation.workspace.location.longitude') }}<input name="location_longitude" value="{{ body.longitude if body.longitude is not none else '' }}" required /></label>
+    <label>{{ t('moderation.workspace.location.precision') }}<select name="location_precision">
+      <option value="approximate">{{ t('moderation.workspace.location.approximate') }}</option>
+      <option value="civic">{{ t('moderation.workspace.location.civic') }}</option></select></label>
+    <label>{{ t('moderation.review.reason') }}<textarea name="reason" required maxlength="1000"></textarea></label>
+    <label><input type="checkbox" name="scope" value="shared" required /> {{ t(s ~ 'consent') }}</label>
+    <button>{{ t(s ~ 'save') }}</button>
+  </form>
+</section>
+{% endblock %}

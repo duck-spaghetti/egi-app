@@ -10,6 +10,7 @@ import json
 import re
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 from fastapi.testclient import TestClient
@@ -305,6 +306,71 @@ class ServiceWorkspaceTests(unittest.TestCase):
         empty = mod1.post(url + '/bozza', data=self.week(dict(form), 0, 'intervals'), headers=ORIGIN)
         self.assertEqual(empty.status_code, 400)
         self.assertIn('Orari non validi', empty.text)
+
+    def test_civic_lookup_uses_verified_points_before_provider_fallback(self):
+        """Run the Community handler as a moderator against the real address registry."""
+        client = self.browser('mod1')
+        start = client.get('/moderazione/servizi/nuovo').text
+        token = self.fields(start, 'method="post" action="/moderazione/servizi/nuovo"')['form_token']
+        endpoint = '/moderazione/contribuisci/api/geografia/risolvi'
+        headers = {**ORIGIN, 'X-EGI-Form-Token': token}
+        address = {'country': 'IT', 'municipality': 'Roma', 'line1': 'Via Prova 32/A'}
+        inputs = {'form_token': token, 'location': 'new', 'location_name': 'Ingresso A',
+                  'location_street': address['line1'], 'location_locality': 'Roma',
+                  'location_latitude': '41.91', 'location_longitude': '12.49', 'location_precision': 'civic',
+                  'location_territory': self.territory, 'territory': self.territory, 'name': 'Corso',
+                  'delivery_mode': 'in_person', 'method': 'site_visit'}
+        made = client.post('/moderazione/servizi/nuovo', data=inputs, headers=ORIGIN, follow_redirects=False)
+        self.assertEqual(made.status_code, 303, made.text[:800])
+        adapter = self.app.state.resources.community_geocoders
+        with patch.object(adapter, 'candidates', side_effect=AssertionError('provider called on DB hit')):
+            result = client.post(endpoint, json={**address, 'line1': 'Via Prova 32a'}, headers=headers)
+        self.assertEqual(result.status_code, 200, result.text)
+        self.assertEqual(result.json()['status'], 'verified')
+        self.assertEqual(result.json()['points'], [{'latitude': 41.91, 'longitude': 12.49}])
+        fallback = {**address, 'line1': 'Via Conteverde 51'}
+        wrong = dict(municipality='Roma', line1='Via Appia Antica 51', latitude=41.8, longitude=12.5)
+        exact = {**wrong, 'line1': fallback['line1']}
+        with patch.object(adapter, 'candidates', side_effect=[[wrong], [exact]]) as search:
+            response = client.post(endpoint, json=fallback, headers=headers)
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual((response.json()['status'], search.call_count), ('candidate', 2))
+        with patch.object(adapter, 'candidates', side_effect=[[exact]]) as search:
+            response = client.post(endpoint, json=fallback, headers=headers)
+        self.assertEqual((response.json()['origin'], search.call_count), (adapter.enabled[0], 1))
+        with patch.object(adapter, 'candidates', side_effect=[[exact, {**exact, 'latitude': 41.81}]]):
+            self.assertEqual(client.post(endpoint, json=fallback, headers=headers).json()['status'], 'ambiguous')
+
+    def test_shared_site_preview_and_explicit_scope(self):
+        """See both affected services and save an admin-publishable private correction."""
+        with self.owner.transaction():
+            with_evidence = {"evidence":{"record":[{"assertion_id":"57000000-0000-0000-0000-000000000001","role":"supporting"}]}}
+            site = self.publish("SELECT governance.save_revision('location',NULL,NULL,NULL,%s,'fixture')", (json.dumps(with_evidence |
+                {'name': 'Sede distinta', 'location_kind': 'building', 'coordinate_state': 'unknown'}),))
+            for name in ('Scuola', 'Sportello'):
+                self.publish("SELECT governance.save_revision('service',NULL,NULL,NULL,%s,'fixture')", (json.dumps(with_evidence | {
+                    'name': name, 'description': name, 'delivery_mode': 'in_person', 'place': {'location_id': site}}),))
+        client = self.browser('mod1')
+        url = f'/moderazione/sedi/{site}/correggi'
+        page = client.get(url)
+        self.assertEqual(page.status_code, 200, page.text)
+        self.assertIn('Scuola', page.text)
+        self.assertIn('Sportello', page.text)
+        fields = self.fields(page.text, '<form method="post" class="desk-form">')
+        changes = {**fields, 'location_street': 'Via Conteverde 51', 'location_locality': 'Roma',
+                   'location_latitude': '41.9', 'location_longitude': '12.49',
+                   'location_precision': 'approximate', 'reason': 'Controllo delle coordinate'}
+        self.assertEqual(client.post(url, data=changes, headers=ORIGIN).status_code, 422)
+        self.assertEqual(client.post(url, data={**changes, 'scope':'shared', 'preview':'stale'},
+                                     headers=ORIGIN).status_code, 409)
+        made = client.post(url, data={**changes, 'scope':'shared'}, headers=ORIGIN, follow_redirects=False)
+        self.assertEqual(made.status_code, 303, made.text)
+        state = self.owner.execute("""SELECT l.coordinate_state FROM governance.working_heads h
+            JOIN data.location_revisions l USING(revision_id) WHERE h.entity_id=%s""",(site,)).fetchone()
+        self.assertEqual(state, ('uncertain',))
+        self.assertEqual(self.owner.execute("""SELECT l.coordinate_state FROM governance.published_heads h
+            JOIN data.location_revisions l USING(revision_id) WHERE h.entity_id=%s""",(site,)).fetchone(),
+            ('unknown',))
 
     def test_moving_a_service_leaves_its_old_location_and_neighbours(self):
         """A service moved to another location changes alone: the old location and its other service stay."""

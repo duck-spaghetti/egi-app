@@ -1317,3 +1317,9 @@ pre-bound loopback socket and runs the normal composed Integration command. It r
 its web child and cluster. Set `EGI_PG_BIN` to the selected PostgreSQL18 binary directory;
 all standard Integration provider/schema/wheel prerequisites still apply. No existing
 preview/database, live acquisition or provider dispatch is selected by this command.
+
+### Community civic positions (EGI-167)
+
+On the moderator's new-location form, look up a complete street and municipality or enter a pin with its precision. Community checks migration 041's verified-address registry first. An ambiguous registry result requires review. On a miss, the isolated adapter can replay retained Nominatim and Photon free-text responses. Only an unambiguous full civic match is proposed. Confirm the point explicitly before marking a new provider suggestion verified. Manual estimates keep an uncertain coordinate state.
+
+The deployment administrator selects the retained JSONL with `EGI_COMMUNITY_GEOCODER_CACHE` and the provider subset with `EGI_COMMUNITY_GEOCODERS` (comma-separated operator names, empty for DB/manual only). Neither adapter issues HTTP requests. Applications processing an authorized migrated edition can call the same `resolve_position` under an authorized editorial transaction. Wiring the actual sync delivery and the M1 worksheet is an integrated checkpoint. The authenticated geography API also exposes the impacted offer revisions and requires that exact preview when staging an explicit shared-site correction. Only the DB release operation changes public coordinates.
