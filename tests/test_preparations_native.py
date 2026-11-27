@@ -62,6 +62,31 @@ class PreparationHttpTests(unittest.TestCase):
         headers = self.headers(**{'Content-Type': 'text/plain; charset=utf-8', 'X-EGI-Expected-Revision': str(expected), 'X-EGI-Public-Material': 'false', 'X-EGI-Request-Key': key or str(uuid4()), **extra})
         return client.post(f'{BASE}/preparazioni/{workspace}/input', content=raw, headers=headers)
 
+    def test_edition_upload_replays_with_exact_csv_and_json_locators(self):
+        """Register both original formats via HTTP and reject conflicting or unauthorized reuse."""
+        owner = self.browser('mod1')
+        outsider = self.browser('mod2')
+        workspace = self.prepare(owner)
+        base = f'{BASE}/preparazioni/{workspace}/edizioni'
+        self.assertEqual(owner.get(f'/moderazione/contribuisci/{workspace}/foglio').status_code,200)
+        for content_type, raw, options in (
+                ('text/csv', b'\xef\xbb\xbfNome;Note\r\nCentro;"Uno\r\ndue"\r\n', {'delimiter':';'}),
+                ('application/json', '{"scuole":[{"nome":"Centro","orari":[null,"lunedì"]}]}'.encode(),
+                 {'record_path':['scuole']})):
+            key = str(uuid4())
+            headers = self.headers(**{'Content-Type':content_type,'X-EGI-Request-Key':key,
+                                      'X-EGI-Edition-Options':json.dumps(options)})
+            first = owner.post(base,content=raw,headers=headers)
+            self.assertEqual(first.status_code,201,first.text)
+            self.assertEqual(first.json(),owner.post(base,content=raw,headers=headers).json())
+            self.assertEqual(first.json(),owner.get(base+'/ricevute/'+key).json())
+            self.assertEqual(outsider.get(base+'/ricevute/'+key).status_code,404)
+            edited = raw.replace(b'Centro',b'Altro')
+            self.assertEqual(owner.post(base,content=edited,headers=headers).status_code,409)
+        bad = owner.post(base,content=b'a,b\n1,2,3\n',headers=self.headers(**{
+            'Content-Type':'text/csv','X-EGI-Request-Key':str(uuid4())}))
+        self.assertEqual((bad.status_code,bad.json()['record_no']),(422,1))
+
     def test_access_replay_versions_history_and_trash(self):
         """Owner/edit/read/outsider rights apply to reads, mutations and replays."""
         owner, reader, admin = (self.browser(login) for login in ('mod1', 'mod2', 'admin'))

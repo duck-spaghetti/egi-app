@@ -1,0 +1,25 @@
+{% extends 'moderation/base.html' %}
+{% block title %}Foglio · {{ workspace.title }}{% endblock %}
+{% block breadcrumb %}Foglio{% endblock %}
+{% block head %}<script type="module" src="/static/js/features/preparations/worksheet.js"></script>{% endblock %}
+{% block body %}
+<section id="worksheet" data-workspace="{{ workspace.id }}" data-source="{{ workspace.source_id }}" data-token="{{ form_token }}">
+  <a href="/moderazione/contribuisci?id={{ workspace.id }}">Torna alla preparazione</a>
+  <h1>{{ workspace.title }}</h1>
+  {% if workspace.permission in ['owner','edit'] and workspace.state == 'active' %}
+  <form class="desk-form desk-card" id="edition-upload">
+    <label>File CSV o JSON <input name="file" type="file" accept=".csv,.json,text/csv,application/json" required></label>
+    <details><summary>Opzioni di importazione</summary>
+      <label>Codifica CSV <select name="encoding"><option value="UTF8">UTF-8</option><option value="LATIN1">Latin-1</option></select></label>
+      <label>Separatore CSV <select name="delimiter"><option value="">Automatico</option><option value=",">Virgola</option><option value=";">Punto e virgola</option><option value="tab">Tabulazione</option></select></label>
+      <label>Percorso dei record JSON <input name="record_path" placeholder='["scuole"]'></label>
+      <label><input name="complete" type="checkbox"> Dichiaro che il file è un’edizione completa della fonte di questa preparazione</label>
+      <label>Ambito coperto dall’edizione completa <input name="scope" maxlength="500"></label>
+    </details>
+    <button type="submit">Carica file</button>
+  </form>
+  {% endif %}
+  <p id="edition-status" role="status"></p>
+  <div id="worksheet-data"></div>
+</section>
+{% endblock %}

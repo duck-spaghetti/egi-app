@@ -23,6 +23,7 @@ from ..moderation.service import HEADERS
 MAX_JSON = 1024 * 1024
 MAX_TEXT = 50000
 SAFE_CODES = {
+    'delivery_conflict': 409, 'edition_unavailable': 404, 'edition_expired': 404,
     'preparation_not_found': 404, 'input_not_found': 404, 'item_not_found': 404,
     'job_not_found': 404, 'operation_not_found': 404, 'source_not_found': 404,
     'preparation_permission_denied': 403, 'owner_required': 403, 'admin_required': 403,

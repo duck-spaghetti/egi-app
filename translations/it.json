@@ -248,6 +248,8 @@
       "submission_failed": "Invio fallito: {error}"
     },
     "intake": {
+      "evidence": "Allega una prova (facoltativa, massimo 5 MiB)",
+      "evidence_retention": "Il file è privato. Una bozza non inviata scade dopo 24 ore. Se invii la segnalazione, il file scade alla chiusura o, al più tardi, 90 giorni dopo l’invio.",
       "title": "Contribuisci",
       "unavailable": "I contributi non sono ancora disponibili qui.",
       "unknown_service": "Questo servizio non è tra quelli pubblicati.",
@@ -288,6 +290,7 @@
         "too_long": "Uno dei campi è troppo lungo.",
         "category_required": "Scegli che cosa non va.",
         "name_and_offer_required": "Servono il nome e che cosa offre.",
+        "draft_unavailable": "La bozza non è più disponibile. Seleziona di nuovo il file e riprova.",
         "consent_required": "Per lasciare un contatto serve il consenso.",
         "invalid": "Non siamo riusciti a ricevere il contributo. Controlla i campi e riprova."
       }
@@ -790,6 +793,7 @@
     }
   },
   "community": {
+    "worksheet_open": "Apri foglio CSV o JSON",
     "title": "Contribuisci",
     "intro": "Prepara schede da un testo, correggi i campi e condividi il lavoro con altre persone.",
     "preparations": "Preparazioni",

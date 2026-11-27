@@ -9,6 +9,7 @@
     {% if item.claimed_by_name %}{{ t('moderation.queue.claimed_by', name=item.claimed_by_name) }}{% endif %}</p>
   {% if item.text %}<blockquote class="desk-quote">{{ item.text }}</blockquote>{% endif %}
   {% if item.contact %}<p>{{ t('moderation.contribution.contact') }} <code>{{ item.contact }}</code></p>{% endif %}
+  {% if item.visitor_evidence %}<p><a href="/moderazione/contributo/{{ item.contribution_id }}/allegato/{{ item.visitor_evidence.evidence_id }}">{{ t('contribute.intake.evidence') }}</a></p>{% endif %}
   {% if item.proposals %}
   <h2>{{ t('moderation.contribution.proposals') }}</h2>
   {% include 'moderation/proposal_actions.html' %}

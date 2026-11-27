@@ -3,6 +3,8 @@
 Needs EGI_DATABASE_REPO (see tests/native.py). The public reader sees the canonical
 fixture's "Public service"; the intake login can only submit.
 """
+import base64
+from uuid import uuid4
 import tempfile
 import unittest
 from pathlib import Path
@@ -96,6 +98,30 @@ class ContributeTests(unittest.TestCase):
         later = client.post('/contribuisci', data={'issue': 'still_valid', 'poi_id': self.service}, headers=ORIGIN)
         self.assertEqual(later.status_code, 503)
         self.assertIn('Riprova più tardi', later.text)
+
+    def test_private_attachment_staging_and_submission_replay(self):
+        """A visitor can retry a file contribution, and only its owner can submit it."""
+        client, other = self.client(), self.client()
+        for browser in (client, other):
+            browser.get('/contribuisci')
+        data = {'request_key': str(uuid4()), 'public_attestation': False, 'text': 'Segnalazione',
+                'attachment': base64.b64encode(b'allegato\x00privato').decode(), 'media_type': 'application/octet-stream'}
+        staged = client.post('/contribuisci/bozze', json=data, headers=ORIGIN)
+        self.assertEqual(staged.status_code, 201, staged.text)
+        self.assertEqual(staged.json(), client.post('/contribuisci/bozze', json=data, headers=ORIGIN).json())
+        self.assertEqual(client.post('/contribuisci/bozze', json={**data, 'text': 'Altro'}, headers=ORIGIN).status_code, 409)
+        draft = staged.json()
+        form = {'name': 'Sportello', 'offer': 'Orientamento', 'draft_submit_key': str(uuid4()),
+                'draft_version': 1, 'draft_id': draft['draft_id'], 'draft_evidence': draft['evidence_id']}
+        self.assertEqual(other.post('/contribuisci', data=form, headers=ORIGIN).status_code, 404)
+        for _ in range(2):
+            self.assertIn('ricevuto la proposta', client.post('/contribuisci', data=form, headers=ORIGIN).text)
+        sealed = self.owner.execute('SELECT d.contribution_id,e.original FROM editorial.visitor_drafts d '
+            'JOIN editorial.visitor_evidence e ON e.draft_id=d.id WHERE d.id=%s', (draft['draft_id'],)).fetchall()
+        self.assertEqual(len(sealed), 1)
+        self.assertEqual(sealed[0][1], b'allegato\x00privato')
+        conflict = client.post('/contribuisci', data={**form,'offer':'Altro'}, headers=ORIGIN)
+        self.assertEqual(conflict.status_code, 409)
 
     def test_without_intake_contributions_are_unavailable(self):
         """No intake login, or preview mode: the page only explains."""

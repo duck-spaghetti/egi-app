@@ -4,6 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="robots" content="noindex" />
+    <script type="module" src="/static/js/features/preparations/visitor.js"></script>
     <title>{{ t('contribute.intake.title') }} · EGI</title>
     <link rel="stylesheet" href="/static/css/foundations/fonts.css" />
     <link rel="stylesheet" href="/static/css/foundations/tokens.css" />
@@ -57,6 +58,12 @@
           <label>{{ t('contribute.intake.note') }}<textarea name="message" maxlength="2000" rows="3">{{ values.message }}</textarea></label>
           {% endif %}
           {% if mode != 'still_valid' %}
+          <fieldset id="visitor-evidence" hidden>
+            <legend>{{ t('contribute.intake.evidence') }}</legend>
+            <input type="file" aria-label="{{ t('contribute.intake.evidence') }}" id="visitor-file" />
+            <p class="hint">{{ t('contribute.intake.evidence_retention') }}</p>
+            <p id="visitor-status" role="status"></p>
+          </fieldset>
           <fieldset>
             <legend>{{ t('contribute.intake.contact_title') }}</legend>
             <label>{{ t('contribute.intake.contact') }}<input name="contact" maxlength="200" value="{{ values.contact }}" /></label>

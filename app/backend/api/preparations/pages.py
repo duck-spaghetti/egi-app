@@ -1,4 +1,6 @@
 """Render the private editor shell using existing editorial identity and catalogs."""
+from uuid import UUID
+
 from fastapi import APIRouter, Request
 from starlette.concurrency import run_in_threadpool
 
@@ -28,3 +30,18 @@ async def editor(request: Request):
             'capabilities': {'item_payload_versions': [1, 2, 3], 'interpretation_result_versions': [1, 2],
                 'workbench_protocol_versions': [1]},
             'text': module.catalog.languages['it']['community']})
+
+
+@router.get('/{workspace}/foglio')
+async def worksheet(request: Request, workspace: UUID):
+    """Open the worksheet for a verified member of the selected preparation."""
+    module = moderation(request)
+    digest = session(request)
+
+    def context():
+        """Read the workspace and caller from the same authorized transaction."""
+        with module.desk.acting(digest) as (connection, person):
+            result = connection.execute('SELECT preparation.read_workspace(%s) AS result', (workspace,)).fetchone()
+            return person, result['result']
+    person, data = await run_in_threadpool(context)
+    return module.render(request, 'worksheet.html', person, workspace=data)
