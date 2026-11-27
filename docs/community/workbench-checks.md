@@ -48,7 +48,7 @@ baseline is distinct from the later final CW1 integrated checks.
 
 ## Integrated CW1 checks
 
-With the same pinned tool and wheel selections, run:
+With the same pinned resource tooling and the app runtime, run:
 
 ```sh
 python -B -m scripts.cw1_checks tests.test_workbench_worker_native \

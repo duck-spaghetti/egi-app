@@ -1,1 +1,1 @@
-"""Worker-owned provider exchange and durable accounting; no web-session authority."""
+"""Community interpretation, evidence and catalogue protocols, provider exchange and accounting."""

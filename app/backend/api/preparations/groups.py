@@ -1,7 +1,7 @@
 """Bounded private group operations and source-owned manual grouping projections.
 
 Fixed SQL functions own version/ACL/apply/undo rules. Basis summaries use only
-authorized read_item projections; local variants reuse the pinned Reviewer spelling
+authorized read_item projections; local variants reuse the Community spelling
 normalizer and require neither IA configuration nor a provider exchange.
 """
 from collections import defaultdict
@@ -14,6 +14,8 @@ from psycopg.types.json import Jsonb
 from starlette.concurrency import run_in_threadpool
 
 from ..moderation.router import moderation
+from .interpretation.workbench import normalize_label
+
 from .http import Failure, PreparationRoute, execute, identifier, read_json, reply, session
 from .workbench import selected_items
 
@@ -171,11 +173,7 @@ async def variants(request: Request, workspace: UUID):
     territory, axis = identifier(body['territory_id']), identifier(body['axis_id'])
 
     def read(connection):
-        """Use the pinned shared normalizer and actual current owned fact identities."""
-        try:
-            from review.workbench import normalize_label
-        except ImportError:
-            raise Failure(503, 'reviewer_unavailable') from None
+        """Use the shared normalizer and actual current owned fact identities."""
         scope = connection.execute('SELECT preparation.get_group_context(%s,%s,%s) AS result', (workspace, territory, axis)).fetchone()['result']
         rows = basis_rows(connection, workspace, items)
         buckets = defaultdict(list)

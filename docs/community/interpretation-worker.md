@@ -4,24 +4,26 @@ EGI-109 supplies a separate Python process. It claims through the isolated
 `egi_preparation_worker` login; it has no editorial session or general input reader.
 The database grants only job lifecycle functions and rechecks access, current input,
 public attestation and contact protection before dispatch. Only the assigned eligible
-payload reaches the pinned Reviewer/adapter; metadata identifiers and unrelated rows
+payload reaches the Community protocol and adapter; metadata identifiers and unrelated rows
 are not added by Python. No URL acquisition or external tools are exposed.
 
 ## Installation and configuration
 
-Install the normal runtime lock, then the approved reproducible Reviewer artifact:
+Install the normal runtime lock. The app wheel includes extraction, field and evidence
+validation, catalogue matching, workbench classification and grouping in
+`app.backend.api.preparations.interpretation`. The existing `community` extra
+is accepted by installers. CI builds and installs the app and loads the worker
+from outside the checkout.
 
-```
-.venv/bin/python -m pip install --no-deps --require-hashes \
-  --find-links /absolute/workspace/.local/artifacts/community \
-  -r requirements-community.lock.txt
-```
-
-The internal extra is `community`, pinned to egi-reviewer 0.5.1. The separate hash
-lock requires wheel SHA-256
-`4846451fd899b586882ec0a7ce6180a9e866531bc516b645b399a5f49a0302ee`.
-It must not import a mutable neighboring checkout. The ordinary web application
-can still run without the extra; local ranked suggestions return a safe unavailable response, while manual catalog browsing/selection remains available. Community worker/provider tests require it.
+The frozen provider configuration supplies the default `model`. Its optional
+`operation_models` object maps `extract_text`, `classify_cards` or `group_labels`
+to a model. For example, `{"operation_models":{"classify_cards":"fixture-alternate"}}`
+selects a different model only for classification. The stored job task and immutable
+configuration version identify the model used for that dispatch, including on replay.
+The worker passes the resolved settings to its adapter. The current production adapter
+implements the OpenAI Responses exchange. Dictionary, evidence and result validation
+stay in Community. Each approved model must fit the frozen configuration's token
+bounds and tariff. The current DB ledger stores one tariff per configuration.
 
 WorkerSettings reads `EGI_PREPARATION_WORKER_DATABASE_URL` and `OPENAI_API_KEY`
 from the environment or the application's ignored `.env`. Keep that file private;
@@ -68,8 +70,8 @@ The launchd plist is an uninstalled template, not authorization to install a job
 The adapter uses the existing httpx runtime with one POST to the fixed OpenAI
 Responses endpoint, redirects/proxy inheritance disabled, no hidden retries,
 `store:false`, no tools and a strict closed JSON schema. Unknown optional facts use
-null in the provider schema and become absent fields before independent Reviewer
-validation. The schema is generated from the pinned Reviewer dictionary, excluding
+null in the provider schema and become absent fields before independent Community
+validation. The schema is generated from the Community field dictionary, excluding
 canonical IDs and public-contact permissions. Quotes/offsets are never repaired.
 
 Input preflight bounds the serialized UTF-8 body plus a 1,024-token framing margin
@@ -126,7 +128,7 @@ validate_config rejects Boolean/unknown versions. Request version, pinned field
 dictionary and result schema are selected together before dispatch. v2 Structured
 Outputs exposes the pinned source_fact dictionary, requires literal claims, and
 excludes canonical organization/classification components. Null cleaning preserves
-required fact metadata for independent Reviewer rejection; it cannot repair missing
+required fact metadata for independent Community rejection; it cannot repair missing
 claims or turn model keys into canonical IDs. Existing pending v1 jobs stay compatible.
 
 EGI-116 verified the0.3.1 artifact offline. The current0.5.1 pin is listed above;
@@ -137,7 +139,7 @@ provider calls remain under the existing EGI-112/113 human gates.
 
 ## Optional frozen category context — EGI-119
 
-Reviewer0.4.0 adds an optional catalog_context to an explicit v2 immutable
+The v2 extraction protocol supports an optional catalog_context to an explicit v2 immutable
 configuration. Native DB027 checks the actual published sealed-release labels,
 coverage, active terms, broader links, territory/axis, dates and canonical digest.
 Configuration version therefore binds the existing job reuse/cache identity.
@@ -151,10 +153,10 @@ manual/cleared values and confirmed/ignored decisions survive refresh.
 
 ## Declared workbench plans — EGI-153
 
-Reviewer0.5.1 adds the separate `workbench.request.v1` profile for
+The Community interpreter also supports the separate `workbench.request.v1` profile for
 `classify_cards` and `group_labels`. Existing extraction jobs still select their
 original v1/v2 request, prompt, schema and nullable cleanup. Workbench jobs use the
-Reviewer's generated instructions, strict output schema and independent result
+Community's generated instructions, strict output schema and independent result
 validator; their output is never passed through the extraction cleaner.
 
 PostgreSQL constructs and freezes each eligible packet, including actual shared
@@ -167,7 +169,7 @@ later comparison and permitted continuation jobs have separately declared manife
 and must remain within the reviewed plan count/cost/output envelope.
 
 Input preflight checks the complete serialized Responses payload plus explicit
-framing allowance before transport. The Reviewer reports its own material sizes;
+framing allowance before transport. The protocol reports its own material sizes;
 SQL partitioning reserves the fixed profile ceiling and escaping overhead. These
 are conservative byte-based bounds, not measured model-token counts. Actual known
 usage remains the settlement authority. A local refusal has known zero usage;
@@ -178,7 +180,7 @@ coverage retained. Truncated/unreadable JSON has no repair or salvage. Hypothese
 remain unverified and category proposals remain unconfirmed until explicit exact-head
 operator actions. Analysis never confirms a card, submits it or publishes anything.
 
-Run the controlled transport suite with the pinned wheel installed:
+Run the controlled transport suite from the app environment:
 
 ```sh
 python -B -m unittest tests.test_workbench_provider tests.test_community_provider -v

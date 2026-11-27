@@ -5,7 +5,6 @@ main polls durable jobs with safe status-only output; it installs no scheduler,
 creates no database roles/configurations and makes no calls merely on import.
 """
 import argparse
-from importlib.metadata import PackageNotFoundError, version
 import json
 import signal
 from threading import Event
@@ -27,12 +26,10 @@ class WorkerSettings(BaseSettings):
 
 
 def load_settings() -> WorkerSettings:
-    """Refuse missing settings or a wrong Reviewer build without echoing inputs."""
+    """Refuse missing settings without echoing inputs."""
     try:
-        if version('egi-reviewer') != '0.5.1':
-            raise ValueError('reviewer_version')
         return WorkerSettings()
-    except (ValidationError,ValueError,PackageNotFoundError):
+    except ValidationError:
         raise RuntimeError('Invalid Community worker configuration') from None
 
 

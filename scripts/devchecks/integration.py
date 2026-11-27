@@ -3,15 +3,11 @@
 Only the owning commands execute provider checks. Historical live-pilot and private
 importer prerequisites become mandatory when their corresponding contracts change.
 """
-import hashlib
-import importlib.metadata
-import importlib.util
 import json
 import os
 from pathlib import Path
 import re
 import subprocess
-import zipfile
 
 from .resources import PrerequisiteError
 
@@ -39,24 +35,6 @@ def provider(root, entry):
     return path
 
 
-def wheel(root, entry):
-    """Verify the exact consumer wheel and installed files without importing its code."""
-    path = Path(os.environ.get('EGI_COMMUNITY_WHEEL', str(root / entry['path']))).resolve()
-    if hashlib.sha256(path.read_bytes()).hexdigest() != entry['sha256']:
-        raise PrerequisiteError('Consumer Reviewer wheel hash mismatch')
-    spec = importlib.util.find_spec('review')
-    if not spec or not spec.origin or importlib.metadata.version('egi-reviewer') != entry['version']:
-        raise PrerequisiteError('Install the pinned consumer Reviewer wheel')
-    installed = Path(spec.origin).parent
-    with zipfile.ZipFile(path) as archive:
-        for name in archive.namelist():
-            if name.startswith('review/') and not name.endswith('/'):
-                relative = Path(name).relative_to('review')
-                if '..' in relative.parts or (installed / relative).read_bytes() != archive.read(name):
-                    raise PrerequisiteError('Installed Reviewer differs from the pinned wheel')
-    return path
-
-
 def prepare(root):
     """Return selected sources and named exclusions, failing before native setup on gaps."""
     root = Path(root).resolve()
@@ -68,7 +46,6 @@ def prepare(root):
     changed += git(root, 'diff', '--name-only', 'HEAD').splitlines()
     native = provider(root, policy['native_schema'])
     sources = {entry['name']: provider(root, entry) for entry in policy['providers']}
-    artifact = wheel(root, policy['consumer_wheel'])
     excluded, optional = {}, {}
     importer = None
     pilot_changed = any(name.startswith(('app/backend/api/preview/', 'app/backend/api/transport/',
@@ -85,6 +62,6 @@ def prepare(root):
         importer = provider(root, policy['importer_fixture'])
         if not (importer / 'tests/fixtures/transport-root').is_dir():
             raise PrerequisiteError('Changed transport contract requires the identified importer fixture')
-    return {'policy': policy, 'sources': sources, 'native_schema': native, 'wheel': artifact,
+    return {'policy': policy, 'sources': sources, 'native_schema': native,
             'excluded_files': excluded, 'optional_skips': optional, 'importer_source': importer,
             'changed_contract_files': sorted(set(changed))}

@@ -10,6 +10,9 @@ from fastapi import APIRouter, Request
 from psycopg.types.json import Jsonb
 from starlette.concurrency import run_in_threadpool
 
+from .interpretation import matching
+from .interpretation.insertion_fields import ContractError
+
 from .http import Failure, PreparationRoute, execute, identifier, read_json, reply
 
 router = APIRouter(prefix='/moderazione', route_class=PreparationRoute)
@@ -52,21 +55,16 @@ async def suggest(request, identity, payload, fact_id, query, *, editorial=False
         next_page = await read_catalog(request, identity, {**query, 'offset': page['next_offset']}, editorial=editorial)
         page['entries'] += next_page['entries']
         page['complete'] = next_page['complete']
-    try:
-        from review.insertion_fields import ContractError
-        from review.matching import make_context, propose, resolve_matches
-    except ImportError:
-        raise Failure(503, 'catalog_matching_unavailable') from None
     local = {'fact_key': fact['fact_id'], 'kind': fact['kind'], 'subject': fact['subject'], 'source_value': fact['value']}
     def compare():
         """Run bounded lexical CPU work away from the shared web event loop."""
         try:
-            context = make_context(page, as_of=date.fromisoformat(page['as_of']))
+            context = matching.make_context(page, as_of=date.fromisoformat(page['as_of']))
             # Long free-form passages remain editable, with manual search available;
             # they are not silently truncated into a misleading category query.
-            matches = propose([local], context) if len(fact['value']) <= 500 else [
+            matches = matching.propose([local], context) if len(fact['value']) <= 500 else [
                 {'fact_key': fact['fact_id'], 'context_digest': context['digest'], 'choices': []}]
-            resolutions = resolve_matches(matches, [local], context)
+            resolutions = matching.resolve_matches(matches, [local], context)
         except ContractError:
             raise Failure(422, 'invalid_reference_context') from None
         return {'fact_id': fact['fact_id'], 'fact_value': fact['value'], 'resolution': {k: v for k, v in resolutions[0].items() if k != 'fact_key'},

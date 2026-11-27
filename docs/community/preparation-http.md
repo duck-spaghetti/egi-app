@@ -83,8 +83,8 @@ IDs can be looked up in batches of at most100. Reads have no write effects.
 POST `preparazioni/{workspace}/schede/{item}/suggerimenti` takes expected_version,
 fact_id and query. It derives the actual current fact value, compares at most100
 local references and returns unconfirmed resolution, value/version/digest/coverage.
-It dispatches no IA. Missing optional Reviewer installation returns safe503 for
-ranking; catalog reads/manual selections remain independent.
+Community ranks the suggestions locally. Catalog reads and manual selection use
+the same authorized catalogue.
 
 POST `preparazioni/{workspace}/schede/{item}/fatto-preparato` takes input_id, kind,
 subject and selection(start/end in the textarea LF/code-point view). The authorized

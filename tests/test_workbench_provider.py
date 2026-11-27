@@ -7,8 +7,8 @@ from uuid import uuid4
 
 import httpx
 from pydantic import SecretStr
-from review.matching import context_digest
-from review import workbench
+from app.backend.api.preparations.interpretation.matching import context_digest
+from app.backend.api.preparations.interpretation import workbench
 
 from app.backend.api.preparations.interpretation.provider import ConfigurationError, OpenAIAdapter
 from app.backend.api.preparations.interpretation.runner import Worker, build_request
@@ -126,7 +126,7 @@ class WorkbenchProviderTests(unittest.TestCase):
     """Transport tests prove mechanics only; native suites own durable behavior."""
 
     def test_sql_packet_digest_and_claim_binding(self):
-        """The installed Reviewer accepts the real SQL projection and exact task/config."""
+        """The Community protocol accepts the real SQL projection and exact task/config."""
         request = packet()
         self.assertEqual(workbench.request_digest(request), DIGEST)
         workbench.validate_request(request)
@@ -164,6 +164,31 @@ class WorkbenchProviderTests(unittest.TestCase):
         self.assertEqual(adapter.response['usage']['input_tokens'], 100)
         with self.assertRaises(ConfigurationError):
             adapter(request)
+
+    def test_worker_selects_frozen_operation_model(self):
+        """A model override affects only its operation and preserves validated output."""
+        for request in (packet(), comparison_packet()):
+            expected = abstention(request)
+            for models in ({}, {'classify_cards': 'fixture-alternate'}):
+                with self.subTest(task=request['task'], models=models):
+                    queue = Queue(request)
+                    config = queue.pending['provider_config']
+                    config['operation_models'] = models
+                    sent = []
+
+                    def handler(message):
+                        """Capture the effective model at the HTTP boundary."""
+                        sent.append(json.loads(message.content)['model'])
+                        return response(expected)
+
+                    def adapter(settings, key, inputs, outputs):
+                        """Run the normal adapter against a controlled exchange."""
+                        return OpenAIAdapter(settings, key, inputs, outputs, httpx.MockTransport(handler))
+
+                    worker = Worker(queue, SecretStr('synthetic-key'), adapter)
+                    self.assertEqual(worker.run_once(), {'settled': True})
+                    self.assertEqual(sent, [models.get(request['task'], config['model'])])
+                    self.assertEqual(queue.settlement[0], expected)
 
     def test_worker_retains_partial_units_and_usage_without_legacy_cleaning(self):
         """A malformed unit cannot erase a valid sibling or separately known usage."""

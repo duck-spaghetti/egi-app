@@ -1228,8 +1228,8 @@ For the changed client modules, run `node --experimental-vm-modules` with each o
 `tests/test_preparation_evidence.cjs` and `tests/test_community_acceptance.cjs`.
 
 The separate [Community interpretation worker](docs/community/interpretation-worker.md)
-uses the hash-pinned Reviewer wheel and the existing httpx stack. Install its
-`requirements-community.lock.txt` before running the full Community test suite.
+uses the interpretation protocols bundled in the app and the existing httpx stack.
+Install the normal runtime lock for the web application and its worker.
 No real model, price, worker login or live dispatch is enabled automatically.
 
 Native Community verification uses the [controlled workbench check runner](docs/community/workbench-checks.md)

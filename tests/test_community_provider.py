@@ -9,7 +9,7 @@ from copy import deepcopy
 
 import httpx
 from pydantic import SecretStr
-from review.insertion import interpret
+from app.backend.api.preparations.interpretation.insertion import interpret
 
 from app.backend.api.preparations.interpretation.provider import ConfigurationError, ENDPOINT, OpenAIAdapter
 from app.backend.api.preparations.interpretation.schema import output_schema
@@ -163,7 +163,7 @@ class ProviderTests(unittest.TestCase):
         """A frozen public catalog can produce unconfirmed matches with one mock call."""
         from datetime import date
         from uuid import uuid4
-        from review.matching import make_context, propose
+        from app.backend.api.preparations.interpretation.matching import make_context, propose
         from app.backend.api.preparations.interpretation.runner import build_request
         axis = str(uuid4())
         context = make_context({'context': {'kind':'classification','territory_id':str(uuid4()),'axis_id':axis},

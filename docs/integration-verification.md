@@ -4,28 +4,17 @@ Run `python scripts/check.py --profile integration --json` using the selected
 app environment and native PostgreSQL18/PostGIS/Sqitch prerequisites. Complete
 remains a separate required profile; neither one substitutes for the other.
 
-`.checks/integration.json` identifies the app comparison base, each owning
-database/Reviewer check source, the Community native-schema source and the
-consumer Reviewer wheel. Exact clean source revisions and wheel/installed-file
-bytes are verified before importing native tests or executing provider commands.
-Explicit environment variables in that manifest can select another filesystem
-location for the same revision; they cannot silently select a different source.
+`.checks/integration.json` identifies the comparison base, database provider and
+Community native-schema revision. The runner verifies clean checkout identities
+before importing native tests or executing provider commands. Manifest environment
+variables can select another checkout at the same revision.
 
-The app owns orchestration only. It invokes each provider's existing
-`scripts/check.py --profile integration --json`, validates report schema, repository,
-profile, source, per-stage states and process exit, and preserves the actual reports
-under `.local/integration/`. The Reviewer wheel receipt must match the source and
-artifact hash in the manifest. Locally, the Reviewer build can use the manifest's separate selected interpreter (`EGI_REVIEWER_PYTHON` overrides its path), so checking the provider does not replace the app's installed consumer wheel. Child failure, missing prerequisites or a mismatched
-success report produce a non-success result. Supervised resource runs retain exact
-ownership and teardown; paid IA and arbitrary live database selection are excluded.
-
-The consolidated database provider and native-schema selections now identify the
-same integrated branch revision. Reviewer source/build checks and the Community
-consumer likewise share the integrated Reviewer source; the exact rebuilt0.5.1
-wheel, fixed source epoch and installed-file hash are pinned in the manifest.
-The consumer lock is refreshed to that artifact without changing the selected
-package version or adding a dependency. Local builds/installations use only an
-ignored task-owned target; other worktrees' environments remain unchanged.
+The app runs the owning database integration command, validates its source,
+profile, stages and exit status and retains the report under `.local/integration/`.
+The app owns the interpretation protocols and exercises their fixtures with the
+worker and mock provider. CI installs the app wheel and loads the worker from a
+separate directory. Integration uses the app-owned resource lifecycle for native
+fixtures.
 
 ## Applicability
 
@@ -34,7 +23,7 @@ their contracts change or they are explicitly requested. The app manifest/base
 and actual changed paths determine the selected domains. Uncommitted tracked
 changes are included when checking a candidate.
 
-- Canonical/Community native suites and the owning database/Reviewer checks are
+- Canonical/Community native suites and the owning database checks are
   required for this integration. Missing selected prerequisites block the profile.
 - The historical315-record live preview suite is named as unselected when its
   source/transport/cycleway APIs have not changed. Supplying `EGI_APP_BASE_URL`
@@ -68,12 +57,10 @@ Required-check settings and controlled negative/positive remote evidence are rec
 in the workspace execution record. Native Save PDF remains separate acceptance;
 CI does not manufacture a native-dialog result or authorize final merge/deployment.
 
-The app workflow checks out each exact provider/schema/consumer source from the
+The app workflow checks out the exact database provider and schema sources from the
 manifest under ignored `.local/providers/` paths. It installs the existing app
 locks, selected setuptools75.1.0/wheel0.43.0 and pinned npm lock; Chromium comes
-from the selected Playwright version. Rebuilding the Community consumer uses its
-manifest-pinned SOURCE_DATE_EPOCH and the hash-locked wheel requirement.
-PostgreSQL18/PostGIS and Sqitch run against disposable owned fixtures. Reports,
+from the selected Playwright version. PostgreSQL18/PostGIS and Sqitch run against disposable owned fixtures. Reports,
 provider output, browser traces and PDFs are retained with the PR head identity.
 These automatic checks need no API keys and do not dispatch paid model requests.
 
