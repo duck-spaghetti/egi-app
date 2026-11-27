@@ -44,4 +44,5 @@ async def worksheet(request: Request, workspace: UUID):
             result = connection.execute('SELECT preparation.read_workspace(%s) AS result', (workspace,)).fetchone()
             return person, result['result']
     person, data = await run_in_threadpool(context)
-    return module.render(request, 'worksheet.html', person, workspace=data)
+    from .worksheet import FIELDS
+    return module.render(request, 'worksheet.html', person, workspace=data, worksheet_fields=FIELDS)

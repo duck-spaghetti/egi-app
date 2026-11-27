@@ -107,3 +107,21 @@ closure, protection release, canonical draft/move/create/publish and the retaine
 public contribution intake. Each transaction and its dependent rendering stay in
 one worker callable; body/form parsing remains asynchronous. Seven gated tests cover
 authentication, matching and representative editorial/intake waits.
+
+## Worksheet contract (EGI-160, EGI-26)
+
+Manual intake posts raw CSV/JSON under `/moderazione/contribuisci/api/preparazioni/{workspace}/edizioni`
+with the ordinary moderation CSRF token, Origin and a UUID in `X-EGI-Request-Key`.
+URI-encoded JSON in `X-EGI-Edition-Options` can set delimiter/encoding, typed JSON
+record path, and a declared complete edition's source and scope. Retry the same
+delivery key and bytes to read the original receipt. List current editions with GET
+on the same path. Signed-in workspace readers can reopen original members and
+paginated rows at `/moderazione/contribuisci/api/edizioni/{edition}/membri/{member}`
+and `/righe` under that edition. The original projection preserves column ordinals
+(including duplicate headers) and the JSON record path.
+
+Write `changes` with row UUIDs and expected heads to the workspace's `/righe`.
+Preview a mapping at `/mappatura/anteprima`, then post it to `/mappatura` with
+the displayed mapping version, selected heads and a request key. Open a retained
+fact through `/moderazione/contribuisci/api/fatti/{locator}`. Every read rechecks
+current access and expiry. All edition and worksheet changes are private.

@@ -175,3 +175,28 @@ Shared Community content links use the accent palette, including visited links.
 Queue/inline/editor form controls share rounded borders and visible keyboard focus;
 transparent card editing remains intact. Styling is scoped to authenticated editorial
 content and does not change public-map controls.
+
+## Foglio di un’edizione CSV o JSON (EGI-160, EGI-26)
+
+Da **Moderazione → Contribuisci**, aprire una preparazione e scegliere **Foglio**.
+Il pulsante per scaricare il modello consegna `servizi-v1.csv` in UTF-8 con BOM,
+intestazioni stabili e una riga di esempio con accento, virgola e descrizione multilinea.
+Sostituire la riga di esempio prima di importare dati propri. Le colonne vuote restano
+nell’originale. Nome, indirizzo e altri campi possono essere corretti in revisione.
+Organizzazione e categoria sono denominazioni della fonte.
+
+Caricare il file (massimo 5 MiB e 1.000 record). Per il CSV si può scegliere virgola,
+punto e virgola o tabulazione, con UTF-8 o Latin-1 esplicito. Per un oggetto JSON che
+contiene una lista, inserire il percorso come array, per esempio `["scuole"]`.
+Una riga con un numero errato di colonne blocca il caricamento indicando l’indice
+del record logico, numerato da zero. Una cella fra virgolette può occupare più righe.
+Il foglio segnala nomi presenti ma vuoti e possibili ripetizioni di nome e indirizzo.
+
+Selezionare le offerte, aprire **Mappa colonne e campi**, abbinare i campi interessati,
+leggere l’anteprima e confermare. La selezione agisce sulle righe della pagina corrente.
+Aprire **Dati originali** per le colonne escluse o il percorso JSON. Correggere una
+cella e salvarla. Dopo una rimappatura, **Leggi fonte** risolve l’evidenza; la
+correzione e il passaggio originario restano distinguibili. Per una seconda offerta
+contenuta nello stesso record, scegliere **Aggiungi offerta per questo record**.
+Filtro, paginazione e riapertura della stessa edizione mantengono l’identità delle righe.
+La dichiarazione di edizione completa richiede fonte e ambito espliciti.

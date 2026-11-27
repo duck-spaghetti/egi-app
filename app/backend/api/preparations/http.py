@@ -23,6 +23,8 @@ from ..moderation.service import HEADERS
 MAX_JSON = 1024 * 1024
 MAX_TEXT = 50000
 SAFE_CODES = {
+    'worksheet_head_conflict': 409, 'worksheet_mapping_conflict': 409,
+    'worksheet_row_unavailable': 404, 'visitor_evidence_unavailable': 404,
     'delivery_conflict': 409, 'edition_unavailable': 404, 'edition_expired': 404,
     'preparation_not_found': 404, 'input_not_found': 404, 'item_not_found': 404,
     'job_not_found': 404, 'operation_not_found': 404, 'source_not_found': 404,

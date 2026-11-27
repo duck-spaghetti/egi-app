@@ -87,6 +87,73 @@ class PreparationHttpTests(unittest.TestCase):
             'Content-Type':'text/csv','X-EGI-Request-Key':str(uuid4())}))
         self.assertEqual((bad.status_code,bad.json()['record_no']),(422,1))
 
+    def test_worksheet_correction_remap_reopen_and_replay_in_both_formats(self):
+        """An alternative mapping retains the correction, original citation, selection and untouched columns."""
+        owner = self.browser('mod1')
+        workspace = self.prepare(owner)
+        base = f'{BASE}/preparazioni/{workspace}'
+        def post(path, body):
+            """Exercise the registered app route and fail with the content-free error envelope."""
+            result = owner.post(path,json=body,headers=self.headers())
+            self.assertLess(result.status_code,300,result.text)
+            return result.json()
+        template = owner.get(BASE+'/foglio/modello.csv')
+        self.assertIn('servizi-v1.csv',template.headers['content-disposition'])
+        csv_receipt = owner.post(base+'/edizioni',content=template.content,headers=self.headers(**{
+            'Content-Type':'text/csv','X-EGI-Request-Key':str(uuid4())}))
+        self.assertEqual(csv_receipt.status_code,201,csv_receipt.text)
+        for fmt, raw, options, initial, alternate in (
+            ('text/csv', 'Nome;Altro;Privato\r\nCentro;Altro nome;"Più\r\nrighe"\r\n'.encode(),
+             {'delimiter':';'}, {'column':0}, {'column':1}),
+            ('application/json','{"scuole":[{"fonte":{"nome":"Centro"},"altro":"Altro nome","privato":"Più righe"}]}'.encode(),
+             {'record_path':['scuole']}, {'relative_path':['fonte','nome']}, {'relative_path':['altro']})):
+            response = owner.post(base+'/edizioni',content=raw,headers=self.headers(**{'Content-Type':fmt,
+                'X-EGI-Edition-Options':json.dumps(options),'X-EGI-Request-Key':str(uuid4())}))
+            self.assertEqual(response.status_code,201,response.text)
+            receipt = response.json()
+            eid = receipt['edition_id']
+            member = receipt['members'][0]
+            edition = f'{BASE}/edizioni/{eid}'
+            def read():
+                return owner.get(edition+'/righe').json()
+            row = read()['rows'][0]
+            mapping = {'edition_id':eid,'index_id':member['index_id'],'fields':{'name':initial}}
+            def remap(row, version, mapping):
+                body = {'mapping':mapping,'selected_heads':{row['row_id']:row['head']}}
+                self.assertIn('rows',post(base+'/mappatura/anteprima',body))
+                body.update(mapping_version=version,request_key=str(uuid4()))
+                first = post(base+'/mappatura',body)
+                self.assertEqual(post(base+'/mappatura',body), first)
+                return read()
+            data = remap(row,None,mapping)
+            row = data['rows'][0]
+            original = row['cells']['name']['original_locator_id']
+            self.assertEqual(owner.get(BASE+'/fatti/'+original).json()['original_value'],'Centro')
+            edit = {'changes':[{'row_id':row['row_id'],'expected_head':row['head'],'selected':True,
+                'cells':{'name':{'value':'Correzione operatore','reason':'Verifica locale'}}}], 'request_key':str(uuid4())}
+            saved = post(base+'/righe',edit)
+            self.assertEqual(post(base+'/righe',edit),saved)
+            stale = owner.post(base+'/righe',json={**edit,'request_key':str(uuid4())},headers=self.headers())
+            self.assertEqual(stale.status_code,409,stale.text)
+            row = read()['rows'][0]
+            remap(row,data['mapping_version'],{**mapping,'fields':{'name':alternate}})
+            reopened = self.browser('mod1')
+            self.assertIn(eid,[e['edition_id'] for e in reopened.get(base+'/edizioni').json()['editions']])
+            after = reopened.get(edition+'/righe').json()
+            self.assertEqual(after['total'],1)
+            row = after['rows'][0]
+            self.assertTrue(row['selected'])
+            cell = row['cells']['name']
+            self.assertEqual((cell['value'],cell['original_locator_id']),('Correzione operatore',original))
+            self.assertIn('conflict', json.dumps(cell['evidence']))
+            raw_view = reopened.get(edition+'/membri/'+member['member_id']).json()
+            self.assertIn('Più',json.dumps(raw_view,ensure_ascii=False))
+            self.assertEqual(reopened.get(edition+'/membri/'+member['member_id']+'/originale').content,raw)
+            alternate_offer = {'index_id':member['index_id'],'record_no':row['record_no'],'request_key':str(uuid4())}
+            extra = post(edition+'/righe',alternate_offer)
+            self.assertEqual(post(edition+'/righe',alternate_offer),extra)
+            self.assertEqual(read()['total'],2)
+
     def test_access_replay_versions_history_and_trash(self):
         """Owner/edit/read/outsider rights apply to reads, mutations and replays."""
         owner, reader, admin = (self.browser(login) for login in ('mod1', 'mod2', 'admin'))

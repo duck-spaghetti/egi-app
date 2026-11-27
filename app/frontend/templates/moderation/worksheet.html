@@ -3,11 +3,12 @@
 {% block breadcrumb %}Foglio{% endblock %}
 {% block head %}<script type="module" src="/static/js/features/preparations/worksheet.js"></script>{% endblock %}
 {% block body %}
-<section id="worksheet" data-workspace="{{ workspace.id }}" data-source="{{ workspace.source_id }}" data-token="{{ form_token }}">
+<section id="worksheet" data-workspace="{{ workspace.id }}" data-source="{{ workspace.source_id }}" data-token="{{ form_token }}" data-editable="{{ (workspace.permission in ['owner','edit'] and workspace.state == 'active')|tojson }}">
   <a href="/moderazione/contribuisci?id={{ workspace.id }}">Torna alla preparazione</a>
   <h1>{{ workspace.title }}</h1>
   {% if workspace.permission in ['owner','edit'] and workspace.state == 'active' %}
   <form class="desk-form desk-card" id="edition-upload">
+    <a href="/moderazione/contribuisci/api/foglio/modello.csv" download>Scarica il modello CSV con un esempio</a>
     <label>File CSV o JSON <input name="file" type="file" accept=".csv,.json,text/csv,application/json" required></label>
     <details><summary>Opzioni di importazione</summary>
       <label>Codifica CSV <select name="encoding"><option value="UTF8">UTF-8</option><option value="LATIN1">Latin-1</option></select></label>
@@ -20,6 +21,22 @@
   </form>
   {% endif %}
   <p id="edition-status" role="status"></p>
-  <div id="worksheet-data"></div>
+  <label>Edizione <select id="edition-list"></select></label>
+  <section id="worksheet-data" hidden>
+    <label>Filtra le offerte della pagina <input id="worksheet-filter" type="search"></label>
+    <p id="worksheet-count" role="status"></p>
+    <button id="worksheet-prev" type="button">Precedenti</button>
+    <button id="worksheet-next" type="button">Successive</button>
+    {% if workspace.permission in ['owner','edit'] and workspace.state == 'active' %}
+    <details class="desk-card" id="mapping"><summary>Mappa colonne e campi delle righe selezionate</summary>
+      <div id="mapping-fields"></div>
+      <button type="button" id="mapping-preview">Vedi anteprima</button>
+      <pre id="mapping-result" aria-live="polite"></pre>
+      <button type="button" id="mapping-apply" disabled>Conferma mappatura</button>
+    </details>
+    {% endif %}
+    <div id="worksheet-rows"></div>
+  </section>
+  <script type="application/json" id="worksheet-fields">{{ worksheet_fields|tojson }}</script>
 </section>
 {% endblock %}
