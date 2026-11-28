@@ -25,9 +25,11 @@ async function worksheet(page,format) {
   await page.goto(base+'/_fixture/access');
   await page.locator('#worksheet-link').click();
   const csv=format==='csv';
+  const deepPath=[...Array.from({length:34},(_,i)=>'part'+i),'k'.repeat(2050)];
+  const nested=deepPath.reduceRight((value,key)=>({[key]:value}),'Campo profondo');
   const content=csv ? 'Nome;Alternativa;Non mappato\r\n"Sportello, Città";Altro;"Due\r\nrighe"\r\n' :
     JSON.stringify({scuole:[{nome:'Sportello, Città',altro:'Altro',orari:'Pre-A1 - Mar, Gio - Dalle 18:00 alle 20:00\nA1 - Lun, Mer - Dalle 18:00 alle 20:00',extra:{v:'Due righe',
-      lista:Array.from({length:450},()=>({valore:0})),exact:'__NUMBERS__'}}]})
+      lista:Array.from({length:450},()=>({valore:0})),exact:'__NUMBERS__',nested}}]})
       .replace('"__NUMBERS__"', '{"intero":9007199254740993,"decimale":0.123456789012345678901234}');
   await page.locator('#edition-upload input[type=file]').setInputFiles({name:'caso.'+format,
     mimeType:csv?'text/csv':'application/json',buffer:Buffer.from(content)});
@@ -41,6 +43,14 @@ async function worksheet(page,format) {
   await expect(page.locator('#worksheet-data')).toHaveAttribute('data-edition',edition);
   await expect(page.locator('#edition-status')).toContainText('File registrato');
   const first=page.locator('#worksheet-rows article').first();
+  if (!csv) {
+    const search=page.locator('#worksheet-filter');
+    await search.fill('9007199254740993');
+    await expect(first).toBeVisible();
+    await search.fill('9007199254740992');
+    await expect(first).toHaveCount(0);
+    await search.fill('');
+  }
   await first.getByLabel('Selezionata').check();
   await expect(page.locator('#edition-status')).toHaveText('Modifica salvata.');
   await expect(first.getByLabel('Selezionata')).toBeChecked();
@@ -62,6 +72,9 @@ async function worksheet(page,format) {
     await page.getByLabel('Altro percorso JSON').fill('["extra","exact"]');
     await page.getByRole('button',{name:'Aggiungi percorso'}).click();
     await selects.last().selectOption('description');
+    await page.getByLabel('Altro percorso JSON').fill(JSON.stringify(['extra','nested',...deepPath]));
+    await page.getByRole('button',{name:'Aggiungi percorso'}).click();
+    await selects.last().selectOption('cost_note');
   }
   await page.locator('#mapping-preview').click();
   await expect(page.locator('#mapping-apply')).toBeEnabled();
@@ -78,6 +91,7 @@ async function worksheet(page,format) {
     await expect(first).toContainText('corretto');
     await expect(name).toHaveValue('Correzione operatore');
   } else {
+    await expect(first.getByRole('textbox',{name:'Dettagli sui costi'})).toHaveValue('Campo profondo');
     const precise=first.getByRole('textbox',{name:/^Descrizione/});
     const incoming=await precise.inputValue();
     expect(incoming).toContain('9007199254740993');

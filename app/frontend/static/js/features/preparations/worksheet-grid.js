@@ -142,11 +142,11 @@ export function openWorksheet(root, status) {
     for (const column of columns) appendColumn(column);
     if (member.format === 'json') {
       const input = element('input');
-      input.placeholder = '["corsi",0,"orario"]'; input.maxLength = 2048;
+      input.placeholder = '["corsi",0,"orario"]';
       mapper.append(labelled('Altro percorso JSON (relativo al record)',input),
         button('Aggiungi percorso',run(async () => {
           const path = JSON.parse(input.value);
-          if (!Array.isArray(path) || path.length > 32 || path.some(key =>
+          if (!Array.isArray(path) || path.some(key =>
             typeof key !== 'string' && !(Number.isSafeInteger(key) && key >= 0))) throw new Error('Indica chiavi o indici JSON validi.');
           const selector = {relative_path:path};
           if ([...mapper.querySelectorAll('select')].some(select => select.dataset.selector === JSON.stringify(selector))) {
@@ -250,7 +250,9 @@ export function openWorksheet(root, status) {
     const term = filter.value.trim().toLocaleLowerCase('it');
     const visible = page.rows.filter(row => {
       const source = originals.get(row.member_id);
-      return !term || JSON.stringify([source.records[row.record_no],row.cells,row.state]).toLocaleLowerCase('it').includes(term);
+      const original = source.record_json?.[row.record_no] ?? JSON.stringify(source.records[row.record_no]);
+      const cells = Object.entries(row.cells || {}).map(([field,cell]) => field + ' ' + cellText(cell));
+      return !term || [original,...cells,row.state].join(' ').toLocaleLowerCase('it').includes(term);
     });
     container.replaceChildren(...visible.map(rowCard));
     byId('worksheet-count').textContent = visible.length + ' offerte visibili · '+page.total+' totali';
