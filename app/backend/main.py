@@ -120,6 +120,8 @@ def mount_selected(application, configuration):
         application.include_router(editions)
         from .api.preparations.worksheet import router as worksheet
         application.include_router(worksheet)
+        from .api.preparations.worksheet_drafts import router as worksheet_drafts
+        application.include_router(worksheet_drafts)
         from .api.preparations.catalog import router as preparation_catalog
         application.include_router(preparation_catalog)
         from .api.preparations.workbench import router as preparation_workbench

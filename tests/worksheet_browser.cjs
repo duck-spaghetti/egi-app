@@ -1,0 +1,110 @@
+/** Real Chromium acceptance on the exclusively owned worksheet/visitor fixture. */
+const {chromium,expect} = require('@playwright/test');
+const [base,mode] = process.argv.slice(2);
+async function worksheet(page,format) {
+  await page.setViewportSize({width:format==='csv'?1280:390,height:844});
+  await page.goto(base+'/_fixture/access');
+  await page.locator('#worksheet-link').click();
+  const csv=format==='csv';
+  const content=csv ? 'Nome;Alternativa;Non mappato\r\n"Sportello, Città";Altro;"Due\r\nrighe"\r\n' :
+    JSON.stringify({scuole:[{nome:'Sportello, Città',altro:'Altro',extra:{v:'Due righe'}}]});
+  await page.locator('#edition-upload input[type=file]').setInputFiles({name:'caso.'+format,
+    mimeType:csv?'text/csv':'application/json',buffer:Buffer.from(content)});
+  if (!csv) {
+    await page.locator('#edition-upload summary').click();
+    await page.locator('[name=record_path]').fill('["scuole"]');
+  }
+  const received = page.waitForResponse(r=> r.url().endsWith('/edizioni') && r.request().method()==='POST');
+  await page.getByRole('button',{name:'Carica file'}).click();
+  const edition = (await (await received).json()).edition_id;
+  await expect(page.locator('#worksheet-data')).toHaveAttribute('data-edition',edition);
+  await expect(page.locator('#edition-status')).toContainText('File registrato');
+  const first=page.locator('#worksheet-rows article').first();
+  await first.getByLabel('Selezionata').check();
+  await expect(page.locator('#edition-status')).toHaveText('Modifica salvata.');
+  await expect(first.getByLabel('Selezionata')).toBeChecked();
+  await page.locator('#mapping summary').click();
+  const selects=page.locator('#mapping-fields select');
+  await selects.nth(0).selectOption('name');
+  await page.locator('#mapping-preview').click();
+  await expect(page.locator('#mapping-apply')).toBeEnabled();
+  await page.locator('#mapping-apply').click();
+  await expect(first.getByRole('textbox',{name:/^Nome/})).toHaveValue('Sportello, Città');
+  await first.getByRole('textbox',{name:/^Nome/}).fill('Correzione operatore');
+  await first.getByRole('button',{name:'Salva Nome'}).click();
+  await expect(first).toContainText('corretto');
+  await selects.nth(0).selectOption('');
+  await selects.nth(1).selectOption('name');
+  await page.locator('#mapping-preview').click();
+  await expect(page.locator('#mapping-apply')).toBeEnabled();
+  await page.locator('#mapping-apply').click();
+  await expect(page.locator('#edition-status')).toContainText('Mappatura applicata');
+  await page.reload();
+  await expect(first.getByRole('textbox',{name:/^Nome/})).toHaveValue('Correzione operatore');
+  await expect(first.getByLabel('Selezionata')).toBeChecked();
+  await first.getByRole('button',{name:'Leggi fonte'}).first().click();
+  await expect(page.locator('#edition-status')).toContainText('Sportello, Città');
+  await first.getByText('Dati originali').click();
+  await expect(first.locator('pre')).toContainText('Due');
+  await expect(first.getByRole('button',{name:'Leggi fonte originale'})).toBeVisible();
+  const width=await page.locator('html').evaluate(node=>({viewport:node.ownerDocument.defaultView.innerWidth,content:node.scrollWidth}));
+  expect(width.content).toBeLessThanOrEqual(width.viewport);
+  await first.scrollIntoViewIfNeeded();
+  await page.screenshot({path:'.local/worksheet-'+format+'.png'});
+  await first.getByRole('button',{name:'Aggiungi offerta per questo record'}).click();
+  await expect(page.locator('#worksheet-rows article')).toHaveCount(2);
+  await page.locator('#worksheet-filter').fill('Correzione operatore');
+  await expect(page.locator('#worksheet-rows article')).toHaveCount(1);
+  if (mode === 'worksheet') return;
+  await page.locator('#worksheet-drafts summary').click();
+  await page.locator('#draft-fields [value=name]').check();
+  await page.locator('#draft-public').check();
+  await page.locator('#draft-generate').click();
+  await expect(page.locator('#draft-status')).toContainText('proposte');
+}
+async function visitor(browser){
+  const page=await browser.newPage();
+  await page.goto(base+'/contribuisci');
+  await page.locator('#visitor-source').fill('Nome: Centro Città\nOfferta: Consulenza');
+  await page.locator('#visitor-source-ref').fill('Bollettino di prova');
+  await page.locator('#visitor-file').setInputFiles({name:'fonte.txt',mimeType:'text/plain',buffer:Buffer.from('Allegato privato di prova')});
+  await page.locator('#visitor-attested').check();
+  await page.locator('#visitor-generate').click();
+  const buttons=page.locator('#visitor-candidates button');
+  await expect(buttons).toHaveCount(2);
+  await buttons.nth(0).click();await buttons.nth(1).click();
+  await expect(page.locator('[name=name]')).toHaveValue('Centro Città');
+  await page.locator('[name=offer]').fill('Correzione scelta');
+  await page.locator('button[type=submit]').click();
+  await expect(page.locator('body')).toContainText('ricevuto la proposta');
+  await page.goto(base+'/_fixture/access');
+  await page.goto(base+'/moderazione/coda');
+  await page.locator('a[href^="/moderazione/contributo/"]').first().click();
+  await expect(page.getByText('Passaggi scelti dal visitatore')).toBeVisible();
+  await expect(page.locator('q')).toHaveText('Nome: Centro Città');
+  await expect(page.locator('li').filter({has:page.locator('q')})).toContainText('Bollettino di prova');
+  const file=page.locator('a[href*="/allegato/"]');
+  const downloading=page.waitForEvent('download');
+  await file.click();
+  const stream=await (await downloading).createReadStream();
+  const chunks=[];
+  for await (const chunk of stream) chunks.push(chunk);
+  expect(Buffer.concat(chunks).toString()).toBe('Allegato privato di prova');
+  await page.close();
+}
+(async()=>{
+  const browser=await chromium.launch();
+  try {
+    if (mode !== 'worksheet') await visitor(browser);
+    if (mode === 'visitor') { console.log('PASS · anonymous visitor draft'); return; }
+    const page=await browser.newPage();
+    page.on('pageerror',e=>console.error('Page error:',e.message));
+    try {
+      for(const format of ['csv','json']) { console.log('Checking '+format); await worksheet(page,format); }
+    } catch (error) {
+      console.error('Worksheet status:',await page.locator('#edition-status').textContent());
+      throw error;
+    }
+    console.log('PASS · visitor draft and CSV/JSON normal worksheet journeys');
+  } finally { await browser.close(); }
+})().catch(error=>{console.error(error);process.exitCode=1;});

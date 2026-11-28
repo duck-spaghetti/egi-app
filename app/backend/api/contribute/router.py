@@ -30,7 +30,7 @@ CATALOG = Catalog(ROOT / 'translations')
 def page(request: Request, lang: str, status: int = 200, **context):
     """Render the contribution page in `lang`, falling back to Italian text."""
     response = request.app.state.resources.templates.TemplateResponse(request=request, name='pages/contribute.html',
-        status_code=status, context={'t': lambda key, **values: CATALOG.text(key, lang, **values), 'lang': lang, **context})
+        status_code=status, context={'t': lambda key, **values: CATALOG.text(key, lang, **values), 'lang': lang, 'development_drafts': request.app.state.resources.configuration.development_drafts, **context})
     response.headers['Referrer-Policy'] = 'same-origin'  # 'no-referrer' makes browsers send Origin: null on POST
     if context.get("mode") in ("new_service", "error"):
         visitor.bind_browser(request, response)

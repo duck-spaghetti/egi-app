@@ -249,6 +249,7 @@
     },
     "intake": {
       "evidence": "Allega una prova (facoltativa, massimo 5 MiB)",
+      "evidence_source": "Fonte della prova (link o riferimento facoltativo)",
       "evidence_retention": "Il file è privato. Una bozza non inviata scade dopo 24 ore. Se invii la segnalazione, il file scade alla chiusura o, al più tardi, 90 giorni dopo l’invio.",
       "title": "Contribuisci",
       "unavailable": "I contributi non sono ancora disponibili qui.",

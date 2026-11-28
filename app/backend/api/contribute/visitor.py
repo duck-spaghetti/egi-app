@@ -57,7 +57,7 @@ async def stage(request: Request):
     """Stage the supplied single input and optional private attachment on the intake login."""
     intake, token = credentials(request)
     value = await visitor_body(request, MAX_ATTACHMENT*4//3 + 300000)
-    if value.keys()-{'text','public_attestation','trap','request_key','attachment','media_type'}:
+    if value.keys()-{'text','public_attestation','trap','request_key','attachment','media_type','source'}:
         raise Failure(422,'invalid_request')
     text = value.get('text')
     if not isinstance(text,str) or len(text)>4000 or type(value.get('public_attestation')) is not bool:
@@ -76,6 +76,12 @@ async def stage(request: Request):
         if len(body)>MAX_ATTACHMENT:
             raise Failure(413,'input_too_large')
     single = {'text':text,'public_attestation':value['public_attestation'],'trap':value.get('trap','')}
+    source = value.get('source')
+    if source is not None:
+        if not isinstance(source,str) or len(source)>2048 or '\x00' in source:
+            raise Failure(422,'invalid_source')
+        if source.strip():
+            single['source'] = source.strip()
     outcome = await run_in_threadpool(intake.visitor_call,
         'SELECT editorial.stage_visitor_draft(%s,%s,%s,%s,%s)',
         (token,identifier(value.get('request_key')),Jsonb(single),body,value.get('media_type')))
@@ -97,5 +103,42 @@ def submit_staged(request, values, kind, card, proposals, contact):
             'contact_consent':bool(contact and values.get('consent')), 'proposals':proposals,
             'trap':values.get('website') or None}
     selected = {'evidence_id':evidence} if evidence else {}
+    if values.get('draft_fields'):
+        try:
+            fields = json.loads(values['draft_fields'])
+            if not isinstance(fields, list) or any(not isinstance(field, str) for field in fields):
+                return 'invalid'
+            selected['fields'] = fields
+        except ValueError:
+            return 'invalid'
     return intake.visitor_call('SELECT editorial.submit_visitor_draft(%s,%s,%s,%s,%s,%s)',
                                (draft,token,version,key,Jsonb(form),Jsonb(selected)))['status']
+
+
+def development(request):
+    """Require the explicit development fixture setting before enqueueing any analysis."""
+    if not request.app.state.resources.configuration.development_drafts:
+        raise Failure(404, 'draft_analysis_unavailable')
+
+
+@router.post('/{draft}/analisi')
+async def analyse(request: Request, draft: UUID):
+    """Queue one analysis of this visitor's explicitly eligible text."""
+    development(request)
+    intake, token = credentials(request)
+    body = await visitor_body(request, 1024)
+    if body.keys() != {'version', 'request_key'} or type(body['version']) is not int or body['version'] != 1:
+        raise Failure(422, 'invalid_request')
+    result = await run_in_threadpool(intake.visitor_call,
+        'SELECT editorial.request_visitor_draft_analysis(%s,%s,%s,%s)',
+        (draft, token, body['version'], identifier(body['request_key'])))
+    return reply(result, 202)
+
+
+@router.post('/{draft}/risultato')
+async def result(request: Request, draft: UUID):
+    """Read only the calling visitor's private draft result."""
+    development(request)
+    intake, token = credentials(request)
+    return reply(await run_in_threadpool(intake.visitor_call,
+        'SELECT editorial.read_visitor_draft_result(%s,%s)', (draft, token)))

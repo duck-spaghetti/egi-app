@@ -167,6 +167,7 @@ class Configuration:
     preview_runtime: Path = ROOT.parent / '.local/preview-db/runtime.json'
     editorial: EditorialSettings | None = None
     intake_url: str | None = None
+    development_drafts: bool = False
 
     @classmethod
     def load(cls):
@@ -190,4 +191,5 @@ class Configuration:
             rate_file=Path(os.environ.get('EGI_GEOCODER_RATE_FILE', ROOT.parent / '.local/geocoding/request.lock')),
             preview_dsn=os.environ.get('EGI_PREVIEW_DSN'),
             psql=os.environ.get('EGI_PSQL', '/Library/PostgreSQL/18/bin/psql'),
+            development_drafts=os.environ.get('EGI_COMMUNITY_DRAFT_MODE') == 'fixture',
             editorial=editorial_settings(), intake_url=os.environ.get('EGI_INTAKE_DATABASE_URL') or None)

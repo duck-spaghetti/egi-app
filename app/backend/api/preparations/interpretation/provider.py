@@ -62,7 +62,7 @@ def operation_config(config: dict, task: str) -> dict:
         raise ConfigurationError('invalid_provider_configuration')
     defaults = dict(config)
     models = defaults.pop('operation_models', {})
-    supported = {'extract_text', 'classify_cards', 'group_labels'}
+    supported = {'extract_text', 'classify_cards', 'group_labels', 'draft_selected_fields'}
     if not isinstance(models, dict) or models.keys() - supported:
         raise ConfigurationError('invalid_operation_models')
     validate_config(defaults)
@@ -93,7 +93,11 @@ class OpenAIAdapter:
             raise ConfigurationError('provider_already_called')
         self.called = True
         workbench = request.get('task') in ('classify_cards', 'group_labels')
-        if workbench:
+        field_draft = request.get('task') == 'draft_selected_fields'
+        if field_draft:
+            from .field_drafts import SCHEMA, INSTRUCTIONS as field_instructions
+            schema, instructions = SCHEMA, field_instructions
+        elif workbench:
             from . import workbench as protocol
             schema = protocol.output_schema(request)
             instructions = protocol.instructions(request)
@@ -133,7 +137,7 @@ class OpenAIAdapter:
                             return self.response
                         raw.extend(chunk)
             data = json.loads(raw)
-            self.response = self.decode(data,request_id,clean_legacy=not workbench)
+            self.response = self.decode(data,request_id,clean_legacy=not (workbench or field_draft))
         except httpx.TimeoutException:
             self.response = self.failure('timeout')
         except httpx.HTTPError:

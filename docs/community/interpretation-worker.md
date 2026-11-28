@@ -189,3 +189,44 @@ python -B -m unittest tests.test_workbench_provider tests.test_community_provide
 Use the [owned native runner](workbench-checks.md) for
 `tests.test_workbench_worker_native`; select the final CW1 database worktree.
 This verification uses synthetic data and MockTransport, never a key or real request.
+
+## Evidence-linked worksheet and visitor drafts (EGI-164)
+
+To review M1 locally, set `EGI_COMMUNITY_DRAFT_MODE=fixture`. The adapter uses
+httpx MockTransport for these operations. Ordinary deployments keep the visitor AI
+controls off. The development fixture recognizes labeled text such as `Nome: Sportello`
+and `Offerta: Orientamento`, and explicitly scoped schedules. These outputs test
+selection, evidence and stale decisions. They are not a measurement of model quality.
+The existing metered interpretation worker retains its own configuration.
+
+The anonymous form stages a browser-owned draft. A visitor attests that the text
+is public, requests analysis, examines exact quotations and chooses which values
+to put in the editable form. Start the development worker for both durable queues with
+`python -m app.backend.api.preparations.worker --draft-fixture` and its dedicated
+`EGI_PREPARATION_WORKER_DATABASE_URL`. The worker processes a leased, redacted input
+and receives no attachment original or submitter contact. Submission binds citations
+only to chosen fields whose submitted values still match. Unsubmitted drafts expire
+after 24 hours. A submitted attachment expires at closure or 90 days after submission,
+whichever comes first. Selected text citations follow the contribution text lifetime.
+
+In the moderator worksheet, map the relevant original columns or JSON paths and
+select the desired rows and fields before asking for proposals. Explicitly attest
+that the selected passages are public. PostgreSQL records the eligible projection and
+its target/context versions with a request receipt before the web request returns.
+A separate development worker claims the job after commit. Collecting the result
+creates the private proposals once. Reopening the page can resume collection. The response validator rejects an unsupported candidate
+individually and reports abstentions. A proposal retains the original fact locator,
+target version and the relevant course context. Course hours retain their literal
+level; office hours retain office scope. Accepting a pending proposal rechecks its
+target and supporting context. Re-run the desired selection to request new proposals.
+
+For the local browser walkthrough, from the app worktree with its test environment:
+
+```sh
+EGI_DATABASE_REPO=../egi_database-community-m1-integration python -m tests.worksheet_browser_fixture
+```
+
+Open the printed moderator URL for the seeded preparation and the visitor URL for
+the anonymous form. Ctrl-C closes the disposable fixture. Add `--check` to exercise
+both file formats and the visitor journey in Chromium, using the project's installed
+Playwright and browser. Every invocation starts a fresh database.

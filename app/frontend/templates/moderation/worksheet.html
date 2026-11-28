@@ -1,7 +1,7 @@
 {% extends 'moderation/base.html' %}
 {% block title %}Foglio · {{ workspace.title }}{% endblock %}
 {% block breadcrumb %}Foglio{% endblock %}
-{% block head %}<script type="module" src="/static/js/features/preparations/worksheet.js"></script>{% endblock %}
+{% block head %}<link rel="stylesheet" href="/static/css/moderation/worksheet.css"><script type="module" src="/static/js/features/preparations/worksheet.js"></script>{% endblock %}
 {% block body %}
 <section id="worksheet" data-workspace="{{ workspace.id }}" data-source="{{ workspace.source_id }}" data-token="{{ form_token }}" data-editable="{{ (workspace.permission in ['owner','edit'] and workspace.state == 'active')|tojson }}">
   <a href="/moderazione/contribuisci?id={{ workspace.id }}">Torna alla preparazione</a>
@@ -33,6 +33,14 @@
       <button type="button" id="mapping-preview">Vedi anteprima</button>
       <pre id="mapping-result" aria-live="polite"></pre>
       <button type="button" id="mapping-apply" disabled>Conferma mappatura</button>
+    </details>
+    {% endif %}
+    {% if development_drafts and workspace.permission in ['owner','edit'] and workspace.state == 'active' %}
+    <details id="worksheet-drafts" class="desk-card"><summary>Proponi una bozza per i campi selezionati</summary>
+      <fieldset id="draft-fields"><legend>Campi da analizzare</legend></fieldset>
+      <label><input type="checkbox" id="draft-public"> Confermo che i passaggi selezionati sono pubblici e utilizzabili</label>
+      <button type="button" id="draft-generate">Genera proposte di sviluppo</button>
+      <p id="draft-status" role="status"></p>
     </details>
     {% endif %}
     <div id="worksheet-rows"></div>

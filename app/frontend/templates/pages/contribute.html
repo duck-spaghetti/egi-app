@@ -61,7 +61,14 @@
           <fieldset id="visitor-evidence" hidden>
             <legend>{{ t('contribute.intake.evidence') }}</legend>
             <input type="file" aria-label="{{ t('contribute.intake.evidence') }}" id="visitor-file" />
+            <label>{{ t('contribute.intake.evidence_source') }}<input id="visitor-source-ref" maxlength="2048"></label>
             <p class="hint">{{ t('contribute.intake.evidence_retention') }}</p>
+            {% if development_drafts %}
+            <label>Testo della fonte <textarea id="visitor-source" rows="4" maxlength="4000" placeholder="Nome: Sportello di quartiere&#10;Offerta: Orientamento"></textarea></label>
+            <label><input type="checkbox" id="visitor-attested"> Confermo che il testo della fonte è pubblico e può essere analizzato</label>
+            <button type="button" id="visitor-generate">Genera una bozza di sviluppo</button>
+            <div id="visitor-candidates"></div>
+            {% endif %}
             <p id="visitor-status" role="status"></p>
           </fieldset>
           <fieldset>

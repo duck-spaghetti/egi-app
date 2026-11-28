@@ -176,27 +176,30 @@ Queue/inline/editor form controls share rounded borders and visible keyboard foc
 transparent card editing remains intact. Styling is scoped to authenticated editorial
 content and does not change public-map controls.
 
-## Foglio di un’edizione CSV o JSON (EGI-160, EGI-26)
+## Private CSV and JSON worksheet (EGI-160, EGI-26)
 
-Da **Moderazione → Contribuisci**, aprire una preparazione e scegliere **Foglio**.
-Il pulsante per scaricare il modello consegna `servizi-v1.csv` in UTF-8 con BOM,
-intestazioni stabili e una riga di esempio con accento, virgola e descrizione multilinea.
-Sostituire la riga di esempio prima di importare dati propri. Le colonne vuote restano
-nell’originale. Nome, indirizzo e altri campi possono essere corretti in revisione.
-Organizzazione e categoria sono denominazioni della fonte.
+From **Moderazione → Contribuisci**, open a preparation and choose **Foglio**.
+Download `servizi-v1.csv` for the UTF-8 BOM template, stable headings and an
+example with an accent, a comma and a multiline description. Replace the
+example before uploading your own data. Empty and unmapped columns remain in
+the original. Organization and category labels represent literal source terms.
 
-Caricare il file (massimo 5 MiB e 1.000 record). Per il CSV si può scegliere virgola,
-punto e virgola o tabulazione, con UTF-8 o Latin-1 esplicito. Per un oggetto JSON che
-contiene una lista, inserire il percorso come array, per esempio `["scuole"]`.
-Una riga con un numero errato di colonne blocca il caricamento indicando l’indice
-del record logico, numerato da zero. Una cella fra virgolette può occupare più righe.
-Il foglio segnala nomi presenti ma vuoti e possibili ripetizioni di nome e indirizzo.
+Upload up to 5 MiB and 1,000 nonblank data records. For CSV, choose comma,
+semicolon or tab and UTF-8 or explicit Latin-1. For nested JSON, enter the
+typed record path, for example `["scuole"]`. A width error stops registration
+and identifies the zero-based logical record. Quoted cells can span physical
+lines. The original preview flags empty name cells and possible duplicates
+when two records have the same name and address.
 
-Selezionare le offerte, aprire **Mappa colonne e campi**, abbinare i campi interessati,
-leggere l’anteprima e confermare. La selezione agisce sulle righe della pagina corrente.
-Aprire **Dati originali** per le colonne escluse o il percorso JSON. Correggere una
-cella e salvarla. Dopo una rimappatura, **Leggi fonte** risolve l’evidenza; la
-correzione e il passaggio originario restano distinguibili. Per una seconda offerta
-contenuta nello stesso record, scegliere **Aggiungi offerta per questo record**.
-Filtro, paginazione e riapertura della stessa edizione mantengono l’identità delle righe.
-La dichiarazione di edizione completa richiede fonte e ambito espliciti.
+Select offerings on the current page. Open **Mappa colonne e campi**, assign the
+desired fields, preview and confirm. Inspect **Dati originali** for unmapped
+cells or the JSON record path. Edit a cell and save it. After a remap, **Leggi
+fonte** resolves the competing source assertions. Use **Aggiungi offerta per
+questo record** when a single record describes two offerings. Filtering,
+pagination and reopening preserve row identity. A complete-edition declaration
+requires an explicit source and scope.
+
+Extensions can subscribe to `worksheet-page` on `#worksheet` after the grid
+renders. The event carries the selected receipt, page and rows, each correlated
+with an article's `data-row` attribute. `#worksheet-data` identifies the open
+edition in `data-edition`.

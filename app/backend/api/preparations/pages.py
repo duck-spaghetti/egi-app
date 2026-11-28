@@ -45,4 +45,5 @@ async def worksheet(request: Request, workspace: UUID):
             return person, result['result']
     person, data = await run_in_threadpool(context)
     from .worksheet import FIELDS
-    return module.render(request, 'worksheet.html', person, workspace=data, worksheet_fields=FIELDS)
+    return module.render(request, 'worksheet.html', person, workspace=data, worksheet_fields=FIELDS,
+                         development_drafts=request.app.state.resources.configuration.development_drafts)

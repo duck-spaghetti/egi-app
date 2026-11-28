@@ -1,10 +1,12 @@
 /** Upload an original file with an idempotent delivery key bound to the current form. */
+import {attachDrafts} from './worksheet-drafts.js';
 import {openWorksheet} from './worksheet-grid.js';
 
 const root = document.getElementById('worksheet');
 const endpoint = '/moderazione/contribuisci/api/preparazioni/' + root.dataset.workspace;
 const status = document.getElementById('edition-status');
 const upload = document.getElementById('edition-upload');
+attachDrafts(root);
 openWorksheet(root, status);
 let delivery;
 upload?.addEventListener('change', () => { delivery = undefined; });
