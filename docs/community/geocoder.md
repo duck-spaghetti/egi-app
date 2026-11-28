@@ -219,3 +219,8 @@ only for street/highway features. The deterministic prefix dictionary also accep
 `pzza`, preserving the original source and its transformation trace.
 
 HTTP 401/403 produces `provider_access_denied`, never a cached empty result.
+
+Comma-separated street/civic text such as `Viale Stefanini, 15 Roma` uses the same
+local civic grammar as an unsplit address. Only the immediately following numeric
+part is reconciled; source input and existing suffix/ambiguity rules remain intact.
+A parsed civic does not upgrade a provider's office/area result to building precision.

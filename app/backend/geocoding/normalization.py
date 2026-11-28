@@ -97,11 +97,20 @@ def parse_text(text):
     street_index = next((i for i, p in enumerate(parts) if re.match(START, p, re.I)), None)
     if street_index is not None:
         line = parts.pop(street_index)
-        civic = re.fullmatch(r'(.+?)\s+(\d+(?:\s*/?\s*[A-Za-z](?=\s|$)|\s*-[A-Za-z](?=\s|$)|\s+bis)?)(?:\s+(.+))?', line, re.I)
-        if civic and len(civic[1].split()) > 1:
-            facts['street'], facts['civic'] = civic[1], civic[2]
-            if civic[3]:
-                parts.append(civic[3])
+        civic_token = r'\d+(?:\s*/?\s*[A-Za-z](?=\s|$)|\s*-[A-Za-z](?=\s|$)|\s+bis)?'
+        civic = re.fullmatch(r'(.+?)\s+(' + civic_token + r')(?:\s+(.+))?', line, re.I)
+        components = civic.groups() if civic and len(civic[1].split()) > 1 else None
+        # A street comma may separate its civic, not introduce a municipality.
+        # Reuse the same civic token and consume only the immediately following part.
+        if components is None and street_index < len(parts) and len(line.split()) > 1:
+            following = re.fullmatch('(' + civic_token + r')(?:\s+(.+))?', parts[street_index], re.I)
+            if following:
+                components = (line, following[1], following[2])
+                parts.pop(street_index)
+        if components:
+            facts['street'], facts['civic'] = components[:2]
+            if components[2]:
+                parts.append(components[2])
         else:
             facts['street'] = line
     if len(parts) == 1:

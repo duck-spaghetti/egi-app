@@ -67,3 +67,27 @@ class PrefixFeedbackTests(unittest.TestCase):
         module = Geocoder(None)
         self.assertEqual(module.normalize({'street': 'pzza roma'}).street,
                          module.normalize({'street': 'p.zza roma'}).street)
+
+    def test_civic_after_street_comma(self):
+        """Keep the civic before the city when the street is comma-separated."""
+        module=Geocoder(None)
+        for text,civic in (('Viale Stefanini, 15 Roma','15'),
+                           ('Viale Stefanini, 15, Roma','15'),
+                           ('Roma, Viale Stefanini, 15','15'),
+                           ('Viale Stefanini, 15/A Roma','15A')):
+            with self.subTest(text=text):
+                result=module.normalize({'text':text,'country':'IT'})
+                self.assertEqual((result.street,result.civic,result.city),('Viale Stefanini',civic,'Roma'))
+                self.assertEqual(result.original['text'],text)
+                self.assertTrue(result.complete)
+
+    def test_comma_civic_keeps_uncertainty_and_numeric_street_names(self):
+        """Only explicit adjacent civics are read; unsafe suffixes are not upgraded."""
+        module=Geocoder(None)
+        for text in ('Viale Stefanini, Roma','Viale Stefanini, 15-A Roma',
+                     'Viale Stefanini, 15 bis Roma','Viale Stefanini, 12-14 Roma',
+                     'Via 20 Settembre, Roma'):
+            with self.subTest(text=text):
+                self.assertFalse(module.normalize({'text':text,'country':'IT'}).complete)
+        value=module.normalize({'text':'Via 20 Settembre, 12 Roma','country':'IT'})
+        self.assertEqual((value.street,value.civic,value.city),('Via 20 Settembre','12','Roma'))
