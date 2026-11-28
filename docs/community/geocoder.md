@@ -108,3 +108,44 @@ Operator settings: `EGI_COMMUNITY_GEOCODERS` selects a bounded provider subset;
 activation; it was not enabled during development or verification. Private live
 cache location is `EGI_COMMUNITY_GEOCODER_PRIVATE_CACHE`; the shared rate file is
 `EGI_GEOCODER_RATE_FILE`. Do not send confidential addresses to public endpoints.
+
+## Acceptance and integration handoff
+
+The final review compared the Geocoder changes against the pinned M1/M2
+prerequisite composition. Independent Standards and Spec reviews found and then
+verified remedies for scoped-receipt consumption, registry deadlines/cancellation,
+replay eligibility, effective configuration identity and malformed numeric input.
+Database operational failures have safe class-level outcomes; permission denials
+remain denials. A worksheet-scoped result cannot issue an unscoped confirmation
+receipt. Confirmation of a scoped result must use Community's existing guarded
+revision flow.
+
+Native worker acceptance reuses the original M4 delivery fixture in a fresh private
+composition. `checks/geocoder_worker.py FIXTURE INSTALLED` copies only the installed
+Geocoder into that owned fixture and adds assertions at the existing claim seam.
+It checks a verified hit with no external call plus foreign-row/address/literal
+rejection. M4 logins need no new privilege, including no `civic_key` grant.
+
+`checks/geocoder_timing.py --output REPORT` measures the retained M2 implementation
+at its pinned commit, current class and authenticated router on one temporary native
+fixture. It separately reports cold fake-HTTP and warm technical-cache timings.
+Measurements are local observations; they say nothing about provider coverage or
+live latency. Tests include independent interpreter processes sharing the cache.
+
+| Acceptance | Evidence |
+| --- | --- |
+| AC01–03 | Public class tests and native router/class parity; local operations have no transport path |
+| AC04–06 | Native civic equality and M2 regression, conflicting verified/source points, zero-call assertions |
+| AC07–08 | Shared decoders, exact fallback, missing-civic and competing-point scenarios |
+| AC09–10 | Source provenance/conflict, typed coordinate formats, huge/non-finite/invalid pairs |
+| AC11–12 | Native session/CSRF/body/schema cases and installed M4 assigned-record probe |
+| AC13–16 | Fake HTTP/replay, explicit failures, scope separation, cache reuse and cross-process coalescing |
+| AC17 | Concurrent worksheet edit returns 409; native SQL deadline; scoped receipts cannot enter unscoped forms |
+| AC18–19 | Explicit confirmation evidence round-trip, shared-site regressions and M2 browser consumers |
+| AC20 | Installed native router and worker probes, configured profiles, review and timing reports |
+
+The parent chat consumes the class or the dedicated router; no guided-prototype
+files were changed. Reuse `outcome`, `assessment`, `precision`, `selected`, diagnoses,
+attribution and `input_revision` rather than inferring precision from coordinates.
+Existing sessions need a new sign-in to obtain the dedicated cookie. Live enablement,
+real quality evaluation and any multi-host deployment remain separate decisions.

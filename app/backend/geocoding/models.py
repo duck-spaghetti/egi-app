@@ -98,6 +98,7 @@ class Resolution:
     attempts: tuple[dict, ...] = ()
     input_revision: str | None = None
     schema_version: int = 1
+    configuration_id: str = ''
 
     def to_dict(self) -> dict:
         """Serialize only the stable result values, not adapter internals."""

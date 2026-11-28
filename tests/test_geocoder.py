@@ -50,10 +50,32 @@ class GeocoderTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual((result.complete, result.civic, result.original), (complete, civic, value))
         self.assertFalse(module.normalize(AddressInput('Via Prova 12', 'Roma', municipality_inferred=True)).complete)
         for pair in [{'latitude': True, 'longitude': 12}, {'latitude': float('nan'), 'longitude': 12},
-                     {'latitude': 41}, {'latitude': 100, 'longitude': 12}]:
+                     {'latitude': 41}, {'latitude': 100, 'longitude': 12}, {'latitude': 10**400, 'longitude': 12}]:
             self.assertEqual(module.read_coordinates(pair).status, 'invalid')
         self.assertEqual(module.read_coordinates({'type': 'Point', 'coordinates': [12, 41]}).latitude, 41)
         self.assertEqual(module.read_coordinates({'latitude': 41, 'longitude': 12, 'crs': 'EPSG:3857'}).status, 'unsupported')
+
+    async def test_total_deadline_also_bounds_registry_lookup(self):
+        """A slow registry cannot return late verified success."""
+        import asyncio
+        class SlowRegistry(Registry):
+            """Pause a real awaited dependency beyond the total budget."""
+
+            async def lookup(self, address):
+                """Simulate delayed authorized I/O."""
+                await asyncio.sleep(.1)
+                return {'status': 'verified', 'points': [{'latitude': 41.9, 'longitude': 12.5}]}
+        result = await Geocoder(SlowRegistry(), deadline=.01).resolve(
+            ResolutionRequest(AddressInput('Via Prova 12', 'Roma')))
+        self.assertEqual((result.outcome, result.reasons), ('failed', ('deadline_exceeded',)))
+
+    async def test_registry_outage_returns_a_safe_direct_class_failure(self):
+        """Operational PostgreSQL errors are translated at the registry seam."""
+        from types import SimpleNamespace
+        from app.backend.geocoding.registry import EditorialRegistry
+        registry = EditorialRegistry(SimpleNamespace(dsn='host=/nonexistent-geocoder-fixture port=1 dbname=missing'), 'fixture')
+        result = await Geocoder(registry).resolve(ResolutionRequest(AddressInput('Via Prova 12', 'Roma')))
+        self.assertEqual((result.outcome, result.reasons), ('failed', ('registry_unavailable',)))
 
     async def test_registry_stops_before_providers(self):
         """A verified point works with an empty response cache and zero calls."""
@@ -61,6 +83,17 @@ class GeocoderTests(unittest.IsolatedAsyncioTestCase):
         module = Geocoder(Registry('verified', [{'latitude': 41.9, 'longitude': 12.5}]), [provider])
         result = await module.resolve(ResolutionRequest(AddressInput('Via Prova 12/A', 'Roma')))
         self.assertEqual((result.assessment, provider.calls), ('verified_registry', 0))
+
+    async def test_competing_registry_points_and_source_conflict(self):
+        """Neither existing ambiguity nor conflicting source coordinates trigger HTTP."""
+        points = [{'latitude': 41.9, 'longitude': 12.5}, {'latitude': 41.91, 'longitude': 12.5}]
+        provider = Provider('must-not-call')
+        question = ResolutionRequest(AddressInput('Via Prova 12', 'Roma'))
+        ambiguous = await Geocoder(Registry('ambiguous', points), [provider]).resolve(question)
+        conflict = await Geocoder(Registry('verified', points[:1]), [provider]).resolve(ResolutionRequest(
+            question.address, {'latitude': 42, 'longitude': 12.5}))
+        self.assertEqual((ambiguous.outcome, conflict.outcome, provider.calls), ('ambiguous', 'ambiguous', 0))
+        self.assertIn('source_registry_conflict', conflict.reasons)
 
     async def test_fallback_stops_on_unique_match_and_ambiguity(self):
         """Only a full matched candidate can stop fallback; ambiguity ends search."""

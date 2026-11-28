@@ -1,6 +1,8 @@
 """Hide registry-first resolution, fallback and precision behind one interface."""
 import asyncio
 import time
+import hashlib
+import json
 
 from .models import AddressInput, Candidate, NormalizedAddress, Resolution, ResolutionRequest
 
@@ -14,6 +16,12 @@ class Geocoder:
             raise ValueError('Unsupported Geocoder mode')
         self.registry, self.providers = registry, tuple(providers)
         self.mode, self.scope, self.deadline = mode, scope, deadline
+        policy = {'rule': 'egi-geocoder/1', 'mode': mode, 'deadline': deadline,
+                  'providers': [{'name': p.name, 'public': p.public,
+                    'transport': {key: getattr(getattr(p, 'transport', None), key, None)
+                                  for key in ('timeout', 'interval', 'positive_ttl', 'negative_ttl', 'limit')}}
+                                for p in self.providers]}
+        self.configuration_id = hashlib.sha256(json.dumps(policy, sort_keys=True).encode()).hexdigest()
 
     def normalize(self, address: AddressInput) -> NormalizedAddress:
         """Normalize supplied components without querying a provider or registry."""
@@ -29,6 +37,8 @@ class Geocoder:
         """Return a proposal, stopping at verified reuse or competing precise points."""
         address = self.normalize(request.address)
         end = time.monotonic() + self.deadline
+        if hasattr(self.registry, 'set_deadline'):
+            self.registry.set_deadline(end)
         candidates, attempts = [], []
 
         def result(outcome, assessment='insufficient', selected=None, reasons=()):
@@ -36,15 +46,19 @@ class Geocoder:
             return Resolution(address, outcome, assessment, selected.precision if selected else 'unknown',
                               tuple(candidates), selected.id if selected else None,
                               tuple(reasons) + ((source.reason,) if source.reason else ()),
-                              tuple(attempts), request.input_revision)
+                              tuple(attempts), request.input_revision, configuration_id=self.configuration_id)
 
         source = self.read_coordinates(request.coordinates)
         if source.status == 'valid':
             candidates.append(Candidate('source', source.latitude, source.longitude,
                                         origin=source.provenance))
         try:
-            found = await self.registry.lookup(address) if address.complete else {'status': 'missing', 'points': []}
-        except (OSError, TimeoutError):
+            found = await asyncio.wait_for(self.registry.lookup(address), max(0, end - time.monotonic())) if address.complete else {'status': 'missing', 'points': []}
+        except TimeoutError:
+            return result('failed', reasons=('deadline_exceeded',))
+        except PermissionError:
+            raise
+        except OSError:
             return result('failed', reasons=('registry_unavailable',))
         if found['status'] != 'missing':
             points = [Candidate(f'registry:{i}', float(p['latitude']), float(p['longitude']),
@@ -76,7 +90,15 @@ class Geocoder:
             attempts.append({'provider': provider.name, 'code': reply.code, 'retry_after': reply.retry_after})
             candidates.extend(reply.candidates)
             precise = [p for p in reply.candidates if p.precision in ('entrance', 'building')]
-            matched = await self.registry.match(address, precise) if address.complete and precise else []
+            try:
+                matched = await asyncio.wait_for(self.registry.match(address, precise),
+                    max(0, end - time.monotonic())) if address.complete and precise else []
+            except TimeoutError:
+                return result('failed', reasons=('deadline_exceeded',))
+            except PermissionError:
+                raise
+            except OSError:
+                return result('failed', reasons=('registry_unavailable',))
             unique = {(p.latitude, p.longitude): p for p in matched}
             if len(unique) > 1:
                 return result('ambiguous', reasons=('competing_civic_points',))

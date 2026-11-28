@@ -83,12 +83,23 @@ class HttpTransport:
             except httpx.HTTPError:
                 raise TransportFailure('upstream_unavailable') from None
             try:
-                payload = json.loads(raw)
+                payload = json.loads(raw, parse_constant=reject_constant)
                 valid = isinstance(payload, list) if provider.startswith('nominatim') else (
                     isinstance(payload, dict) and isinstance(payload.get('features'), list))
                 if not valid:
                     raise ValueError('Invalid provider envelope')
-            except (ValueError, UnicodeError):
+                # Bound structural nesting as well as bytes before caching or
+                # allowing deeply nested provider metadata into a response.
+                pending = [(payload, 0)]
+                while pending:
+                    value, depth = pending.pop()
+                    if depth > 32:
+                        raise ValueError('Provider nesting limit')
+                    if isinstance(value, dict):
+                        pending.extend((child, depth + 1) for child in value.values())
+                    elif isinstance(value, list):
+                        pending.extend((child, depth + 1) for child in value)
+            except (ValueError, UnicodeError, RecursionError):
                 raise TransportFailure('malformed_response') from None
             empty = not (payload if isinstance(payload, list) else payload['features'])
             observed = time.time()
@@ -150,7 +161,7 @@ class HttpTransport:
             with path.open(encoding='utf-8') as stream:
                 value = json.load(stream)
             return value if isinstance(value, dict) else None
-        except (OSError, ValueError):
+        except (OSError, ValueError, RecursionError):
             return None
 
     @staticmethod
@@ -182,3 +193,8 @@ def retry_seconds(value):
         except (TypeError, ValueError, OverflowError):
             seconds = 60
     return max(1, min(seconds, 31 * 86400))
+
+
+def reject_constant(value):
+    """Refuse non-JSON NaN/Infinity before they enter attributable observations."""
+    raise ValueError('Non-finite JSON constant')

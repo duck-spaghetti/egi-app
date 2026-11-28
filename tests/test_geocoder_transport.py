@@ -9,7 +9,7 @@ import httpx
 from app.backend.geocoding import AddressInput, Geocoder, ResolutionRequest
 from app.backend.geocoding.providers import Nominatim, Photon, RetainedTransport
 from app.backend.geocoding.transport import HttpTransport
-from .test_geocoder import Registry
+from tests.test_geocoder import Registry
 
 
 class TransportTests(unittest.IsolatedAsyncioTestCase):
@@ -46,6 +46,9 @@ class TransportTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(results[0].candidates[0].response_digest)
         self.assertEqual(calls[0].url.params['addressdetails'], '1')
         self.assertEqual(calls[0].url.params['countrycodes'], 'it')
+        module.scope = 'another-private-scope'
+        await module.resolve(self.question())
+        self.assertEqual(len(calls), 2)
 
     async def test_errors_never_become_successful_empty_cache(self):
         """Rate limiting remains deferred with cooldown rather than a false no-match."""
@@ -119,3 +122,26 @@ class TransportTests(unittest.IsolatedAsyncioTestCase):
         result = await self.module(handler).resolve(ResolutionRequest(AddressInput('Via Prova', 'Roma')))
         self.assertEqual(result.assessment, 'approximate')
         self.assertIn('missing_civic', result.reasons)
+
+    async def test_independent_processes_coalesce_same_question(self):
+        """Same-host coordination actually works across interpreter processes."""
+        import sys
+        with tempfile.TemporaryDirectory() as temp:
+            children = [await asyncio.create_subprocess_exec(sys.executable, '-m',
+                'tests.geocoder_process_probe', temp) for _ in range(2)]
+            self.assertEqual(await asyncio.gather(*(child.wait() for child in children)), [0, 0])
+            self.assertEqual((Path(temp) / 'calls').read_text().splitlines(), ['call'])
+
+    async def test_sync_can_replay_but_does_not_use_public_http(self):
+        """Policy excludes live endpoints without excluding retained evidence."""
+        replay = RetainedTransport()
+        replay.observations[Nominatim.name, 'Via Prova 12/A, Roma'] = {'payload': []}
+        result = await Geocoder(Registry(), [Nominatim(replay)], mode='sync').resolve(self.question())
+        self.assertEqual(result.attempts[0]['code'], 'succeeded')
+
+    async def test_non_json_constants_and_nested_provider_data_are_contained(self):
+        """Bad provider numeric/shape metadata cannot escape as a serialization fault."""
+        for raw in (b'[{"importance":NaN}]', b'[' * 2000 + b']' * 2000):
+            module = self.module(lambda request: httpx.Response(200, content=raw))
+            result = await module.resolve(self.question())
+            self.assertEqual(result.reasons, ('malformed_response',))

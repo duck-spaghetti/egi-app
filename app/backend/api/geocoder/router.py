@@ -1,7 +1,9 @@
 """Dedicated versioned HTTP router; all geographic behavior belongs to Geocoder."""
 from dataclasses import asdict
+import json
 from fastapi import APIRouter, Depends, Request
 from ..preparations.http import PreparationRoute, Failure, bounded_bytes, error_response, reply
+from ..preparations.http import unique_object, reject_constant
 from ...geocoding import AddressInput, Geocoder
 from .dependencies import owner
 from .schemas import Address, CoordinateInput
@@ -23,8 +25,13 @@ class GeocoderRoute(PreparationRoute):
             """Cache only a successfully bounded body for normal schema parsing."""
             try:
                 request._body = await bounded_bytes(request, 16 * 1024)
+                json.loads(request._body, object_pairs_hook=unique_object, parse_constant=reject_constant)
             except Failure as error:
                 response = error_response(error.status, error.code)
+                response.headers['Cache-Control'] = 'no-store'
+                return response
+            except (ValueError, UnicodeError, RecursionError):
+                response = error_response(422, 'invalid_request')
                 response.headers['Cache-Control'] = 'no-store'
                 return response
             return await original(request)

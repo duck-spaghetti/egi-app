@@ -8,11 +8,14 @@ from ..moderation.desk import Refused
 def signed_proposal(moderation, session_digest, result):
     """Return a per-session receipt for the selected unmodified candidate only."""
     selected = next((c for c in result.candidates if c.id == result.selected), None)
-    if selected is None:
+    # Scoped worksheet results must be consumed under their own revision guards,
+    # never replayed later through an unscoped new-location form.
+    if selected is None or result.input_revision is not None:
         return None
     return auth.sign(moderation.secret, {'purpose': 'geocoder-proposal-v1', 'session': session_digest,
         'address': asdict(result.address), 'candidate': asdict(selected), 'assessment': result.assessment,
-        'rule': 'egi-geocoder/1', 'input_revision': result.input_revision, 'reasons': result.reasons})
+        'rule': 'egi-geocoder/1', 'configuration_id': result.configuration_id,
+        'input_revision': result.input_revision, 'reasons': result.reasons})
 
 
 def confirmation(secret, session_digest, form):

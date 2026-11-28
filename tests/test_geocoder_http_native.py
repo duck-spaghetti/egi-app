@@ -36,6 +36,8 @@ class GeocoderHttpTests(ServiceWorkspaceTests):
         self.assertEqual(client.post('/api/geocoder/v1/coordinates', json={'coordinates': {'latitude': 91, 'longitude': 12}}, headers=headers).json()['status'], 'invalid')
         self.assertEqual(client.post('/api/geocoder/v1/coordinates', json={'coordinates': {'type': 'Point', 'coordinates': [12, 41]}}, headers=headers).json()['latitude'], 41)
         self.assertEqual(client.post('/api/geocoder/v1/normalize', content=b' ' * 16385, headers=headers).status_code, 413)
+        self.assertEqual(client.post('/api/geocoder/v1/normalize', content=b'{"line1":"first","line1":"second"}',
+            headers={**headers, 'Content-Type': 'application/json'}).status_code, 422)
 
     def test_geocoder_session_cookie_scopes(self):
         """Login and logout cover the dedicated router without expanding to all URLs."""
@@ -57,7 +59,7 @@ class GeocoderHttpTests(ServiceWorkspaceTests):
         from app.backend.geocoding import Candidate, ResolutionRequest
         from app.backend.geocoding.registry import EditorialRegistry
         from app.backend.api.moderation.auth import token_hash
-        from .test_geocoder import Provider
+        from tests.test_geocoder import Provider
         module = Geocoder(EditorialRegistry(self.app.state.resources.moderation.desk, token_hash('mod1')))
         candidate = Candidate('suffix', 41.9, 12.5, 'Roma', 'Via Prova 12/A', precision='building')
         address = module.normalize(AddressInput('Via Prova 12a', ' Roma '))
@@ -73,7 +75,7 @@ class GeocoderHttpTests(ServiceWorkspaceTests):
         """A signed provider proposal survives explicit native editorial confirmation."""
         import json
         from psycopg.types.json import Jsonb
-        from .test_geocoder import Provider
+        from tests.test_geocoder import Provider
         from app.backend.geocoding import Candidate
         from app.backend.geocoding.models import ProviderReply
         client, headers = self.geo_browser()
@@ -101,13 +103,22 @@ class GeocoderHttpTests(ServiceWorkspaceTests):
         retained = json.loads(evidence[0])
         self.assertEqual(retained['candidate']['response_digest'], 'a' * 64)
         self.assertNotIn('session', retained)
+        self.assertEqual(len(retained['configuration_id']), 64)
+        from app.backend.api.geocoder.evidence import signed_proposal
+        from dataclasses import replace
+        from app.backend.geocoding import Geocoder, ResolutionRequest, AddressInput
+        from tests.test_geocoder import Registry
+        import asyncio
+        proposal = asyncio.run(Geocoder(Registry(accepted=('selected',)), [provider]).resolve(
+            ResolutionRequest(AddressInput('Via Prova 123/A', 'Roma'), input_revision='scoped-row-head')))
+        self.assertIsNone(signed_proposal(self.app.state.resources.moderation, 'session', proposal))
 
     def test_geocoder_rejects_stale_scoped_rows_after_provider_wait(self):
         """A source edit during resolution invalidates the proposal without a write."""
         import asyncio
         from uuid import uuid4
         from psycopg.types.json import Jsonb
-        from .test_geocoder import Provider
+        from tests.test_geocoder import Provider
         from app.backend.geocoding.models import ProviderReply
         client, headers = self.geo_browser()
         base = '/moderazione/contribuisci/api'
@@ -140,6 +151,34 @@ class GeocoderHttpTests(ServiceWorkspaceTests):
         result = client.post('/api/geocoder/v1/resolve', json=body, headers=headers)
         self.assertEqual(result.status_code, 409, result.text)
         self.assertEqual(result.json()['code'], 'worksheet_head_changed')
+
+    def test_geocoder_deadline_cancels_native_registry_work(self):
+        """Native SQL work obeys the total class budget and closes its transaction."""
+        import asyncio
+        from unittest.mock import patch
+        from app.backend.api.moderation.auth import token_hash
+        from app.backend.geocoding.registry import EditorialRegistry
+        from app.backend.geocoding import ResolutionRequest
+        self.geo_browser()
+        registry = EditorialRegistry(self.app.state.resources.moderation.desk, token_hash('mod1'))
+        with patch('app.backend.geocoding.registry.LOOKUP',
+                   'SELECT pg_sleep(.2),jsonb_build_array(%s::text,%s::text,%s::text) AS result'):
+            result = asyncio.run(Geocoder(registry, deadline=.04).resolve(
+                ResolutionRequest(AddressInput('Via Prova 12', 'Roma'))))
+        self.assertEqual((result.outcome, result.reasons), ('failed', ('deadline_exceeded',)))
+
+    def test_geocoder_technical_errors_remain_distinct_over_http(self):
+        """Upstream failure and rate-limit responses do not become ordinary missing results."""
+        from tests.test_geocoder import Provider
+        from app.backend.geocoding.models import ProviderReply
+        client, headers = self.geo_browser()
+        for code, status in [('timeout', 503), ('rate_limited', 429), ('succeeded', 200)]:
+            self.app.state.resources.civic_providers = (Provider('controlled', ProviderReply(code=code, retry_after=2)),)
+            result = client.post('/api/geocoder/v1/resolve', headers=headers,
+                json={'address': {'line1': 'Via Prova 991', 'municipality': 'Roma'}})
+            self.assertEqual(result.status_code, status, result.text)
+            if status == 429:
+                self.assertEqual(result.headers['Retry-After'], '2')
 
 
 def load_tests(loader, tests, pattern):

@@ -1,7 +1,28 @@
 """Adapt authorized PostgreSQL civic lookup and equality without another registry."""
 from dataclasses import asdict
-import asyncio
+from contextlib import contextmanager
+import time
+import psycopg
 from psycopg.types.json import Jsonb
+from psycopg.rows import dict_row
+
+
+LOOKUP = 'SELECT editorial.lookup_civic(%s,%s,%s) AS result'
+MATCH = """SELECT id FROM jsonb_to_recordset(%s) AS
+    c(id text,country text,municipality text,line1 text)
+    WHERE upper(c.country)=%s AND editorial.civic_key(c.municipality,c.line1)
+        =editorial.civic_key(%s,%s)"""
+
+
+@contextmanager
+def registry_errors():
+    """Translate operational failures without weakening database permission denials."""
+    try:
+        yield
+    except psycopg.errors.QueryCanceled:
+        raise TimeoutError('Registry deadline exceeded') from None
+    except psycopg.OperationalError:
+        raise OSError('Registry unavailable') from None
 
 
 class ConnectedRegistry:
@@ -10,49 +31,74 @@ class ConnectedRegistry:
     def __init__(self, connection):
         """Accept an already authorized editorial connection."""
         self.connection = connection
+        self.deadline = time.monotonic() + 20
+
+    def set_deadline(self, deadline):
+        """Share the resolution deadline with blocking SQL execution."""
+        self.deadline = deadline
+
+    def _timeout(self):
+        """Bound a synchronous query even though its caller owns the transaction."""
+        milliseconds = min(8000, int((self.deadline - time.monotonic()) * 1000))
+        if milliseconds <= 0:
+            raise TimeoutError('Registry deadline exceeded')
+        with registry_errors():
+            self.connection.execute("SELECT set_config('statement_timeout',%s,true)", (str(milliseconds),))
 
     async def lookup(self, address):
         """Read unique/ambiguous verification using the existing editorial contract."""
-        return self.connection.execute('SELECT editorial.lookup_civic(%s,%s,%s) AS result',
-            (address.country, address.municipality, address.line1)).fetchone()['result']
+        self._timeout()
+        with registry_errors(), self.connection.cursor(row_factory=dict_row) as cursor:
+            return cursor.execute(LOOKUP,
+                (address.country, address.municipality, address.line1)).fetchone()['result']
 
     async def match(self, address, candidates):
         """Use the DB's actual civic key for the final provider-address comparison."""
-        rows = self.connection.execute('''SELECT id FROM jsonb_to_recordset(%s) AS
-            c(id text,country text,municipality text,line1 text)
-            WHERE upper(c.country)=%s AND editorial.civic_key(c.municipality,c.line1)
-                =editorial.civic_key(%s,%s)''',
-            (Jsonb([asdict(c) for c in candidates]), address.country,
-             address.municipality, address.line1)).fetchall()
+        self._timeout()
+        with registry_errors(), self.connection.cursor(row_factory=dict_row) as cursor:
+            rows = cursor.execute(MATCH, (Jsonb([asdict(c) for c in candidates]), address.country,
+                                         address.municipality, address.line1)).fetchall()
         ids = {row['id'] for row in rows}
         return [c for c in candidates if c.id in ids]
 
 
 class EditorialRegistry:
-    """Open short, freshly authorized transactions around registry observations."""
+    """Use cancellable, short, freshly authorized asynchronous DB transactions."""
 
     def __init__(self, desk, session_digest):
-        """Bind a verified identity without retaining a connection across HTTP waits."""
-        self.desk, self.session_digest = desk, session_digest
+        """Bind the existing editorial login and verified identity."""
+        self.dsn, self.session_digest = desk.dsn, session_digest
+        self.deadline = time.monotonic() + 20
+
+    def set_deadline(self, deadline):
+        """Bound connection setup and every query by the resolution's remaining time."""
+        self.deadline = deadline
+
+    async def _query(self, sql, params):
+        """Cancel underlying PostgreSQL work on timeout and close its transaction."""
+        remaining = self.deadline - time.monotonic()
+        if remaining <= 0:
+            raise TimeoutError('Registry deadline exceeded')
+        with registry_errors():
+            async with await psycopg.AsyncConnection.connect(self.dsn, row_factory=dict_row,
+                    connect_timeout=max(1, min(5, int(remaining)))) as connection:
+                milliseconds = max(1, min(8000, int((self.deadline - time.monotonic()) * 1000)))
+                await connection.execute("SELECT set_config('statement_timeout',%s,true)", (str(milliseconds),))
+                await connection.execute('SELECT access.verify_session(%s)', (self.session_digest,))
+                cursor = await connection.execute(sql, params)
+                return await cursor.fetchall()
 
     async def lookup(self, address):
-        """Run the existing editorial lookup off the event loop."""
-        return await asyncio.to_thread(self._lookup, address)
-
-    def _lookup(self, address):
-        """Close the editorial transaction before returning its observation."""
-        with self.desk.acting(self.session_digest) as (connection, _):
-            return connection.execute('SELECT editorial.lookup_civic(%s,%s,%s) AS result',
-                (address.country, address.municipality, address.line1)).fetchone()['result']
+        """Read only after database session verification in the same transaction."""
+        rows = await self._query(LOOKUP, (address.country, address.municipality, address.line1))
+        return rows[0]['result']
 
     async def match(self, address, candidates):
-        """Compare candidate keys with the same database identity authority."""
-        return await asyncio.to_thread(self._match, address, candidates)
-
-    def _match(self, address, candidates):
-        """Reauthorize before the short comparison transaction."""
-        with self.desk.acting(self.session_digest) as (connection, _):
-            return asyncio.run(ConnectedRegistry(connection).match(address, candidates))
+        """Use the single authoritative comparison query under fresh authorization."""
+        rows = await self._query(MATCH, (Jsonb([asdict(c) for c in candidates]), address.country,
+                                         address.municipality, address.line1))
+        ids = {row['id'] for row in rows}
+        return [c for c in candidates if c.id in ids]
 
 
 class AssignedRegistry(ConnectedRegistry):
@@ -69,11 +115,21 @@ class AssignedRegistry(ConnectedRegistry):
         parts = re.fullmatch(r'(.+?)[ ,]+([0-9]+(?:/?[a-zA-Z])?)[ ,]+([\w \'-]+)', self.literal)
         if not parts or address.country != 'IT':
             return {'status': 'missing', 'points': []}
-        equal = self.connection.execute('''SELECT editorial.civic_key(%s,%s)
-            =editorial.civic_key(%s,%s) AS equal''',
-            (parts[3], parts[1] + ' ' + parts[2], address.municipality, address.line1)).fetchone()['equal']
+        # The worker cannot execute civic_key. It may only ask about the exact
+        # literal components bound here; the privileged M4 function owns identity.
+        def literal_form(value):
+            """Allow case/space presentation changes, never another source address."""
+            return ' '.join(value.split()).casefold()
+        equal = (literal_form(parts[3]) == literal_form(address.municipality)
+                 and literal_form(parts[1] + ' ' + parts[2]) == literal_form(address.line1))
         if not equal:
             raise PermissionError('assigned_address_mismatch')
-        found = self.connection.execute('SELECT preparation.school_civic(%s,%s,%s,%s) AS result',
-            (self.row_id, self.start_byte, self.end_byte, self.literal)).fetchone()['result']
+        self._timeout()
+        with registry_errors(), self.connection.cursor(row_factory=dict_row) as cursor:
+            found = cursor.execute('SELECT preparation.school_civic(%s,%s,%s,%s) AS result',
+                (self.row_id, self.start_byte, self.end_byte, self.literal)).fetchone()['result']
         return {'status': 'missing', 'points': []} if found['status'] == 'manual' else found
+
+    async def match(self, address, candidates):
+        """Workers have no generic candidate-key comparison grant or live provider path."""
+        return []

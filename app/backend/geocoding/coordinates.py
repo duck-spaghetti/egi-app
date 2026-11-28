@@ -25,6 +25,6 @@ def read_coordinates(value: dict | None) -> CoordinateReading:
         return CoordinateReading('unsupported', reason='unsupported_format', provenance=provenance)
     if any(isinstance(x, bool) or not isinstance(x, (int, float)) for x in (lat, lon)):
         return CoordinateReading('invalid', reason='numeric_pair_required', provenance=provenance)
-    if not (math.isfinite(lat) and math.isfinite(lon) and -90 <= lat <= 90 and -180 <= lon <= 180):
+    if not (-90 <= lat <= 90 and -180 <= lon <= 180 and math.isfinite(lat) and math.isfinite(lon)):
         return CoordinateReading('invalid', reason='coordinate_range', provenance=provenance)
     return CoordinateReading('valid', float(lat), float(lon), provenance=provenance)

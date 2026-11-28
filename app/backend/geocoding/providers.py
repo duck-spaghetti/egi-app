@@ -27,7 +27,10 @@ class Nominatim:
     """Adapt bounded Nominatim search; EGI independently assesses returned precision."""
 
     name = PROVIDERS[0]
-    public = True
+    @property
+    def public(self):
+        """Only actual public HTTP endpoints are excluded from scheduled work."""
+        return not isinstance(self.transport, RetainedTransport)
 
     def __init__(self, transport):
         """Accept the live or retained response transport without creating resources."""
@@ -43,6 +46,8 @@ class Nominatim:
             return self.decode(observation)
         except TransportFailure as error:
             return ProviderReply(code=error.code, retry_after=error.retry_after)
+        except OSError:
+            return ProviderReply(code='cache_unavailable')
 
     def decode(self, observation):
         """Preserve useful low-precision positions as well as full civic candidates."""
@@ -69,7 +74,7 @@ class Nominatim:
             object_id = f"{row.get('osm_type', '')}:{row.get('osm_id', '')}"[:200]
             candidates.append(Candidate(f'{self.name}:{i}', *point, town, f'{street} {civic}'.strip(),
                 country.upper(), precision, self.name, '© OpenStreetMap contributors, ODbL', object_id,
-                observation.get('retrieved_at'), observation.get('digest'), row.get('importance')))
+                observation.get('retrieved_at'), observation.get('digest'), native_score(row.get('importance'))))
         return ProviderReply(tuple(candidates))
 
 
@@ -105,7 +110,10 @@ class Photon:
     """Adapt Photon GeoJSON while preserving full address and precision evidence."""
 
     name = PROVIDERS[1]
-    public = True
+    @property
+    def public(self):
+        """Retained evidence remains usable without invoking a public endpoint."""
+        return not isinstance(self.transport, RetainedTransport)
 
     def __init__(self, transport):
         """Use the same bounded transport seam as Nominatim."""
@@ -120,6 +128,8 @@ class Photon:
             return self.decode(observed)
         except TransportFailure as error:
             return ProviderReply(code=error.code, retry_after=error.retry_after)
+        except OSError:
+            return ProviderReply(code='cache_unavailable')
 
     def decode(self, observation):
         """Keep street/area suggestions but never call POI geometry an entrance."""
@@ -148,6 +158,11 @@ class Photon:
                 country.upper(), precision, self.name, '© OpenStreetMap contributors, ODbL', object_id,
                 observation.get('retrieved_at'), observation.get('digest')))
         return ProviderReply(tuple(candidates))
+
+
+def native_score(value):
+    """Keep only finite numeric score metadata, without interpreting confidence."""
+    return value if type(value) in (int, float) and -1e100 <= value <= 1e100 and math.isfinite(value) else None
 
 
 class RetainedGeocoders:
