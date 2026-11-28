@@ -172,3 +172,13 @@ It uses only configured autocomplete capabilities, enforces country and explicit
 city filtering, bounds suggestions to five, and rejects superseded results. A
 street suggestion remains a street with an absent civic. The retained Nominatim
 adapter declares resolve only and cannot become an autocomplete fallback.
+
+The standalone `free_test_catalog` constructs Photon, Nominatim, Geoapify,
+LocationIQ and OpenCage without changing application configuration. Server-side
+keys are `GEOAPIFY_API_KEY`, `LOCATIONIQ_API_KEY` and `OPENCAGE_API_KEY`.
+Unconfigured adapters report `not_configured`. Geoapify and LocationIQ support
+address autocomplete; OpenCage is geocoding-only. LocationIQ's free response cache
+is bounded to 48 hours, independently of the other adapters' 30-day local TTL.
+All share conservative 100-start/provider/day and 50-start/session caps; quotas
+used elsewhere remain the operator's responsibility. No account, billing or live
+activation is implied by constructing the catalog.

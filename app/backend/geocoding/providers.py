@@ -89,8 +89,9 @@ class RetainedTransport:
             with Path(path).open(encoding='utf-8') as stream:
                 for line in stream:
                     row = json.loads(line)
-                    q = parse_qs(urlsplit(row['request_url']).query).get('q')
-                    if q and row.get('provider') in PROVIDERS:
+                    params = parse_qs(urlsplit(row['request_url']).query)
+                    q = params.get('q') or params.get('text')
+                    if q and row.get('provider') in (*PROVIDERS, 'geoapify', 'locationiq', 'opencage'):
                         payload = row.get('results')
                         self.observations[row['provider'], q[0]] = {
                             'payload': payload, 'error': row.get('error'), 'retrieved_at': row.get('retrieved_at'),
@@ -98,7 +99,8 @@ class RetainedTransport:
 
     async def fetch(self, provider, url, scope, deadline):
         """Return the retained question or an explicit offline miss."""
-        query = parse_qs(urlsplit(url).query).get('q', [''])[0]
+        params = parse_qs(urlsplit(url).query)
+        query = (params.get('q') or params.get('text') or [''])[0]
         found = self.observations.get((provider, query))
         if found is None:
             raise TransportFailure('offline_miss')
