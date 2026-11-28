@@ -95,6 +95,13 @@ class GeocoderTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((ambiguous.outcome, conflict.outcome, provider.calls), ('ambiguous', 'ambiguous', 0))
         self.assertIn('source_registry_conflict', conflict.reasons)
 
+    async def test_area_results_remain_explicit_approximations(self):
+        """A same-town area centroid remains available without civic confidence."""
+        candidate = Candidate('area', 41.9, 12.5, 'Roma', precision='area')
+        result = await Geocoder(Registry(), [Provider('area', ProviderReply((candidate,)))]).resolve(
+            ResolutionRequest(AddressInput('Via Prova 12', 'Roma')))
+        self.assertEqual((result.outcome, result.assessment, result.precision), ('found', 'approximate', 'area'))
+
     async def test_fallback_stops_on_unique_match_and_ambiguity(self):
         """Only a full matched candidate can stop fallback; ambiguity ends search."""
         candidate = Candidate('exact', 41.9, 12.5, 'Roma', 'Via Prova 12A', precision='building')

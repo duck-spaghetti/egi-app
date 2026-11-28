@@ -114,6 +114,8 @@ class Geocoder:
             parsed = self.normalize(AddressInput(candidate.line1, candidate.municipality, candidate.country))
             expected = address.street or address.line1
             actual = parsed.street or candidate.line1
+            if candidate.precision == 'area':
+                return not candidate.line1 or fold(expected) == fold(actual)
             return candidate.precision in ('street', 'building') and fold(expected) == fold(actual)
 
         approximate = next((c for c in candidates if appropriate_suggestion(c)), None)
