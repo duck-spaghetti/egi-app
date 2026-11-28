@@ -17,7 +17,7 @@
       <label><input name="complete" type="checkbox"> Dichiaro che il file è un’edizione completa della fonte di questa preparazione</label>
       <label>Ambito coperto dall’edizione completa <input name="scope" maxlength="500"></label>
     </details>
-    <button type="submit">Carica file</button>
+    <button type="submit" disabled>Carica file</button>
   </form>
   {% endif %}
   <p id="edition-status" role="status"></p>
@@ -45,6 +45,7 @@
     {% endif %}
     <div id="worksheet-rows"></div>
   </section>
+  <script type="application/json" id="worksheet-labels">{{ worksheet_labels|tojson }}</script>
   <script type="application/json" id="worksheet-fields">{{ worksheet_fields|tojson }}</script>
 </section>
 {% endblock %}

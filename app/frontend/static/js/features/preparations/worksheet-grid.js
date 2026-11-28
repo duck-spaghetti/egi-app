@@ -1,30 +1,22 @@
 /** Open a retained edition, display source coordinates and submit changes against the displayed heads. */
+import {node as element, button} from './fields.js';
 const api = '/moderazione/contribuisci/api';
 const pageSize = 50;
-const labels = {name:'Nome', description:'Descrizione', original_language:'Lingua', delivery_mode:'Modalità',
-  organization_name:'Organizzazione (letterale)', category_label:'Categoria (letterale)', address:'Indirizzo',
-  scope:'Ambito', course:'Corso', contacts:'Contatti', cost_state:'Costo', cost_note:'Nota sul costo', schedules:'Orari'};
 const display = value => typeof value === 'string' ? value : JSON.stringify(value);
-function element(tag, text) {
-  const node = document.createElement(tag);
-  if (text !== undefined) node.textContent = text;
-  return node;
-}
-function button(text, action) {
-  const node = element('button', text);
-  node.type = 'button';
-  node.addEventListener('click', action);
-  return node;
-}
+const cellText = cell => typeof cell.value === 'string' ? cell.value : cell.value_json;
 function labelled(title, control) {
   const label = element('label', title + ' ');
   label.append(control);
   return label;
 }
+const suggestedPathLimit = 32;
 function paths(value, path, choices) {
+  if (choices.size >= suggestedPathLimit) return;
   if (path.length) choices.set(JSON.stringify(path), {label:JSON.stringify(path), selector:{relative_path:path}});
-  if (value !== null && typeof value === 'object') {
-    for (const [key, child] of Object.entries(value)) paths(child, [...path, Array.isArray(value) ? Number(key) : key], choices);
+  if (value === null || typeof value !== 'object' || path.length >= 32) return;
+  for (const key in value) {
+    if (choices.size >= suggestedPathLimit) break;
+    if (Object.hasOwn(value,key)) paths(value[key], [...path, Array.isArray(value) ? Number(key) : key], choices);
   }
 }
 
@@ -34,10 +26,13 @@ export function openWorksheet(root, status) {
   const mapper = byId('mapping-fields'), apply = byId('mapping-apply');
   const workspace = api + '/preparazioni/' + root.dataset.workspace;
   const editable = root.dataset.editable === 'true';
+  const labels = JSON.parse(byId('worksheet-labels').textContent);
   const fields = JSON.parse(byId('worksheet-fields').textContent);
   let editions = [], receipt, page, originals = new Map(), offset = 0, preview, epoch = 0;
+  let previewEpoch = 0;
   const pending = new Map();
   const drafts = new Map();
+  const savingFields = new Set();
   const filter = byId('worksheet-filter');
 
   async function request(url, body, keyed = true) {
@@ -71,10 +66,12 @@ export function openWorksheet(root, status) {
     };
   }
   function clearPreview() {
+    previewEpoch++;
     preview = null;
     if (apply) { apply.disabled = true; byId('mapping-result').textContent = ''; }
   }
   async function loadPage() {
+    clearPreview();
     const sequence = ++epoch;
     const data = await request(api + '/edizioni/' + receipt.edition_id + '/righe?offset=' + offset + '&limit=' + pageSize);
     if (sequence !== epoch) return;
@@ -83,6 +80,7 @@ export function openWorksheet(root, status) {
     render();
   }
   async function openEdition() {
+    clearPreview();
     grid.hidden = true;
     const selected = editions.find(item => item.edition_id === list.value);
     if (!selected) { grid.hidden = true; return; }
@@ -121,19 +119,42 @@ export function openWorksheet(root, status) {
     else {
       const choices = new Map();
       for (const row of page.rows) paths(member.records[row.record_no], [], choices);
+      for (const selector of Object.values(page.mapping?.fields || {})) {
+        if (Array.isArray(selector.relative_path)) {
+          const label = JSON.stringify(selector.relative_path);
+          choices.set(label,{label,selector});
+        }
+      }
       columns = Array.from(choices.values());
     }
-    for (const {label,selector} of columns) {
+    function appendColumn({label,selector}) {
       const select = element('select');
       select.append(new Option('Conserva solo nell’originale', ''));
       for (const field of fields) select.append(new Option(labels[field] || field, field));
       const previous = Object.entries(page.mapping?.fields || {}).find(([,s]) =>
         JSON.stringify(s) === JSON.stringify(selector));
       if (previous) select.value = previous[0];
-      else if (fields.includes(label)) select.value = label;
+      else if (!page.mapping_version && fields.includes(label)) select.value = label;
       select.dataset.selector = JSON.stringify(selector);
       select.addEventListener('change', clearPreview);
       mapper.append(labelled(label, select));
+    }
+    for (const column of columns) appendColumn(column);
+    if (member.format === 'json') {
+      const input = element('input');
+      input.placeholder = '["corsi",0,"orario"]'; input.maxLength = 2048;
+      mapper.append(labelled('Altro percorso JSON (relativo al record)',input),
+        button('Aggiungi percorso',run(async () => {
+          const path = JSON.parse(input.value);
+          if (!Array.isArray(path) || path.length > 32 || path.some(key =>
+            typeof key !== 'string' && !(Number.isSafeInteger(key) && key >= 0))) throw new Error('Indica chiavi o indici JSON validi.');
+          const selector = {relative_path:path};
+          if ([...mapper.querySelectorAll('select')].some(select => select.dataset.selector === JSON.stringify(selector))) {
+            throw new Error('Percorso già presente.');
+          }
+          appendColumn({label:JSON.stringify(path),selector});
+          clearPreview(); input.value = '';
+        })));
     }
   }
   function mappedCell(row, field, cell) {
@@ -141,32 +162,46 @@ export function openWorksheet(root, status) {
     const input = element('textarea');
     const key = row.row_id + '/' + field;
     const local = drafts.get(key);
-    input.value = local ? local.text : display(cell.value);
+    input.value = local ? local.text : cellText(cell);
     input.addEventListener('input', () => {
-      if (input.value === display(cell.value)) drafts.delete(key);
-      else drafts.set(key, {text:input.value, base:local?.base ?? display(cell.value)});
+      if (input.value === cellText(cell) && !savingFields.has(key)) drafts.delete(key);
+      else drafts.set(key, {text:input.value, base:local?.base ?? cellText(cell)});
     });
-    if (local && local.base !== display(cell.value)) {
-      group.append(element('p','Il valore salvato è cambiato: ' + display(cell.value) + '. Verifica prima di salvare.'));
+    if (local && local.base !== cellText(cell)) {
+      group.append(element('p','Il valore salvato è cambiato: ' + cellText(cell) + '. Verifica prima di salvare.'));
     }
     input.readOnly = !editable;
     group.append(labelled((labels[field] || field) + (cell.manual ? ' · corretto' : ''),input));
     if (editable) group.append(button('Salva ' + (labels[field] || field), run(async () => {
-      let value = input.value;
-      if (typeof cell.value !== 'string') value = JSON.parse(value);
-      await save(row,{cells:{[field]:{value,reason:'Correzione dal foglio'}}});
-      drafts.delete(key);
-      render(false);
+      const submitted = input.value;
+      const edit = typeof cell.value === 'string' ? {value:submitted} : {value_json:submitted};
+      savingFields.add(key);
+      try {
+        await save(row,{cells:{[field]:{...edit,reason:'Correzione dal foglio'}}});
+        const latest = drafts.get(key);
+        if (latest?.text === submitted) drafts.delete(key);
+        else if (latest) latest.base = submitted;
+        render(false);
+      } finally { savingFields.delete(key); }
     })));
+    if (cell.manual && !cell.mapping_locator_id) group.append(element('p','Correzione conservata senza una fonte mappata attiva.'));
     if (cell.conflict) group.append(element('p','Il valore scelto differisce da almeno una fonte.'));
-    const evidence = new Map((cell.evidence || []).map(item => [item.locator_id,item]));
-    if (cell.original_locator_id && !evidence.has(cell.original_locator_id)) evidence.set(cell.original_locator_id,{});
-    for (const [id,item] of evidence) {
+    const evidence = [...(cell.evidence || [])];
+    if (cell.original_locator_id && !evidence.some(item => item.locator_id === cell.original_locator_id)) {
+      evidence.unshift({locator_id:cell.original_locator_id});
+    }
+    for (const item of evidence) {
+      const id = item.locator_id;
       const kind = id === cell.original_locator_id ? 'originale' : item.role === 'conflicting' ? 'discordante' : 'concordante';
-      group.append(button('Leggi fonte ' + kind, run(async () => {
+      const quote = item.citation?.quote;
+      if (quote) group.append(element('q',quote));
+      const read = button('Leggi fonte ' + kind, run(async () => {
         const fact = await request(api + '/fatti/' + id);
-        status.textContent = 'Record ' + fact.record_no + ' · ' + display(fact.selector) + ' · ' + display(fact.original_value);
-      })));
+        status.textContent = 'Record ' + fact.record_no + ' · ' + display(fact.selector) + ' · ' + (typeof fact.original_value === 'string' ? fact.original_value : fact.original_json);
+        if (quote) status.textContent += ' · ' + quote;
+      }));
+      if (item.proposal_id) read.dataset.proposal = item.proposal_id;
+      group.append(read);
     }
     return group;
   }
@@ -189,7 +224,7 @@ export function openWorksheet(root, status) {
     const card = element('article'); card.className = 'desk-card'; card.dataset.row = row.row_id;
     const title = element('h2','Offerta · record ' + row.record_no); card.append(title);
     const check = element('input'); check.type = 'checkbox'; check.checked = row.selected; check.disabled = !editable;
-    check.addEventListener('change', run(() => save(row,{selected:check.checked})));
+    check.addEventListener('change', run(() => { clearPreview(); return save(row,{selected:check.checked}); }));
     card.append(labelled('Selezionata',check), element('p',row.state === 'abandoned' ? 'Accantonata' : 'In revisione'));
     if (source.diagnostics?.[row.record_no]) card.append(element('p',source.diagnostics[row.record_no] === 'missing_name' ?
       'Nome mancante nell’originale' : 'Possibile duplicato nello stesso file'));
@@ -198,7 +233,7 @@ export function openWorksheet(root, status) {
       [...source.record_path,row.record_no] : source.record_path)));
     const download = element('a','Scarica l’originale');
     download.href = api + '/edizioni/' + receipt.edition_id + '/membri/' + row.member_id + '/originale';
-    details.append(element('pre',JSON.stringify(original,null,2)),download); card.append(details);
+    details.append(element('pre',source.record_json?.[row.record_no] ?? JSON.stringify(original,null,2)),download); card.append(details);
     for (const [field,cell] of Object.entries(row.cells || {})) card.append(mappedCell(row,field,cell));
     if (editable) {
       card.append(manualField(row));
@@ -231,20 +266,27 @@ export function openWorksheet(root, status) {
       targets[select.value] = JSON.parse(select.dataset.selector);
     }
     const selected = page.rows.filter(row => row.selected && row.index_id === receipt.members[0].index_id);
-    if (!selected.length || !Object.keys(targets).length) throw new Error('Seleziona le righe della pagina e almeno un campo.');
+    if (!selected.length) throw new Error('Seleziona almeno una riga della pagina.');
     return {mapping:{edition_id:receipt.edition_id,index_id:receipt.members[0].index_id,fields:targets},
       selected_heads:Object.fromEntries(selected.map(row => [row.row_id,row.head]))};
   }
   byId('mapping-preview')?.addEventListener('click',run(async () => {
     clearPreview();
-    const body = mappingRequest();
+    const body = mappingRequest(), generation = previewEpoch, version = page.mapping_version;
     const result = await request(workspace+'/mappatura/anteprima',body,false);
+    if (generation !== previewEpoch) return;
     byId('mapping-result').textContent = result.rows.map(row => {
       const changes = Object.entries(row.cells).map(([field,cell]) =>
-        (labels[field] || field) + ' = ' + display(cell.value) + (cell.conflict ? ' (fonte discordante)' : ''));
+        (labels[field] || field) + ' = ' + cellText(cell) + (cell.manual && !cell.mapping_locator_id ? ' (correzione conservata senza fonte mappata)' : '') +
+        (cell.conflict ? ' (fonte discordante)' : ''));
+      const prior = page.rows.find(item => item.row_id === row.row_id);
+      for (const field of Object.keys(prior?.cells || {})) {
+        if (!Object.hasOwn(row.cells,field)) changes.push((labels[field] || field) +
+          (Object.hasOwn(body.mapping.fields,field) ? ' · percorso assente' : ' · mappatura rimossa'));
+      }
       return 'Record ' + row.record_no + ' · ' + changes.join(' · ');
     }).join('\n');
-    preview = {...body,mapping_version:page.mapping_version}; apply.disabled = false;
+    preview = {...body,mapping_version:version}; apply.disabled = false;
   }));
   apply?.addEventListener('click',run(async () => {
     if (!preview) return;

@@ -203,3 +203,13 @@ Extensions can subscribe to `worksheet-page` on `#worksheet` after the grid
 renders. The event carries the selected receipt, page and rows, each correlated
 with an article's `data-row` attribute. `#worksheet-data` identifies the open
 edition in `data-edition`.
+
+
+The worksheet limits suggested nested JSON paths to 32 and accepts additional
+typed relative paths. Source projections and editable cells carry exact JSON
+literals for integers and decimals. A manual JSON edit keeps the other digits
+in the same structured value. A new preview is required after changing a
+selector, page or edition. The preview identifies removed mappings and paths
+missing on a record. Manual values retain their provenance. Multiple accepted
+schedule passages can cite the same source cell; each has its own decision and
+citation offsets.

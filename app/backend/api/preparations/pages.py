@@ -45,5 +45,10 @@ async def worksheet(request: Request, workspace: UUID):
             return person, result['result']
     person, data = await run_in_threadpool(context)
     from .worksheet import FIELDS
+    catalog = module.catalog.languages['it']['community']
+    labels = {**catalog['field_labels'], 'organization_name': catalog['literal_org'],
+              'category_label': catalog['literal_category'], 'address': catalog['field_labels']['formatted'],
+              'course': catalog['worksheet_course']}
     return module.render(request, 'worksheet.html', person, workspace=data, worksheet_fields=FIELDS,
+                         worksheet_labels={key: labels[key] for key in FIELDS},
                          development_drafts=request.app.state.resources.configuration.development_drafts)

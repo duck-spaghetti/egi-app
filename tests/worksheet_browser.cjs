@@ -1,13 +1,34 @@
 /** Real Chromium acceptance on the exclusively owned worksheet/visitor fixture. */
 const {chromium,expect} = require('@playwright/test');
 const [base,mode] = process.argv.slice(2);
+async function holdResponse(page, suffix) {
+  await page.evaluate(suffix => {
+    const original = globalThis.fetch;
+    globalThis.fetch = async (...args) => {
+      const response = await original(...args);
+      if (args[1]?.method === 'POST' && response.url.endsWith(suffix)) {
+        globalThis.fetch = original;
+        await new Promise(resolve => { globalThis.releaseWorksheetResponse = resolve; });
+      }
+      return response;
+    };
+  }, suffix);
+}
+async function releaseResponse(page) {
+  await page.evaluate(() => {
+    globalThis.releaseWorksheetResponse();
+    delete globalThis.releaseWorksheetResponse;
+  });
+}
 async function worksheet(page,format) {
   await page.setViewportSize({width:format==='csv'?1280:390,height:844});
   await page.goto(base+'/_fixture/access');
   await page.locator('#worksheet-link').click();
   const csv=format==='csv';
   const content=csv ? 'Nome;Alternativa;Non mappato\r\n"Sportello, Città";Altro;"Due\r\nrighe"\r\n' :
-    JSON.stringify({scuole:[{nome:'Sportello, Città',altro:'Altro',extra:{v:'Due righe'}}]});
+    JSON.stringify({scuole:[{nome:'Sportello, Città',altro:'Altro',orari:'Pre-A1 - Mar, Gio - Dalle 18:00 alle 20:00\nA1 - Lun, Mer - Dalle 18:00 alle 20:00',extra:{v:'Due righe',
+      lista:Array.from({length:450},()=>({valore:0})),exact:'__NUMBERS__'}}]})
+      .replace('"__NUMBERS__"', '{"intero":9007199254740993,"decimale":0.123456789012345678901234}');
   await page.locator('#edition-upload input[type=file]').setInputFiles({name:'caso.'+format,
     mimeType:csv?'text/csv':'application/json',buffer:Buffer.from(content)});
   if (!csv) {
@@ -26,12 +47,50 @@ async function worksheet(page,format) {
   await page.locator('#mapping summary').click();
   const selects=page.locator('#mapping-fields select');
   await selects.nth(0).selectOption('name');
+  if (csv) {
+    await holdResponse(page,'/mappatura/anteprima');
+    await page.locator('#mapping-preview').click();
+    await page.waitForFunction(()=>typeof globalThis.releaseWorksheetResponse==='function');
+    await selects.nth(0).selectOption('description');
+    await releaseResponse(page);
+    await expect(page.locator('#mapping-preview')).toBeEnabled();
+    await expect(page.locator('#mapping-apply')).toBeDisabled();
+    await selects.nth(0).selectOption('name');
+  } else {
+    expect(await selects.count()).toBeLessThanOrEqual(32);
+    await selects.nth(2).selectOption('schedules');
+    await page.getByLabel('Altro percorso JSON').fill('["extra","exact"]');
+    await page.getByRole('button',{name:'Aggiungi percorso'}).click();
+    await selects.last().selectOption('description');
+  }
   await page.locator('#mapping-preview').click();
   await expect(page.locator('#mapping-apply')).toBeEnabled();
   await page.locator('#mapping-apply').click();
   await expect(first.getByRole('textbox',{name:/^Nome/})).toHaveValue('Sportello, Città');
-  await first.getByRole('textbox',{name:/^Nome/}).fill('Correzione operatore');
-  await first.getByRole('button',{name:'Salva Nome'}).click();
+  const name=first.getByRole('textbox',{name:/^Nome/});
+  if (csv) {
+    await holdResponse(page,'/righe');
+    await name.fill('Prima correzione');
+    await first.getByRole('button',{name:'Salva Nome'}).click();
+    await page.waitForFunction(()=>typeof globalThis.releaseWorksheetResponse==='function');
+    await name.fill('Correzione operatore');
+    await releaseResponse(page);
+    await expect(first).toContainText('corretto');
+    await expect(name).toHaveValue('Correzione operatore');
+  } else {
+    const precise=first.getByRole('textbox',{name:/^Descrizione/});
+    const incoming=await precise.inputValue();
+    expect(incoming).toContain('9007199254740993');
+    expect(incoming).toContain('0.123456789012345678901234');
+    const corrected=incoming.replace('9007199254740993','9007199254740995');
+    await precise.fill(corrected);
+    await first.getByRole('button',{name:'Salva Descrizione'}).click();
+    await expect(first.getByRole('textbox',{name:'Descrizione · corretto'})).toHaveValue(corrected);
+    await name.fill('Correzione operatore');
+  }
+  const saved=page.waitForResponse(r=>r.request().method()==='POST' && r.url().endsWith('/righe'));
+  await first.getByRole('button',{name:'Salva Nome'}).click();await saved;
+  await expect(page.locator('#edition-status')).toHaveText('Modifica salvata.');
   await expect(first).toContainText('corretto');
   await selects.nth(0).selectOption('');
   await selects.nth(1).selectOption('name');
@@ -42,11 +101,18 @@ async function worksheet(page,format) {
   await page.reload();
   await expect(first.getByRole('textbox',{name:/^Nome/})).toHaveValue('Correzione operatore');
   await expect(first.getByLabel('Selezionata')).toBeChecked();
-  await first.getByRole('button',{name:'Leggi fonte'}).first().click();
+  await first.getByRole('textbox',{name:/^Nome/}).locator('../..').getByRole('button',{name:'Leggi fonte originale'}).first().click();
   await expect(page.locator('#edition-status')).toContainText('Sportello, Città');
   await first.getByText('Dati originali').click();
   await expect(first.locator('pre')).toContainText('Due');
-  await expect(first.getByRole('button',{name:'Leggi fonte originale'})).toBeVisible();
+  if (!csv) {
+    await expect(first.locator('pre')).toContainText('9007199254740993');
+    const group=first.getByRole('textbox',{name:/^Descrizione/}).locator('../..');
+    await expect(group.getByRole('textbox')).toHaveValue(/9007199254740995/);
+    await group.getByRole('button',{name:'Leggi fonte originale'}).click();
+    await expect(page.locator('#edition-status')).toContainText('0.123456789012345678901234');
+  }
+  await expect(first.getByRole('button',{name:'Leggi fonte originale'}).first()).toBeVisible();
   const width=await page.locator('html').evaluate(node=>({viewport:node.ownerDocument.defaultView.innerWidth,content:node.scrollWidth}));
   expect(width.content).toBeLessThanOrEqual(width.viewport);
   await first.scrollIntoViewIfNeeded();
@@ -57,10 +123,33 @@ async function worksheet(page,format) {
   await expect(page.locator('#worksheet-rows article')).toHaveCount(1);
   if (mode === 'worksheet') return;
   await page.locator('#worksheet-drafts summary').click();
-  await page.locator('#draft-fields [value=name]').check();
+  await page.locator(csv ? '#draft-fields [value=name]' : '#draft-fields [value=schedules]').check();
   await page.locator('#draft-public').check();
   await page.locator('#draft-generate').click();
   await expect(page.locator('#draft-status')).toContainText('proposte');
+  if (!csv) {
+    const reviewed=page.locator('[data-row="'+await first.getAttribute('data-row')+'"]');
+    const accept=first.getByRole('button',{name:'Accetta proposta'});
+    await expect(accept).toHaveCount(2);
+    await accept.first().click();
+    await expect(accept).toHaveCount(1);
+    const hours=reviewed.getByRole('textbox',{name:/^Orari/});
+    const single=JSON.parse(await hours.inputValue());
+    expect(single.scope).toBe('course');
+    await accept.click();
+    await expect(accept).toHaveCount(0);
+    await page.reload();
+    await expect(hours).toHaveValue(/^\[/);
+    const all=JSON.parse(await hours.inputValue());
+    expect(all[0]).toEqual(single);
+    expect(all.map(item=>item.course).sort()).toEqual(['A1','Pre-A1']);
+    const citations=hours.locator('../..').locator('button[data-proposal]');
+    await expect(citations).toHaveCount(2);
+    for (let i=0; i<2; i++) {
+      await citations.nth(i).click();
+      await expect(page.locator('#edition-status')).toContainText(' · '+all[i].passage);
+    }
+  }
 }
 async function visitor(browser){
   const page=await browser.newPage();
@@ -98,6 +187,8 @@ async function visitor(browser){
     if (mode !== 'worksheet') await visitor(browser);
     if (mode === 'visitor') { console.log('PASS · anonymous visitor draft'); return; }
     const page=await browser.newPage();
+    page.on('console',m=>{if(m.type()==='error') console.error('Browser:',m.text());});
+    page.on('requestfailed',r=>console.error('Request failed:',new URL(r.url()).pathname,r.failure()?.errorText));
     page.on('pageerror',e=>console.error('Page error:',e.message));
     try {
       for(const format of ['csv','json']) { console.log('Checking '+format); await worksheet(page,format); }

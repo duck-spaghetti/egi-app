@@ -48,7 +48,7 @@ export function attachDrafts(root) {
         read.onclick=async () => {
           try {
             const fact=await current.request('/moderazione/contribuisci/api/fatti/'+proposal.locator_id);
-            status.textContent='Fonte · record '+fact.record_no+' · '+JSON.stringify(fact.selector)+' · '+JSON.stringify(fact.original_value);
+            status.textContent='Fonte · record '+fact.record_no+' · '+JSON.stringify(fact.selector)+' · '+fact.original_json;
           } catch (error) { status.textContent=error.message; }
         };
         if (proposal.citation?.quote) {
@@ -71,11 +71,12 @@ export function attachDrafts(root) {
     }
   });
   if (!panel) return;
+  const labels=JSON.parse(document.getElementById('worksheet-labels').textContent);
   const fieldList=document.getElementById('draft-fields');
   for (const field of JSON.parse(document.getElementById('worksheet-fields').textContent)) {
     const input=document.createElement('input'), label=document.createElement('label');
     input.type='checkbox'; input.value=field;
-    label.append(input,document.createTextNode(' '+field)); fieldList.append(label);
+    label.append(input,document.createTextNode(' '+labels[field])); fieldList.append(label);
   }
   const generate=document.getElementById('draft-generate');
   generate.onclick=async () => {

@@ -5,14 +5,14 @@
     "name": "Community schema",
     "environment": "EGI_DATABASE_SCHEMA",
     "path": "../egi_database-community-m1-integration",
-    "revision": "023f5df3f4b28ce57f55e7e5d518b50d70d22f7c"
+    "revision": "ecb03543c7dd5b3c186c16ea4523325a240cea6d"
   },
   "providers": [
     {
       "name": "database",
       "environment": "EGI_DATABASE_PROVIDER",
       "path": "../egi_database-community-m1-integration",
-      "revision": "023f5df3f4b28ce57f55e7e5d518b50d70d22f7c"
+      "revision": "ecb03543c7dd5b3c186c16ea4523325a240cea6d"
     }
   ],
   "importer_fixture": {

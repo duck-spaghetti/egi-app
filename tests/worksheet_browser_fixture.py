@@ -1,6 +1,8 @@
 """Serve M1 on a disposable PostgreSQL database and unique loopback host for browser review."""
 import argparse
-from dataclasses import replace
+from contextlib import ExitStack
+from pathlib import Path
+from tempfile import TemporaryDirectory
 import json
 import socket
 import subprocess
@@ -16,7 +18,8 @@ from app.backend.api.moderation import auth
 from app.backend.api.preparations.draft_worker import DevelopmentWorker
 from app.backend.api.preview.subjects import StaticSubjectSource
 from app.backend.main import create_app
-from tests.test_contribute_native import ContributeTests as Fixture
+from app.backend.config import Configuration, DirectorySettings, EditorialSettings, profile
+from tests.native import Cluster, people
 
 
 def prepare(app):
@@ -41,9 +44,20 @@ def main():
                         help='Run the selected Chromium journey, then clean up')
     options = parser.parse_args()
     stopped = Event()
-    try:
-        Fixture.setUpClass()
-        config = replace(Fixture.configuration, development_drafts=True)
+    with ExitStack() as cleanup:
+        cluster = Cluster(65442, 'egi_m1_browser')
+        cleanup.callback(cluster.close)
+        cluster.sql('CREATE ROLE browser_reader LOGIN IN ROLE egi_reader; '
+                    'CREATE ROLE browser_intake LOGIN IN ROLE egi_intake; '
+                    'CREATE ROLE browser_editor LOGIN IN ROLE egi_editorial; '
+                    'CREATE ROLE browser_worker LOGIN IN ROLE egi_preparation_worker')
+        people(cluster, 'browser_editor')
+        errors = cleanup.enter_context(TemporaryDirectory())
+        config = Configuration(profile(), canonical=True, development_drafts=True, error_dir=Path(errors),
+            directory=DirectorySettings(database_url=cluster.dsn('browser_reader')),
+            editorial=EditorialSettings(database_url=cluster.dsn('browser_editor'),
+                                       cookie_secret='e' * 40, secure_cookie=False),
+            intake_url=cluster.dsn('browser_intake'))
         app = create_app(config, {'source':StaticSubjectSource([])})
         wid = prepare(app)
         host = 'm1-' + uuid4().hex[:12] + '.localhost'
@@ -61,7 +75,7 @@ def main():
 
         def work():
             """Use only the database's scoped lease and the local fixture adapter."""
-            engine = DevelopmentWorker(Fixture.cluster.dsn('egi_visitor_worker'))
+            engine = DevelopmentWorker(cluster.dsn('browser_worker'))
             while not stopped.wait(.25):
                 engine.run_once()
 
@@ -90,8 +104,6 @@ def main():
                 server.should_exit = True
                 worker.join(10)
                 thread.join(10)
-    finally:
-        Fixture.doClassCleanups()
 
 
 if __name__ == '__main__':

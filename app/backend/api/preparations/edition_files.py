@@ -1,5 +1,6 @@
 """Parse original CSV and JSON records and retain byte coordinates for worksheet evidence."""
 import csv
+from decimal import Decimal
 from io import StringIO
 import json
 import re
@@ -78,10 +79,10 @@ def csv_index(raw, encoding, delimiter):
 def json_index(raw, path):
     """Locate a selected record array or single object in the exact validated JSON."""
     text = raw.decode('utf-8-sig')
-    decoder = json.JSONDecoder(object_pairs_hook=unique_object, parse_constant=reject_constant)
+    decoder = json.JSONDecoder(object_pairs_hook=unique_object, parse_constant=reject_constant, parse_float=Decimal)
     doc = decoder.decode(text)
     # PostgreSQL jsonb cannot represent NUL or unpaired surrogate escapes.
-    encoded = json.dumps(doc, ensure_ascii=False, allow_nan=False)
+    encoded = json.dumps(doc, ensure_ascii=False, allow_nan=False, default=str)
     if '\\u0000' in encoded and any('\x00' in s for s in json_strings(doc)):
         raise FileProblem('invalid_json')
     encoded.encode()

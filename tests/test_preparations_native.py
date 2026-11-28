@@ -116,10 +116,12 @@ class PreparationHttpTests(unittest.TestCase):
             member = receipt['members'][0]
             edition = f'{BASE}/edizioni/{eid}'
             def read():
+                """Read the page again through the authenticated route."""
                 return owner.get(edition+'/righe').json()
             row = read()['rows'][0]
             mapping = {'edition_id':eid,'index_id':member['index_id'],'fields':{'name':initial}}
             def remap(row, version, mapping):
+                """Preview and replay a conditional mapping against one row."""
                 body = {'mapping':mapping,'selected_heads':{row['row_id']:row['head']}}
                 self.assertIn('rows',post(base+'/mappatura/anteprima',body))
                 body.update(mapping_version=version,request_key=str(uuid4()))
@@ -150,6 +152,16 @@ class PreparationHttpTests(unittest.TestCase):
             raw_view = reopened.get(edition+'/membri/'+member['member_id']).json()
             self.assertIn('Più',json.dumps(raw_view,ensure_ascii=False))
             self.assertEqual(reopened.get(edition+'/membri/'+member['member_id']+'/originale').content,raw)
+            # Retire generated fields while preserving a manual cell and its earlier citation.
+            mapping['fields'] = {'description': initial, 'name': alternate}
+            with_description = remap(row, after['mapping_version'], mapping)
+            current = with_description['rows'][0]
+            self.assertEqual(current['cells']['description']['value'], 'Centro')
+            fields = {'description': {'relative_path': ['assente']}} if fmt == 'application/json' else {}
+            removed = remap(current, with_description['mapping_version'], {**mapping, 'fields': fields})
+            self.assertNotIn('description', removed['rows'][0]['cells'])
+            kept = removed['rows'][0]['cells']['name']
+            self.assertEqual((kept['value'], kept['original_locator_id']), ('Correzione operatore', original))
             alternate_offer = {'index_id':member['index_id'],'record_no':row['record_no'],'request_key':str(uuid4())}
             extra = post(edition+'/righe',alternate_offer)
             self.assertEqual(post(edition+'/righe',alternate_offer),extra)
@@ -165,6 +177,7 @@ class PreparationHttpTests(unittest.TestCase):
         wid = self.prepare(editor)
         base = f'{BASE}/preparazioni/{wid}'
         def post(url, body):
+            """Submit an authenticated workspace mutation."""
             response = editor.post(url,json=body,headers=self.headers())
             self.assertLess(response.status_code,300,response.text)
             return response.json()
@@ -177,6 +190,7 @@ class PreparationHttpTests(unittest.TestCase):
         eid = receipt['edition_id']
         grid = f'{BASE}/edizioni/{eid}/righe'
         def rows():
+            """Read the latest persisted worksheet rows."""
             return editor.get(grid).json()['rows']
         initial = rows()
         selected = [{'row_id':r['row_id'],'expected_head':r['head'],'selected':True} for r in initial]

@@ -180,7 +180,7 @@ def unique_object(pairs):
     return result
 
 
-async def read_json(request, required, optional=()):
+async def read_json(request, required, optional=(), *, parse_float=float):
     """Read a bounded closed JSON object, rejecting malformed UTF-8 and non-JSON values."""
     session(request, True)
     if request.headers.get('content-type', '').split(';')[0].strip().lower() != 'application/json':
@@ -188,8 +188,8 @@ async def read_json(request, required, optional=()):
     raw = await bounded_bytes(request, MAX_JSON)
     try:
         value = json.loads(raw.decode('utf-8'), object_pairs_hook=unique_object,
-                           parse_constant=reject_constant)
-        json.dumps(value, ensure_ascii=False, allow_nan=False).encode('utf-8')
+                           parse_constant=reject_constant, parse_float=parse_float)
+        json.dumps(value, ensure_ascii=False, allow_nan=False, default=str).encode('utf-8')
     except (ValueError, UnicodeError, RecursionError):
         raise Failure(422, 'invalid_request') from None
     if not isinstance(value, dict) or not set(required) <= value.keys() or value.keys() - set(required) - set(optional):

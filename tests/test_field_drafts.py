@@ -43,6 +43,7 @@ class DraftTests(unittest.TestCase):
         source = [{'text':'Un nome','fields':['name']}]
         models = []
         def capture(exchange):
+            """Record the requested model and serve the deterministic provider response."""
             models.append(json.loads(exchange.content)['model'])
             return fixture_exchange(exchange)
         transport = httpx.MockTransport(capture)
@@ -68,6 +69,7 @@ class DraftTests(unittest.TestCase):
         candidate = dict(slot=0,field='name',value='Nome',scope=None,course=None,
                          start=0,end=4,quote='Nome')
         def adapter(_):
+            """Return independent malformed and valid candidates in one result."""
             return {'outcome':'completed','structured_output':{'candidates':[
                 [], {**candidate,'slot':99}, {**candidate,'field':'contacts'}, candidate]}}
         valid, errors = interpret([{'fields':['name'],'text':'Nome'}], adapter)

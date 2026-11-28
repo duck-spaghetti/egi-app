@@ -5,7 +5,7 @@ from fastapi import APIRouter, Request
 from psycopg.types.json import Jsonb
 
 from .http import Failure, PreparationRoute, execute, identifier, read_json, reply
-from .worksheet import FIELDS
+from .worksheet import FIELDS, worksheet_result
 
 router = APIRouter(prefix='/moderazione/contribuisci/api/preparazioni', route_class=PreparationRoute)
 
@@ -68,5 +68,5 @@ async def collect(request: Request, workspace: UUID):
 async def accept(request: Request, workspace: UUID, proposal: UUID):
     """Apply only an explicitly accepted proposal after rechecking its target and context."""
     body = await read_json(request, ('request_key',))
-    return reply(await execute(request,'SELECT preparation.apply_worksheet_proposal(%s,%s,%s) AS result',
-                               (workspace,proposal,identifier(body['request_key'])),True))
+    return await worksheet_result(request,'SELECT preparation.apply_worksheet_proposal(%s,%s,%s)::text AS result',
+                               (workspace,proposal,identifier(body['request_key'])),True)

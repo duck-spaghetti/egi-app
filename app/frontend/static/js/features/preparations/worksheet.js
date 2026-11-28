@@ -38,3 +38,4 @@ upload?.addEventListener('submit', async event => {
     button.disabled = false;
   }
 });
+if (upload) upload.querySelector('button[type=submit]').disabled = false;
