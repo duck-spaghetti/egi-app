@@ -7,7 +7,7 @@ import unittest
 import httpx
 
 from app.backend.geocoding import AddressInput, Geocoder, ResolutionRequest
-from app.backend.geocoding.providers import Nominatim, RetainedTransport
+from app.backend.geocoding.providers import Nominatim, Photon, RetainedTransport
 from app.backend.geocoding.transport import HttpTransport
 from .test_geocoder import Registry
 
@@ -91,3 +91,31 @@ class TransportTests(unittest.IsolatedAsyncioTestCase):
             await task
         result = await asyncio.wait_for(module.resolve(self.question()), 1)
         self.assertEqual(result.outcome, 'missing')
+
+    async def test_photon_fallback_precision_and_ambiguity(self):
+        """A wrong street cannot stop the chain; competing exact points do stop it."""
+        replay = RetainedTransport()
+        query = 'Via Prova 12/A, Roma'
+        replay.observations[Nominatim.name, query] = {'payload': []}
+        feature = {'geometry': {'type': 'Point', 'coordinates': [12.5, 41.9]},
+                   'properties': {'type': 'house', 'osm_key': 'building', 'countrycode': 'IT',
+                                  'city': 'Roma', 'street': 'Via Prova', 'housenumber': '12/A'}}
+        replay.observations[Photon.name, query] = {'payload': {'features': [feature]}}
+        module = Geocoder(Registry(accepted=(Photon.name + ':0', Photon.name + ':1')),
+                          [Nominatim(replay), Photon(replay)])
+        result = await module.resolve(self.question())
+        self.assertEqual(result.assessment, 'reliable_candidate')
+        self.assertEqual([a['provider'] for a in result.attempts], [Nominatim.name, Photon.name])
+        replay.observations[Photon.name, query]['payload']['features'].append(
+            {**feature, 'geometry': {'type': 'Point', 'coordinates': [12.51, 41.9]}})
+        self.assertEqual((await module.resolve(self.question())).outcome, 'ambiguous')
+
+    async def test_missing_civic_cannot_become_reliable(self):
+        """Even a returned house number is only an approximation for incomplete input."""
+        def handler(request):
+            """Return a plausible building even though the question has no civic."""
+            return httpx.Response(200, json=[{'lat': '41.9', 'lon': '12.5', 'class': 'building',
+                'address': {'country_code': 'it', 'city': 'Roma', 'road': 'Via Prova', 'house_number': '12/A'}}])
+        result = await self.module(handler).resolve(ResolutionRequest(AddressInput('Via Prova', 'Roma')))
+        self.assertEqual(result.assessment, 'approximate')
+        self.assertIn('missing_civic', result.reasons)

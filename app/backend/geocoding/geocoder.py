@@ -81,7 +81,19 @@ class Geocoder:
                 return result('ambiguous', reasons=('competing_civic_points',))
             if unique:
                 return result('found', 'reliable_candidate', next(iter(unique.values())), ('full_civic_match',))
-        approximate = next((c for c in candidates if c.precision in ('street', 'area', 'building')), None)
+        def appropriate_suggestion(candidate):
+            """Never select an approximate point on an unrelated street or town."""
+            def fold(value):
+                """Apply only the conservative case/whitespace display comparison."""
+                return ' '.join(value.split()).casefold()
+            if candidate.country != address.country or fold(candidate.municipality) != fold(address.municipality):
+                return False
+            parsed = self.normalize(AddressInput(candidate.line1, candidate.municipality, candidate.country))
+            expected = address.street or address.line1
+            actual = parsed.street or candidate.line1
+            return candidate.precision in ('street', 'building') and fold(expected) == fold(actual)
+
+        approximate = next((c for c in candidates if appropriate_suggestion(c)), None)
         if approximate:
             return result('found', 'approximate', approximate, (*address.diagnoses, 'precision_or_address_insufficient'))
         failures = [a for a in attempts if a['code'] not in ('succeeded', 'policy_disabled', 'offline_miss')]

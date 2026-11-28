@@ -71,3 +71,12 @@ cooldown is distinct from result caching. This is not a canonical address regist
 The default application configuration still uses replay/manual-only. Live-capable
 code does not authorize live enablement. Multi-host coordination needs a separate
 operator decision before running across hosts.
+
+## Fallback
+
+Photon shares the HTTP/replay seam and decodes GeoJSON into the same candidate
+values. An exact municipality/street/full-civic match can stop at a unique building
+candidate. A competing exact point stops for review. Missing civics and unsupported
+suffixes cannot become reliable through provider scoring. Approximate suggestions
+are selected only on the requested street and municipality; unrelated points stay
+unselected. Lower-precision and failed attempts remain attributable observations.

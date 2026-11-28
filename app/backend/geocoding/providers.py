@@ -66,7 +66,7 @@ class Nominatim:
             kind, category = row.get('addresstype'), row.get('class', row.get('category'))
             building = kind in ('house', 'building') or category == 'building' or row.get('type') == 'house' and category == 'place'
             precision = 'building' if building else 'street' if kind in ('road', 'street') or category == 'highway' else 'area'
-            object_id = f"{row.get('osm_type', '')}:{row.get('osm_id', '')}"
+            object_id = f"{row.get('osm_type', '')}:{row.get('osm_id', '')}"[:200]
             candidates.append(Candidate(f'{self.name}:{i}', *point, town, f'{street} {civic}'.strip(),
                 country.upper(), precision, self.name, '© OpenStreetMap contributors, ODbL', object_id,
                 observation.get('retrieved_at'), observation.get('digest'), row.get('importance')))
@@ -101,6 +101,55 @@ class RetainedTransport:
         return found
 
 
+class Photon:
+    """Adapt Photon GeoJSON while preserving full address and precision evidence."""
+
+    name = PROVIDERS[1]
+    public = True
+
+    def __init__(self, transport):
+        """Use the same bounded transport seam as Nominatim."""
+        self.transport = transport
+
+    async def search(self, address, deadline, scope):
+        """Ask one full-address question without broadening to another municipality."""
+        params = urlencode({'q': f'{address.line1}, {address.municipality}', 'limit': 5,
+                            'countrycode': address.country.upper(), 'lang': 'it'})
+        try:
+            observed = await self.transport.fetch(self.name, 'https://photon.komoot.io/api/?' + params, scope, deadline)
+            return self.decode(observed)
+        except TransportFailure as error:
+            return ProviderReply(code=error.code, retry_after=error.retry_after)
+
+    def decode(self, observation):
+        """Keep street/area suggestions but never call POI geometry an entrance."""
+        raw = observation['payload']
+        if not isinstance(raw, dict) or not isinstance(raw.get('features'), list):
+            return ProviderReply(code='malformed_response')
+        candidates = []
+        for i, feature in enumerate(raw['features'][:5]):
+            if not isinstance(feature, dict):
+                continue
+            geometry, props = feature.get('geometry'), feature.get('properties')
+            if not isinstance(geometry, dict) or not isinstance(props, dict) or geometry.get('type') != 'Point':
+                continue
+            pair = geometry.get('coordinates')
+            point = candidate_point(pair[1], pair[0]) if isinstance(pair, list) and len(pair) >= 2 else None
+            if not point:
+                continue
+            town = props.get('city') or props.get('town') or props.get('village') or ''
+            street, civic, country = props.get('street', ''), props.get('housenumber', ''), props.get('countrycode', '')
+            if not all(isinstance(v, str) and len(v) <= 400 for v in (town, street, civic, country)):
+                continue
+            building = props.get('type') == 'house' and props.get('osm_key') in ('building', 'place', 'addr:housenumber', None)
+            precision = 'building' if building else 'street' if props.get('type') == 'street' else 'area'
+            object_id = f"{props.get('osm_type', '')}:{props.get('osm_id', '')}"[:200]
+            candidates.append(Candidate(f'{self.name}:{i}', *point, town, f'{street} {civic}'.strip(),
+                country.upper(), precision, self.name, '© OpenStreetMap contributors, ODbL', object_id,
+                observation.get('retrieved_at'), observation.get('digest')))
+        return ProviderReply(tuple(candidates))
+
+
 class RetainedGeocoders:
     """Index successful free-text responses once, accepting only the selected providers."""
 
@@ -124,30 +173,11 @@ class RetainedGeocoders:
         raw = self.responses.get((provider, f'{line1}, {municipality}'))
         if raw is None:
             return []
-        if provider == PROVIDERS[0]:
-            rows = [(r.get('address', {}), r.get('lon'), r.get('lat')) for r in raw[:5]
-                    if (r.get('addresstype') in ('house','building') or r.get('class',r.get('category')) == 'building'
-                        or r.get('type') == 'house' and r.get('class',r.get('category')) == 'place')]
-        else:
-            rows = [(f['properties'], *f['geometry']['coordinates'][:2]) for f in raw['features'][:5]
-                    if f.get('geometry', {}).get('type') == 'Point' and f['properties'].get('type') == 'house'
-                    and f['properties'].get('osm_key') in ('building','place','addr:housenumber',None)]
-        candidates = []
-        for address, longitude, latitude in rows:
-            try:
-                lat, lon = float(latitude), float(longitude)
-            except (TypeError, ValueError):
-                continue
-            if not (math.isfinite(lat) and math.isfinite(lon) and -90 <= lat <= 90 and -180 <= lon <= 180):
-                continue
-            country = address.get('country_code') or address.get('countrycode')
-            town = address.get('city') or address.get('town') or address.get('village')
-            street = address.get('road') or address.get('street')
-            civic = address.get('house_number') or address.get('housenumber')
-            if isinstance(country, str) and country.upper() == 'IT' and street and town and civic:
-                candidates.append({'municipality': town, 'line1': f'{street} {civic}', 'latitude': lat, 'longitude': lon})
-        return candidates
-
+        adapter = Nominatim(None) if provider == PROVIDERS[0] else Photon(None)
+        decoded = adapter.decode({'payload': raw})
+        return [{'municipality': c.municipality, 'line1': c.line1,
+                 'latitude': c.latitude, 'longitude': c.longitude}
+                for c in decoded.candidates if c.precision in ('building', 'entrance') and c.country == 'IT']
 
 
 class RetainedProvider:
