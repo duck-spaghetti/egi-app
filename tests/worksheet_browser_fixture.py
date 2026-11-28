@@ -70,7 +70,7 @@ def main():
         def access():
             """Enter the seeded moderator session on this disposable host only."""
             response = RedirectResponse('/moderazione/contribuisci?id='+wid,status_code=303)
-            response.set_cookie('egi_moderation','mod1',path='/moderazione',httponly=True,samesite='strict')
+            app.state.resources.moderation.start_session(response, 'mod1')
             return response
 
         def work():
