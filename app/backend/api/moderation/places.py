@@ -140,7 +140,7 @@ def create_location(connection, form: dict, note: str) -> str:
         connection.execute(
             '''SELECT editorial.verify_position(revision_id,component_id,%s,%s,%s)
                FROM data.addresses WHERE revision_id=%s''',
-            (precision, form['method'], cited['address'][0]['assertion_id'], revision))
+            (precision, form['method'], form.get('_geocoder_evidence') or cited['address'][0]['assertion_id'], revision))
     return connection.execute('SELECT entity_id::text FROM governance.entity_revisions WHERE revision_id=%s',
                               (revision,)).fetchone()['entity_id']
 

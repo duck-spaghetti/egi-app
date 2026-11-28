@@ -10,9 +10,10 @@
       country: "IT", municipality: field("location_locality").value, line1: field("location_street").value,
     });
     const source = field("location_point_source");
+    const proposal = field("location_geocoder_proposal");
     for (const name of ["location_street","location_locality","location_latitude","location_longitude"]) {
-      field(name).addEventListener("input", () => { if (source) source.value = ""; });
-      field(name).addEventListener("change", () => { if (source) source.value = ""; });
+      field(name).addEventListener("input", () => { if (source) source.value = ""; if (proposal) proposal.value = ""; });
+      field(name).addEventListener("change", () => { if (source) source.value = ""; if (proposal) proposal.value = ""; });
     }
     button.addEventListener("click", async function () {
       const query = address();
@@ -20,25 +21,27 @@
       const before = pins.map((name) => field(name).value);
       button.disabled = true;
       try {
-        const response = await fetch("/moderazione/contribuisci/api/geografia/risolvi", {
+        const response = await fetch("/api/geocoder/v1/resolve", {
           method: "POST", headers: {
             "Content-Type": "application/json", "X-EGI-Form-Token": field("form_token").value,
-          }, body: query,
+          }, body: JSON.stringify({address: JSON.parse(query)}),
         });
         if (!response.ok) throw new Error("lookup");
-        const result = await response.json();
+        const {positionView} = await import("../features/geocoder.js");
+        const result = positionView(await response.json());
         if (address() !== query || pins.some((name, i) => field(name).value !== before[i])) {
           status.textContent = button.dataset.changed;
           return;
         }
         status.textContent = [button.dataset[result.status], result.attribution].filter(Boolean).join(" · ");
         if (result.status === "verified" || result.status === "candidate") {
-          const point = result.points[0];
+          const point = result.point;
           field("location_latitude").value = point.latitude;
           field("location_longitude").value = point.longitude;
           field("location_precision").value = result.status === "verified" ? "civic" : "approximate";
           field("location_latitude").dispatchEvent(new Event("change"));
           if (source) source.value = result.origin;
+          if (proposal) proposal.value = result.proposal;
         }
       } catch {
         status.textContent = button.dataset.failed;

@@ -47,6 +47,7 @@ class Resources:
     moderation: object = None
     intake: object = None
     community_geocoders: object = None
+    civic_providers: tuple = ()
 
     @classmethod
     def create(cls, configuration, overrides=None):
@@ -67,12 +68,21 @@ class Resources:
         if cfg.editorial:
             from .api.preparations.geography import RetainedGeocoders
             community_geocoders = overrides.get('community_geocoders') or RetainedGeocoders(cfg.community_geocoder_cache, cfg.community_geocoders)
+        civic_providers = ()
+        if cfg.editorial:
+            from .geocoding.providers import Nominatim, Photon, RetainedTransport
+            from .geocoding.transport import HttpTransport
+            transport = (HttpTransport(cfg.community_geocoder_private_cache, cfg.rate_file)
+                         if cfg.community_geocoder_live else RetainedTransport(cfg.community_geocoder_cache))
+            civic_providers = overrides.get('civic_providers', tuple(
+                adapter(transport) for adapter in (Nominatim, Photon) if adapter.name in cfg.community_geocoders))
         return cls(cfg, templates,
             overrides.get('diagnostics') or Diagnostics(cfg.error_dir), reader, source, directory, preview,
             AddressSearch(geocoder), geocoder, Cycleways(cfg.policy, cfg.cycle_root),
             overrides.get('map3d') or Map3d(cfg.map3d_root),
             moderation_for(cfg.editorial, templates, overrides),
-            overrides.get('intake') or (Intake(cfg.intake_url) if cfg.intake_url and cfg.canonical else None), community_geocoders)
+            overrides.get('intake') or (Intake(cfg.intake_url) if cfg.intake_url and cfg.canonical else None), community_geocoders,
+            civic_providers)
 
     def close(self):
         """Release only resources owned by this application's lifecycle."""

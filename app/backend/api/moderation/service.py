@@ -82,3 +82,6 @@ class Moderation:
         if not self.same_origin(request) or (signed_in and not auth.form_token_matches(
                 self.secret, self.session_hash(request) or '', form.get('form_token'))):
             raise HTTPException(403)
+        if signed_in:
+            from ..geocoder.evidence import confirmation
+            confirmation(self.secret, self.session_hash(request), form)

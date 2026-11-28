@@ -171,6 +171,8 @@ class Configuration:
 
     community_geocoder_cache: Path | None = None
     community_geocoders: tuple[str, ...] = ('nominatim.openstreetmap.org', 'photon.komoot.io')
+    community_geocoder_live: bool = False
+    community_geocoder_private_cache: Path = ROOT / '.local/geocoder-private'
 
     @classmethod
     def load(cls):
@@ -196,5 +198,7 @@ class Configuration:
             psql=os.environ.get('EGI_PSQL', '/Library/PostgreSQL/18/bin/psql'),
             development_drafts=os.environ.get('EGI_COMMUNITY_DRAFT_MODE') == 'fixture',
             community_geocoder_cache=Path(os.environ['EGI_COMMUNITY_GEOCODER_CACHE']) if os.environ.get('EGI_COMMUNITY_GEOCODER_CACHE') else None,
+            community_geocoder_live=os.environ.get('EGI_COMMUNITY_GEOCODER_LIVE') == '1',
+            community_geocoder_private_cache=Path(os.environ.get('EGI_COMMUNITY_GEOCODER_PRIVATE_CACHE', ROOT / '.local/geocoder-private')),
             community_geocoders=tuple(filter(None, os.environ.get('EGI_COMMUNITY_GEOCODERS', 'nominatim.openstreetmap.org,photon.komoot.io').split(','))),
             editorial=editorial_settings(), intake_url=os.environ.get('EGI_INTAKE_DATABASE_URL') or None)

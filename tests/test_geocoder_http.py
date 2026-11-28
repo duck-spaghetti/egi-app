@@ -69,6 +69,78 @@ class GeocoderHttpTests(ServiceWorkspaceTests):
         # The pre-existing native M2 scenario also proves actual verified-point reuse.
         self.test_civic_lookup_uses_verified_points_before_provider_fallback()
 
+    def test_geocoder_resolve_and_retained_confirmation_evidence(self):
+        """A signed provider proposal survives explicit native editorial confirmation."""
+        import json
+        from psycopg.types.json import Jsonb
+        from .test_geocoder import Provider
+        from app.backend.geocoding import Candidate
+        from app.backend.geocoding.models import ProviderReply
+        client, headers = self.geo_browser()
+        provider = Provider('nominatim.openstreetmap.org', ProviderReply((Candidate(
+            'selected', 41.9, 12.5, 'Roma', 'Via Prova 123/A', precision='building',
+            origin='nominatim.openstreetmap.org', attribution='OSM', response_digest='a' * 64),)))
+        self.app.state.resources.civic_providers = (provider,)
+        body = {'address': {'line1': 'Via Prova 123/A', 'municipality': 'Roma'}}
+        response = client.post('/api/geocoder/v1/resolve', json=body, headers=headers)
+        self.assertEqual(response.status_code, 200, response.text)
+        result = response.json()
+        self.assertEqual((result['assessment'], result['precision']), ('reliable_candidate', 'building'))
+        form = {'form_token': headers['X-EGI-Form-Token'], 'location': 'new', 'location_name': 'Test civic',
+                'location_street': 'Via Prova 123/A', 'location_locality': 'Roma', 'location_latitude': '41.9',
+                'location_longitude': '12.5', 'location_precision': 'civic', 'location_territory': self.territory,
+                'territory': self.territory, 'name': 'Evidence retained', 'delivery_mode': 'in_person',
+                'method': 'site_visit', 'location_geocoder_proposal': result['proposal_token'],
+                'location_point_source': 'nominatim.openstreetmap.org'}
+        bad = client.post('/moderazione/servizi/nuovo', data={**form, 'location_longitude': '13'}, headers=ORIGIN)
+        self.assertEqual(bad.status_code, 400)
+        saved = client.post('/moderazione/servizi/nuovo', data=form, headers=ORIGIN, follow_redirects=False)
+        self.assertEqual(saved.status_code, 303, saved.text[:500])
+        evidence = self.owner.execute("SELECT evidence_ref FROM governance.verifications WHERE evidence_ref LIKE '%geocoder-proposal-v1%' ORDER BY checked_at DESC LIMIT 1").fetchone()
+        self.assertIsNotNone(evidence)
+        retained = json.loads(evidence[0])
+        self.assertEqual(retained['candidate']['response_digest'], 'a' * 64)
+        self.assertNotIn('session', retained)
+
+    def test_geocoder_rejects_stale_scoped_rows_after_provider_wait(self):
+        """A source edit during resolution invalidates the proposal without a write."""
+        import asyncio
+        from uuid import uuid4
+        from psycopg.types.json import Jsonb
+        from .test_geocoder import Provider
+        from app.backend.geocoding.models import ProviderReply
+        client, headers = self.geo_browser()
+        base = '/moderazione/contribuisci/api'
+        source = client.post(base + '/fonti', json={'metadata': {'name': 'Geocoder source', 'source_kind': 'directory'},
+            'request_key': str(uuid4())}, headers=headers)
+        self.assertEqual(source.status_code, 201, source.text)
+        workspace = client.post(base + '/preparazioni', json={'source_id': source.json()['source_id'],
+            'title': 'Geocoder version test', 'request_key': str(uuid4())}, headers=headers).json()['id']
+        receipt = client.post(base + '/preparazioni/' + workspace + '/edizioni', content=b'Nome\nCentro\n',
+            headers={**headers, 'Content-Type': 'text/csv', 'X-EGI-Request-Key': str(uuid4())}).json()
+        row = client.get(base + '/edizioni/' + receipt['edition_id'] + '/righe').json()['rows'][0]
+        desk = self.app.state.resources.moderation.desk
+
+        class EditingProvider(Provider):
+            """Simulate an external wait while a separate authorized writer advances the row."""
+
+            async def search(provider, address, deadline, scope):
+                """Commit another row revision through the actual existing write contract."""
+                from app.backend.api.moderation.auth import token_hash
+                def edit():
+                    """Use another short transaction while the lookup holds no DB locks."""
+                    with desk.acting(token_hash('mod1')) as (connection, _):
+                        connection.execute('SELECT preparation.save_worksheet_rows(%s,%s,%s)',
+                            (workspace, Jsonb([{'row_id': row['row_id'], 'expected_head': row['head'], 'selected': not row['selected']}]), uuid4()))
+                await asyncio.to_thread(edit)
+                return ProviderReply()
+        self.app.state.resources.civic_providers = (EditingProvider('controlled'),)
+        body = {'address': {'line1': 'Via Prova 129', 'municipality': 'Roma'},
+                'row_id': row['row_id'], 'input_revision': row['head']}
+        result = client.post('/api/geocoder/v1/resolve', json=body, headers=headers)
+        self.assertEqual(result.status_code, 409, result.text)
+        self.assertEqual(result.json()['code'], 'worksheet_head_changed')
+
 
 def load_tests(loader, tests, pattern):
     """Reuse the native fixture without rediscovering inherited unrelated tests."""

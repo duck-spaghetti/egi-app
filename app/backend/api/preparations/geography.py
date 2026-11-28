@@ -26,6 +26,8 @@ def resolve_position(connection, geocoders, country, municipality, line1):
 
 def legacy_result(result):
     """Preserve existing M2 clients without presenting approximate points as precise."""
+    if result.outcome in ('failed', 'deferred'):
+        raise Failure(429 if result.outcome == 'deferred' else 503, 'geocoder_unavailable')
     status = {'verified_registry': 'verified', 'reliable_candidate': 'candidate'}.get(result.assessment, 'manual')
     if result.outcome == 'ambiguous':
         status = 'ambiguous'

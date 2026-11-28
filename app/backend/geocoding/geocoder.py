@@ -34,7 +34,8 @@ class Geocoder:
         def result(outcome, assessment='insufficient', selected=None, reasons=()):
             """Freeze this question's observations without changing caller state."""
             return Resolution(address, outcome, assessment, selected.precision if selected else 'unknown',
-                              tuple(candidates), selected.id if selected else None, tuple(reasons),
+                              tuple(candidates), selected.id if selected else None,
+                              tuple(reasons) + ((source.reason,) if source.reason else ()),
                               tuple(attempts), request.input_revision)
 
         source = self.read_coordinates(request.coordinates)

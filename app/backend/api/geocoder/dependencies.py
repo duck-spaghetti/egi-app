@@ -3,6 +3,7 @@ from fastapi import Request
 from ..moderation.router import moderation
 from ..preparations.http import session
 from ...geocoding import Geocoder
+from ...geocoding.registry import EditorialRegistry
 
 
 def owner(request: Request) -> Geocoder:
@@ -11,4 +12,5 @@ def owner(request: Request) -> Geocoder:
     module = moderation(request)
     with module.desk.acting(digest):
         pass
-    return Geocoder(None)
+    return Geocoder(EditorialRegistry(module.desk, digest), request.app.state.resources.civic_providers,
+                    scope=digest)

@@ -1,4 +1,5 @@
 /** Attach moderator actions to exact worksheet rows after each page render. */
+import {positionView} from '../geocoder.js';
 const sheet = document.getElementById('worksheet');
 const results = new Map();
 function element(tag, text) {
@@ -10,7 +11,7 @@ function caption(result) {
   if (result.status === 'manual') return 'Verifica manuale necessaria';
   if (result.status === 'ambiguous') return 'Più posizioni possibili';
   return (result.status === 'candidate' ? 'Candidata' : 'Posizione verificata') + ' · ' +
-    result.points.map(p => p.latitude + ', ' + p.longitude).join(' / ');
+    result.point.latitude + ', ' + result.point.longitude;
 }
 sheet?.addEventListener('worksheet-page', async event => {
   const {receipt, page, request} = event.detail;
@@ -60,8 +61,11 @@ sheet?.addEventListener('worksheet-page', async event => {
       if (!body.municipality || !body.line1) { result.textContent = 'Indica comune, via e civico.'; return; }
       check.disabled = true;
       try {
-        const response = await request('/moderazione/contribuisci/api/geografia/risolvi', body, false);
-        const text = caption(response);
+        const response = await request('/api/geocoder/v1/resolve', {
+          address: body, row_id: row.row_id, input_revision: row.head,
+        }, false);
+        if (!card.isConnected || line.value.trim() !== body.line1 || town.value.trim() !== body.municipality) return;
+        const text = caption(positionView(response));
         results.set(key, {line:body.line1,town:body.municipality,text});
         result.textContent = text;
       } catch (error) { result.textContent = error.message; }

@@ -80,3 +80,31 @@ candidate. A competing exact point stops for review. Missing civics and unsuppor
 suffixes cannot become reliable through provider scoring. Approximate suggestions
 are selected only on the requested street and municipality; unrelated points stay
 unselected. Lower-precision and failed attempts remain attributable observations.
+
+## Resolution router and confirmation
+
+`POST /api/geocoder/v1/resolve` accepts one `address`, optional source `coordinates`,
+and paired optional `row_id`/`input_revision`. A supplied worksheet head is checked
+with the existing permission-aware M2 projection before and after provider work.
+The registry opens short transactions; a concurrent row edit produces 409 instead
+of a stale proposal. Permission revocation is rechecked even for unscoped searches.
+
+Outcome `deferred` uses HTTP 429 with safe retry information; technical failure
+without a usable result uses 503. Missing/ambiguous/approximate results use 200.
+The two existing M2 browser callers now consume this router. The old geography
+route remains a compatibility entry point to the same class for retained clients;
+remove it only after those clients have migrated.
+
+A selected proposal includes a per-session signed receipt. Explicit creation of a
+location checks that receipt against the actual point and address. An edited point
+must clear the receipt and become a new manual observation. The accepted candidate
+snapshot (including provider, precision, digest, rule, timestamp when available and
+reasons) is retained in existing governance verification evidence, independent of
+cache eviction. Native tests establish this round-trip without new DB grants.
+
+Operator settings: `EGI_COMMUNITY_GEOCODERS` selects a bounded provider subset;
+`EGI_COMMUNITY_GEOCODER_CACHE` selects retained JSONL. The default is offline replay.
+`EGI_COMMUNITY_GEOCODER_LIVE=1` exists only for separately authorized operator
+activation; it was not enabled during development or verification. Private live
+cache location is `EGI_COMMUNITY_GEOCODER_PRIVATE_CACHE`; the shared rate file is
+`EGI_GEOCODER_RATE_FILE`. Do not send confidential addresses to public endpoints.
