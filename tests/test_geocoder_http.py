@@ -52,6 +52,7 @@ class GeocoderHttpTests(ServiceWorkspaceTests):
 
     def test_geocoder_editorial_registry_is_native_and_short_lived(self):
         """Registry lookup and candidate identity use separate authorized DB transactions."""
+        self.geo_browser()
         import asyncio
         from app.backend.geocoding import Candidate, ResolutionRequest
         from app.backend.geocoding.registry import EditorialRegistry
