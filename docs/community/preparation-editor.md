@@ -191,8 +191,7 @@ and identifies the zero-based logical record. Quoted cells can span physical
 lines. The original preview flags empty name cells and possible duplicates
 when two records have the same name and address.
 
-Select offerings on the current page. Open **Mappa colonne e campi**, assign the
-desired fields, preview and confirm. Inspect **Dati originali** for unmapped
+For a new edition the worksheet suggests unambiguous matches from CSV headings or JSON keys, including Italian source terms such as Ente, Sede and Orari. Review the suggested fields, adjust any selection, select the relevant rows, preview and confirm. Competing or unrecognized headings remain available for manual mapping. Reopening a saved mapping restores the confirmed choices. Inspect **Dati originali** for unmapped
 cells or the JSON record path. Edit a cell and save it. After a remap, **Leggi
 fonte** resolves the competing source assertions. Use **Aggiungi offerta per
 questo record** when a single record describes two offerings. Filtering,

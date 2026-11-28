@@ -1,5 +1,6 @@
 /** Open a retained edition, display source coordinates and submit changes against the displayed heads. */
 import {node as element, button} from './fields.js';
+import {suggestMapping} from './worksheet-mapping.js';
 const api = '/moderazione/contribuisci/api';
 const pageSize = 50;
 const display = value => typeof value === 'string' ? value : JSON.stringify(value);
@@ -12,7 +13,8 @@ function labelled(title, control) {
 const suggestedPathLimit = 32;
 function paths(value, path, choices) {
   if (choices.size >= suggestedPathLimit) return;
-  if (path.length) choices.set(JSON.stringify(path), {label:JSON.stringify(path), selector:{relative_path:path}});
+  if (path.length) choices.set(JSON.stringify(path), {label:JSON.stringify(path), selector:{relative_path:path},
+    structured:value !== null && typeof value === 'object'});
   if (value === null || typeof value !== 'object' || path.length >= 32) return;
   for (const key in value) {
     if (choices.size >= suggestedPathLimit) break;
@@ -33,6 +35,8 @@ export function openWorksheet(root, status) {
   const pending = new Map();
   const drafts = new Map();
   const savingFields = new Set();
+  const mappingEdits = new Map();
+  let mappingContext;
   const filter = byId('worksheet-filter');
 
   async function request(url, body, keyed = true) {
@@ -127,19 +131,54 @@ export function openWorksheet(root, status) {
       }
       columns = Array.from(choices.values());
     }
-    function appendColumn({label,selector}) {
+    const context = receipt.edition_id + '/' + (page.mapping_version || '');
+    const newContext = context !== mappingContext;
+    if (newContext) {
+      mappingEdits.clear();
+      mappingContext = context;
+    }
+    const suggestions = suggestMapping(columns, fields, labels);
+    function appendColumn({label,selector}, suggestion) {
       const select = element('select');
       select.append(new Option('Conserva solo nell’originale', ''));
       for (const field of fields) select.append(new Option(labels[field] || field, field));
       const previous = Object.entries(page.mapping?.fields || {}).find(([,s]) =>
         JSON.stringify(s) === JSON.stringify(selector));
       if (previous) select.value = previous[0];
-      else if (!page.mapping_version && fields.includes(label)) select.value = label;
+      else if (!page.mapping_version && suggestion) select.value = suggestion;
       select.dataset.selector = JSON.stringify(selector);
-      select.addEventListener('change', clearPreview);
+      if (mappingEdits.has(select.dataset.selector)) select.value = mappingEdits.get(select.dataset.selector);
+      select.addEventListener('change', () => {
+        mappingEdits.set(select.dataset.selector, select.value);
+        clearPreview();
+      });
       mapper.append(labelled(label, select));
     }
-    for (const column of columns) appendColumn(column);
+    columns.forEach((column, i) => appendColumn(column, suggestions[i]));
+    const mappingPanel = byId('mapping');
+    const count = suggestions.filter(Boolean).length;
+    mappingPanel.querySelector('summary').textContent = !page.mapping_version && count
+      ? 'Mappatura suggerita (' + count + ') · Rivedi e conferma'
+      : 'Mappa colonne e campi delle righe selezionate';
+    if (newContext && !page.mapping_version && count) mappingPanel.open = true;
+    if (page.mapping_version && count) {
+      const selects = [...mapper.querySelectorAll('select')];
+      mapper.append(button('Suggerisci i campi liberi', () => {
+        const used = new Set(selects.map(select => select.value).filter(Boolean));
+        let added = 0;
+        selects.forEach((select, i) => {
+          const field = suggestions[i];
+          if (field && !select.value && !used.has(field)) {
+            select.value = field;
+            mappingEdits.set(select.dataset.selector, field);
+            used.add(field);
+            added++;
+          }
+        });
+        if (added) clearPreview();
+        status.textContent = added ? 'Nuovi abbinamenti suggeriti: ' + added : 'Nessun nuovo abbinamento univoco.';
+      }));
+    }
     if (member.format === 'json') {
       const input = element('input');
       input.placeholder = '["corsi",0,"orario"]';

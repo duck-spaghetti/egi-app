@@ -54,7 +54,8 @@ async function worksheet(page,format) {
   await first.getByLabel('Selezionata').check();
   await expect(page.locator('#edition-status')).toHaveText('Modifica salvata.');
   await expect(first.getByLabel('Selezionata')).toBeChecked();
-  await page.locator('#mapping summary').click();
+  await expect(page.locator('#mapping summary')).toContainText('Mappatura suggerita');
+  await expect(page.locator('#mapping-fields select').first()).toHaveValue('name');
   const selects=page.locator('#mapping-fields select');
   await selects.nth(0).selectOption('name');
   if (csv) {
