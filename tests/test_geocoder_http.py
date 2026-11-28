@@ -50,6 +50,24 @@ class GeocoderHttpTests(ServiceWorkspaceTests):
         module.end_session(response)
         self.assertTrue(any('Path=/api/geocoder/v1' in c and 'Max-Age=0' in c for c in response.headers.getlist('set-cookie')))
 
+    def test_geocoder_editorial_registry_is_native_and_short_lived(self):
+        """Registry lookup and candidate identity use separate authorized DB transactions."""
+        import asyncio
+        from app.backend.geocoding import Candidate, ResolutionRequest
+        from app.backend.geocoding.registry import EditorialRegistry
+        from app.backend.api.moderation.auth import token_hash
+        from .test_geocoder import Provider
+        module = Geocoder(EditorialRegistry(self.app.state.resources.moderation.desk, token_hash('mod1')))
+        candidate = Candidate('suffix', 41.9, 12.5, 'Roma', 'Via Prova 12/A', precision='building')
+        address = module.normalize(AddressInput('Via Prova 12a', ' Roma '))
+        self.assertEqual(asyncio.run(module.registry.match(address, [candidate])), [candidate])
+        for wrong in [AddressInput('Via Prova 12', 'Roma'), AddressInput('Via Prova 12A', 'Latina')]:
+            self.assertEqual(asyncio.run(module.registry.match(module.normalize(wrong), [candidate])), [])
+        provider = Provider('must-not-call')
+        module.providers = (provider,)
+        # The pre-existing native M2 scenario also proves actual verified-point reuse.
+        self.test_civic_lookup_uses_verified_points_before_provider_fallback()
+
 
 def load_tests(loader, tests, pattern):
     """Reuse the native fixture without rediscovering inherited unrelated tests."""

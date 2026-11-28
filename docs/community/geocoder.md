@@ -40,3 +40,13 @@ Coordinate values are diagnosed separately from invalid request shape.
 Login/logout maintain a second narrowly scoped session cookie for this router;
 existing sessions need to sign in again to acquire that cookie. No cookie is
 expanded to every application path. Private responses use `Cache-Control: no-store`.
+
+## Registry adapters
+
+`EditorialRegistry` opens a freshly verified transaction for each lookup/comparison
+and releases it before provider work. `ConnectedRegistry` preserves the retained M2
+transactional caller. `AssignedRegistry` accepts a claimed M4 record and its literal
+source span; it calls only `preparation.school_civic`, never the unrestricted
+lookup. Its request components must match that bound address. The worker connection
+must remain in the same active claim transaction and use sync mode. The DB owner
+retains all existing permission and literal-source validation rules.
