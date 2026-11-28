@@ -40,9 +40,10 @@ def adopt(connection, row, choice):
     original = fact['original_value']
     if not isinstance(original,str) or original[span['start']:span['end']] != span['quote']:
         raise Failure(422,'original_passage_changed')
-    if type(choice.get('uncertain',False)) is not bool:
+    uncertain = choice.get('uncertain',False)
+    if type(uncertain) is not bool or (uncertain and value.get('scope')=='office'):
         raise Failure(422,'invalid_request')
-    binding = 'unresolved' if choice.get('uncertain') else value.get('scope')
+    binding = 'unresolved' if uncertain else value.get('scope')
     if binding not in ('service','course','activity','audience','office','unresolved'):
         raise Failure(422,'hours_evidence_required')
     neutral_labels = {'service':'Orario del servizio','office':'Segreteria','unresolved':'Associazione al corso incerta'}

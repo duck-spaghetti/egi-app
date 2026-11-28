@@ -112,6 +112,7 @@ function schedules(row) {
     const relation = options({supporting:'Sostiene',contradicting:'Discorda',contextual:'Contestualizza'});
     const opens = el('input'), closes = el('input'), reason = el('input'), permit = el('input'), uncertain = el('input');
     opens.type = closes.type = 'time'; permit.type = uncertain.type = 'checkbox';
+    uncertain.disabled = claim.scope === 'office';
     details.append(label('Relazione con l’intervallo',relation),label('Inizio',opens),label('Fine',closes),label('Riscontro orario',reason),
       label('Associazione al corso incerta',uncertain),label('Autorizzo la divulgazione del passaggio',permit),button('Conferma intervalli per questa offerta',async () => {
         await api(base+'/orari',{...target(row),revision_id:row.revision_id,proposal_id:evidence.proposal_id,

@@ -316,7 +316,8 @@ class ServiceWorkspaceTests(unittest.TestCase):
         route = '/moderazione/revisione'
         headers = {**ORIGIN,'X-EGI-Form-Token':auth.form_token('s'*40,auth.token_hash('mod1'))}
         monday, tuesday = 'Apertura lunedi dalle nove a mezzogiorno','Martedi dalle diciotto alle venti (corso incerto)'
-        text = monday+' / '+tuesday
+        office = 'Segreteria giovedi dalle quindici alle diciassette'
+        text = ' / '.join((monday,tuesday,office))
         with module.desk.acting(auth.token_hash('mod1')) as (c,_):
             src = c.execute("""SELECT editorial.register_community_source(
                 '{"name":"Reported times","source_kind":"directory"}',gen_random_uuid())->>'source_id' id""").fetchone()['id']
@@ -338,7 +339,7 @@ class ServiceWorkspaceTests(unittest.TestCase):
                              (wid,rid,mapped['head'])).fetchone()['slot']
             proposals = [{'field':'schedules','row_id':rid,'expected_head':mapped['head'],'locator_id':slot['locator_id'],
                           'context_heads':slot['context_heads'],'start':text.index(p),'end':text.index(p)+len(p),'quote':p,
-                          'value':{'scope':'service','course':None,'passage':p}} for p in (monday,tuesday)]
+                          'value':{'scope':'office' if p==office else 'service','course':None,'passage':p}} for p in (monday,tuesday,office)]
             recorded = c.execute('SELECT preparation.record_worksheet_proposals(%s,gen_random_uuid(),%s) res',
                                  (wid,json.dumps(proposals))).fetchone()['res']['proposals']
             for p in recorded:
@@ -358,8 +359,15 @@ class ServiceWorkspaceTests(unittest.TestCase):
             return result.json()
         post('/associa',{**target(),'service_id':str(service),'revision_id':str(rev)})
         evidence=[e for e in current()['cells']['schedules']['evidence'] if e.get('proposal_id')]
-        self.assertEqual(len(evidence),2)
+        self.assertEqual(len(evidence),3)
         for proof in evidence:
+            if proof['citation']['quote']==office:
+                choice={**target(),'revision_id':str(rev),'proposal_id':proof['proposal_id'],'weekdays':[4],
+                        'opens':'15:00','closes':'17:00','reason':'Segreteria verificata','permit_excerpt':True,
+                        'relation':'supporting','existing':{}}
+                self.assertEqual(post('/orari',{**choice,'uncertain':True},422)['code'],'invalid_request')
+                rev=post('/orari',choice)['revision_id']
+                continue
             uncertain=proof['citation']['quote']==tuesday
             result=post('/orari',{**target(),'revision_id':str(rev),'proposal_id':proof['proposal_id'],'weekdays':[2 if uncertain else 1],
                 'opens':'18:00' if uncertain else '09:00','closes':'20:00' if uncertain else '12:00','uncertain':uncertain,
@@ -367,11 +375,13 @@ class ServiceWorkspaceTests(unittest.TestCase):
             rev=result['revision_id']
         body=client.get(f'{route}/offerte/{service}/revisioni/{rev}').json()['body']
         facts={f['binding']:f for f in body['offering_facts']}
-        self.assertEqual(set(facts),{'service','unresolved'})
+        self.assertEqual(set(facts),{'service','unresolved','office'})
+        scopes={i['component_id']:s['scope'] for s in body['schedules'] for d in s['days'] for i in d['intervals']}
+        self.assertEqual(scopes[facts['office']['interval_id']],'intake')
         self.assertNotEqual(facts['service']['citation_id'],facts['unresolved']['citation_id'])
         passages=self.owner.execute("""SELECT f.binding,c.excerpt FROM data.offering_facts f
             JOIN editorial.offering_citations c USING(citation_id) WHERE f.revision_id=%s""",(rev,)).fetchall()
-        self.assertEqual(dict(passages),{'service':monday,'unresolved':tuesday})
+        self.assertEqual(dict(passages),{'service':monday,'unresolved':tuesday,'office':office})
         def ready():
             return post('/pronte',{'rows':[{**target(),'revision_id':rev}],'request_key':str(uuid4()),'note':'Reviewed'},expected)
         expected=409
