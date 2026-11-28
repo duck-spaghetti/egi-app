@@ -20,6 +20,35 @@ async function releaseResponse(page) {
     delete globalThis.releaseWorksheetResponse;
   });
 }
+async function uploadEdition(page,file,recordPath) {
+  await page.locator('#edition-upload input[type=file]').setInputFiles(file);
+  if (recordPath) {
+    await page.locator('#edition-upload summary').click();
+    await page.locator('[name=record_path]').fill(JSON.stringify(recordPath));
+  }
+  const grid=page.locator('#worksheet-data');
+  const previous=await grid.getAttribute('data-edition');
+  const received=page.waitForResponse(r=>r.url().endsWith('/edizioni') && r.request().method()==='POST');
+  await page.getByRole('button',{name:'Carica file'}).click();
+  const response=await received;
+  expect(response.ok()).toBe(true);
+  await expect(page.locator('#edition-status')).toContainText('File registrato');
+  await expect(grid).toHaveAttribute('data-edition',/^[0-9a-f-]{36}$/);
+  if (previous) await expect(grid).not.toHaveAttribute('data-edition',previous);
+  await expect(grid).toBeVisible();
+}
+async function expectMappings(page,expected) {
+  const selects=page.locator('#mapping-fields select');
+  await expect(selects).toHaveCount(expected.length);
+  expect(await selects.evaluateAll(nodes=>nodes.map(node=>[
+    node.labels[0].firstChild.textContent.trim(),node.value
+  ]))).toEqual(expected);
+}
+async function ambiguousCsv(page) {
+  await uploadEdition(page,'tests/fixtures/worksheet-ambiguous.csv');
+  await expectMappings(page,[['Ente',''],['Organizzazione',''],['Corso','course']]);
+  console.log('PASS · competing Italian headings await a choice; the independent field is suggested.');
+}
 async function worksheet(page,format) {
   await page.setViewportSize({width:format==='csv'?1280:390,height:844});
   await page.goto(base+'/_fixture/access');
@@ -27,21 +56,18 @@ async function worksheet(page,format) {
   const csv=format==='csv';
   const deepPath=[...Array.from({length:34},(_,i)=>'part'+i),'k'.repeat(2050)];
   const nested=deepPath.reduceRight((value,key)=>({[key]:value}),'Campo profondo');
-  const content=csv ? 'Nome;Alternativa;Non mappato\r\n"Sportello, Città";Altro;"Due\r\nrighe"\r\n' :
-    JSON.stringify({scuole:[{nome:'Sportello, Città',altro:'Altro',orari:'Pre-A1 - Mar, Gio - Dalle 18:00 alle 20:00\nA1 - Lun, Mer - Dalle 18:00 alle 20:00',extra:{v:'Due righe',
+  if (csv) {
+    await uploadEdition(page,'tests/fixtures/worksheet-italian.csv');
+    await expectMappings(page,[['Ente','organization_name'],['Alternativa',''],['Sede','address'],
+      ['Orari','schedules'],['Corso','course'],['Ambito','scope'],['Non mappato','']]);
+    await expect(page.locator('#mapping summary')).toContainText('Mappatura suggerita (5)');
+    await expect(page.locator('#worksheet-rows').getByRole('button',{name:'Leggi fonte originale'})).toHaveCount(0);
+  } else {
+    const content=JSON.stringify({scuole:[{nome:'Sportello, Città',altro:'Altro',orari:'Pre-A1 - Mar, Gio - Dalle 18:00 alle 20:00\nA1 - Lun, Mer - Dalle 18:00 alle 20:00',extra:{v:'Due righe',
       lista:Array.from({length:450},()=>({valore:0})),exact:'__NUMBERS__',nested}}]})
       .replace('"__NUMBERS__"', '{"intero":9007199254740993,"decimale":0.123456789012345678901234}');
-  await page.locator('#edition-upload input[type=file]').setInputFiles({name:'caso.'+format,
-    mimeType:csv?'text/csv':'application/json',buffer:Buffer.from(content)});
-  if (!csv) {
-    await page.locator('#edition-upload summary').click();
-    await page.locator('[name=record_path]').fill('["scuole"]');
+    await uploadEdition(page,{name:'caso.json',mimeType:'application/json',buffer:Buffer.from(content)},['scuole']);
   }
-  const received = page.waitForResponse(r=> r.url().endsWith('/edizioni') && r.request().method()==='POST');
-  await page.getByRole('button',{name:'Carica file'}).click();
-  const edition = (await (await received).json()).edition_id;
-  await expect(page.locator('#worksheet-data')).toHaveAttribute('data-edition',edition);
-  await expect(page.locator('#edition-status')).toContainText('File registrato');
   const first=page.locator('#worksheet-rows article').first();
   if (!csv) {
     const search=page.locator('#worksheet-filter');
@@ -55,7 +81,7 @@ async function worksheet(page,format) {
   await expect(page.locator('#edition-status')).toHaveText('Modifica salvata.');
   await expect(first.getByLabel('Selezionata')).toBeChecked();
   await expect(page.locator('#mapping summary')).toContainText('Mappatura suggerita');
-  await expect(page.locator('#mapping-fields select').first()).toHaveValue('name');
+  await expect(page.locator('#mapping-fields select').first()).toHaveValue(csv?'organization_name':'name');
   const selects=page.locator('#mapping-fields select');
   await selects.nth(0).selectOption('name');
   if (csv) {
@@ -107,7 +133,7 @@ async function worksheet(page,format) {
   await first.getByRole('button',{name:'Salva Nome'}).click();await saved;
   await expect(page.locator('#edition-status')).toHaveText('Modifica salvata.');
   await expect(first).toContainText('corretto');
-  await selects.nth(0).selectOption('');
+  await selects.nth(0).selectOption(csv?'description':'');
   await selects.nth(1).selectOption('name');
   await page.locator('#mapping-preview').click();
   await expect(page.locator('#mapping-apply')).toBeEnabled();
@@ -116,8 +142,16 @@ async function worksheet(page,format) {
   await page.reload();
   await expect(first.getByRole('textbox',{name:/^Nome/})).toHaveValue('Correzione operatore');
   await expect(first.getByLabel('Selezionata')).toBeChecked();
+  if (csv) {
+    await expectMappings(page,[['Ente','description'],['Alternativa','name'],['Sede','address'],
+      ['Orari','schedules'],['Corso','course'],['Ambito','scope'],['Non mappato','']]);
+  }
   await first.getByRole('textbox',{name:/^Nome/}).locator('../..').getByRole('button',{name:'Leggi fonte originale'}).first().click();
   await expect(page.locator('#edition-status')).toContainText('Sportello, Città');
+  if (csv) {
+    await expect(page.locator('#edition-status')).toHaveText('Record 1 · {"column":0} · Sportello, Città');
+    console.log('PASS · five Italian suggestions before editing; revised mapping, corrected value and original CSV cell recovered on reopen.');
+  }
   await first.getByText('Dati originali').click();
   await expect(first.locator('pre')).toContainText('Due');
   if (!csv) {
@@ -207,6 +241,7 @@ async function visitor(browser){
     page.on('pageerror',e=>console.error('Page error:',e.message));
     try {
       for(const format of ['csv','json']) { console.log('Checking '+format); await worksheet(page,format); }
+      await ambiguousCsv(page);
     } catch (error) {
       console.error('Worksheet status:',await page.locator('#edition-status').textContent());
       throw error;

@@ -198,6 +198,12 @@ questo record** when a single record describes two offerings. Filtering,
 pagination and reopening preserve row identity. A complete-edition declaration
 requires an explicit source and scope.
 
+To try suggested CSV mappings, upload the [Italian headings fixture](../../tests/fixtures/worksheet-italian.csv).
+The five recognized headings have suggestions before a row is selected. In the
+[ambiguous fixture](../../tests/fixtures/worksheet-ambiguous.csv), Ente and
+Organizzazione both refer to the organization field and await a manual choice.
+The existing Chromium worksheet journey exercises both files on a disposable database.
+
 Extensions can subscribe to `worksheet-page` on `#worksheet` after the grid
 renders. The event carries the selected receipt, page and rows, each correlated
 with an article's `data-row` attribute. `#worksheet-data` identifies the open
