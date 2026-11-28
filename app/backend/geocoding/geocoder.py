@@ -125,7 +125,7 @@ class Geocoder:
         end = time.monotonic() + self.deadline
         if hasattr(self.registry, 'set_deadline'):
             self.registry.set_deadline(end)
-        candidates, attempts = [], []
+        candidates, attempts, component_conflicts = [], [], {}
 
         def result(outcome, assessment='insufficient', selected=None, reasons=()):
             """Freeze this question's observations without changing caller state."""
@@ -200,7 +200,18 @@ class Geocoder:
             attempts.append({'provider': provider.name, 'code': reply.code, 'retry_after': reply.retry_after,
                              **({'cache': reply.cache_state} if reply.cache_state else {})})
             candidates.extend(reply.candidates)
-            precise = [p for p in reply.candidates if p.precision in ('entrance', 'building')]
+            for point in reply.candidates:
+                supplied = getattr(point, 'address_fields', {})
+                different = [key for key in ('zip', 'province')
+                    if getattr(address, key, None) and supplied.get(key)
+                    and ' '.join(getattr(address, key).split()).casefold() != ' '.join(supplied[key].split()).casefold()]
+                if different:
+                    component_conflicts[point.id] = different
+            if any(p.id in component_conflicts for p in reply.candidates):
+                attempts[-1]['component_conflicts'] = {p.id: component_conflicts[p.id]
+                    for p in reply.candidates if p.id in component_conflicts}
+            precise = [p for p in reply.candidates if p.precision in ('entrance', 'building')
+                       and p.id not in component_conflicts]
             try:
                 matched = await asyncio.wait_for(self.registry.match(address, precise),
                     max(0, end - time.monotonic())) if address.complete and precise else []
@@ -231,7 +242,8 @@ class Geocoder:
 
         approximate = next((c for c in candidates if appropriate_suggestion(c)), None)
         if approximate:
-            return result('found', 'approximate', approximate, (*address.diagnoses, 'precision_or_address_insufficient'))
+            return result('found', 'approximate', approximate, (*address.diagnoses, 'precision_or_address_insufficient',
+                *('provider_' + key + '_conflict' for key in component_conflicts.get(approximate.id, ()))))
         failures = [a for a in attempts if a['code'] not in ('succeeded', 'policy_disabled', 'offline_miss')]
         if failures:
             return result('deferred' if any(a['code'] == 'rate_limited' for a in failures) else 'failed',

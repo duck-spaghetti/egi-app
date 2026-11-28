@@ -67,3 +67,15 @@ class ExtendedResolutionTests(unittest.IsolatedAsyncioTestCase):
         result = await module.resolve(ResolutionRequest(address))
         self.assertEqual(len(result.results), 3)
         self.assertEqual([v.get('code') for v in result.results[1:]], ['deadline_exceeded', 'deadline_exceeded'])
+
+    async def test_returned_postal_conflict_is_not_a_reliable_candidate(self):
+        """A matching full civic cannot silently override a contradictory supplied ZIP."""
+        from app.backend.geocoding.suggestions import StructuredCandidate
+        point = StructuredCandidate('point', 41.9, 12.5, 'Roma', 'Via Roma 12', precision='building',
+                                    address_fields={'zip': '00100', 'province': 'Roma'})
+        module = Geocoder(Registry(accepted=('point',)), [Provider('fixture', ProviderReply((point,)))])
+        result = await module.resolve(ResolutionRequest({'street': 'Via Roma', 'civic': '12',
+            'city': 'Roma', 'country': 'IT', 'zip': '20100'}))
+        self.assertEqual(result.assessment, 'approximate')
+        self.assertIn('provider_zip_conflict', result.reasons)
+        self.assertEqual(result.attempts[0]['component_conflicts'], {'point': ['zip']})
