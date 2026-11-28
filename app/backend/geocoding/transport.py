@@ -84,8 +84,9 @@ class HttpTransport:
                 raise TransportFailure('upstream_unavailable') from None
             try:
                 payload = json.loads(raw, parse_constant=reject_constant)
-                valid = isinstance(payload, list) if provider.startswith('nominatim') else (
-                    isinstance(payload, dict) and isinstance(payload.get('features'), list))
+                valid = isinstance(payload, list) if provider.startswith(('nominatim', 'locationiq')) else (
+                    isinstance(payload, dict) and isinstance(payload.get(
+                        'results' if provider == 'opencage' else 'features'), list))
                 if not valid:
                     raise ValueError('Invalid provider envelope')
                 # Bound structural nesting as well as bytes before caching or
@@ -101,7 +102,7 @@ class HttpTransport:
                         pending.extend((child, depth + 1) for child in value)
             except (ValueError, UnicodeError, RecursionError):
                 raise TransportFailure('malformed_response') from None
-            empty = not (payload if isinstance(payload, list) else payload['features'])
+            empty = not (payload if isinstance(payload, list) else payload.get('features', payload.get('results')))
             observed = time.time()
             result = {'payload': payload, 'digest': hashlib.sha256(raw).hexdigest(),
                       'retrieved_at': datetime.fromtimestamp(observed, timezone.utc).isoformat(),

@@ -160,3 +160,9 @@ Unknown fields remain null. The deterministic Italian baseline recognizes its
 explicit street-type dictionary and conservative case/word boundaries; it does
 not claim postal validation. Province abbreviations are metadata, not guessed
 province names. External reconciliation remains an asynchronous resolution task.
+
+`FreeTestTransport` adds same-host persistent daily and session request-start caps
+above the existing HTTP/cache seam. Cache hits do not consume an outbound start;
+failed outbound calls do consume a reservation. `PolicyProvider` rejects unsupported
+operations or missing credentials before transport. Operator caps are conservative
+local limits and cannot establish remaining account quota used by other systems.

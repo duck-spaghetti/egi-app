@@ -1,0 +1,98 @@
+"""Apply owner-configured capabilities and shared free-test request budgets."""
+from contextvars import ContextVar
+from dataclasses import dataclass
+import hashlib
+import json
+from pathlib import Path
+import time
+from urllib.parse import urlsplit
+
+from .models import ProviderReply
+from .transport import HttpTransport, TransportFailure, file_lock
+
+
+class FreeTestTransport(HttpTransport):
+    """Bound actual outbound starts across processes, providers and lab sessions."""
+
+    def __init__(self, cache, rate_file, budget_file, *, daily_limit=100, session_limit=50, **kwargs):
+        """Set conservative local caps; these do not replace account-side quotas."""
+        super().__init__(cache, rate_file, **kwargs)
+        self.budget_file = Path(budget_file)
+        self.daily_limit, self.session_limit = daily_limit, session_limit
+        self.context = ContextVar('geocoder_free_test_context')
+
+    async def fetch(self, provider, url, scope, deadline):
+        """Bind per-request context without storing secrets in operational state."""
+        token = self.context.set((provider, scope, deadline))
+        try:
+            return await super().fetch(provider, url, scope, deadline)
+        finally:
+            self.context.reset(token)
+
+    async def _request(self, url, timeout):
+        """Reserve only cache-miss starts, then perform the real bounded HTTP call."""
+        provider, scope, deadline = self.context.get()
+        async with file_lock(self.budget_file.with_suffix('.lock'), deadline):
+            day = int(time.time() // 86400)
+            state = self._read(self.budget_file) or {}
+            if state.get('day') != day:
+                state = {'day': day, 'providers': {}, 'sessions': {}}
+            identity = hashlib.sha256(scope.encode()).hexdigest()
+            count = state['providers'].get(provider, 0)
+            session = state['sessions'].get(identity, 0)
+            if count >= self.daily_limit or session >= self.session_limit:
+                raise TransportFailure('quota_exhausted')
+            if identity not in state['sessions'] and len(state['sessions']) >= 256:
+                raise TransportFailure('quota_exhausted')
+            state['providers'][provider] = count + 1
+            state['sessions'][identity] = session + 1
+            self._write(self.budget_file, state)
+        return await super()._request(url, timeout)
+
+
+@dataclass(frozen=True)
+class AutocompleteRequest:
+    """A partial query with explicit territory and caller-owned input revision."""
+
+    text: str
+    city: str = ''
+    country: str = 'IT'
+    language: str = 'it'
+    input_revision: str | None = None
+
+
+class PolicyProvider:
+    """Expose only operations explicitly supported and enabled by the operator."""
+
+    def __init__(self, adapter, capabilities, *, configured=True):
+        """Bind trusted capability and credential availability without exposing keys."""
+        self.adapter, self.capabilities = adapter, frozenset(capabilities)
+        self.configured, self.name = configured, adapter.name
+        self.transport = getattr(adapter, 'transport', None)
+
+    @property
+    def public(self):
+        """Retain the underlying endpoint's batch/sync eligibility."""
+        return self.adapter.public
+
+    def status(self):
+        """Describe safe operational readiness, never credentials or request URLs."""
+        return {'provider': self.name, 'operations': sorted(self.capabilities),
+                'configured': self.configured, 'public': self.public}
+
+    async def search(self, address, deadline, scope):
+        """Reject missing credentials and unsupported resolution before transport."""
+        return await self._call('resolve', address, deadline, scope)
+
+    async def autocomplete(self, request, deadline, scope):
+        """Reject unsupported autocomplete instead of emulating it with geocoding."""
+        return await self._call('autocomplete', request, deadline, scope)
+
+    async def _call(self, operation, question, deadline, scope):
+        """Keep policy failures explicit and route only to declared capabilities."""
+        if operation not in self.capabilities:
+            return ProviderReply(code='unsupported_operation')
+        if not self.configured:
+            return ProviderReply(code='not_configured')
+        method = self.adapter.search if operation == 'resolve' else self.adapter.autocomplete
+        return await method(question, deadline, scope)
