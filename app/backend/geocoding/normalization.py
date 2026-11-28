@@ -129,6 +129,18 @@ def normalize_address(value):
         transformations.append('unicode_whitespace_or_word_boundaries')
     if supplied.get('municipality') and not supplied.get('city'):
         supplied['city'] = supplied['municipality']
+
+    def comparable(key, part):
+        """Compare only the already approved presentation/civic equivalences."""
+        part = clean(part)
+        if key == 'civic' and re.fullmatch(r'\d+(?:\s*/?\s*[A-Za-z])?', part):
+            return re.sub(r'[\s/]', '', part).casefold()
+        if key == 'street':
+            return street_display(part).casefold()
+        if key == 'country' and part.casefold() in ('italia', 'italy', 'it'):
+            return 'it'
+        return part.casefold()
+
     for key in FIELDS:
         explicit = supplied.get(key)
         if explicit:
@@ -136,7 +148,14 @@ def normalize_address(value):
             explicit = clean(explicit)
             if before != explicit:
                 transformations.append(key + '_unicode_whitespace_or_word_boundaries')
-            if facts.get(key) and clean(facts[key]).casefold() != explicit.casefold():
+            if key == 'province' and re.fullmatch('[A-Za-z]{2}', explicit):
+                if metadata.get('province_code') and metadata['province_code'] != explicit.upper():
+                    diagnoses.append('conflicting_province')
+                    alternatives.append({'field': 'province_code', 'value': metadata['province_code'], 'source': 'parsed_text'})
+                metadata['province_code'] = explicit.upper()
+                provenance['province_code'] = 'explicit_field'
+                continue
+            if facts.get(key) and comparable(key, facts[key]) != comparable(key, explicit):
                 diagnoses.append('conflicting_' + key)
                 alternatives.append({'field': key, 'value': facts[key], 'source': 'parsed_text'})
             facts[key], provenance[key] = explicit, 'explicit_field'
@@ -161,6 +180,8 @@ def normalize_address(value):
         facts['country'] = 'IT' if country.casefold() in ('italia', 'italy', 'it') else country.upper()
         if not re.fullmatch('[A-Z]{2}', facts['country']):
             diagnoses.append('unsupported_country')
+    else:
+        diagnoses.append('missing_country')
     if metadata.get('unparsed'):
         diagnoses.append('unparsed_components')
     for key in ('street', 'civic', 'city'):

@@ -16,12 +16,21 @@ class SuggestionsProvider:
     def __init__(self, candidates=(), delay=0):
         """Bind candidate observations and optional asynchronous delay."""
         self.candidates, self.delay, self.calls = candidates, delay, 0
+        self.active, self.peak, self.cancelled = 0, 0, 0
 
     async def autocomplete(self, request, deadline, scope):
         """Count calls and permit stale/cancellation behavior to be observed."""
         self.calls += 1
-        await asyncio.sleep(self.delay)
-        return ProviderReply(self.candidates)
+        self.active += 1
+        self.peak = max(self.peak, self.active)
+        try:
+            await asyncio.sleep(self.delay)
+            return ProviderReply(self.candidates)
+        except asyncio.CancelledError:
+            self.cancelled += 1
+            raise
+        finally:
+            self.active -= 1
 
 
 class AutocompleteTests(unittest.IsolatedAsyncioTestCase):
@@ -60,3 +69,13 @@ class AutocompleteTests(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(asyncio.CancelledError):
             await task
         self.assertEqual(next_provider.calls, 0)
+
+    async def test_a_new_query_cancels_the_previous_provider(self):
+        """Only one provider operation remains active after a newer class request."""
+        provider = SuggestionsProvider(delay=.03)
+        module = Geocoder(None, [provider])
+        first = asyncio.create_task(module.autocomplete(AutocompleteRequest('first')))
+        await asyncio.sleep(.005)
+        await module.autocomplete(AutocompleteRequest('second'))
+        self.assertEqual((provider.cancelled, provider.peak), (1, 1))
+        self.assertEqual((await first).outcome, 'cancelled')

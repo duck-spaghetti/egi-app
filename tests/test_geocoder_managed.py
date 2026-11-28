@@ -80,3 +80,33 @@ class ManagedTests(unittest.IsolatedAsyncioTestCase):
                 Geocoder(None).normalize({'street': 'Via Roma', 'city': 'Roma', 'country': 'IT'}), time.monotonic()+2, 's')
             self.assertEqual((result.code, result.retry_after), ('rate_limited', 2))
             self.assertNotIn('test-secret', repr(result))
+
+    async def test_credential_rotation_does_not_enter_cache_identity(self):
+        """Only public query semantics and disclosure scope identify a cached result."""
+        with tempfile.TemporaryDirectory() as directory:
+            root, calls = Path(directory), []
+            def send(request):
+                """Return one real-shaped successful empty observation."""
+                calls.append(request)
+                return httpx.Response(200, json={'features': []})
+            transport = HttpTransport(root/'cache', root/'rate', interval=.001, sender=httpx.MockTransport(send))
+            question = Geocoder(None).normalize({'street': 'Via Roma', 'city': 'Roma', 'country': 'IT'})
+            await Geoapify(transport, 'first-key').search(question, time.monotonic()+2, 'same-scope')
+            await Geoapify(transport, 'second-key').search(question, time.monotonic()+2, 'same-scope')
+            self.assertEqual(len(calls), 1)
+
+    async def test_locationiq_404_is_a_cached_no_match(self):
+        """The documented no-location response is distinct from technical failure."""
+        with tempfile.TemporaryDirectory() as directory:
+            root, calls = Path(directory), []
+            def send(request):
+                """Simulate LocationIQ's documented no-location HTTP response."""
+                calls.append(request)
+                return httpx.Response(404, json={'error': 'Unable to geocode'})
+            transport = HttpTransport(root/'cache', root/'rate', interval=.001, sender=httpx.MockTransport(send))
+            adapter = LocationIQ(transport, 'fixture-key')
+            question = Geocoder(None).normalize({'street': 'Via Roma', 'city': 'Roma', 'country': 'IT'})
+            for _ in range(2):
+                result = await adapter.search(question, time.monotonic()+2, 'scope')
+                self.assertEqual((result.code, result.candidates), ('succeeded', ()))
+            self.assertEqual(len(calls), 1)

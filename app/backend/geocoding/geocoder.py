@@ -6,6 +6,10 @@ import json
 import secrets
 
 from .models import AddressInput, Candidate, NormalizedAddress, Resolution, ResolutionRequest
+from .normalization import AddressNormalization
+from .comparison import ComparisonResult
+from .policy import AutocompleteRequest
+from .suggestions import AutocompleteResult
 
 
 class Geocoder:
@@ -21,6 +25,7 @@ class Geocoder:
         self.comparison = comparison
         self._autocomplete_revision = 0
         self._suggestions = {}
+        self._autocomplete_operation = None
         policy = {'rule': 'egi-geocoder/1', 'mode': mode, 'deadline': deadline,
                   'providers': [{'name': p.name, 'public': p.public,
                     'transport': {key: getattr(getattr(p, 'transport', None), key, None)
@@ -31,8 +36,10 @@ class Geocoder:
             policy['comparison'] = True
         self.configuration_id = hashlib.sha256(json.dumps(policy, sort_keys=True).encode()).hexdigest()
 
-    def normalize(self, address: AddressInput) -> NormalizedAddress:
+    def normalize(self, address: AddressInput | str | dict | NormalizedAddress | AddressNormalization) -> NormalizedAddress | AddressNormalization:
         """Normalize text/fields locally, preserving the retained AddressInput view."""
+        if isinstance(address, (NormalizedAddress, AddressNormalization)):
+            return address
         if isinstance(address, (str, dict)):
             from .normalization import normalize_address
             return normalize_address(address)
@@ -44,12 +51,20 @@ class Geocoder:
         from .coordinates import read_coordinates
         return read_coordinates(coordinates)
 
-    async def autocomplete(self, request):
+    async def autocomplete(self, request: AutocompleteRequest) -> AutocompleteResult:
         """Return eligible suggestions; superseded requests cannot leave valid selections."""
         from .suggestions import AutocompleteResult, Suggestion, candidate_address
         self._autocomplete_revision += 1
         revision = self._autocomplete_revision
         self._suggestions.clear()
+        previous = self._autocomplete_operation
+        if previous and not previous.done():
+            previous.cancel()
+            try:
+                await previous
+            except asyncio.CancelledError:
+                if asyncio.current_task().cancelling():
+                    raise
         if self.mode != 'interactive':
             return AutocompleteResult('missing', input_revision=request.input_revision, reasons=('policy_disabled',))
         if len(''.join(c for c in request.text if c.isalnum())) < 3:
@@ -64,13 +79,23 @@ class Geocoder:
                 attempts.append({'provider': provider.name, 'code': 'deadline_exceeded'})
                 break
             try:
-                reply = await asyncio.wait_for(provider.autocomplete(request, end, self.scope), remaining)
+                operation = asyncio.create_task(provider.autocomplete(request, end, self.scope))
+                self._autocomplete_operation = operation
+                reply = await asyncio.wait_for(operation, remaining)
+            except asyncio.CancelledError:
+                if revision != self._autocomplete_revision:
+                    return AutocompleteResult('cancelled', input_revision=request.input_revision, reasons=('superseded',))
+                raise
             except TimeoutError:
                 attempts.append({'provider': provider.name, 'code': 'timeout'})
                 continue
+            finally:
+                if self._autocomplete_operation is operation:
+                    self._autocomplete_operation = None
             if revision != self._autocomplete_revision:
                 return AutocompleteResult('cancelled', input_revision=request.input_revision, reasons=('superseded',))
-            attempts.append({'provider': provider.name, 'code': reply.code, 'retry_after': reply.retry_after})
+            attempts.append({'provider': provider.name, 'code': reply.code, 'retry_after': reply.retry_after,
+                             **({'cache': reply.cache_state} if reply.cache_state else {})})
             suggestions = []
             for candidate in reply.candidates[:5]:
                 if candidate.country != request.country.upper():
@@ -89,7 +114,7 @@ class Geocoder:
             return AutocompleteResult('cancelled', input_revision=request.input_revision, reasons=('superseded',))
         return AutocompleteResult(outcome, attempts=tuple(attempts), input_revision=request.input_revision)
 
-    async def resolve(self, request: ResolutionRequest) -> Resolution:
+    async def resolve(self, request: ResolutionRequest) -> Resolution | ComparisonResult:
         """Return a proposal, stopping at verified reuse or competing precise points."""
         if self.comparison:
             return await self._compare(request)
@@ -136,7 +161,9 @@ class Geocoder:
             def identity(value):
                 """Bind a selected suggestion to all full address components."""
                 return tuple(' '.join(str(v or '').split()).casefold() for v in
-                    (value.line1, value.municipality, value.country))
+                    (value.line1, value.municipality, value.country,
+                     getattr(value, 'province', None), getattr(value, 'zip', None),
+                     getattr(value, 'metadata', {}).get('province_code')))
             if not suggestion or time.monotonic() - created > 300 or identity(suggestion.address) != identity(address):
                 return result('missing', reasons=('invalid_or_expired_selection',))
             point = suggestion.point
@@ -167,7 +194,8 @@ class Geocoder:
             except TimeoutError:
                 from .models import ProviderReply
                 reply = ProviderReply(code='timeout')
-            attempts.append({'provider': provider.name, 'code': reply.code, 'retry_after': reply.retry_after})
+            attempts.append({'provider': provider.name, 'code': reply.code, 'retry_after': reply.retry_after,
+                             **({'cache': reply.cache_state} if reply.cache_state else {})})
             candidates.extend(reply.candidates)
             precise = [p for p in reply.candidates if p.precision in ('entrance', 'building')]
             try:
@@ -216,13 +244,14 @@ class Geocoder:
         baseline = await Geocoder(self.registry, scope=self.scope, mode=self.mode,
             deadline=max(0, end-time.monotonic())).resolve(request)
         if baseline.outcome != 'missing':
-            return ComparisonResult(baseline, ())
+            return ComparisonResult(baseline, tuple({'provider': p.name,
+                'code': 'baseline_' + baseline.outcome, 'attempted': False} for p in self.providers))
         values = []
         for provider in self.providers:
             remaining = end-time.monotonic()
             if remaining <= 0:
-                values.append({'provider': provider.name, 'code': 'deadline_exceeded'})
-                break
+                values.append({'provider': provider.name, 'code': 'deadline_exceeded', 'attempted': False})
+                continue
             start = time.monotonic()
             value = await Geocoder(self.registry, [provider], scope=self.scope,
                 mode=self.mode, deadline=remaining).resolve(request)

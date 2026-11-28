@@ -26,7 +26,8 @@ class ExtendedResolutionTests(unittest.IsolatedAsyncioTestCase):
         provider = Provider('one')
         result = await Geocoder(Registry('verified', [{'latitude': 41, 'longitude': 12}]),
             [provider], comparison=True).resolve(ResolutionRequest({'street': 'Via Roma', 'civic': '12', 'city': 'Roma', 'country': 'IT'}))
-        self.assertEqual((result.baseline.assessment, result.results, provider.calls), ('verified_registry', (), 0))
+        self.assertEqual((result.baseline.assessment, provider.calls), ('verified_registry', 0))
+        self.assertEqual(result.results, ({'provider': 'one', 'code': 'baseline_found', 'attempted': False},))
 
     async def test_selected_suggestion_reuses_geometry_but_cannot_survive_an_edit(self):
         """Only an actual scoped class suggestion matching all address components is reused."""
@@ -39,6 +40,9 @@ class ExtendedResolutionTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((result.assessment, result.attempts), ('reliable_candidate', ()))
         changed = await module.resolve(ResolutionRequest({**address, 'civic': '12'}, suggestion_id=chosen.id))
         self.assertIn('invalid_or_expired_selection', changed.reasons)
+        for field, value in (('zip', '00100'), ('province', 'Roma')):
+            changed = await module.resolve(ResolutionRequest({**address, field: value}, suggestion_id=chosen.id))
+            self.assertIn('invalid_or_expired_selection', changed.reasons)
         await module.autocomplete(AutocompleteRequest('another', city='Roma'))
         stale = await module.resolve(ResolutionRequest(address, suggestion_id=chosen.id))
         self.assertIn('invalid_or_expired_selection', stale.reasons)
@@ -48,3 +52,18 @@ class ExtendedResolutionTests(unittest.IsolatedAsyncioTestCase):
         provider = Provider('one')
         result = await Geocoder(Registry(), [provider]).resolve(ResolutionRequest('Via Roma 12, Roma'))
         self.assertEqual((provider.calls, result.reasons), (0, ('missing_or_invalid_country',)))
+
+    async def test_normalized_input_and_complete_deadline_denominator(self):
+        """An already normalized address is accepted and every selected provider is reported."""
+        import asyncio
+        class Slow(Provider):
+            """Exhaust one experiment's total deadline in a controlled provider."""
+
+            async def search(self, address, deadline, scope):
+                """Remain pending until timeout cancellation."""
+                await asyncio.sleep(1)
+        address = Geocoder(None).normalize({'street': 'Via Roma', 'civic': '12', 'city': 'Roma', 'country': 'IT'})
+        module = Geocoder(Registry(), [Slow('one'), Provider('two'), Provider('three')], deadline=.01, comparison=True)
+        result = await module.resolve(ResolutionRequest(address))
+        self.assertEqual(len(result.results), 3)
+        self.assertEqual([v.get('code') for v in result.results[1:]], ['deadline_exceeded', 'deadline_exceeded'])

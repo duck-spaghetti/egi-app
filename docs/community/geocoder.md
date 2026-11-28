@@ -191,3 +191,14 @@ vote or verification. Common-address resolutions expose requested and reconciled
 fields separately. Autocomplete selections are opaque, scoped to the same class
 instance, expire after five minutes and are invalidated by a newer query or edited
 address. Existing source coordinates remain explicit unverified claims.
+
+Final review remedies preserve accepted 12/A=12A comparisons before conflict
+classification, bind selected geometry to ZIP/province as well as full civic/city,
+cancel and await superseded autocomplete provider work, and retain unattempted
+rows for every selected comparison provider after a deadline or baseline stop.
+Public method annotations reflect both common and legacy results. The lab shares
+the application's configured aggregate rate coordinator and invalidates selections
+when its provider plan changes. Credentials are stripped before technical cache
+identity is computed; rotating free-plan keys for the same provider/scope does not
+create credential-derived identifiers. Clear private cache if switching accounts
+with incompatible data-retention rights. No secret is serialized into results.

@@ -1,6 +1,6 @@
 """Apply owner-configured capabilities and shared free-test request budgets."""
 from contextvars import ContextVar
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 import hashlib
 import json
 from pathlib import Path
@@ -21,12 +21,16 @@ class FreeTestTransport(HttpTransport):
         self.budget_file = Path(budget_file)
         self.daily_limit, self.session_limit = daily_limit, session_limit
         self.context = ContextVar('geocoder_free_test_context')
+        self.observation = ContextVar('geocoder_free_test_cache', default=None)
 
     async def fetch(self, provider, url, scope, deadline):
         """Bind per-request context without storing secrets in operational state."""
         token = self.context.set((provider, scope, deadline))
+        self.observation.set(None)
         try:
-            return await super().fetch(provider, url, scope, deadline)
+            result = await super().fetch(provider, url, scope, deadline)
+            self.observation.set(result.get('cache_state'))
+            return result
         finally:
             self.context.reset(token)
 
@@ -106,4 +110,7 @@ class PolicyProvider:
         if not self.configured:
             return ProviderReply(code='not_configured')
         method = self.adapter.search if operation == 'resolve' else self.adapter.autocomplete
-        return await method(question, deadline, scope)
+        result = await method(question, deadline, scope)
+        if hasattr(self.transport, 'observation'):
+            result = replace(result, cache_state=self.transport.observation.get())
+        return result

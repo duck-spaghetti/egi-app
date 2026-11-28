@@ -10,6 +10,7 @@ import os
 from pathlib import Path
 import tempfile
 import time
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 import httpx
 
@@ -57,14 +58,18 @@ class HttpTransport:
 
     async def fetch(self, provider, url, scope, deadline):
         """Coalesce same-scope questions and cache only validated successful replies."""
-        key = hashlib.sha256(json.dumps([provider, url, scope, 1]).encode()).hexdigest()
+        parsed = urlsplit(url)
+        public_query = [(k, v) for k, v in parse_qsl(parsed.query, keep_blank_values=True)
+                        if k.casefold() not in ('key', 'apikey', 'token', 'access_token')]
+        identity_url = urlunsplit((parsed.scheme, parsed.netloc, parsed.path, urlencode(public_query), ''))
+        key = hashlib.sha256(json.dumps([provider, identity_url, scope, 1]).encode()).hexdigest()
         path = self.cache / (key + '.json')
         # One short-lived lock per scope serializes cache writes and coalesces callers.
         # A global cache lock keeps lock-file cardinality bounded by configuration.
         async with file_lock(self.cache / 'requests.lock', deadline):
             cached = self._read(path)
             if cached and cached.get('expires_at', 0) > time.time():
-                return cached
+                return {**cached, 'cache_state': 'hit'}
             await self._throttle(provider, deadline)
             remaining = min(self.timeout, deadline - time.monotonic())
             if remaining <= 0:
@@ -114,7 +119,7 @@ class HttpTransport:
                       'expires_at': observed + (self.negative_ttl if empty else self.positive_ttl)}
             self._write(path, result)
             self._prune()
-            return result
+            return {**result, 'cache_state': 'miss'}
 
     async def _request(self, url, timeout):
         """Stream decompressed bytes under a total operation timeout and size bound."""

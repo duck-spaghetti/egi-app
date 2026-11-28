@@ -1,6 +1,7 @@
 """Immutable input and result values for the Geocoder interface and its adapters."""
 from dataclasses import asdict, dataclass
 from typing import Any
+from .normalization import AddressNormalization
 
 
 @dataclass(frozen=True)
@@ -73,13 +74,14 @@ class ProviderReply:
     candidates: tuple[Candidate, ...] = ()
     code: str = 'succeeded'
     retry_after: int | None = None
+    cache_state: str | None = None
 
 
 @dataclass(frozen=True)
 class ResolutionRequest:
     """One address at an input revision and optional existing source coordinates."""
 
-    address: AddressInput
+    address: AddressInput | str | dict | NormalizedAddress | AddressNormalization
     coordinates: dict | None = None
     input_revision: str | None = None
     suggestion_id: str | None = None
@@ -89,7 +91,7 @@ class ResolutionRequest:
 class Resolution:
     """A proposal with diagnoses and bounded observations, without editorial effects."""
 
-    address: NormalizedAddress
+    address: NormalizedAddress | AddressNormalization
     outcome: str
     assessment: str = 'insufficient'
     precision: str = 'unknown'

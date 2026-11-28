@@ -46,3 +46,13 @@ class NormalizationTests(unittest.TestCase):
         """Existing consumers keep their established normalization serialization."""
         result = Geocoder(None).normalize(AddressInput('Via Prova 12/A', 'Roma'))
         self.assertEqual((result.civic, result.municipality, result.line1), ('12A', 'Roma', 'Via Prova 12/A'))
+
+    def test_equivalent_text_fields_are_not_a_conflict(self):
+        """Supported slash suffixes and aliases compare after safe normalization."""
+        result = Geocoder(None).normalize({'text': 'P.ZZA ROMA 12/A, 00100 ROMA (RM), IT',
+            'street': 'Piazza Roma', 'civic': '12A', 'city': 'Roma', 'country': 'Italia'})
+        self.assertEqual((result.status, result.diagnoses), ('parsed', ()))
+        result = Geocoder(None).normalize({'text': 'Via Roma 12, Roma (RM)', 'province': 'MI', 'country': 'IT'})
+        self.assertIn('conflicting_province', result.diagnoses)
+        self.assertIsNone(result.province)
+        self.assertEqual(result.metadata['province_code'], 'MI')
