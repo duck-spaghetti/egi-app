@@ -149,3 +149,14 @@ files were changed. Reuse `outcome`, `assessment`, `precision`, `selected`, diag
 attribution and `input_revision` rather than inferring precision from coordinates.
 Existing sessions need a new sign-in to obtain the dedicated cookie. Live enablement,
 real quality evaluation and any multi-host deployment remain separate decisions.
+
+## r0.2 class-only laboratory extension
+
+The r0.2 extension is independent of Community consumers. `normalize` preserves
+its legacy `AddressInput` result; text or common structured dictionaries return
+`AddressNormalization` with street/civic/city/province/zip/country, original input,
+formatted address, per-field provenance, changes and ambiguity diagnostics.
+Unknown fields remain null. The deterministic Italian baseline recognizes its
+explicit street-type dictionary and conservative case/word boundaries; it does
+not claim postal validation. Province abbreviations are metadata, not guessed
+province names. External reconciliation remains an asynchronous resolution task.

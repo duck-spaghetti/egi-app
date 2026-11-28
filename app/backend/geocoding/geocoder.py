@@ -24,7 +24,10 @@ class Geocoder:
         self.configuration_id = hashlib.sha256(json.dumps(policy, sort_keys=True).encode()).hexdigest()
 
     def normalize(self, address: AddressInput) -> NormalizedAddress:
-        """Normalize supplied components without querying a provider or registry."""
+        """Normalize text/fields locally, preserving the retained AddressInput view."""
+        if isinstance(address, (str, dict)):
+            from .normalization import normalize_address
+            return normalize_address(address)
         from .address import normalize
         return normalize(address)
 
