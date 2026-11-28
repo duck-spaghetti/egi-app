@@ -166,3 +166,9 @@ above the existing HTTP/cache seam. Cache hits do not consume an outbound start;
 failed outbound calls do consume a reservation. `PolicyProvider` rejects unsupported
 operations or missing credentials before transport. Operator caps are conservative
 local limits and cannot establish remaining account quota used by other systems.
+
+`autocomplete(AutocompleteRequest)` returns typed, revision-bound suggestions.
+It uses only configured autocomplete capabilities, enforces country and explicit
+city filtering, bounds suggestions to five, and rejects superseded results. A
+street suggestion remains a street with an absent civic. The retained Nominatim
+adapter declares resolve only and cannot become an autocomplete fallback.

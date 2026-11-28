@@ -27,6 +27,7 @@ class Nominatim:
     """Adapt bounded Nominatim search; EGI independently assesses returned precision."""
 
     name = PROVIDERS[0]
+    capabilities = frozenset(('resolve',))
     @property
     def public(self):
         """Only actual public HTTP endpoints are excluded from scheduled work."""
@@ -110,6 +111,7 @@ class Photon:
     """Adapt Photon GeoJSON while preserving full address and precision evidence."""
 
     name = PROVIDERS[1]
+    capabilities = frozenset(('resolve', 'autocomplete'))
     @property
     def public(self):
         """Retained evidence remains usable without invoking a public endpoint."""
@@ -125,6 +127,19 @@ class Photon:
                             'countrycode': address.country.upper(), 'lang': 'it'})
         try:
             observed = await self.transport.fetch(self.name, 'https://photon.komoot.io/api/?' + params, scope, deadline)
+            return self.decode(observed)
+        except TransportFailure as error:
+            return ProviderReply(code=error.code, retry_after=error.retry_after)
+        except OSError:
+            return ProviderReply(code='cache_unavailable')
+
+    async def autocomplete(self, request, deadline, scope):
+        """Use Photon's actual search-as-you-type capability with country restriction."""
+        params = urlencode({'q': ', '.join(p for p in (request.text, request.city) if p),
+                            'limit': 5, 'countrycode': request.country.upper(), 'lang': request.language})
+        try:
+            observed = await self.transport.fetch(self.name, 'https://photon.komoot.io/api/?' + params,
+                                                  scope, deadline)
             return self.decode(observed)
         except TransportFailure as error:
             return ProviderReply(code=error.code, retry_after=error.retry_after)

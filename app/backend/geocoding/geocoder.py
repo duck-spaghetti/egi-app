@@ -3,6 +3,7 @@ import asyncio
 import time
 import hashlib
 import json
+import secrets
 
 from .models import AddressInput, Candidate, NormalizedAddress, Resolution, ResolutionRequest
 
@@ -16,6 +17,8 @@ class Geocoder:
             raise ValueError('Unsupported Geocoder mode')
         self.registry, self.providers = registry, tuple(providers)
         self.mode, self.scope, self.deadline = mode, scope, deadline
+        self._autocomplete_revision = 0
+        self._suggestions = {}
         policy = {'rule': 'egi-geocoder/1', 'mode': mode, 'deadline': deadline,
                   'providers': [{'name': p.name, 'public': p.public,
                     'transport': {key: getattr(getattr(p, 'transport', None), key, None)
@@ -35,6 +38,49 @@ class Geocoder:
         """Read explicitly formatted source coordinates without external lookup."""
         from .coordinates import read_coordinates
         return read_coordinates(coordinates)
+
+    async def autocomplete(self, request):
+        """Return eligible suggestions; superseded requests cannot leave valid selections."""
+        from .suggestions import AutocompleteResult, Suggestion, candidate_address
+        self._autocomplete_revision += 1
+        revision = self._autocomplete_revision
+        self._suggestions.clear()
+        if self.mode != 'interactive':
+            return AutocompleteResult('missing', input_revision=request.input_revision, reasons=('policy_disabled',))
+        if len(''.join(c for c in request.text if c.isalnum())) < 3:
+            return AutocompleteResult('missing', input_revision=request.input_revision, reasons=('query_too_short',))
+        end, attempts = time.monotonic() + self.deadline, []
+        for provider in self.providers:
+            if 'autocomplete' not in getattr(provider, 'capabilities', ()):
+                attempts.append({'provider': provider.name, 'code': 'unsupported_operation'})
+                continue
+            remaining = end - time.monotonic()
+            if remaining <= 0:
+                attempts.append({'provider': provider.name, 'code': 'deadline_exceeded'})
+                break
+            try:
+                reply = await asyncio.wait_for(provider.autocomplete(request, end, self.scope), remaining)
+            except TimeoutError:
+                attempts.append({'provider': provider.name, 'code': 'timeout'})
+                continue
+            if revision != self._autocomplete_revision:
+                return AutocompleteResult('cancelled', input_revision=request.input_revision, reasons=('superseded',))
+            attempts.append({'provider': provider.name, 'code': reply.code, 'retry_after': reply.retry_after})
+            suggestions = []
+            for candidate in reply.candidates[:5]:
+                if candidate.country != request.country.upper():
+                    continue
+                if request.city and ' '.join(candidate.municipality.split()).casefold() != ' '.join(request.city.split()).casefold():
+                    continue
+                suggestion = Suggestion(secrets.token_urlsafe(18), candidate_address(candidate), candidate)
+                suggestions.append(suggestion)
+            if suggestions:
+                self._suggestions = {s.id: s for s in suggestions}
+                return AutocompleteResult('found', tuple(suggestions), tuple(attempts), request.input_revision)
+        codes = {a['code'] for a in attempts}
+        outcome = 'deferred' if 'rate_limited' in codes or 'quota_exhausted' in codes else 'failed' if codes - {
+            'succeeded', 'unsupported_operation', 'not_configured', 'offline_miss'} else 'missing'
+        return AutocompleteResult(outcome, attempts=tuple(attempts), input_revision=request.input_revision)
 
     async def resolve(self, request: ResolutionRequest) -> Resolution:
         """Return a proposal, stopping at verified reuse or competing precise points."""

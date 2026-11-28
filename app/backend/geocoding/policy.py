@@ -4,6 +4,7 @@ from dataclasses import dataclass
 import hashlib
 import json
 from pathlib import Path
+import re
 import time
 from urllib.parse import urlsplit
 
@@ -59,6 +60,16 @@ class AutocompleteRequest:
     country: str = 'IT'
     language: str = 'it'
     input_revision: str | None = None
+
+    def __post_init__(self):
+        """Reject malformed or oversized typed requests before provider work."""
+        if any(not isinstance(v, str) or len(v) > limit for v, limit in (
+                (self.text, 2000), (self.city, 200), (self.country, 2), (self.language, 12))):
+            raise ValueError('Invalid autocomplete fields')
+        if not re.fullmatch('[A-Za-z]{2}', self.country) or not re.fullmatch('[a-z]{2}(?:-[A-Z]{2})?', self.language):
+            raise ValueError('Explicit country and language required')
+        if self.input_revision is not None and (not isinstance(self.input_revision, str) or len(self.input_revision) > 200):
+            raise ValueError('Invalid input revision')
 
 
 class PolicyProvider:
