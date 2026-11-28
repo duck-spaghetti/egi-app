@@ -116,7 +116,11 @@ def apply(connection, base: dict, proposal: dict, form: dict) -> tuple[dict, obj
             contact.update(condition_kind=kind, requirement_state=state, details=value)
             observed = {'access_condition': {'condition_kind': kind, 'requirement_state': state, 'details': value}}
         elif target == 'hours':
+            support = form.get('hours_support', '').strip()
+            if form.get('hours_verified') != '1' or not 1 <= len(support) <= 700:
+                raise Refused('invalid_hours')
             observed = {'hours': hours.correct_day(body, form)}
+            form = {**form, 'note': support + (' · ' + form['note'] if form.get('note') else '')}
         else:
             field = 'operational_status' if target == 'closed' else target
             if target == 'closed':

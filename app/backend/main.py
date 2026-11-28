@@ -130,6 +130,10 @@ def mount_selected(application, configuration):
         application.include_router(preparation_proposals)
         from .api.preparations.groups import router as preparation_groups
         application.include_router(preparation_groups)
+        from .api.preparations.geography import router as geography
+        application.include_router(geography)
+        from .api.preparations.moderation_stages import router as stages
+        application.include_router(stages)
         from .api.preparations.pages import router as preparation_pages
         application.include_router(preparation_pages)
         from .api.preparations.review import router as community_review

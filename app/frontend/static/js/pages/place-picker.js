@@ -2,6 +2,51 @@
    work without it; the map only fills them in and follows what is typed. */
 (function () {
   "use strict";
+  document.querySelectorAll("[data-civic-lookup]").forEach(function (button) {
+    const form = button.closest("form");
+    const status = button.nextElementSibling;
+    const field = (name) => form.elements.namedItem(name);
+    const address = () => JSON.stringify({
+      country: "IT", municipality: field("location_locality").value, line1: field("location_street").value,
+    });
+    const source = field("location_point_source");
+    for (const name of ["location_street","location_locality","location_latitude","location_longitude"]) {
+      field(name).addEventListener("input", () => { if (source) source.value = ""; });
+      field(name).addEventListener("change", () => { if (source) source.value = ""; });
+    }
+    button.addEventListener("click", async function () {
+      const query = address();
+      const pins = ["location_latitude", "location_longitude", "location_precision"];
+      const before = pins.map((name) => field(name).value);
+      button.disabled = true;
+      try {
+        const response = await fetch("/moderazione/contribuisci/api/geografia/risolvi", {
+          method: "POST", headers: {
+            "Content-Type": "application/json", "X-EGI-Form-Token": field("form_token").value,
+          }, body: query,
+        });
+        if (!response.ok) throw new Error("lookup");
+        const result = await response.json();
+        if (address() !== query || pins.some((name, i) => field(name).value !== before[i])) {
+          status.textContent = button.dataset.changed;
+          return;
+        }
+        status.textContent = [button.dataset[result.status], result.attribution].filter(Boolean).join(" · ");
+        if (result.status === "verified" || result.status === "candidate") {
+          const point = result.points[0];
+          field("location_latitude").value = point.latitude;
+          field("location_longitude").value = point.longitude;
+          field("location_precision").value = result.status === "verified" ? "civic" : "approximate";
+          field("location_latitude").dispatchEvent(new Event("change"));
+          if (source) source.value = result.origin;
+        }
+      } catch {
+        status.textContent = button.dataset.failed;
+      } finally {
+        button.disabled = false;
+      }
+    });
+  });
   if (typeof L === "undefined") return;
   const ROME = [41.9, 12.5];
   document.querySelectorAll("[data-place-picker]").forEach(function (box) {

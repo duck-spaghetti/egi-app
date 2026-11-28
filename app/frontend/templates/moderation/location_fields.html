@@ -10,9 +10,20 @@
 {% if territories|length > 1 %}
 <label>{{ t(w ~ 'location.territory') }}<select name="location_territory">{% for tr in territories %}<option value="{{ tr.territory_id }}" {% if posted.location_territory == tr.territory_id %}selected{% endif %}>{{ tr.name }}</option>{% endfor %}</select></label>
 {% elif territories %}<input type="hidden" name="location_territory" value="{{ territories[0].territory_id }}" />{% endif %}
+<input type="hidden" name="location_point_source" value="{{ posted.location_point_source or '' }}" />
+<button type="button" data-civic-lookup
+  {% for state in ('verified','candidate','manual','ambiguous','changed','failed') %}data-{{ state }}="{{ t(w ~ 'location.lookup_' ~ state) }}" {% endfor %}>
+  {{ t(w ~ 'location.lookup') }}
+</button><span role="status" aria-live="polite"></span>
 <p class="hint">{{ t(w ~ 'location.point_hint') }}</p>
 <div class="desk-map" data-place-picker hidden></div>
 <div class="desk-row">
   <label>{{ t(w ~ 'location.latitude') }}<input name="location_latitude" inputmode="decimal" value="{{ posted.location_latitude or '' }}" size="10" /></label>
   <label>{{ t(w ~ 'location.longitude') }}<input name="location_longitude" inputmode="decimal" value="{{ posted.location_longitude or '' }}" size="10" /></label>
 </div>
+<label>{{ t(w ~ 'location.precision') }}
+  <select name="location_precision">
+    <option value="approximate">{{ t(w ~ 'location.approximate') }}</option>
+    <option value="civic" {% if posted.location_precision == 'civic' %}selected{% endif %}>{{ t(w ~ 'location.civic') }}</option>
+  </select>
+</label>

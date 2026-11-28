@@ -140,7 +140,7 @@ class DecisionTests(unittest.TestCase):
         self.assertEqual(self.decide(contribution, proposals['hours'], **stale).status_code, 409)
         self.assertIsNone(self.owner.execute('SELECT decision FROM editorial.proposals WHERE proposal_id=%s', (proposals['hours'],)).fetchone()[0])
         self.assertEqual(self.decide(contribution, proposals['hours'], weekday='1', day_state='intervals', scope='service',
-                                    range_0_opens='09:00', range_0_closes='').status_code, 409)
+                                    range_0_opens='09:00', range_0_closes='', hours_verified='1', hours_support='Sportello telefonico').status_code, 409)
         self.assertEqual(self.heads(), before)
         other, own = self.contribute({'name': 'Other'})
         self.assertEqual(self.decide(contribution, own['name']).status_code, 404)
@@ -149,8 +149,12 @@ class DecisionTests(unittest.TestCase):
     def test_structured_hours_and_conditions(self):
         """Human-entered hours/individual conditions are saved with evidence and untouched peers preserved."""
         contribution, proposals = self.contribute({'hours': 'Monday 9-12', 'conditions': 'Appointment required'})
-        self.assertEqual(self.decide(contribution, proposals['hours'], weekday='1', day_state='intervals', scope='service',
-                                    range_0_opens='09:00', range_0_closes='12:00').status_code, 200)
+        hours_form = dict(weekday='1', day_state='intervals', scope='service', range_0_opens='09:00', range_0_closes='12:00')
+        before = self.heads()
+        self.assertEqual(self.decide(contribution, proposals['hours'], **hours_form, note='Verified organization name').status_code, 409)
+        self.assertEqual(self.heads(), before)
+        self.assertEqual(self.decide(contribution, proposals['hours'], **hours_form, hours_verified='1',
+                                    hours_support='Telephone confirmation from the office for Monday 9–12').status_code, 200)
         self.assertEqual(self.decide(contribution, proposals['conditions'], condition_kind='appointment', requirement_state='required').status_code, 200)
         body = self.body()
         self.assertEqual(body['schedules'][0]['days'][0]['intervals'][0]['opens'], '09:00')

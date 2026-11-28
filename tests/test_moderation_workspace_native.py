@@ -10,6 +10,7 @@ import json
 import re
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 from fastapi.testclient import TestClient
@@ -305,6 +306,272 @@ class ServiceWorkspaceTests(unittest.TestCase):
         empty = mod1.post(url + '/bozza', data=self.week(dict(form), 0, 'intervals'), headers=ORIGIN)
         self.assertEqual(empty.status_code, 400)
         self.assertIn('Orari non validi', empty.text)
+
+    def test_service_hours_and_unresolved_course_have_distinct_citations(self):
+        """Transfer both accepted spans from a single worksheet cell and explicitly accept its course gap."""
+        from uuid import uuid4
+        from app.backend.api.moderation import auth
+        client = self.browser('mod1')
+        module = self.app.state.resources.moderation
+        route = '/moderazione/revisione'
+        headers = {**ORIGIN,'X-EGI-Form-Token':auth.form_token('s'*40,auth.token_hash('mod1'))}
+        monday, tuesday = 'Apertura lunedi dalle nove a mezzogiorno','Martedi dalle diciotto alle venti (corso incerto)'
+        office = 'Segreteria giovedi dalle quindici alle diciassette'
+        text = ' / '.join((monday,tuesday,office))
+        with module.desk.acting(auth.token_hash('mod1')) as (c,_):
+            src = c.execute("""SELECT editorial.register_community_source(
+                '{"name":"Reported times","source_kind":"directory"}',gen_random_uuid())->>'source_id' id""").fetchone()['id']
+            wid = c.execute("SELECT preparation.create_workspace(%s,'Times',gen_random_uuid())->>'id' id",(src,)).fetchone()['id']
+            edition = c.execute("""SELECT preparation.register_edition(%s,gen_random_uuid(),jsonb_build_object('scope','{}'::jsonb,
+                'members',jsonb_build_array(jsonb_build_object('key','source','encoding','UTF8','format','csv','sha256',encode(sha256(%s),'hex')))),
+                ARRAY[%s::bytea],jsonb_build_array(jsonb_build_object('parser_version','fixture','settings','{"header":false}'::jsonb,
+                'records',jsonb_build_array(jsonb_build_object('start',0,'end',%s::int))))) e""",
+                (wid,text.encode(),text.encode(),len(text.encode()))).fetchone()['e']
+            eid = edition['edition_id']
+            r = c.execute('SELECT preparation.read_worksheet(%s,0,1) w',(eid,)).fetchone()['w']['rows'][0]
+            rid = r['row_id']
+            selected = c.execute('SELECT preparation.save_worksheet_rows(%s,%s,gen_random_uuid()) result',
+                (wid,json.dumps([{'row_id':rid,'expected_head':r['head'],'selected':True}]))).fetchone()['result']['rows'][0]
+            mapped = c.execute('SELECT preparation.apply_remap(%s,NULL,%s,%s,gen_random_uuid()) result',
+                (wid,json.dumps({rid:selected['head']}),json.dumps({'edition_id':eid,'index_id':r['index_id'],
+                'fields':{'schedules':{'column':0}}}))).fetchone()['result']['rows'][0]
+            slot = c.execute("SELECT preparation.read_worksheet_draft_source(%s,%s,%s,'schedules') slot",
+                             (wid,rid,mapped['head'])).fetchone()['slot']
+            proposals = [{'field':'schedules','row_id':rid,'expected_head':mapped['head'],'locator_id':slot['locator_id'],
+                          'context_heads':slot['context_heads'],'start':text.index(p),'end':text.index(p)+len(p),'quote':p,
+                          'value':{'scope':'office' if p==office else 'service','course':None,'passage':p}} for p in (monday,tuesday,office)]
+            recorded = c.execute('SELECT preparation.record_worksheet_proposals(%s,gen_random_uuid(),%s) res',
+                                 (wid,json.dumps(proposals))).fetchone()['res']['proposals']
+            for p in recorded:
+                c.execute('SELECT preparation.apply_worksheet_proposal(%s,%s,gen_random_uuid())',(wid,p['proposal_id']))
+            rev = c.execute("""SELECT governance.save_revision('service',NULL,NULL,NULL,
+                '{"name":"Test times","delivery_mode":"telephone","evidence":{"record":[
+                {"assertion_id":"57000000-0000-0000-0000-000000000001","role":"supporting"}]}}','Test') id""").fetchone()['id']
+            service = c.execute('SELECT entity_id FROM governance.entity_revisions WHERE revision_id=%s',(rev,)).fetchone()['entity_id']
+        def current():
+            return client.get(route+'/selezione',params={'row':rid}).json()['items'][0]
+        def target():
+            r=current()
+            return {k:r[k] for k in ('edition_id','row_id','row_head','review_version')}
+        def post(path,body,status=200):
+            result=client.post(route+path,headers=headers,json=body)
+            self.assertEqual(result.status_code,status,result.text[:400])
+            return result.json()
+        post('/associa',{**target(),'service_id':str(service),'revision_id':str(rev)})
+        evidence=[e for e in current()['cells']['schedules']['evidence'] if e.get('proposal_id')]
+        self.assertEqual(len(evidence),3)
+        for proof in evidence:
+            if proof['citation']['quote']==office:
+                choice={**target(),'revision_id':str(rev),'proposal_id':proof['proposal_id'],'weekdays':[4],
+                        'opens':'15:00','closes':'17:00','reason':'Segreteria verificata','permit_excerpt':True,
+                        'relation':'supporting','existing':{}}
+                self.assertEqual(post('/orari',{**choice,'uncertain':True},422)['code'],'invalid_request')
+                rev=post('/orari',choice)['revision_id']
+                continue
+            uncertain=proof['citation']['quote']==tuesday
+            result=post('/orari',{**target(),'revision_id':str(rev),'proposal_id':proof['proposal_id'],'weekdays':[2 if uncertain else 1],
+                'opens':'18:00' if uncertain else '09:00','closes':'20:00' if uncertain else '12:00','uncertain':uncertain,
+                'reason':'Confronto con la fonte','permit_excerpt':True,'relation':'supporting','existing':{}})
+            rev=result['revision_id']
+        body=client.get(f'{route}/offerte/{service}/revisioni/{rev}').json()['body']
+        facts={f['binding']:f for f in body['offering_facts']}
+        self.assertEqual(set(facts),{'service','unresolved','office'})
+        scopes={i['component_id']:s['scope'] for s in body['schedules'] for d in s['days'] for i in d['intervals']}
+        self.assertEqual(scopes[facts['office']['interval_id']],'intake')
+        self.assertNotEqual(facts['service']['citation_id'],facts['unresolved']['citation_id'])
+        passages=self.owner.execute("""SELECT f.binding,c.excerpt FROM data.offering_facts f
+            JOIN editorial.offering_citations c USING(citation_id) WHERE f.revision_id=%s""",(rev,)).fetchall()
+        self.assertEqual(dict(passages),{'service':monday,'unresolved':tuesday,'office':office})
+        def ready():
+            return post('/pronte',{'rows':[{**target(),'revision_id':rev}],'request_key':str(uuid4()),'note':'Reviewed'},expected)
+        expected=409
+        self.assertEqual(ready()['code'],'outstanding_moderation')
+        field=facts['unresolved']['interval_id']
+        post('/decisione',{**target(),'stage':'hours','field':field,'action':'accept_gap','reason':'No course evidence'})
+        expected=200
+        receipt=ready()['items'][0]
+        handoffs=self.browser('admin').get(route+'/consegne').json()['items']
+        saved=next(h for h in handoffs if h['handoff_id']==receipt['handoff_id'])
+        self.assertIn({'code':'hours','field':field},saved['accepted_gaps'])
+
+    def test_stage_selection_and_reopening(self):
+        """Two source rows retain independent blockers, a replayable selection and exact handoff history."""
+        from uuid import uuid4
+        from app.backend.api.moderation import auth
+        client = self.browser('mod1')
+        module = self.app.state.resources.moderation
+        route = '/moderazione/revisione'
+        page = client.get(route)
+        self.assertEqual(page.status_code, 200, page.text[:400])
+        token = re.search(r'id="stage-review" data-token="([^"]+)"', page.text)[1]
+        headers = {**ORIGIN, 'X-EGI-Form-Token': token}
+
+        def post(path, body, status=200):
+            """Assert the real HTTP status before consuming its response."""
+            response = client.post(route+path, headers=headers, json=body)
+            self.assertEqual(response.status_code, status, response.text[:400])
+            return response.json()
+
+        def get_row(rid):
+            """Read the same bounded projection as the worksheet."""
+            return client.get(route+'/selezione', params={'row':rid}).json()['items'][0]
+
+        def target(row):
+            """Use the exact values the operator saw."""
+            return {k:row[k] for k in ('edition_id','row_id','row_head','review_version')}
+
+        candidates = []
+        with module.desk.acting(auth.token_hash('mod1')) as (c,_):
+            for index in (1,2):
+                src = c.execute("""SELECT editorial.register_community_source(
+                    jsonb_build_object('name',%s::text,'source_kind','directory'),gen_random_uuid())->>'source_id' id""",
+                    (f'Stage test {index}',)).fetchone()['id']
+                wid = c.execute("SELECT preparation.create_workspace(%s,'Batch',gen_random_uuid())->>'id' id",(src,)).fetchone()['id']
+                eid = c.execute("""SELECT preparation.register_edition(%s,gen_random_uuid(),jsonb_build_object('scope','{}'::jsonb,
+                    'members',jsonb_build_array(jsonb_build_object('key','test','encoding','UTF8','format','csv',
+                    'sha256',encode(sha256(convert_to('offer','UTF8')),'hex')))),ARRAY[convert_to('offer','UTF8')],
+                    '[{"parser_version":"fixture","settings":{"delimiter":",","header":false},"records":[{"start":0,"end":5}]}]')->>'edition_id' id""",
+                    (wid,)).fetchone()['id']
+                rev = c.execute("""SELECT governance.save_revision('service',NULL,NULL,NULL,jsonb_build_object(
+                    'name',%s::text,'description','Advice','delivery_mode','telephone',
+                    'contacts','[{"channel_type":"phone","value":"06 000"}]'::jsonb,
+                    'evidence','{"record":[{"assertion_id":"57000000-0000-0000-0000-000000000001","role":"supporting"}]}'::jsonb),'test') id""",
+                    (f'New stage candidate {index}',)).fetchone()['id']
+                service = c.execute('SELECT entity_id FROM governance.entity_revisions WHERE revision_id=%s',(rev,)).fetchone()['entity_id']
+                candidates.append((eid,str(service),str(rev)))
+        rows = []
+        for eid,service,rev in candidates:
+            row = client.get(route+'/righe',params={'edition':eid}).json()['items'][0]
+            post('/associa',{**target(row),'service_id':service,'revision_id':rev})
+            rows.append(get_row(row['row_id']))
+        def bound(row):
+            """Pin both identities in a candidate comparison."""
+            return {**target(row),'service_id':row['service_id'],'revision_id':row['revision_id']}
+
+        available = client.get(route+'/offerte',params={'q':'New stage candidate'}).json()['items']
+        self.assertEqual(len(available),2)
+        colleague = self.browser('mod2')
+        self.assertEqual(colleague.get(route+'/selezione',params={'row':rows[0]['row_id']}).json()['items'],[])
+        with module.desk.acting(auth.token_hash('mod1')) as (c,_):
+            for row,permission in zip(rows,('edit','read')):
+                wid = row['workspace_id']
+                meta = c.execute('SELECT preparation.read_workspace(%s) AS w',(wid,)).fetchone()['w']
+                c.execute('SELECT preparation.set_grant(%s,%s,%s,%s,gen_random_uuid())',
+                          (wid,self.people['mod2']['actor'],permission,meta['metadata_revision']))
+        other_token = re.search(r'id="stage-review" data-token="([^"]+)"',colleague.get(route).text)[1]
+        compare = colleague.post(route+'/confronto',headers={**ORIGIN,'X-EGI-Form-Token':other_token},
+                                 json={'left':bound(rows[0]),'right':bound(rows[1]),'action':'keep_distinct','reason':'Separate activities'})
+        self.assertEqual(compare.status_code,200,compare.text)
+        row = get_row(rows[0]['row_id'])
+        self.assertNotEqual(row['revision_id'],rows[0]['revision_id'])
+        for stage,field in [('geography','address'),('missing','course')]:
+            post('/decisione',{**target(row),'stage':stage,'field':field,'action':'open','reason':''})
+            row = get_row(row['row_id'])
+        case = {**target(row),'stage':'geography','field':'address','action':'resolved','reason':'Checked civic'}
+        post('/decisione',case)
+        post('/decisione',case,409)
+        self.assertEqual(client.get(route+'/righe',params={'stage':'missing'}).json()['items'][0]['row_id'],row['row_id'])
+        row = get_row(row['row_id'])
+        ready = {'rows':[{**target(row),'revision_id':row['revision_id']}], 'request_key':str(uuid4()),'note':''}
+        self.assertEqual(post('/pronte',ready,409)['row_id'],row['row_id'])
+        post('/decisione',{**target(row),'stage':'missing','field':'course','action':'accept_gap','reason':'Unknown'})
+        row = get_row(row['row_id'])
+        clean = get_row(rows[1]['row_id'])
+        ready.update(rows=[{**target(r),'revision_id':r['revision_id']} for r in (row,clean)],request_key=str(uuid4()))
+        from concurrent.futures import ThreadPoolExecutor
+        from threading import Barrier
+        start = Barrier(2)
+        sessions = [self.browser('mod1'),self.browser('mod1')]
+        def submit(index):
+            """Race two opposite-order selections across two real workspace transactions."""
+            start.wait(timeout=10)
+            body = {**ready,'rows':ready['rows'][::1 if index == 0 else -1]}
+            response = sessions[index].post(route+'/pronte',headers=headers,json=body)
+            self.assertEqual(response.status_code,200,response.text)
+            return response.json()['items']
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            receipts = list(pool.map(submit,range(2)))
+        self.assertEqual(*receipts)
+        receipt = receipts[0]
+        self.assertEqual(receipt,post('/pronte',ready)['items'])
+        self.assertEqual(len(receipt),2)
+        self.assertEqual(client.get(route+'/consegne').status_code,403)
+        handoff = get_row(row['row_id'])['handoff_id']
+        reopen = dict(edition_id=row['edition_id'],row_id=row['row_id'],handoff_id=handoff,reason='New evidence',request_key=str(uuid4()))
+        self.assertEqual(post('/riapri',reopen),post('/riapri',reopen))
+        admin = self.browser('admin')
+        history = admin.get(route+'/consegne').json()['items']
+        old = next(h for h in history if h['handoff_id']==handoff)
+        self.assertEqual(old['reopen_reason'],'New evidence')
+        self.assertIn({'code':'missing','field':'course'},old['accepted_gaps'])
+        self.assertIsNone(get_row(row['row_id'])['handoff_id'])
+        self.assertIsNotNone(get_row(clean['row_id'])['handoff_id'])
+        self.assertEqual(get_row(clean['row_id'])['revision_id'],rows[1]['revision_id'])
+
+    def test_civic_lookup_uses_verified_points_before_provider_fallback(self):
+        """Run the Community handler as a moderator against the real address registry."""
+        client = self.browser('mod1')
+        start = client.get('/moderazione/servizi/nuovo').text
+        token = self.fields(start, 'method="post" action="/moderazione/servizi/nuovo"')['form_token']
+        endpoint = '/moderazione/contribuisci/api/geografia/risolvi'
+        headers = {**ORIGIN, 'X-EGI-Form-Token': token}
+        address = {'country': 'IT', 'municipality': 'Roma', 'line1': 'Via Prova 32/A'}
+        inputs = {'form_token': token, 'location': 'new', 'location_name': 'Ingresso A',
+                  'location_street': address['line1'], 'location_locality': 'Roma',
+                  'location_latitude': '41.91', 'location_longitude': '12.49', 'location_precision': 'civic',
+                  'location_territory': self.territory, 'territory': self.territory, 'name': 'Corso',
+                  'delivery_mode': 'in_person', 'method': 'site_visit'}
+        made = client.post('/moderazione/servizi/nuovo', data=inputs, headers=ORIGIN, follow_redirects=False)
+        self.assertEqual(made.status_code, 303, made.text[:800])
+        adapter = self.app.state.resources.community_geocoders
+        with patch.object(adapter, 'candidates', side_effect=AssertionError('provider called on DB hit')):
+            result = client.post(endpoint, json={**address, 'line1': 'Via Prova 32a'}, headers=headers)
+        self.assertEqual(result.status_code, 200, result.text)
+        self.assertEqual(result.json()['status'], 'verified')
+        self.assertEqual(result.json()['points'], [{'latitude': 41.91, 'longitude': 12.49}])
+        fallback = {**address, 'line1': 'Via Conteverde 51'}
+        wrong = dict(municipality='Roma', line1='Via Appia Antica 51', latitude=41.8, longitude=12.5)
+        exact = {**wrong, 'line1': fallback['line1']}
+        with patch.object(adapter, 'candidates', side_effect=[[wrong], [exact]]) as search:
+            response = client.post(endpoint, json=fallback, headers=headers)
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual((response.json()['status'], search.call_count), ('candidate', 2))
+        with patch.object(adapter, 'candidates', side_effect=[[exact]]) as search:
+            response = client.post(endpoint, json=fallback, headers=headers)
+        self.assertEqual((response.json()['origin'], search.call_count), (adapter.enabled[0], 1))
+        with patch.object(adapter, 'candidates', side_effect=[[exact, {**exact, 'latitude': 41.81}]]):
+            self.assertEqual(client.post(endpoint, json=fallback, headers=headers).json()['status'], 'ambiguous')
+
+    def test_shared_site_preview_and_explicit_scope(self):
+        """See both affected services and save an admin-publishable private correction."""
+        with self.owner.transaction():
+            with_evidence = {"evidence":{"record":[{"assertion_id":"57000000-0000-0000-0000-000000000001","role":"supporting"}]}}
+            site = self.publish("SELECT governance.save_revision('location',NULL,NULL,NULL,%s,'fixture')", (json.dumps(with_evidence |
+                {'name': 'Sede distinta', 'location_kind': 'building', 'coordinate_state': 'unknown'}),))
+            for name in ('Scuola', 'Sportello'):
+                self.publish("SELECT governance.save_revision('service',NULL,NULL,NULL,%s,'fixture')", (json.dumps(with_evidence | {
+                    'name': name, 'description': name, 'delivery_mode': 'in_person', 'place': {'location_id': site}}),))
+        client = self.browser('mod1')
+        url = f'/moderazione/sedi/{site}/correggi'
+        page = client.get(url)
+        self.assertEqual(page.status_code, 200, page.text)
+        self.assertIn('Scuola', page.text)
+        self.assertIn('Sportello', page.text)
+        fields = self.fields(page.text, '<form method="post" class="desk-form">')
+        changes = {**fields, 'location_street': 'Via Conteverde 51', 'location_locality': 'Roma',
+                   'location_latitude': '41.9', 'location_longitude': '12.49',
+                   'location_precision': 'approximate', 'reason': 'Controllo delle coordinate'}
+        self.assertEqual(client.post(url, data=changes, headers=ORIGIN).status_code, 422)
+        self.assertEqual(client.post(url, data={**changes, 'scope':'shared', 'preview':'stale'},
+                                     headers=ORIGIN).status_code, 409)
+        made = client.post(url, data={**changes, 'scope':'shared'}, headers=ORIGIN, follow_redirects=False)
+        self.assertEqual(made.status_code, 303, made.text)
+        state = self.owner.execute("""SELECT l.coordinate_state FROM governance.working_heads h
+            JOIN data.location_revisions l USING(revision_id) WHERE h.entity_id=%s""",(site,)).fetchone()
+        self.assertEqual(state, ('uncertain',))
+        self.assertEqual(self.owner.execute("""SELECT l.coordinate_state FROM governance.published_heads h
+            JOIN data.location_revisions l USING(revision_id) WHERE h.entity_id=%s""",(site,)).fetchone(),
+            ('unknown',))
 
     def test_moving_a_service_leaves_its_old_location_and_neighbours(self):
         """A service moved to another location changes alone: the old location and its other service stay."""
