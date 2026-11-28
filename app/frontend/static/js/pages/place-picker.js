@@ -9,6 +9,11 @@
     const address = () => JSON.stringify({
       country: "IT", municipality: field("location_locality").value, line1: field("location_street").value,
     });
+    const source = field("location_point_source");
+    for (const name of ["location_street","location_locality","location_latitude","location_longitude"]) {
+      field(name).addEventListener("input", () => { if (source) source.value = ""; });
+      field(name).addEventListener("change", () => { if (source) source.value = ""; });
+    }
     button.addEventListener("click", async function () {
       const query = address();
       const pins = ["location_latitude", "location_longitude", "location_precision"];
@@ -33,6 +38,7 @@
           field("location_longitude").value = point.longitude;
           field("location_precision").value = result.status === "verified" ? "civic" : "approximate";
           field("location_latitude").dispatchEvent(new Event("change"));
+          if (source) source.value = result.origin;
         }
       } catch {
         status.textContent = button.dataset.failed;

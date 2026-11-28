@@ -1323,3 +1323,27 @@ preview/database, live acquisition or provider dispatch is selected by this comm
 On the moderator's new-location form, look up a complete street and municipality or enter a pin with its precision. Community checks migration 041's verified-address registry first. An ambiguous registry result requires review. On a miss, the isolated adapter can replay retained Nominatim and Photon free-text responses. Only an unambiguous full civic match is proposed. Confirm the point explicitly before marking a new provider suggestion verified. Manual estimates keep an uncertain coordinate state.
 
 The deployment administrator selects the retained JSONL with `EGI_COMMUNITY_GEOCODER_CACHE` and the provider subset with `EGI_COMMUNITY_GEOCODERS` (comma-separated operator names, empty for DB/manual only). Neither adapter issues HTTP requests. Applications processing an authorized migrated edition can call the same `resolve_position` under an authorized editorial transaction. Wiring the actual sync delivery and the M1 worksheet is an integrated checkpoint. The authenticated geography API also exposes the impacted offer revisions and requires that exact preview when staging an explicit shared-site correction. Only the DB release operation changes public coordinates.
+
+### Offering review
+
+Open **Revisione offerte** from moderation, or use the link beside a CSV/JSON
+worksheet row. The stage view shows accessible sources, field values and evidence.
+Moderators can compare offerings across batches, record individual decisions,
+associate a canonical draft and inspect concurrent cases for the same row.
+For visitor hours, record how the day, interval and scope were independently checked.
+
+The selection shows how many revisions will be handed over. Confirmation pins
+their exact identities and accepted gaps. Retrying the same request returns the
+original receipts. Admin history includes the reasons for reopenings. The worksheet
+requires EGI-26 and the stage views use DB migrations 038–043.
+
+For an accepted schedule passage, choose its days and hours in the offering review.
+A single accepted proposal and an array of accepted proposals use the same form.
+A second source can support or contradict an existing interval. The app retains
+the exact proposal, locator and quote offsets for the editor. Attribution is kept
+for the canonical offering. Releasing an excerpt requires an explicit disclosure
+choice. A failed handoff identifies the row that needs attention and rolls back
+the entire submitted selection.
+An ordinary offering interval uses the service binding. An uncertain course
+association keeps its own citation and opens an hours case. The moderator must
+accept that gap before handing the revision over.

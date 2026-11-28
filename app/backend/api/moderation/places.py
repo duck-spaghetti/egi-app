@@ -112,6 +112,11 @@ def create_location(connection, form: dict, note: str) -> str:
     if 'latitude' in values and (precision not in ('civic', 'approximate') or
                                  (precision == 'civic' and not values.get('street'))):
         raise Refused('invalid_position_verification')
+    origin = form.get('location_point_source', '')
+    if origin in ('nominatim.openstreetmap.org','photon.komoot.io') and 'latitude' in values:
+        values['coordinate_attribution'] = origin + ' · © OpenStreetMap contributors, ODbL'
+    elif origin == 'database' and 'latitude' in values:
+        values['coordinate_attribution'] = 'Community verified civic lookup'
     territory = chosen_territory(connection, form, 'location_')
     cited = observation(connection, 'location', values, form)
     body = {'location_kind': values['location_kind'], 'coordinate_state': ('known' if precision == 'civic' else 'uncertain') if 'latitude' in values else 'unknown',

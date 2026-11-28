@@ -23,6 +23,9 @@ from ..moderation.service import HEADERS
 MAX_JSON = 1024 * 1024
 MAX_TEXT = 50000
 SAFE_CODES = {
+    'updated_revision_required': 409, 'review_changed': 409, 'worksheet_head_changed': 409, 'handoff_changed': 409, 'reopen_required': 409,
+    'offering_revision_changed': 409, 'outstanding_moderation': 409, 'update_draft_required': 409,
+    'hours_evidence_required': 422, 'decision_reason_required': 422, 'worksheet_row_unavailable': 404,
     'site_impact_changed': 409, 'site_correction_required': 422, 'location_not_found': 404,
     'preparation_not_found': 404, 'input_not_found': 404, 'item_not_found': 404,
     'job_not_found': 404, 'operation_not_found': 404, 'source_not_found': 404,

@@ -10,6 +10,7 @@
 {% if territories|length > 1 %}
 <label>{{ t(w ~ 'location.territory') }}<select name="location_territory">{% for tr in territories %}<option value="{{ tr.territory_id }}" {% if posted.location_territory == tr.territory_id %}selected{% endif %}>{{ tr.name }}</option>{% endfor %}</select></label>
 {% elif territories %}<input type="hidden" name="location_territory" value="{{ territories[0].territory_id }}" />{% endif %}
+<input type="hidden" name="location_point_source" value="{{ posted.location_point_source or '' }}" />
 <button type="button" data-civic-lookup
   {% for state in ('verified','candidate','manual','ambiguous','changed','failed') %}data-{{ state }}="{{ t(w ~ 'location.lookup_' ~ state) }}" {% endfor %}>
   {{ t(w ~ 'location.lookup') }}

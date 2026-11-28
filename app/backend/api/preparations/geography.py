@@ -40,10 +40,13 @@ class RetainedGeocoders:
         if raw is None:
             return []
         if provider == PROVIDERS[0]:
-            rows = [(r.get('address', {}), r.get('lon'), r.get('lat')) for r in raw[:5]]
+            rows = [(r.get('address', {}), r.get('lon'), r.get('lat')) for r in raw[:5]
+                    if (r.get('addresstype') in ('house','building') or r.get('class',r.get('category')) == 'building'
+                        or r.get('type') == 'house' and r.get('class',r.get('category')) == 'place')]
         else:
             rows = [(f['properties'], *f['geometry']['coordinates'][:2]) for f in raw['features'][:5]
-                    if f.get('geometry', {}).get('type') == 'Point']
+                    if f.get('geometry', {}).get('type') == 'Point' and f['properties'].get('type') == 'house'
+                    and f['properties'].get('osm_key') in ('building','place','addr:housenumber',None)]
         candidates = []
         for address, longitude, latitude in rows:
             try:

@@ -21,6 +21,7 @@
         <a href="/moderazione/contribuisci"{% if request.url.path.startswith('/moderazione/contribuisci') %} aria-current="page"{% endif %}><span aria-hidden="true">＋</span>{{ t('community.insertion_nav') }}</a>
         <a href="/moderazione/servizi"{% if request.url.path.startswith('/moderazione/servizi') %} aria-current="page"{% endif %}><span aria-hidden="true">▤</span>{{ t('community.catalog_nav') }}</a>
         <a href="/moderazione/coda"{% if request.url.path.startswith('/moderazione/coda') or request.url.path.startswith('/moderazione/contributo') %} aria-current="page"{% endif %}><span aria-hidden="true">☷</span>{{ t('community.moderation_nav') }}</a>
+        <a href="/moderazione/revisione">Revisione offerte</a>
         {% block nav %}{% endblock %}
         {% if person.role == 'admin' %}<a href="/moderazione/account">{{ t('moderation.nav.accounts') }}</a>{% endif %}
       </nav>
@@ -36,5 +37,6 @@
       {% if error %}<p class="desk-error" role="alert">{{ t('moderation.errors.' ~ error) }}</p>{% endif %}
       {% block body %}{% endblock %}
     </main>
+  {% if person %}<script type="module" src="/static/js/features/preparations/worksheet-review.js"></script>{% endif %}
   </body>
 </html>
