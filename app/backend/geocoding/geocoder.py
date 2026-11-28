@@ -72,6 +72,9 @@ class Geocoder:
             return AutocompleteResult('missing', input_revision=request.input_revision, reasons=('policy_disabled',))
         if len(''.join(c for c in request.text if c.isalnum())) < 3:
             return AutocompleteResult('missing', input_revision=request.input_revision, reasons=('query_too_short',))
+        if not self.providers:
+            return AutocompleteResult('disabled', input_revision=request.input_revision,
+                                      reasons=('no_autocomplete_provider_enabled',))
         end, attempts = time.monotonic() + self.deadline, []
         for provider in self.providers:
             if 'autocomplete' not in getattr(provider, 'capabilities', ()):
@@ -100,13 +103,24 @@ class Geocoder:
             attempts.append({'provider': provider.name, 'code': reply.code, 'retry_after': reply.retry_after,
                              **({'cache': reply.cache_state} if reply.cache_state else {})})
             suggestions = []
+            filtered_regions = 0
             for candidate in reply.candidates[:5]:
                 if candidate.country != request.country.upper():
                     continue
                 if request.city and ' '.join(candidate.municipality.split()).casefold() != ' '.join(request.city.split()).casefold():
                     continue
+                if request.region:
+                    from .territory import region_matches
+                    if not region_matches(request.region, getattr(candidate, 'region', None)):
+                        filtered_regions += 1
+                        continue
                 suggestion = Suggestion(secrets.token_urlsafe(18), candidate_address(candidate), candidate)
                 suggestions.append(suggestion)
+            if filtered_regions:
+                attempts[-1]['region_rejected_or_unconfirmed'] = filtered_regions
+            if request.prefer_city:
+                preferred = request.prefer_city.casefold()
+                suggestions.sort(key=lambda s: (s.address.city or '').casefold() != preferred)
             if suggestions:
                 self._suggestions = {s.id: (s, time.monotonic()) for s in suggestions}
                 return AutocompleteResult('found', tuple(suggestions), tuple(attempts), request.input_revision)

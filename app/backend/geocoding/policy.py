@@ -64,11 +64,14 @@ class AutocompleteRequest:
     country: str = 'IT'
     language: str = 'it'
     input_revision: str | None = None
+    region: str = ''
+    prefer_city: str = ''
 
     def __post_init__(self):
         """Reject malformed or oversized typed requests before provider work."""
         if any(not isinstance(v, str) or len(v) > limit for v, limit in (
-                (self.text, 2000), (self.city, 200), (self.country, 2), (self.language, 12))):
+                (self.text, 2000), (self.city, 200), (self.country, 2), (self.language, 12),
+                (self.region, 200), (self.prefer_city, 200))):
             raise ValueError('Invalid autocomplete fields')
         if not re.fullmatch('[A-Za-z]{2}', self.country) or not re.fullmatch('[a-z]{2}(?:-[A-Z]{2})?', self.language):
             raise ValueError('Explicit country and language required')

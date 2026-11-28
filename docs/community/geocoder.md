@@ -202,3 +202,20 @@ when its provider plan changes. Credentials are stripped before technical cache
 identity is computed; rotating free-plan keys for the same provider/scope does not
 create credential-derived identifiers. Clear private cache if switching accounts
 with incompatible data-retention rights. No secret is serialized into results.
+
+### Autocomplete geographic context and disabled state
+
+Optional `AutocompleteRequest.region` is a hard returned-administrative-state
+constraint; `prefer_city` is a soft ordering preference. Empty values preserve
+existing callers. Lazio aliases Lazio/Latium/IT-62 are equivalent; a missing region
+cannot satisfy the constraint. Rejected/unconfirmed counts appear in attempts.
+Native coarse bounds (Photon/Geoapify/LocationIQ) and Rome focus (Photon/Geoapify)
+reduce the search space where supported; stable Rome priority applies among returned
+candidates without excluding other Lazio municipalities. This does not establish
+independent geographic correctness or measured performance gains. With no providers
+selected, autocomplete returns `disabled`, distinct from an empty online reply.
+Photon street features can expose their street in `name`; the adapter retains this
+only for street/highway features. The deterministic prefix dictionary also accepts
+`pzza`, preserving the original source and its transformation trace.
+
+HTTP 401/403 produces `provider_access_denied`, never a cached empty result.

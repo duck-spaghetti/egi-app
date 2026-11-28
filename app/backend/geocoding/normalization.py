@@ -46,7 +46,7 @@ class AddressNormalization:
 
 
 PREFIXES = {'v.': 'Via', 'via': 'Via', 'v.le': 'Viale', 'viale': 'Viale',
-            'p.za': 'Piazza', 'p.zza': 'Piazza', 'piazza': 'Piazza',
+            'p.za': 'Piazza', 'p.zza': 'Piazza', 'pzza': 'Piazza', 'piazza': 'Piazza',
             'p.le': 'Piazzale', 'piazzale': 'Piazzale', 'c.so': 'Corso', 'corso': 'Corso',
             'l.go': 'Largo', 'largo': 'Largo', 'vicolo': 'Vicolo', 'strada': 'Strada',
             'lungotevere': 'Lungotevere', 'contrada': 'Contrada', 'località': 'Località'}

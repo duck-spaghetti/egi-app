@@ -84,6 +84,8 @@ class HttpTransport:
                     # LocationIQ documents HTTP 404 as a successful no-location
                     # search result. This fixed adapter never requests map tiles.
                     raw = b'[]'
+                elif status in (401, 403):
+                    raise TransportFailure('provider_access_denied') from None
                 elif status == 429:
                     retry = retry_seconds(error.response.headers.get('Retry-After'))
                     self._write(self._cooldown_path(provider), {'until': time.time() + retry})

@@ -9,6 +9,7 @@ class StructuredCandidate(Candidate):
     """Retain provider-specific components in the common attributed address schema."""
 
     address_fields: dict = field(default_factory=dict)
+    region: str | None = None
 
 
 @dataclass(frozen=True)

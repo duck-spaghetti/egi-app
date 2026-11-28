@@ -110,3 +110,14 @@ class ManagedTests(unittest.IsolatedAsyncioTestCase):
                 result = await adapter.search(question, time.monotonic()+2, 'scope')
                 self.assertEqual((result.code, result.candidates), ('succeeded', ()))
             self.assertEqual(len(calls), 1)
+
+    async def test_provider_access_denied_is_explicit(self):
+        """An HTTP 403 stays a denial and cannot become an empty cached reply."""
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            transport = HttpTransport(root/'cache', root/'rate', interval=.001,
+                sender=httpx.MockTransport(lambda request: httpx.Response(403)))
+            result = await Geoapify(transport, 'test-secret').autocomplete(
+                AutocompleteRequest('piazza'), time.monotonic()+2, 's')
+            self.assertEqual(result.code, 'provider_access_denied')
+            self.assertEqual(list((root/'cache').glob('*.json')), [])

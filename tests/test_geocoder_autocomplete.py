@@ -112,3 +112,44 @@ class AutocompleteTests(unittest.IsolatedAsyncioTestCase):
         results = await asyncio.gather(first, second, third)
         self.assertEqual([r.outcome for r in results], ['cancelled', 'cancelled', 'missing'])
         self.assertEqual((provider.calls, provider.peak), (2, 1))
+
+    async def test_region_evidence_and_soft_rome_priority(self):
+        """Reject absent/foreign regions while keeping Lazio cities behind Rome."""
+        from app.backend.geocoding.suggestions import StructuredCandidate
+        candidates = tuple(StructuredCandidate(str(i), 41.9, 12.5, city, 'Via Roma',
+            region=region) for i, (city, region) in enumerate((
+                ('Latina', 'Lazio'), ('Roma', 'Latium'), ('Roma', None), ('Napoli', 'Campania'))))
+        result = await Geocoder(None, [SuggestionsProvider(candidates)]).autocomplete(
+            AutocompleteRequest('via', region='Lazio', prefer_city='Roma'))
+        self.assertEqual([s.address.city for s in result.suggestions], ['Roma', 'Latina'])
+        self.assertEqual(result.attempts[0]['region_rejected_or_unconfirmed'], 2)
+        offline = await Geocoder(None).autocomplete(AutocompleteRequest('via'))
+        self.assertEqual(offline.outcome, 'disabled')
+
+    async def test_photon_street_name_and_geographic_request(self):
+        """Decode a real-shaped partial street response and send coarse bounds/focus."""
+        import time
+        from urllib.parse import parse_qs, urlsplit
+        from app.backend.geocoding.providers import Photon
+        class Transport:
+            """Capture the adapter request without an external HTTP call."""
+
+            async def fetch(self, provider, url, scope, deadline):
+                """Return Photon street properties rather than invented house fields."""
+                self.url = url
+                return {'payload': {'features': [{'geometry': {'type': 'Point',
+                    'coordinates': [12.48, 41.89]}, 'properties': {'name': 'Piazza del Campidoglio',
+                    'type': 'street', 'osm_key': 'highway', 'city': 'Roma', 'state': 'Lazio',
+                    'countrycode': 'IT'}}]}}
+        transport = Transport()
+        result = await Photon(transport).autocomplete(AutocompleteRequest('piazza del camp',
+            region='Lazio', prefer_city='Roma'), time.monotonic()+2, 's')
+        self.assertEqual(result.candidates[0].line1, 'Piazza del Campidoglio')
+        self.assertEqual(result.candidates[0].region, 'Lazio')
+        params = parse_qs(urlsplit(transport.url).query)
+        self.assertEqual(params['bbox'], ['11,40.5,14.5,43'])
+        self.assertEqual(params['lat'], ['41.9028'])
+        from app.backend.geocoding.territory import provider_context
+        request = AutocompleteRequest('piazza', region='Lazio', prefer_city='Roma')
+        self.assertIn('proximity:', provider_context('geoapify', request)['bias'])
+        self.assertEqual(provider_context('locationiq', request)['bounded'], 1)

@@ -6,6 +6,7 @@ from .models import ProviderReply
 from .providers import Nominatim, RetainedTransport, candidate_point, native_score
 from .suggestions import StructuredCandidate
 from .transport import TransportFailure
+from .territory import provider_context
 
 
 def text(value):
@@ -13,7 +14,7 @@ def text(value):
     return value if isinstance(value, str) and len(value) <= 400 else ''
 
 
-def structured(name, index, point, parts, precision, observation, object_id='', score=None):
+def structured(name, index, point, parts, precision, observation, object_id='', score=None, region=None):
     """Construct one common candidate without guessing missing geographic facts."""
     street, civic, city, province, postcode, country = (text(parts.get(k)) for k in
         ('street', 'civic', 'city', 'province', 'zip', 'country'))
@@ -21,7 +22,8 @@ def structured(name, index, point, parts, precision, observation, object_id='', 
         country.upper(), precision, name, f'{name}; © OpenStreetMap contributors and provider data sources',
         text(object_id) or None, observation.get('retrieved_at'), observation.get('digest'), native_score(score),
         {'street': street or None, 'civic': civic or None, 'city': city or None,
-         'province': province or None, 'zip': postcode or None, 'country': country.upper() or None})
+         'province': province or None, 'zip': postcode or None, 'country': country.upper() or None},
+         text(region) or None)
 
 
 class RemoteAdapter:
@@ -64,12 +66,12 @@ class Geoapify(RemoteAdapter):
     async def autocomplete(self, request, deadline, scope):
         """Request actual typeahead results rather than repeating full geocoding."""
         return await self._query('autocomplete', ', '.join(p for p in (request.text, request.city) if p),
-                                 request.country, request.language, deadline, scope)
+                                 request.country, request.language, deadline, scope, provider_context(self.name, request))
 
-    async def _query(self, operation, query, country, language, deadline, scope):
+    async def _query(self, operation, query, country, language, deadline, scope, context=None):
         """Build only the documented fixed endpoint and bounded query parameters."""
         params = urlencode({'text': query, 'filter': 'countrycode:' + country.lower(),
-                            'lang': language, 'limit': 5, 'apiKey': self._key})
+                            'lang': language, 'limit': 5, 'apiKey': self._key, **(context or {})})
         return await self._fetch('https://api.geoapify.com/v1/geocode/' + operation + '?' + params, deadline, scope)
 
     def decode(self, observation):
@@ -94,7 +96,7 @@ class Geoapify(RemoteAdapter):
             candidates.append(structured(self.name, i, point, {'street': p.get('street'),
                 'civic': p.get('housenumber'), 'city': p.get('city'), 'province': p.get('county'),
                 'zip': p.get('postcode'), 'country': p.get('country_code')}, precision,
-                observation, p.get('place_id'), rank.get('confidence')))
+                observation, p.get('place_id'), rank.get('confidence'), p.get('state')))
         return ProviderReply(tuple(candidates))
 
 
@@ -112,12 +114,12 @@ class LocationIQ(RemoteAdapter):
     async def autocomplete(self, request, deadline, scope):
         """Use the separate LocationIQ autocomplete operation."""
         return await self._query('autocomplete', ', '.join(p for p in (request.text, request.city) if p),
-                                 request.country, request.language, deadline, scope)
+                                 request.country, request.language, deadline, scope, provider_context(self.name, request))
 
-    async def _query(self, operation, query, country, language, deadline, scope):
+    async def _query(self, operation, query, country, language, deadline, scope, context=None):
         """Keep country restriction explicit and disable city inference."""
         params = urlencode({'q': query, 'key': self._key, 'format': 'json', 'addressdetails': 1,
-                            'limit': 5, 'countrycodes': country.lower(), 'accept-language': language})
+                            'limit': 5, 'countrycodes': country.lower(), 'accept-language': language, **(context or {})})
         return await self._fetch('https://eu1.locationiq.com/v1/' + operation + '?' + params, deadline, scope)
 
     def decode(self, observation):
@@ -130,7 +132,8 @@ class LocationIQ(RemoteAdapter):
             i = int(candidate.id.rsplit(':', 1)[1])
             p = raw[i]['address']
             values.append(StructuredCandidate(**asdict(candidate), address_fields={
-                'zip': text(p.get('postcode')) or None, 'province': text(p.get('county')) or None}))
+                'zip': text(p.get('postcode')) or None, 'province': text(p.get('county')) or None},
+                region=text(p.get('state')) or None))
         return ProviderReply(tuple(values), reply.code, reply.retry_after)
 
 

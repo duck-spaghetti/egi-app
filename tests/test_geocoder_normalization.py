@@ -56,3 +56,14 @@ class NormalizationTests(unittest.TestCase):
         self.assertIn('conflicting_province', result.diagnoses)
         self.assertIsNone(result.province)
         self.assertEqual(result.metadata['province_code'], 'MI')
+
+
+class PrefixFeedbackTests(unittest.TestCase):
+    """Retain accepted Italian prefix normalization from laboratory feedback."""
+
+    def test_unpunctuated_pzza(self):
+        """The common undotted abbreviation reconciles with its dotted form."""
+        from app.backend.geocoding import Geocoder
+        module = Geocoder(None)
+        self.assertEqual(module.normalize({'street': 'pzza roma'}).street,
+                         module.normalize({'street': 'p.zza roma'}).street)

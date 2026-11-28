@@ -5,9 +5,11 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 from urllib.parse import urlencode
 import hashlib
+from dataclasses import asdict
 
 from .models import Candidate, ProviderReply
 from .transport import TransportFailure
+from .territory import provider_context
 
 PROVIDERS = ('nominatim.openstreetmap.org', 'photon.komoot.io')
 
@@ -138,11 +140,25 @@ class Photon:
     async def autocomplete(self, request, deadline, scope):
         """Use Photon's actual search-as-you-type capability with country restriction."""
         params = urlencode({'q': ', '.join(p for p in (request.text, request.city) if p),
-                            'limit': 5, 'countrycode': request.country.upper(), 'lang': request.language})
+                            'limit': 5, 'countrycode': request.country.upper(), 'lang': request.language,
+                            **provider_context(self.name, request)})
         try:
             observed = await self.transport.fetch(self.name, 'https://photon.komoot.io/api/?' + params,
                                                   scope, deadline)
-            return self.decode(observed)
+            from .suggestions import StructuredCandidate
+            reply = self.decode(observed)
+            values = []
+            for candidate in reply.candidates:
+                index = int(candidate.id.rsplit(':', 1)[1])
+                props = observed['payload']['features'][index]['properties']
+                def component(key):
+                    """Retain bounded administrative/postal fields without inference."""
+                    value = props.get(key)
+                    return value if isinstance(value, str) and len(value) <= 400 else None
+                values.append(StructuredCandidate(**asdict(candidate),
+                    address_fields={'zip': component('postcode'), 'province': component('county')},
+                    region=component('state')))
+            return ProviderReply(tuple(values), reply.code, reply.retry_after)
         except TransportFailure as error:
             return ProviderReply(code=error.code, retry_after=error.retry_after)
         except OSError:
@@ -165,7 +181,8 @@ class Photon:
             if not point:
                 continue
             town = props.get('city') or props.get('town') or props.get('village') or ''
-            street, civic, country = props.get('street', ''), props.get('housenumber', ''), props.get('countrycode', '')
+            street = props.get('street') or (props.get('name', '') if props.get('type') == 'street' or props.get('osm_key') == 'highway' else '')
+            civic, country = props.get('housenumber', ''), props.get('countrycode', '')
             if not all(isinstance(v, str) and len(v) <= 400 for v in (town, street, civic, country)):
                 continue
             building = props.get('type') == 'house' and props.get('osm_key') in ('building', 'place', 'addr:housenumber', None)
