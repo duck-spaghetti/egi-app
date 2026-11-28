@@ -59,12 +59,15 @@ class Geocoder:
         self._suggestions.clear()
         previous = self._autocomplete_operation
         if previous and not previous.done():
-            previous.cancel()
+            if not previous.cancelling():
+                previous.cancel()
             try:
                 await previous
             except asyncio.CancelledError:
                 if asyncio.current_task().cancelling():
                     raise
+        if revision != self._autocomplete_revision:
+            return AutocompleteResult('cancelled', input_revision=request.input_revision, reasons=('superseded',))
         if self.mode != 'interactive':
             return AutocompleteResult('missing', input_revision=request.input_revision, reasons=('policy_disabled',))
         if len(''.join(c for c in request.text if c.isalnum())) < 3:

@@ -79,3 +79,36 @@ class AutocompleteTests(unittest.IsolatedAsyncioTestCase):
         await module.autocomplete(AutocompleteRequest('second'))
         self.assertEqual((provider.cancelled, provider.peak), (1, 1))
         self.assertEqual((await first).outcome, 'cancelled')
+
+    async def test_three_queries_during_cancellation_keep_one_active_operation(self):
+        """An obsolete waiter cannot acquire provider ownership after slow cleanup."""
+        cleanup, release = asyncio.Event(), asyncio.Event()
+        class SlowCleanup(SuggestionsProvider):
+            """Hold cancellation cleanup open while two replacements arrive."""
+
+            async def autocomplete(self, request, deadline, scope):
+                """Count observable provider concurrency through cancellation cleanup."""
+                self.calls += 1
+                self.active += 1
+                self.peak = max(self.peak, self.active)
+                try:
+                    await asyncio.sleep(1 if self.calls == 1 else .001)
+                    return ProviderReply()
+                except asyncio.CancelledError:
+                    cleanup.set()
+                    await release.wait()
+                    raise
+                finally:
+                    self.active -= 1
+        provider = SlowCleanup()
+        module = Geocoder(None, [provider])
+        first = asyncio.create_task(module.autocomplete(AutocompleteRequest('first')))
+        await asyncio.sleep(.005)
+        second = asyncio.create_task(module.autocomplete(AutocompleteRequest('second')))
+        await cleanup.wait()
+        third = asyncio.create_task(module.autocomplete(AutocompleteRequest('third')))
+        await asyncio.sleep(.005)
+        release.set()
+        results = await asyncio.gather(first, second, third)
+        self.assertEqual([r.outcome for r in results], ['cancelled', 'cancelled', 'missing'])
+        self.assertEqual((provider.calls, provider.peak), (2, 1))
