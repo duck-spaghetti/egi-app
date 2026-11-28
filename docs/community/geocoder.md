@@ -50,3 +50,24 @@ source span; it calls only `preparation.school_civic`, never the unrestricted
 lookup. Its request components must match that bound address. The worker connection
 must remain in the same active claim transaction and use sync mode. The DB owner
 retains all existing permission and literal-source validation rules.
+
+## HTTP transport
+
+Nominatim accepts an injected HTTP or retained-response transport. Both feed the
+same decoder. The live-capable transport uses the already adopted `httpx` runtime,
+with async streaming and total operation cancellation; no dependency was added.
+It limits decoded responses to 512 KiB, uses an eight-second operation deadline,
+and performs no implicit retries. A successful empty reply has a one-day TTL;
+other successful replies have a 30-day TTL. Failures never become empty results.
+
+Private owner-only files are atomically replaced. Cache identity includes the
+provider, full request and caller disclosure scope. A same-host cache lock
+coalesces duplicates and bounds cache-file cardinality to 10,000 response keys.
+This conservative initial coordinator serializes cache misses even for distinct
+queries; performance measurements must account for that. A shared rate file uses
+the existing address search format so aggregate starts remain bounded. Rate-limit
+cooldown is distinct from result caching. This is not a canonical address registry.
+
+The default application configuration still uses replay/manual-only. Live-capable
+code does not authorize live enablement. Multi-host coordination needs a separate
+operator decision before running across hosts.

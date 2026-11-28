@@ -3,8 +3,102 @@ import json
 import math
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
+from urllib.parse import urlencode
+import hashlib
+
+from .models import Candidate, ProviderReply
+from .transport import TransportFailure
 
 PROVIDERS = ('nominatim.openstreetmap.org', 'photon.komoot.io')
+
+
+def candidate_point(lat, lon):
+    """Validate external numbers without treating booleans or NaN as coordinates."""
+    if isinstance(lat, bool) or isinstance(lon, bool):
+        return None
+    try:
+        lat, lon = float(lat), float(lon)
+    except (TypeError, ValueError, OverflowError):
+        return None
+    return (lat, lon) if math.isfinite(lat) and math.isfinite(lon) and -90 <= lat <= 90 and -180 <= lon <= 180 else None
+
+
+class Nominatim:
+    """Adapt bounded Nominatim search; EGI independently assesses returned precision."""
+
+    name = PROVIDERS[0]
+    public = True
+
+    def __init__(self, transport):
+        """Accept the live or retained response transport without creating resources."""
+        self.transport = transport
+
+    async def search(self, address, deadline, scope):
+        """Ask one country-restricted full-address question with explicit details."""
+        params = urlencode({'q': f'{address.line1}, {address.municipality}', 'format': 'jsonv2',
+                            'addressdetails': 1, 'limit': 5, 'countrycodes': address.country.lower(),
+                            'accept-language': 'it'})
+        try:
+            observation = await self.transport.fetch(self.name, 'https://' + self.name + '/search?' + params, scope, deadline)
+            return self.decode(observation)
+        except TransportFailure as error:
+            return ProviderReply(code=error.code, retry_after=error.retry_after)
+
+    def decode(self, observation):
+        """Preserve useful low-precision positions as well as full civic candidates."""
+        raw = observation['payload']
+        if not isinstance(raw, list):
+            return ProviderReply(code='malformed_response')
+        candidates = []
+        for i, row in enumerate(raw[:5]):
+            if not isinstance(row, dict):
+                continue
+            point = candidate_point(row.get('lat'), row.get('lon'))
+            address = row.get('address')
+            if not point or not isinstance(address, dict):
+                continue
+            town = address.get('city') or address.get('town') or address.get('village') or address.get('municipality') or ''
+            street = address.get('road') or address.get('pedestrian') or address.get('square') or ''
+            civic = address.get('house_number') or ''
+            country = address.get('country_code', '')
+            if not all(isinstance(v, str) and len(v) <= 400 for v in (town, street, civic, country)):
+                continue
+            kind, category = row.get('addresstype'), row.get('class', row.get('category'))
+            building = kind in ('house', 'building') or category == 'building' or row.get('type') == 'house' and category == 'place'
+            precision = 'building' if building else 'street' if kind in ('road', 'street') or category == 'highway' else 'area'
+            object_id = f"{row.get('osm_type', '')}:{row.get('osm_id', '')}"
+            candidates.append(Candidate(f'{self.name}:{i}', *point, town, f'{street} {civic}'.strip(),
+                country.upper(), precision, self.name, '© OpenStreetMap contributors, ODbL', object_id,
+                observation.get('retrieved_at'), observation.get('digest'), row.get('importance')))
+        return ProviderReply(tuple(candidates))
+
+
+class RetainedTransport:
+    """Import historical JSONL responses for explicit offline use, never HTTP fallback."""
+
+    def __init__(self, path=None):
+        """Index retained request questions with their original observation metadata."""
+        self.observations = {}
+        if path:
+            with Path(path).open(encoding='utf-8') as stream:
+                for line in stream:
+                    row = json.loads(line)
+                    q = parse_qs(urlsplit(row['request_url']).query).get('q')
+                    if q and row.get('provider') in PROVIDERS:
+                        payload = row.get('results')
+                        self.observations[row['provider'], q[0]] = {
+                            'payload': payload, 'error': row.get('error'), 'retrieved_at': row.get('retrieved_at'),
+                            'digest': hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()}
+
+    async def fetch(self, provider, url, scope, deadline):
+        """Return the retained question or an explicit offline miss."""
+        query = parse_qs(urlsplit(url).query).get('q', [''])[0]
+        found = self.observations.get((provider, query))
+        if found is None:
+            raise TransportFailure('offline_miss')
+        if found.get('error'):
+            raise TransportFailure('upstream_unavailable')
+        return found
 
 
 class RetainedGeocoders:
