@@ -39,6 +39,22 @@ class Provider:
 class GeocoderTests(unittest.IsolatedAsyncioTestCase):
     """Public class regression evidence for reuse and fallback."""
 
+    def test_local_diagnoses_and_coordinate_formats(self):
+        """Local methods retain missing facts, suffixes and explicit axis order."""
+        module = Geocoder(None)
+        for value, complete, civic in [('Via Prova 12', True, '12'), ('Via Prova 12/A', True, '12A'),
+                                      ('Via Prova 12A', True, '12A'), ('Via Prova 12-A', False, ''),
+                                      ('Via Prova SNC', False, ''), ('Via 20 Settembre', False, '')]:
+            with self.subTest(value=value):
+                result = module.normalize(AddressInput(value, 'Roma'))
+                self.assertEqual((result.complete, result.civic, result.original), (complete, civic, value))
+        self.assertFalse(module.normalize(AddressInput('Via Prova 12', 'Roma', municipality_inferred=True)).complete)
+        for pair in [{'latitude': True, 'longitude': 12}, {'latitude': float('nan'), 'longitude': 12},
+                     {'latitude': 41}, {'latitude': 100, 'longitude': 12}]:
+            self.assertEqual(module.read_coordinates(pair).status, 'invalid')
+        self.assertEqual(module.read_coordinates({'type': 'Point', 'coordinates': [12, 41]}).latitude, 41)
+        self.assertEqual(module.read_coordinates({'latitude': 41, 'longitude': 12, 'crs': 'EPSG:3857'}).status, 'unsupported')
+
     async def test_registry_stops_before_providers(self):
         """A verified point works with an empty response cache and zero calls."""
         provider = Provider('must-not-call')

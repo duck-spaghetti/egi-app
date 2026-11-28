@@ -30,3 +30,13 @@ establish PostgreSQL behavior. The integration manifest pins that native schema.
 Specification and execution: Linear Geocoder technical specification r0.1,
 approved C1–C6; EGI-179–186. No live enablement, new dependency, schema change or
 remote delivery is implied by these operations.
+
+## Local HTTP operations
+
+Authenticated moderator/admin POSTs to `/api/geocoder/v1/normalize` and
+`/api/geocoder/v1/coordinates` use the existing same-Origin and form-token checks.
+Bodies are streamed with a 16 KiB bound; unknown outer fields are refused.
+Coordinate values are diagnosed separately from invalid request shape.
+Login/logout maintain a second narrowly scoped session cookie for this router;
+existing sessions need to sign in again to acquire that cookie. No cookie is
+expanded to every application path. Private responses use `Cache-Control: no-store`.
