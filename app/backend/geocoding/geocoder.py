@@ -1,0 +1,91 @@
+"""Hide registry-first resolution, fallback and precision behind one interface."""
+import asyncio
+import time
+
+from .models import AddressInput, Candidate, NormalizedAddress, Resolution, ResolutionRequest
+
+
+class Geocoder:
+    """Resolve with injected authorized registry and configured provider adapters."""
+
+    def __init__(self, registry, providers=(), *, mode='interactive', scope='interactive', deadline=20):
+        """Bind trusted policy; neither requests nor source input can override it."""
+        if mode not in ('interactive', 'batch', 'sync'):
+            raise ValueError('Unsupported Geocoder mode')
+        self.registry, self.providers = registry, tuple(providers)
+        self.mode, self.scope, self.deadline = mode, scope, deadline
+
+    def normalize(self, address: AddressInput) -> NormalizedAddress:
+        """Normalize supplied components without querying a provider or registry."""
+        from .address import normalize
+        return normalize(address)
+
+    def read_coordinates(self, coordinates: dict | None):
+        """Read explicitly formatted source coordinates without external lookup."""
+        from .coordinates import read_coordinates
+        return read_coordinates(coordinates)
+
+    async def resolve(self, request: ResolutionRequest) -> Resolution:
+        """Return a proposal, stopping at verified reuse or competing precise points."""
+        address = self.normalize(request.address)
+        end = time.monotonic() + self.deadline
+        candidates, attempts = [], []
+
+        def result(outcome, assessment='insufficient', selected=None, reasons=()):
+            """Freeze this question's observations without changing caller state."""
+            return Resolution(address, outcome, assessment, selected.precision if selected else 'unknown',
+                              tuple(candidates), selected.id if selected else None, tuple(reasons),
+                              tuple(attempts), request.input_revision)
+
+        source = self.read_coordinates(request.coordinates)
+        if source.status == 'valid':
+            candidates.append(Candidate('source', source.latitude, source.longitude,
+                                        origin=source.provenance))
+        try:
+            found = await self.registry.lookup(address) if address.complete else {'status': 'missing', 'points': []}
+        except (OSError, TimeoutError):
+            return result('failed', reasons=('registry_unavailable',))
+        if found['status'] != 'missing':
+            points = [Candidate(f'registry:{i}', float(p['latitude']), float(p['longitude']),
+                                address.municipality, address.line1, address.country, 'entrance', 'database')
+                      for i, p in enumerate(found['points'])]
+            candidates.extend(points)
+            if found['status'] == 'ambiguous':
+                return result('ambiguous', reasons=('competing_verified_points',))
+            if source.status == 'valid' and (source.latitude, source.longitude) != (points[0].latitude, points[0].longitude):
+                return result('ambiguous', reasons=('source_registry_conflict',))
+            return result('found', 'verified_registry', points[0], ('verified_civic',))
+        if source.status == 'valid':
+            return result('found', 'approximate', candidates[0], ('unverified_source_coordinates',))
+        if not address.line1:
+            return result('missing', reasons=address.diagnoses)
+        for provider in self.providers:
+            if self.mode != 'interactive' and provider.public:
+                attempts.append({'provider': provider.name, 'code': 'policy_disabled'})
+                continue
+            remaining = end - time.monotonic()
+            if remaining <= 0:
+                attempts.append({'provider': provider.name, 'code': 'deadline_exceeded'})
+                break
+            try:
+                reply = await asyncio.wait_for(provider.search(address, end, self.scope), remaining)
+            except TimeoutError:
+                from .models import ProviderReply
+                reply = ProviderReply(code='timeout')
+            attempts.append({'provider': provider.name, 'code': reply.code, 'retry_after': reply.retry_after})
+            candidates.extend(reply.candidates)
+            precise = [p for p in reply.candidates if p.precision in ('entrance', 'building')]
+            matched = await self.registry.match(address, precise) if address.complete and precise else []
+            unique = {(p.latitude, p.longitude): p for p in matched}
+            if len(unique) > 1:
+                return result('ambiguous', reasons=('competing_civic_points',))
+            if unique:
+                return result('found', 'reliable_candidate', next(iter(unique.values())), ('full_civic_match',))
+        approximate = next((c for c in candidates if c.precision in ('street', 'area', 'building')), None)
+        if approximate:
+            return result('found', 'approximate', approximate, (*address.diagnoses, 'precision_or_address_insufficient'))
+        failures = [a for a in attempts if a['code'] not in ('succeeded', 'policy_disabled', 'offline_miss')]
+        if failures:
+            return result('deferred' if any(a['code'] == 'rate_limited' for a in failures) else 'failed',
+                          reasons=tuple(a['code'] for a in failures))
+        return result('missing', reasons=address.diagnoses or ('no_match',))

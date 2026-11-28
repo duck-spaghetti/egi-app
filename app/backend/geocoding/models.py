@@ -1,0 +1,104 @@
+"""Immutable input and result values for the Geocoder interface and its adapters."""
+from dataclasses import asdict, dataclass
+from typing import Any
+
+
+@dataclass(frozen=True)
+class AddressInput:
+    """An original address plus explicitly supplied territorial components."""
+
+    line1: str = ''
+    municipality: str = ''
+    country: str = 'IT'
+    original: str = ''
+    evidence: tuple[str, ...] = ()
+    municipality_inferred: bool = False
+
+
+@dataclass(frozen=True)
+class NormalizedAddress:
+    """Display normalization and diagnoses, never a claim of canonical identity."""
+
+    original: str
+    line1: str
+    municipality: str
+    country: str
+    street: str = ''
+    civic: str = ''
+    diagnoses: tuple[str, ...] = ()
+    transformations: tuple[str, ...] = ()
+    evidence: tuple[str, ...] = ()
+
+    @property
+    def complete(self) -> bool:
+        """Whether an unambiguous Italian civic lookup is supported."""
+        return bool(self.street and self.civic and self.municipality
+                    and self.country == 'IT' and not self.diagnoses)
+
+
+@dataclass(frozen=True)
+class CoordinateReading:
+    """A source coordinate reading with explicit validity and provenance."""
+
+    status: str
+    latitude: float | None = None
+    longitude: float | None = None
+    reason: str | None = None
+    provenance: str = 'source'
+
+
+@dataclass(frozen=True)
+class Candidate:
+    """An attributed point whose precision is separate from its confirmation."""
+
+    id: str
+    latitude: float
+    longitude: float
+    municipality: str = ''
+    line1: str = ''
+    country: str = 'IT'
+    precision: str = 'unknown'
+    origin: str = 'source'
+    attribution: str = ''
+    object_id: str | None = None
+    retrieved_at: str | None = None
+    response_digest: str | None = None
+    native_score: Any = None
+
+
+@dataclass(frozen=True)
+class ProviderReply:
+    """A bounded provider observation; technical failures never mean no match."""
+
+    candidates: tuple[Candidate, ...] = ()
+    code: str = 'succeeded'
+    retry_after: int | None = None
+
+
+@dataclass(frozen=True)
+class ResolutionRequest:
+    """One address at an input revision and optional existing source coordinates."""
+
+    address: AddressInput
+    coordinates: dict | None = None
+    input_revision: str | None = None
+
+
+@dataclass(frozen=True)
+class Resolution:
+    """A proposal with diagnoses and bounded observations, without editorial effects."""
+
+    address: NormalizedAddress
+    outcome: str
+    assessment: str = 'insufficient'
+    precision: str = 'unknown'
+    candidates: tuple[Candidate, ...] = ()
+    selected: str | None = None
+    reasons: tuple[str, ...] = ()
+    attempts: tuple[dict, ...] = ()
+    input_revision: str | None = None
+    schema_version: int = 1
+
+    def to_dict(self) -> dict:
+        """Serialize only the stable result values, not adapter internals."""
+        return asdict(self)
