@@ -182,3 +182,12 @@ is bounded to 48 hours, independently of the other adapters' 30-day local TTL.
 All share conservative 100-start/provider/day and 50-start/session caps; quotas
 used elsewhere remain the operator's responsibility. No account, billing or live
 activation is implied by constructing the catalog.
+
+Constructing `Geocoder(..., comparison=True)` is an owner-only lab experiment
+plan, not a browser override on the existing application router. `resolve` first
+checks its registry/source baseline and otherwise retains each configured provider's
+independent result and elapsed time under one total deadline. Agreement is not a
+vote or verification. Common-address resolutions expose requested and reconciled
+fields separately. Autocomplete selections are opaque, scoped to the same class
+instance, expire after five minutes and are invalidated by a newer query or edited
+address. Existing source coordinates remain explicit unverified claims.

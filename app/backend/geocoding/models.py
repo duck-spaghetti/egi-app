@@ -82,6 +82,7 @@ class ResolutionRequest:
     address: AddressInput
     coordinates: dict | None = None
     input_revision: str | None = None
+    suggestion_id: str | None = None
 
 
 @dataclass(frozen=True)
@@ -102,4 +103,14 @@ class Resolution:
 
     def to_dict(self) -> dict:
         """Serialize only the stable result values, not adapter internals."""
-        return asdict(self)
+        value = asdict(self)
+        from .normalization import AddressNormalization
+        if isinstance(self.address, AddressNormalization) and self.selected:
+            from dataclasses import replace
+            from .suggestions import candidate_address
+            candidate = next((c for c in self.candidates if c.id == self.selected), None)
+            if candidate:
+                reconciled = candidate_address(candidate)
+                value['reconciled_address'] = replace(reconciled, original=self.address.original,
+                    status='reconciled' if self.assessment == 'reliable_candidate' else reconciled.status).to_dict()
+        return value

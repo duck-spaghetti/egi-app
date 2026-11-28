@@ -65,7 +65,7 @@ def display(value):
     """Render a display spelling while preserving particles and Roman numerals."""
     particles = {'di', 'del', 'della', 'dei', 'degli', 'delle', 'da', 'de', 'e'}
     return ' '.join(word.lower() if word.lower() in particles else word.upper()
-                    if len(word) > 1 and re.fullmatch('[IVXLCDM]+', word) else word.title()
+                    if len(word) > 1 and re.fullmatch('[IVXLCDM]+', word, re.I) else word.title()
                     for word in value.split())
 
 
@@ -97,8 +97,8 @@ def parse_text(text):
     street_index = next((i for i, p in enumerate(parts) if re.match(START, p, re.I)), None)
     if street_index is not None:
         line = parts.pop(street_index)
-        civic = re.fullmatch(r'(.+?)\s+(\d+(?:\s*/?\s*[A-Za-z]|\s*-[A-Za-z]|\s+bis)?)(?:\s+(.+))?', line, re.I)
-        if civic:
+        civic = re.fullmatch(r'(.+?)\s+(\d+(?:\s*/?\s*[A-Za-z](?=\s|$)|\s*-[A-Za-z](?=\s|$)|\s+bis)?)(?:\s+(.+))?', line, re.I)
+        if civic and len(civic[1].split()) > 1:
             facts['street'], facts['civic'] = civic[1], civic[2]
             if civic[3]:
                 parts.append(civic[3])
@@ -132,7 +132,10 @@ def normalize_address(value):
     for key in FIELDS:
         explicit = supplied.get(key)
         if explicit:
+            before = explicit
             explicit = clean(explicit)
+            if before != explicit:
+                transformations.append(key + '_unicode_whitespace_or_word_boundaries')
             if facts.get(key) and clean(facts[key]).casefold() != explicit.casefold():
                 diagnoses.append('conflicting_' + key)
                 alternatives.append({'field': key, 'value': facts[key], 'source': 'parsed_text'})

@@ -11,19 +11,24 @@ from .models import AddressInput, Candidate, NormalizedAddress, Resolution, Reso
 class Geocoder:
     """Resolve with injected authorized registry and configured provider adapters."""
 
-    def __init__(self, registry, providers=(), *, mode='interactive', scope='interactive', deadline=20):
+    def __init__(self, registry, providers=(), *, mode='interactive', scope='interactive', deadline=20,
+                 comparison=False):
         """Bind trusted policy; neither requests nor source input can override it."""
         if mode not in ('interactive', 'batch', 'sync'):
             raise ValueError('Unsupported Geocoder mode')
         self.registry, self.providers = registry, tuple(providers)
         self.mode, self.scope, self.deadline = mode, scope, deadline
+        self.comparison = comparison
         self._autocomplete_revision = 0
         self._suggestions = {}
         policy = {'rule': 'egi-geocoder/1', 'mode': mode, 'deadline': deadline,
                   'providers': [{'name': p.name, 'public': p.public,
                     'transport': {key: getattr(getattr(p, 'transport', None), key, None)
-                                  for key in ('timeout', 'interval', 'positive_ttl', 'negative_ttl', 'limit')}}
+                                  for key in ('timeout', 'interval', 'positive_ttl', 'negative_ttl', 'limit',
+                                              'daily_limit', 'session_limit')}}
                                 for p in self.providers]}
+        if comparison:
+            policy['comparison'] = True
         self.configuration_id = hashlib.sha256(json.dumps(policy, sort_keys=True).encode()).hexdigest()
 
     def normalize(self, address: AddressInput) -> NormalizedAddress:
@@ -75,15 +80,19 @@ class Geocoder:
                 suggestion = Suggestion(secrets.token_urlsafe(18), candidate_address(candidate), candidate)
                 suggestions.append(suggestion)
             if suggestions:
-                self._suggestions = {s.id: s for s in suggestions}
+                self._suggestions = {s.id: (s, time.monotonic()) for s in suggestions}
                 return AutocompleteResult('found', tuple(suggestions), tuple(attempts), request.input_revision)
         codes = {a['code'] for a in attempts}
         outcome = 'deferred' if 'rate_limited' in codes or 'quota_exhausted' in codes else 'failed' if codes - {
             'succeeded', 'unsupported_operation', 'not_configured', 'offline_miss'} else 'missing'
+        if revision != self._autocomplete_revision:
+            return AutocompleteResult('cancelled', input_revision=request.input_revision, reasons=('superseded',))
         return AutocompleteResult(outcome, attempts=tuple(attempts), input_revision=request.input_revision)
 
     async def resolve(self, request: ResolutionRequest) -> Resolution:
         """Return a proposal, stopping at verified reuse or competing precise points."""
+        if self.comparison:
+            return await self._compare(request)
         address = self.normalize(request.address)
         end = time.monotonic() + self.deadline
         if hasattr(self.registry, 'set_deadline'):
@@ -121,8 +130,30 @@ class Geocoder:
             return result('found', 'verified_registry', points[0], ('verified_civic',))
         if source.status == 'valid':
             return result('found', 'approximate', candidates[0], ('unverified_source_coordinates',))
+        if request.suggestion_id:
+            found = self._suggestions.get(request.suggestion_id)
+            suggestion, created = found if found else (None, 0)
+            def identity(value):
+                """Bind a selected suggestion to all full address components."""
+                return tuple(' '.join(str(v or '').split()).casefold() for v in
+                    (value.line1, value.municipality, value.country))
+            if not suggestion or time.monotonic() - created > 300 or identity(suggestion.address) != identity(address):
+                return result('missing', reasons=('invalid_or_expired_selection',))
+            point = suggestion.point
+            candidates.append(point)
+            try:
+                matching = await asyncio.wait_for(self.registry.match(address, [point]),
+                    max(0, end - time.monotonic())) if address.complete and point.precision in ('building', 'entrance') else []
+            except TimeoutError:
+                return result('failed', reasons=('deadline_exceeded',))
+            except OSError:
+                return result('failed', reasons=('registry_unavailable',))
+            return result('found', 'reliable_candidate' if matching else 'approximate', point,
+                          ('selected_autocomplete',))
         if not address.line1:
             return result('missing', reasons=address.diagnoses)
+        if not address.country or len(address.country) != 2:
+            return result('missing', reasons=('missing_or_invalid_country',))
         for provider in self.providers:
             if self.mode != 'interactive' and provider.public:
                 attempts.append({'provider': provider.name, 'code': 'policy_disabled'})
@@ -175,3 +206,26 @@ class Geocoder:
             return result('deferred' if any(a['code'] == 'rate_limited' for a in failures) else 'failed',
                           reasons=tuple(a['code'] for a in failures))
         return result('missing', reasons=address.diagnoses or ('no_match',))
+
+    async def _compare(self, request):
+        """Run an owner-configured, deadline-bounded experiment without a public override."""
+        from .comparison import ComparisonResult
+        if request.suggestion_id:
+            raise ValueError('Comparison requires an address-only question')
+        end = time.monotonic() + self.deadline
+        baseline = await Geocoder(self.registry, scope=self.scope, mode=self.mode,
+            deadline=max(0, end-time.monotonic())).resolve(request)
+        if baseline.outcome != 'missing':
+            return ComparisonResult(baseline, ())
+        values = []
+        for provider in self.providers:
+            remaining = end-time.monotonic()
+            if remaining <= 0:
+                values.append({'provider': provider.name, 'code': 'deadline_exceeded'})
+                break
+            start = time.monotonic()
+            value = await Geocoder(self.registry, [provider], scope=self.scope,
+                mode=self.mode, deadline=remaining).resolve(request)
+            values.append({'provider': provider.name, 'elapsed_ms': round((time.monotonic()-start)*1000, 3),
+                           'result': value.to_dict()})
+        return ComparisonResult(baseline, tuple(values))

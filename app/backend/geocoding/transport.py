@@ -75,11 +75,16 @@ class HttpTransport:
                 raise TransportFailure('timeout') from None
             except httpx.HTTPStatusError as error:
                 status = error.response.status_code
-                if status == 429:
+                if status == 404 and provider == 'locationiq':
+                    # LocationIQ documents HTTP 404 as a successful no-location
+                    # search result. This fixed adapter never requests map tiles.
+                    raw = b'[]'
+                elif status == 429:
                     retry = retry_seconds(error.response.headers.get('Retry-After'))
                     self._write(self._cooldown_path(provider), {'until': time.time() + retry})
                     raise TransportFailure('rate_limited', retry) from None
-                raise TransportFailure('upstream_unavailable') from None
+                else:
+                    raise TransportFailure('upstream_unavailable') from None
             except httpx.HTTPError:
                 raise TransportFailure('upstream_unavailable') from None
             try:

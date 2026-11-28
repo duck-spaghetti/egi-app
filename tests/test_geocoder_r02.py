@@ -1,0 +1,50 @@
+"""Verify address-only comparison and safe reuse of scoped autocomplete results."""
+import unittest
+from app.backend.geocoding import Candidate, Geocoder, ResolutionRequest
+from app.backend.geocoding.models import ProviderReply
+from app.backend.geocoding.policy import AutocompleteRequest
+from tests.test_geocoder import Registry, Provider
+from tests.test_geocoder_autocomplete import SuggestionsProvider
+
+
+class ExtendedResolutionTests(unittest.IsolatedAsyncioTestCase):
+    """Observe the complete class interface with deterministic dependency outcomes."""
+
+    async def test_comparison_keeps_each_provider_even_after_a_precise_hit(self):
+        """Controlled comparison retains separate results instead of voting on scores."""
+        exact = Candidate('exact', 41.9, 12.5, 'Roma', 'Via Roma 12A', precision='building')
+        first = Provider('one', ProviderReply((exact,)))
+        second = Provider('two', ProviderReply(code='rate_limited', retry_after=2))
+        module = Geocoder(Registry(accepted=('exact',)), [first, second], comparison=True)
+        result = await module.resolve(ResolutionRequest({'street': 'via roma', 'civic': '12A', 'city': 'Roma', 'country': 'IT'}))
+        self.assertEqual((first.calls, second.calls), (1, 1))
+        self.assertEqual([r['result']['outcome'] for r in result.results], ['found', 'deferred'])
+        self.assertEqual(result.results[0]['result']['reconciled_address']['original']['street'], 'via roma')
+
+    async def test_comparison_registry_hit_still_has_no_external_calls(self):
+        """An experiment cannot bypass verified canonical reuse through a browser flag."""
+        provider = Provider('one')
+        result = await Geocoder(Registry('verified', [{'latitude': 41, 'longitude': 12}]),
+            [provider], comparison=True).resolve(ResolutionRequest({'street': 'Via Roma', 'civic': '12', 'city': 'Roma', 'country': 'IT'}))
+        self.assertEqual((result.baseline.assessment, result.results, provider.calls), ('verified_registry', (), 0))
+
+    async def test_selected_suggestion_reuses_geometry_but_cannot_survive_an_edit(self):
+        """Only an actual scoped class suggestion matching all address components is reused."""
+        point = Candidate('point', 41.9, 12.5, 'Roma', 'Via Roma 12A', precision='building', origin='fixture')
+        module = Geocoder(Registry(accepted=('point',)), [SuggestionsProvider((point,))])
+        suggestions = await module.autocomplete(AutocompleteRequest('via', city='Roma'))
+        chosen = suggestions.suggestions[0]
+        address = {k: getattr(chosen.address, k) for k in ('street', 'civic', 'city', 'country')}
+        result = await module.resolve(ResolutionRequest(address, suggestion_id=chosen.id))
+        self.assertEqual((result.assessment, result.attempts), ('reliable_candidate', ()))
+        changed = await module.resolve(ResolutionRequest({**address, 'civic': '12'}, suggestion_id=chosen.id))
+        self.assertIn('invalid_or_expired_selection', changed.reasons)
+        await module.autocomplete(AutocompleteRequest('another', city='Roma'))
+        stale = await module.resolve(ResolutionRequest(address, suggestion_id=chosen.id))
+        self.assertIn('invalid_or_expired_selection', stale.reasons)
+
+    async def test_missing_country_does_not_make_an_external_query(self):
+        """Unqualified common input is diagnosed rather than sent with guessed country."""
+        provider = Provider('one')
+        result = await Geocoder(Registry(), [provider]).resolve(ResolutionRequest('Via Roma 12, Roma'))
+        self.assertEqual((provider.calls, result.reasons), (0, ('missing_or_invalid_country',)))
