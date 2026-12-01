@@ -1,18 +1,19 @@
 /** Map-owned continuous bridges: bounded atomic admission, native fallback and recovery. */
-import {layers3d,NATIVE_BRIDGES} from './style.js';
+import {layers3d,NATIVE_BRIDGES,COLORS_3D} from './style.js';
 import {MAX_CHUNKS,MAX_GPU,validateIndex,validateChunk,readChecked,requireValid} from './bridge-data.js';
 const ID='egi-continuous-bridges';
 const V=`#version 300 es
 precision highp float;layout(location=0)in vec3 position;layout(location=1)in float material;
 uniform mat4 matrix;uniform float grow;uniform float parapets;out vec3 world;flat out int mat;
 void main(){mat=int(material);vec3 p=position;p.z*=mat==1?parapets:grow;gl_Position=matrix*vec4(p,1.);world=p;mat=int(material);if(mat==1&&parapets<.001)gl_Position=vec4(2,2,2,1);}`;
+const rgb=hex=>[1,3,5].map(i=>(parseInt(hex.slice(i,i+2),16)/255).toFixed(6)).join(',');
 const F=`#version 300 es
 precision highp float;in vec3 world;flat in int mat;out vec4 frag;
-void main(){vec3 n=normalize(cross(dFdx(world),dFdy(world)));vec3 c=mat==0?vec3(.945,.925,.886):mat==1?vec3(.839,.788,.682):vec3(.796,.749,.651);float light=.6+.4*abs(dot(n,normalize(vec3(.3,-.4,.85))));frag=vec4(c*light,1.);}`;
+void main(){vec3 n=normalize(cross(dFdx(world),dFdy(world)));vec3 c=mat==0?vec3(${rgb(COLORS_3D.bridge)}):mat==1?vec3(${rgb(COLORS_3D.parapet)}):vec3(${rgb(COLORS_3D.pier)});float light=.6+.4*abs(dot(n,normalize(vec3(.3,-.4,.85))));frag=vec4(c*light,1.);}`;
 
 export function createBridgeScene({map,maplibre,base,version,descriptor,onVersionConflict=()=>{},fetcher=globalThis.fetch.bind(globalThis)}){
  let index=null,gl=null,program=null,uniforms=null,ready=false,disposed=false,generation=0,controller=null,error=null,conflict=false,gpuBytes=0;
- let admitted=[],pendingUploads=null,signature='',restoring=false,versionController=null;
+ let admitted=[],pendingUploads=null,signature='',restoring=false,versionController=null,fallbackActive=false;
  const cpu=[],loads=[];
  const origin=maplibre.MercatorCoordinate.fromLngLat([12.5,41.9]),unit=origin.meterInMercatorCoordinateUnits();
  const now=()=>performance.now();
@@ -27,7 +28,7 @@ export function createBridgeScene({map,maplibre,base,version,descriptor,onVersio
   for(const id of NATIVE_BRIDGES)if(map.getLayer(id)&&map.getLayoutProperty(id,'visibility')!==(show?'visible':'none'))map.setLayoutProperty(id,'visibility',show?'visible':'none');
  }
  function fallback(){
-  ready=false;
+  ready=false;fallbackActive=true;
   if(!map.isStyleLoaded()||disposed)return;
   if(!map.getSource('bridge-native')){
    const extra=layers3d(base);
@@ -91,7 +92,7 @@ export function createBridgeScene({map,maplibre,base,version,descriptor,onVersio
   const wanted=map.getZoom()>=14?visible():[],key=wanted.map(c=>c.id).join(',');
   if(!force&&key===signature)return;
   signature=key;const token=++generation;controller?.abort();controller=new AbortController();
-  pendingUploads=null;ready=false;native(true);plan(true);
+  pendingUploads=null;ready=false;native(fallbackActive);plan(true);
   const keys=new Set(wanted.map(c=>c.id));
   for(const entry of admitted)if(!keys.has(entry.id))release(entry);
   admitted=admitted.filter(entry=>keys.has(entry.id));
@@ -124,7 +125,7 @@ export function createBridgeScene({map,maplibre,base,version,descriptor,onVersio
     if(pendingUploads!==null||restoring){
      for(const entry of admitted)if(!entry.gpu)upload(entry);
      if(pendingUploads!==null&&pendingUploads!==generation)return;
-     pendingUploads=null;restoring=false;ready=true;native(false);plan(false);
+     pendingUploads=null;restoring=false;ready=true;fallbackActive=false;native(false);plan(false);
     }
     if(!ready||map.getZoom()<14)return;
     g.useProgram(program);g.disable(g.CULL_FACE);

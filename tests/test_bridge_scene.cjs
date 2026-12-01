@@ -43,7 +43,9 @@ function fixture(){
  scene.dispose();assert.equal(scene.stats().gpuBytes,0);assert.equal([...f.events.values()].reduce((n,set)=>n+set.size,0),0);
  const bad=fixture();failed=true;const missing=make(bad,a,fetcher);await missing.initialized;
  assert.match(missing.stats().error,/unavailable/);assert(['decks-3d','parapets-3d','piers-3d'].every(id=>bad.layers.has(id)),'complete native fallback');
- failed=false;await missing.retry();bad.map.render();assert.equal(missing.stats().ready,true);assert.equal(bad.map.getLayoutProperty('decks-3d','visibility'),'none');missing.dispose();
+ failed=false;await missing.retry();bad.map.render();assert.equal(missing.stats().ready,true);assert.equal(bad.map.getLayoutProperty('decks-3d','visibility'),'none');
+ await missing.retry();assert.equal(bad.map.getLayoutProperty('decks-3d','visibility'),'none','successful recovery must not flash stepped fallback during normal pending upload');
+ bad.map.render();missing.dispose();
  const many=artifacts(9),budget=fixture();let requests=0;
  const over=make(budget,many,async url=>{requests++;return response(many.files.get(url.split('/').at(-1)));});await over.initialized;
  assert.match(over.stats().error,/budget/);assert.equal(requests,1,'over-budget views do not fetch partial mesh coverage');assert.equal(over.stats().gpuBytes,0);over.dispose();
