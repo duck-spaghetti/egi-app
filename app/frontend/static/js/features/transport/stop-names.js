@@ -47,7 +47,7 @@ export function createStopNames(root){
   if(!viewport){for(const entry of entries)if(entry.label)entry.label.hidden=true;return;}
   // Include service heads, map controls and open popups; never inspect the raster basemap.
   const scene=root.parentElement||root;
-  const reserved=[...scene.querySelectorAll('.map3d-pin-body,.site-pin,.map3d-cluster,.marker-cluster,.map-mode-tools,.map-brand,.map-city-tag,.floating-actions .nav-btn,.maplibregl-ctrl,.leaflet-control,.map3d-route-status:not([hidden]),.maplibregl-popup,.leaflet-popup,.tl-line-label,.tl-focus-chip:not([hidden])')].map(rect).filter(Boolean);
+  const reserved=[...scene.querySelectorAll('.place-target,.place-name:not([hidden]),.place-card:not([hidden]),.vehicle-target,.map3d-cluster,.marker-cluster,.map-mode-tools,.map-brand,.map-city-tag,.floating-actions .nav-btn,.maplibregl-ctrl,.leaflet-control,.map3d-route-status:not([hidden]),.maplibregl-popup,.leaflet-popup,.tl-line-label,.tl-focus-chip:not([hidden])')].map(rect).filter(Boolean);
   const stops=[];
   for(const entry of entries){
    const symbol=rect(entry.element?.querySelector('.tl-anchored>.tl-station,.tl-anchored>.tl-stop'))||rect(entry.element?.querySelector('.tl-station,.tl-stop')),ground=rect(entry.element?.querySelector('.tl-ground'));

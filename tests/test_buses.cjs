@@ -38,5 +38,13 @@ const assert=require('node:assert/strict');const {environment,element}=require('
  const second=createBuses({scope:{signal:new AbortController().signal},http:{request:async()=>({ok:true,json:async()=>response})},translate:k=>k,reduced:true,host,clock:()=>now,delay,undelay});
  second.mount(fn=>fn(map,{transportScene:shared}));second.setVisible(true);await second.reload();assert.equal(snapshots.at(-1)[0].id,'v');assert.equal(JSON.stringify(snapshots.at(-1)[0].coordinates),'[12.5,41.9]');assert(visibility.slice(-2).every(v=>v[2]==='none'),'native boxes hidden when custom models are ready');
  sceneReady=false;handlers['egi:transport-scene']();assert(visibility.slice(-2).every(v=>v[2]==='visible'),'renderer failure restores boxes');second.setVisible(false);assert.equal(snapshots.at(-1).length,0,'hidden buses clear shared instances');second.dispose();assert.equal(jobs.size,0);
+ const controls=[];class Marker{constructor(o){this.el=o.element;controls.push(this);}setLngLat(p){this.position=p;return this;}addTo(){return this;}remove(){this.removed=true;}}
+ const third=createBuses({scope:{signal:new AbortController().signal},http:{request:async()=>({ok:true,json:async()=>response})},translate:(k,p)=>p?`${p.line} · ${p.destination}`:k,reduced:true,host,clock:()=>now,delay,undelay});
+ third.mount(fn=>fn(map,{maplibre:{Marker},transportScene:shared}));third.setVisible(true);await third.reload();
+ const control=controls.find(c=>!c.removed),detail=control.el.children[1];assert(detail.hidden);assert.match(control.el.getAttribute('aria-label'),/64/);
+ control.el.dispatch('focus',{});assert(!detail.hidden);assert.equal(control.el.dataset.selected,'true');
+ control.el.dispatch('keydown',{key:'Escape'});assert(detail.hidden);
+ assert.equal(map.layers.find(l=>l.id==='egi-live-buses-labels').paint['text-opacity'],0,'line names no longer clutter the unselected vehicle');
+ third.setVisible(false);assert(controls.every(c=>c.removed));third.dispose();assert.equal(jobs.size,0);
  console.log('PASS: bus off/zoom/visibility gates, POST line filter, old positions, stale feed, timed expiry, reduced motion, disposal and dimensions');
 })().catch(e=>{console.error(e);process.exitCode=1;});

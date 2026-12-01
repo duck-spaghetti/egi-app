@@ -1,3 +1,7 @@
+# Map style — EGI-201–204
+
+See [place dots and vehicle outlines](docs/map-style-markers.md) for the shared 2D/3D interaction, zoom rules, translations, verification and data limits. Current work is local on `ms/map-style-markers`; no commit or publication is authorized.
+
 # Current preview lifecycle — EGI-134
 
 See [owned preview lifecycle](docs/preview-lifecycle.md) for the durable

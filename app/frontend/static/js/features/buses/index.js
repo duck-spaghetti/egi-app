@@ -1,3 +1,4 @@
+import {cardPosition} from '../map/place-markers.js';
 /** Opt-in live vehicles: bounded POST, visibility/zoom gating, interpolation and stale removal. */
 const SOURCE='egi-live-buses', LAYERS=[SOURCE+'-fresh',SOURCE+'-old',SOURCE+'-labels'];
 const RAD=Math.PI/180, METRES=111320;
@@ -13,6 +14,7 @@ export function createBuses({scope,http,translate:t,
  frame=globalThis.requestAnimationFrame?.bind(globalThis),cancel=globalThis.cancelAnimationFrame?.bind(globalThis),
  clock=()=>Date.now(),container=null,host=document,delay=setTimeout,undelay=clearTimeout}){
  let map=null,transportScene=null,visible=false,disposed=false,request=null,timer=null,tick=null,animation=null,lines=[],snapshot=null,received=0,generation=0;
+ let markerEngine=null,selectedVehicle=null;const vehicleMarkers=new Map();
  let shown=new Map(),transition=null,statusKey='',lastData=null,sceneVisible=null;const cleanup=[];
  const panel=document.createElement('div');panel.className='map3d-buses';
  const button=document.createElement('button');button.type='button';button.className='btn';
@@ -31,15 +33,58 @@ export function createBuses({scope,http,translate:t,
   if(disposed||map.isStyleLoaded?.()===false||map.getSource(SOURCE))return;
   map.addSource(SOURCE,{type:'geojson',data:empty(),attribution:'Roma Mobilità · CC BY-SA'});lastData=null;sceneVisible=null;
   for(const [id,old,opacity] of [[LAYERS[0],false,.9],[LAYERS[1],true,.3]])map.addLayer({id,minzoom:15,type:'fill-extrusion',source:SOURCE,filter:['==',['get','old'],old],paint:{'fill-extrusion-color':'#f5c400','fill-extrusion-height':4.8,'fill-extrusion-opacity':opacity}});
-  map.addLayer({id:LAYERS[2],type:'symbol',source:SOURCE,minzoom:16,layout:{'text-field':['get','code'],'text-font':['Noto Sans Regular'],'text-size':13,'text-allow-overlap':false},paint:{'text-color':'#302800','text-halo-color':'#fff','text-halo-width':1.5,'text-opacity':['case',['get','old'],.3,1]}});
+  map.addLayer({id:LAYERS[2],type:'symbol',source:SOURCE,minzoom:16,layout:{'text-field':['get','code'],'text-font':['Noto Sans Regular'],'text-size':13,'text-allow-overlap':false},paint:{'text-color':'#302800','text-halo-color':'#fff','text-halo-width':1.5,'text-opacity':0}});
  }
  function draw(data){
+  vehicleTargets(data);
   const records=data.features.map(f=>({id:f.id,coordinates:f.properties._position,bearing:f.properties._bearing,old:f.properties.old}));
   const custom=transportScene?.setVehicles(records)||false;
   if(custom!==sceneVisible){for(const id of LAYERS.slice(0,2))if(map.getLayer?.(id))map.setLayoutProperty?.(id,'visibility',custom?'none':'visible');sceneVisible=custom;}
   const source=map.getSource(SOURCE);if(!source)return;
   const encoded=JSON.stringify(data);if(encoded===lastData)return;
   source.setData(data);lastData=encoded;
+ }
+ /** Thin transparent targets replace permanent line labels; native geometry/scene stay unchanged. */
+ function vehicleTargets(data){
+  if(!markerEngine)return;
+  const keep=new Set();
+  for(const feature of data.features){
+   const id=String(feature.id),info=feature.properties;keep.add(id);
+   let entry=vehicleMarkers.get(id);
+   if(!entry){
+    const el=document.createElement('button');el.type='button';el.className='vehicle-target';
+    const icon=document.createElement('span');icon.className='vehicle-outline';icon.setAttribute('aria-hidden','true');
+    icon.innerHTML='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5" y="3" width="14" height="17" rx="3"/><path d="M5 11h14M8 20v2m8-2v2M9 15h.01M15 15h.01"/></svg>';
+    const detail=document.createElement('span');detail.className='vehicle-detail';detail.hidden=true;
+    el.append(icon,detail);
+    const select=event=>{event?.stopPropagation?.();selectedVehicle=id;refreshVehicleSelection();};
+    el.addEventListener('click',select);el.addEventListener('focus',select);
+    el.addEventListener('keydown',event=>{if(event.key==='Escape'){event.stopPropagation?.();selectedVehicle=null;refreshVehicleSelection();}});
+    const marker=new markerEngine.Marker({element:el,anchor:'center'}).setLngLat(info._position).addTo(map);
+    entry={el,detail,marker};vehicleMarkers.set(id,entry);
+   }
+   if(!entry.position||entry.position[0]!==info._position[0]||entry.position[1]!==info._position[1]){
+    entry.marker.setLngLat(info._position);entry.position=info._position;
+   }
+   if(entry.el.dataset.old!==String(info.old))entry.el.dataset.old=String(info.old);
+   const label=t('map.buses.vehicle',{line:info.code||t('map.buses.unknown_line'),destination:info.destination||t('map.buses.unknown_destination')});
+   if(entry.label!==label){entry.el.setAttribute('aria-label',label);entry.detail.textContent=label;entry.label=label;}
+  }
+  for(const [id,entry] of vehicleMarkers)if(!keep.has(id)){entry.marker.remove();vehicleMarkers.delete(id);}
+  if(selectedVehicle&&!keep.has(selectedVehicle))selectedVehicle=null;
+  refreshVehicleSelection();
+ }
+ function refreshVehicleSelection(){
+  for(const [id,entry] of vehicleMarkers){
+   const selected=id===selectedVehicle;
+   if(entry.el.dataset.selected!==String(selected)){entry.el.dataset.selected=String(selected);entry.el.setAttribute('aria-expanded',String(selected));entry.detail.hidden=!selected;}
+   if(selected&&map.project){
+    const point=map.project(entry.position),box=map.getContainer(),width=box.clientWidth,height=box.clientHeight;
+    const cardWidth=Math.min(200,width-16);entry.detail.style.width=`${cardWidth}px`;
+    const {left,top}=cardPosition(point,{width,height,cardWidth,cardHeight:entry.detail.offsetHeight||64});
+    entry.detail.style.left=`${left-point.x+22}px`;entry.detail.style.top=`${top-point.y+22}px`;entry.detail.style.right='auto';
+   }
+  }
  }
  function stop(){request?.abort();request=null;undelay(timer);timer=null;cancel?.(animation);animation=null;transition=null;}
  function render(progress=1){
@@ -55,7 +100,7 @@ export function createBuses({scope,http,translate:t,
    const lat=previous?previous.lat+(vehicle.lat-previous.lat)*p:vehicle.lat;
    const bearing=vehicle.bearing??(previous&&(previous.lon!==vehicle.lon||previous.lat!==vehicle.lat)?(Math.atan2((vehicle.lon-previous.lon)*Math.cos(lat*RAD),vehicle.lat-previous.lat)/RAD+360)%360:previous?.bearing??0);
    next.set(vehicle.id,{lon,lat,bearing});
-   features.push({type:'Feature',id:vehicle.id,geometry:footprint(lon,lat,bearing),properties:{code:vehicle.code||'',old:vehicle.age===null||vehicle.age+elapsed>120,_position:[lon,lat],_bearing:bearing}});
+   features.push({type:'Feature',id:vehicle.id,geometry:footprint(lon,lat,bearing),properties:{code:vehicle.code||'',destination:vehicle.headsign||vehicle.destination||'',old:vehicle.age===null||vehicle.age+elapsed>120,_position:[lon,lat],_bearing:bearing}});
   }
   shown=next;draw({type:'FeatureCollection',features});say(features.length?'live':'empty');
  }
@@ -81,8 +126,8 @@ export function createBuses({scope,http,translate:t,
  button.addEventListener('click',()=>setVisible(!visible),{signal:scope.signal});
  input.addEventListener('input',()=>setLines(input.value.split(',')),{signal:scope.signal});
  host.addEventListener('visibilitychange',schedule,{signal:scope.signal});
- function mount(attach){attach((m,engine)=>{map=m;transportScene=engine?.transportScene||null;(container||map.getContainer()).appendChild(panel);if(container){container.hidden=false;panel.classList.add("in-layers");}own('egi:transport-scene',()=>render());own('moveend',schedule);own('zoom',()=>{if(!active()){stop();snapshot=null;render();}});own('load',()=>{ensure();render();});ensure();setVisible(false);
+ function mount(attach){attach((m,engine)=>{map=m;markerEngine=engine?.maplibre||null;transportScene=engine?.transportScene||null;(container||map.getContainer()).appendChild(panel);if(container){container.hidden=false;panel.classList.add("in-layers");}own('move',refreshVehicleSelection);own('click',event=>{if(!event.originalEvent?.target?.closest?.('.vehicle-target')){selectedVehicle=null;refreshVehicleSelection();}});own('egi:transport-scene',()=>render());own('moveend',schedule);own('zoom',()=>{if(!active()){stop();snapshot=null;render();}});own('load',()=>{ensure();render();});ensure();setVisible(false);
   const age=()=>{if(disposed)return;if(active()&&snapshot&&!animation)render();tick=delay(age,1000);};tick=delay(age,1000);});}
- function dispose(){transportScene?.setVehicles([]);disposed=true;visible=false;stop();undelay(tick);for(const fn of cleanup)fn();panel.remove?.();for(const id of [...LAYERS].reverse())if(map?.getLayer?.(id))map.removeLayer(id);if(map?.getSource(SOURCE))map.removeSource(SOURCE);}
+ function dispose(){for(const entry of vehicleMarkers.values())entry.marker.remove();vehicleMarkers.clear();transportScene?.setVehicles([]);disposed=true;visible=false;stop();undelay(tick);for(const fn of cleanup)fn();panel.remove?.();for(const id of [...LAYERS].reverse())if(map?.getLayer?.(id))map.removeLayer(id);if(map?.getSource(SOURCE))map.removeSource(SOURCE);}
  return {mount,setVisible,setLines,refreshLabels,reload:load,dispose};
 }

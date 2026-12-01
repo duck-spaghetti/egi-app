@@ -154,3 +154,62 @@ test('authenticated Community views retain organizations, roles and selective su
   expect(JSON.parse(copied).snapshot.evidence).toEqual(submitted.evidence);
   await page.screenshot({path:info.outputPath('moderation-1440.png'),fullPage:true});
 });
+
+test('place dot expands before opening the sheet and retains a 44px keyboard target',async({page})=>{
+ await page.route('https://**/*',route=>route.abort());await page.goto('/map?lang=it&vista=2d');
+ const dot=page.locator('.place-target').first();await expect(dot).toBeVisible();
+ const bounds=await dot.boundingBox();expect(bounds.width).toBeGreaterThanOrEqual(44);expect(bounds.height).toBeGreaterThanOrEqual(44);
+ await dot.click();await expect(dot).toHaveAttribute('aria-expanded','true');
+ await expect(page.locator('.place-card:visible')).toHaveCount(1);
+ await expect(page.locator('#sheet-detail')).not.toHaveClass(/shown/);
+ await page.locator('.place-card:visible').click();await expect(page.locator('#sheet-detail')).toHaveClass(/shown/);
+ await page.locator('#sheet-detail .service-close').click();
+ await dot.focus();await expect(dot).toHaveAttribute('aria-expanded','true');
+ await page.keyboard.press('Escape');await expect(dot).toHaveAttribute('aria-expanded','false');await expect(dot).toBeFocused();
+ await page.keyboard.press('Enter');await expect(dot).toHaveAttribute('aria-expanded','true');
+ await page.keyboard.press('Tab');await expect(page.locator('.place-card:visible')).toBeFocused();
+});
+
+test('place dot accessible text and card preserve Arabic and RTL',async({page})=>{
+ await page.route('https://**/*',route=>route.abort());await page.goto('/map?lang=ar&vista=2d');
+ const dot=page.locator('.place-target').first();await expect(dot).toBeVisible();await dot.click();
+ const card=page.locator('.place-card:visible');await expect(card).toBeVisible();
+ await expect(page.locator('html')).toHaveAttribute('dir','rtl');
+ expect(await card.evaluate(el=>window.getComputedStyle(el).direction)).toBe('rtl');
+ await expect(dot).toHaveAttribute('aria-label',/خدمات/);await expect(card).toHaveAttribute('aria-label',/فتح التفاصيل/);
+});
+
+test('expanded place pill keeps its round end concentric on the first click',async({page})=>{
+ await page.route('https://**/*',route=>route.abort());await page.goto('/map?lang=it&vista=2d');
+ const dot=page.locator('.place-target').first();await expect(dot).toBeVisible();await expect(dot.locator('img')).toBeVisible();
+ const before=await dot.boundingBox();await dot.click();
+ const root=dot.locator('..'),pill=root.locator('.place-pill'),card=root.locator('.place-card');
+ await expect(pill).toBeVisible();const circle=await dot.boundingBox(),box=await pill.boundingBox(),text=await card.boundingBox();
+ expect(Math.abs(circle.y+circle.height/2-(box.y+box.height/2))).toBeLessThan(1);
+ expect(Math.abs(text.y+text.height/2-(box.y+box.height/2))).toBeLessThan(1);
+ expect(Math.abs(circle.height-box.height)).toBeLessThan(1);
+ expect(Math.abs(circle.x+circle.width/2-(before.x+before.width/2))).toBeLessThan(1);
+ const disc=await dot.locator('.place-dot').boundingBox();expect(Math.abs(box.height-disc.height-16)).toBeLessThan(1);
+ expect(Math.abs(disc.y+disc.height/2-box.y-box.height/2)).toBeLessThan(1);
+ const radius=await pill.evaluate(el=>window.getComputedStyle(el).borderRadius);expect(parseFloat(radius)).toBeGreaterThanOrEqual(999);
+});
+
+for(const dir of ['ltr','rtl'])test(`vehicle details stay inside a narrow viewport in ${dir}`,async({page})=>{
+ await page.setViewportSize({width:390,height:844});await page.route('https://**/*',route=>route.abort());await page.goto('/map?vista=2d');
+ await page.evaluate(async dir=>{
+  const {createBuses}=await import('/static/js/features/buses/index.js');document.documentElement.dir=dir;
+  const box=document.createElement('div');Object.assign(box.style,{position:'fixed',inset:'0',width:'390px',height:'844px',zIndex:'9999'});document.body.append(box);
+  const sources=new Map(),layers=new Map();
+  const map={on(){},off(){},getContainer:()=>box,getZoom:()=>17,isStyleLoaded:()=>true,
+   getBounds:()=>({getWest:()=>12.49,getEast:()=>12.52,getSouth:()=>41.89,getNorth:()=>41.92}),project:()=>({x:366,y:240}),
+   getSource:k=>sources.get(k),addSource:k=>sources.set(k,{setData(){}}),removeSource:k=>sources.delete(k),getLayer:k=>layers.get(k),addLayer:l=>layers.set(l.id,l),removeLayer:k=>layers.delete(k)};
+  class Marker{constructor(o){this.el=o.element;Object.assign(this.el.style,{position:'absolute',left:'344px',top:'218px'});}setLngLat(){return this;}addTo(){box.append(this.el);return this;}remove(){this.el.remove();}}
+  const now=Date.now()/1000;
+  const feature=createBuses({scope:{signal:new window.AbortController().signal},host:{hidden:false,addEventListener(){}},reduced:true,translate:(key,p)=>p?`64 · Destination`:key,
+   http:{request:async()=>({ok:true,json:async()=>({availability:'available',stale:false,now,feed_timestamp:now,vehicles:[{id:'edge',code:'64',lat:41.9,lon:12.5,age:1}]})})},delay:()=>0,undelay(){}});
+  feature.mount(fn=>fn(map,{maplibre:{Marker}}));feature.setVisible(true);await feature.reload();window.__vehicleFixture=feature;
+ },dir);
+ const target=page.locator('.vehicle-target');await target.focus();const detail=page.locator('.vehicle-detail');await expect(detail).toBeVisible();
+ const bounds=await detail.boundingBox();expect(bounds.x).toBeGreaterThanOrEqual(8);expect(bounds.x+bounds.width).toBeLessThanOrEqual(382);
+ await page.keyboard.press('Escape');await expect(detail).not.toBeVisible();await page.evaluate(()=>window.__vehicleFixture.dispose());
+});
