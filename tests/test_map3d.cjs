@@ -110,6 +110,9 @@ const live=c=>c.markers.filter(m=>!m.removed&&m.options.element.children?.[0]);
  const style=gl.options.style;const ids=style.layers.map(l=>l.id);
  for(const id of ['blocks-3d','parts-3d','landmarks-3d','decks-3d','parapets-3d','piers-3d','fountains-3d','trees-3d','embankments','landmark-label'])assert(ids.includes(id),id);
  assert(!ids.includes('roofs-3d'),'ordinary buildings no longer duplicate their footprints as roof extrusions');
+ const rounded=style.layers.filter(l=>l.layout?.['fill-extrusion-rounded-corner-distance']>0);
+ same(rounded,[],'precomputed joined building contours must not be rounded again by the renderer');
+ assert.match(style.sources.buildings.attribution,/geometrie arrotondate/,'modified CTRN geometries are attributed');
  assert.match(style.sources.buildings.attribution,/CTRN Regione Lazio/);assert.match(style.sources.basemap.attribution,/OpenStreetMap.*Protomaps/);
  assert.equal(gl.options.attributionControl.compact,false);
  // Service focus is automatic; there is no separate building button.

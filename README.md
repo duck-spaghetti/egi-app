@@ -1,3 +1,7 @@
+# Rounded buildings — EGI-205–207
+
+See [rounded-building execution and evidence](docs/rounded-buildings.md). The local preview adopts precomputed joined1.5m building contours; the native per-part trial was rejected because it introduced notches. Target-phone performance acceptance remains pending. Colours are preserved. No commits or publication.
+
 # Map style — EGI-201–204
 
 See [place dots and vehicle outlines](docs/map-style-markers.md) for the shared 2D/3D interaction, zoom rules, translations, verification and data limits. Current work is local on `ms/map-style-markers`; no commit or publication is authorized.
