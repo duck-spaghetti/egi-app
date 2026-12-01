@@ -1,3 +1,15 @@
+# Map style delivery — 2026-12-01
+
+The user accepted the integrated local preview and authorized commits and local
+integration into `dev` for the approved marker, building, street and flat-bridge
+work. This supersedes the earlier no-commit grant in the implementation records.
+Push, PR publication and promotion to the primary branch remain outside this grant.
+See the delivery note in the flat-bridge guide for verification and remaining limits.
+
+# Flat bridges across Rome — EGI-214–215
+
+See [flat bridges](docs/flat-bridges.md) for the approved city-wide flat bridge style, source-level ordering, bounded recovery and verification evidence.
+
 # Daytime streets — EGI-208–213
 
 See [daytime map style](docs/daytime-map-style.md) for the approved reference, local-only execution, rounded white sidewalks, grey streets, physical cycling, marker refinements and verification limits.

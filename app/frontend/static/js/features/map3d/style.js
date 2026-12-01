@@ -221,12 +221,22 @@ export function liftBridgeLabels(map) {
 }
 
 /** Complete style for the active data set version. */
-export function egiStyle(base, continuousBridges = false, roadDetails = null) {
+export function egiStyle(base, continuousBridges = false, roadDetails = null, flatBridges = false) {
   const extra = layers3d(base),streets=detailedStreets(base,roadDetails);
-  if (continuousBridges) {
-    extra.sources.bridges.url = `pmtiles://${base}/bridge-plan.pmtiles`;
+  if (continuousBridges || flatBridges) {
+    extra.sources.bridges.url = `pmtiles://${base}/${flatBridges?'flat-bridge-plan':'bridge-plan'}.pmtiles`;
     extra.layers = extra.layers.filter(layer => !NATIVE_BRIDGES.includes(layer.id));
     extra.layers.find(layer => layer.id === 'bridge-plan').paint['fill-opacity'] = 1;
+  }
+  if(flatBridges){
+    extra.layers=extra.layers.filter(layer=>layer.id!=='bridge-shadow');
+    const plan=extra.layers.find(layer=>layer.id==='bridge-plan');
+    plan.layout={'fill-sort-key':['get','layer']};plan.metadata={'egi:flat':true};
+    for(const label of extra.labels.filter(layer=>layer.id.startsWith('bridge-label-'))){
+      label.filter.push(['!=',['get','label'],false]);
+      label.metadata={'egi:lift':0};label.layout['symbol-sort-key']=['-',['get','layer']];
+      label.layout['symbol-spacing']=600;label.layout['text-field']=['upcase',['get','name']];
+    }
   }
   const basic=baseLayers(COLORS,Boolean(roadDetails)),rails=basic.filter(layer=>layer.id==='rail');
   return {

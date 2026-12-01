@@ -13,7 +13,7 @@ export function attachStreetNames(map){
   if(disposed||!dirty||!map.getLayer('street-name')||map.getZoom()<17.3||!map.isStyleLoaded())return;
   dirty=false;
   const canvas=map.getCanvas(),width=canvas.clientWidth,height=canvas.clientHeight;
-  const blockers=['parts-3d','blocks-3d','landmarks-3d'].filter(id=>map.getLayer(id));
+  const blockers=['parts-3d','blocks-3d','landmarks-3d','bridge-plan'].filter(id=>map.getLayer(id));
   const grouped=new Map(),seen=new Set();let scanned=0,projected=0;
   for(const f of map.querySourceFeatures(STREET_SOURCE,{sourceLayer:'roads'})){
    if(++scanned>STREET_SOURCE_SCAN||projected>=STREET_PROJECTED_VERTICES)break;

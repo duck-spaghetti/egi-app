@@ -45,7 +45,7 @@ export function createMap3d({context,sites,describe,emit,maplibre,pmtiles,transl
   if(pmtiles&&!PROTOCOLS.has(maplibre)){maplibre.addProtocol("pmtiles",new pmtiles.Protocol().tile);PROTOCOLS.add(maplibre);}
   runtime.bounds=bounds();
   const map=runtime.map=new maplibre.Map({
-   container:"map",style:egiStyle(base,Boolean(context.map3d.bridgeMesh),context.map3d.roadDetails),
+   container:"map",style:egiStyle(base,Boolean(context.map3d.bridgeMesh),context.map3d.roadDetails,Boolean(context.map3d.flatBridgeMesh)),
    center:[Number(context.longitude),Number(context.latitude)],zoom:Math.max(Number(context.zoom)||12,11),
    pitch:45,maxPitch:60,touchPitch:false,pitchWithRotate:false,
    // Attributions (CTRN Regione Lazio, OpenStreetMap, Protomaps) always shown in full.
@@ -74,8 +74,8 @@ export function createMap3d({context,sites,describe,emit,maplibre,pmtiles,transl
    if(disposed)return;
    if(map.getStyle)runtime.cleanups.push(liftBridgeLabels(map));
    if(context.map3d.roadDetails)runtime.cleanups.push(attachStreetNames(map));
-   if(context.map3d.bridgeMesh&&maplibre.MercatorCoordinate)bridgeScene=createBridgeScene({map,maplibre,base,
-    version:context.map3d.version,descriptor:context.map3d.bridgeMesh,onVersionConflict:()=>emit('map3dVersionConflict',{})});
+   if((context.map3d.flatBridgeMesh||context.map3d.bridgeMesh)&&maplibre.MercatorCoordinate)bridgeScene=createBridgeScene({map,maplibre,base,
+    version:context.map3d.version,descriptor:context.map3d.flatBridgeMesh||context.map3d.bridgeMesh,flat:Boolean(context.map3d.flatBridgeMesh),onVersionConflict:()=>emit('map3dVersionConflict',{})});
    render();
   });
   // The drawing itself is decorative: services, controls and attributions are separate HTML.

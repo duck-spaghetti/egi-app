@@ -56,15 +56,19 @@ class Map3d:
         summary = {'version': manifest['version'], 'base': f"/map3d/{manifest['version']}"}
         if 'road-details.pmtiles' in manifest['files']:
             summary['roadDetails'] = {'url': 'road-details.pmtiles'}
-        name = 'bridge-mesh/index.json.gz'
-        if name in manifest['files'] and 'bridge-plan.pmtiles' in manifest['files']:
+        for key,name,plan in [('bridgeMesh','bridge-mesh/index.json.gz','bridge-plan.pmtiles'),
+                              ('flatBridgeMesh','flat-bridge-mesh/index.json.gz','flat-bridge-plan.pmtiles')]:
+            if name not in manifest['files'] or plan not in manifest['files']:
+                continue
             path = self.file(manifest['version'], name)
+            if path is None or self.file(manifest['version'],plan) is None:
+                continue
             try:
                 with gzip.open(path, 'rb') as stream:
                     body = stream.read(2 * 1024 * 1024 + 1)
                 if len(body) <= 2 * 1024 * 1024:
-                    summary['bridgeMesh'] = {'url': name, 'sha256': hashlib.sha256(body).hexdigest(),
-                                             'bytes': len(body), 'gzipBytes': manifest['files'][name]['bytes']}
+                    summary[key] = {'url':name,'sha256':hashlib.sha256(body).hexdigest(),
+                                    'bytes':len(body),'gzipBytes':manifest['files'][name]['bytes']}
             except (OSError, TypeError, EOFError):
                 pass
         return summary

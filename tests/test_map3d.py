@@ -81,6 +81,35 @@ class Map3dHttpTests(unittest.TestCase):
                 self.assertEqual(descriptor['bytes'], len(body))
                 self.assertEqual(client.get('/map3d/20200101T000000Z/bridge-mesh/index.json.gz').status_code, 404)
 
+    def test_optional_flat_descriptor_requires_complete_plan(self):
+        """Older/incomplete versions stay compatible; complete flat files use checked decoded bytes."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            folder = data_set(root/'map3d')
+            manifest_path = root/'map3d/active.json'
+            manifest = json.loads(manifest_path.read_text())
+            body = b'{"format":1,"model":"flat-bridges-v1"}'
+            name = 'flat-bridge-mesh/index.json.gz'
+            path = folder/name
+            path.parent.mkdir(parents=True)
+            content = gzip.compress(body,mtime=0)
+            path.write_bytes(content)
+            manifest['files'][name] = {'bytes':len(content),'sha256':hashlib.sha256(content).hexdigest()}
+            manifest_path.write_text(json.dumps(manifest))
+            with self.client(root) as client:
+                self.assertNotIn('flatBridgeMesh',client.get('/map3d/active').json())
+            (folder/'flat-bridge-plan.pmtiles').write_bytes(b'plan')
+            manifest['files']['flat-bridge-plan.pmtiles'] = {'bytes':4,'sha256':hashlib.sha256(b'plan').hexdigest()}
+            manifest_path.write_text(json.dumps(manifest))
+            with self.client(root) as client:
+                descriptor = client.get('/map3d/active').json()['flatBridgeMesh']
+                response = client.get(f'/map3d/{VERSION}/{name}')
+                self.assertEqual(response.content,body)
+                self.assertEqual(descriptor['bytes'],len(body))
+                self.assertEqual(descriptor['sha256'],hashlib.sha256(body).hexdigest())
+                (folder/'flat-bridge-plan.pmtiles').unlink()
+                self.assertNotIn('flatBridgeMesh',client.get('/map3d/active').json())
+
     def test_unknown_version_unlisted_file_and_traversal(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

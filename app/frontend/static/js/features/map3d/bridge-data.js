@@ -1,15 +1,16 @@
 /** Immutable bridge artifact validation and bounded decoded response handling. */
 export const MODEL='continuous-bridges-v1', MAX_CHUNKS=8, MAX_GPU=8*1024*1024;
 export const MAX_DECODED=2*1024*1024, MAX_COMPRESSED=256*1024;
-const hash=value=>typeof value==='string'&&/^[0-9a-f]{64}$/.test(value);
-const finite=value=>typeof value==='number'&&Number.isFinite(value);
-const bounds=value=>Array.isArray(value)&&value.length===4&&value.every(finite)&&value[0]<=value[2]&&value[1]<=value[3]&&value[0]>=-180&&value[2]<=180&&value[1]>=-85&&value[3]<=85;
-const positive=value=>Number.isSafeInteger(value)&&value>0;
+export const hash=value=>typeof value==='string'&&/^[0-9a-f]{64}$/.test(value);
+export const finite=value=>typeof value==='number'&&Number.isFinite(value);
+export const bounds=value=>Array.isArray(value)&&value.length===4&&value.every(finite)&&value[0]<=value[2]&&value[1]<=value[3]&&value[0]>=-180&&value[2]<=180&&value[1]>=-85&&value[3]<=85;
+export const positive=value=>Number.isSafeInteger(value)&&value>0;
+export const validFrame=frame=>frame?.units==='metres'&&JSON.stringify(frame.origin)==='[12.5,41.9]'&&Array.isArray(frame.scale)&&frame.scale.length===2&&Math.abs(frame.scale[0]-82856.76132645206)<1e-8&&frame.scale[1]===111320;
 export function requireValid(condition,message){if(!condition)throw Error(message);}
 export function validateIndex(value,version){
  requireValid(value?.format===1&&value.model===MODEL&&value.dataset===version&&hash(value.meshRevision),'Unsupported bridge index');
  const frame=value.frame;
- requireValid(frame?.units==='metres'&&JSON.stringify(frame.origin)==='[12.5,41.9]'&&Array.isArray(frame.scale)&&frame.scale.length===2&&Math.abs(frame.scale[0]-82856.76132645206)<1e-8&&frame.scale[1]===111320,'Unsupported bridge frame');
+ requireValid(validFrame(frame),'Unsupported bridge frame');
  requireValid(value.inputs&&Object.keys(value.inputs).length&&Array.isArray(value.chunks)&&value.chunks.length<=4096,'Invalid bridge provenance/chunks');
  for(const input of Object.values(value.inputs))requireValid(typeof input?.capture==='string'&&hash(input.sha256),'Invalid bridge capture hash');
  const ids=new Set(),bridges=new Set();
