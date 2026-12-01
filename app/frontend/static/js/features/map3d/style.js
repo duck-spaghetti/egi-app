@@ -128,7 +128,7 @@ export const COLORS_3D = {
 // Buildings grow in between Z0 and Z1; from M0 the parts morph from block to their own shape by M1.
 export const TREE_START_ZOOM=16,TREE_FULL_ZOOM=16.6;
 export const Z0 = 14, Z1 = 15.5, M0 = 16, M1 = 17.2;
-export const ATTRIBUTION_CTRN = 'Edifici: <a href="https://dati.lazio.it/">CTRN Regione Lazio 2002–2003</a> (CC BY 4.0)';
+export const ATTRIBUTION_CTRN = 'Edifici: <a href="https://dati.lazio.it/">CTRN Regione Lazio 2002–2003</a> (CC BY 4.0; geometrie arrotondate)';
 const grow = (value, z0 = Z0, z1 = Z1) => ["interpolate", ["linear"], ["zoom"], z0, 0, z1, value];
 
 /** Sources and layers of the 3D components: buildings, landmarks, bridges, fountains, trees. */
