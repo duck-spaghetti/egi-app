@@ -1,8 +1,9 @@
 import {siteMarkers,PIN_SIZE,PIN_ANCHOR,USER_DOT_HTML,USER_DOT_SIZE,USER_DOT_LABEL} from "./pins.js";
+import {createPlaceMarker,layoutPlaceNames,PLACE_CLUSTER_ZOOM} from "./place-markers.js";
 /** createMap owns its behavior; dependencies and snapshots are explicit. */
-export function createMap({context,sites,describe,emit,leaflet=L}) {
+export function createMap({context,sites,describe,emit,translate=(key,params,fallback)=>fallback,leaflet=L}) {
 const L=leaflet;
-let state={};const runtime={map:null,markersLayer:null,cityBounds:null,userMarker:null};
+let state={},expandedKey=null,previousSelected=null,entries=new Map();const runtime={map:null,markersLayer:null,cityBounds:null,userMarker:null};
 function initMap() {
   runtime.cityBounds = L.latLngBounds(
     [Number(context.boundsSouth), Number(context.boundsWest)],
@@ -29,7 +30,7 @@ function initMap() {
     runtime.markersLayer = L.markerClusterGroup({
       showCoverageOnHover: false,
       spiderfyOnMaxZoom: true,
-      disableClusteringAtZoom: 17,
+      disableClusteringAtZoom: PLACE_CLUSTER_ZOOM,
       maxClusterRadius: 42,
     });
   } else {
@@ -43,21 +44,56 @@ function initMap() {
   runtime.map.setMaxBounds(runtime.cityBounds);
   runtime.map.panInsideBounds(runtime.cityBounds, { animate: false });
   runtime.map.on("click", event=>{
+    if(event.originalEvent?.target?.closest?.(".place-marker"))return;
+    expandedKey=null;refreshExpansion();
     if (!state.choosingReference) return;
     emit("pickedReference",{lat:event.latlng.lat,lng:event.latlng.lng,label:"Punto scelto sulla mappa"});
   });
+  runtime.map.on("move zoomend animationend",layoutNames);
+  runtime.markersLayer.on?.("animationend",layoutNames);
 }
 
 function renderMarkers(list) {
   runtime.markersLayer.clearLayers();
   if (!runtime.map.hasLayer(runtime.markersLayer)) runtime.markersLayer.addTo(runtime.map);
-  siteMarkers(list,{sites,describe}).forEach(site => {
-    const marker=L.marker([site.lat,site.lng],{icon:L.divIcon({className:"",html:site.html,iconSize:PIN_SIZE,iconAnchor:PIN_ANCHOR}),alt:site.label,title:site.label});
-    marker.on("click",()=>emit("choose",site.choose()));
-    runtime.markersLayer.addLayer(marker);
+  const next=new Map();
+  siteMarkers(list,{sites,describe,translate,selectedId:state.selectedId}).forEach(site=>{
+    const key=site.serviceIds.slice().sort().join(',');
+    let entry=entries.get(key);
+    if(!entry){
+      entry={site};
+      entry.view=createPlaceMarker({translate,onExpand:value=>{expandedKey=value===false?null:key;refreshExpansion();},onChoose:payload=>emit('choose',payload)});
+      entry.marker=L.marker([site.lat,site.lng],{icon:L.divIcon({className:'place-leaflet',html:entry.view.el,iconSize:PIN_SIZE,iconAnchor:PIN_ANCHOR}),keyboard:false,bubblingMouseEvents:false});
+    }
+    if(entry.site.lat!==site.lat||entry.site.lng!==site.lng)entry.marker.setLatLng([site.lat,site.lng]);
+    entry.site=site;entry.view.update(site);next.set(key,entry);runtime.markersLayer.addLayer(entry.marker);
   });
+  entries=next;
+  if(state.selectedId!==previousSelected){
+   previousSelected=state.selectedId;
+   expandedKey=[...entries].find(([,entry])=>entry.site.serviceIds.includes(String(state.selectedId)))?.[0]||expandedKey;
+  }
+  if(expandedKey&&!entries.has(expandedKey))expandedKey=null;
+  refreshExpansion();
   if (runtime.userMarker) {runtime.userMarker.remove();runtime.userMarker=null;}
   if (state.userLoc) runtime.userMarker=L.marker([state.userLoc.lat,state.userLoc.lng],{icon:L.divIcon({className:"",html:USER_DOT_HTML,iconSize:USER_DOT_SIZE,iconAnchor:[9,9]}),alt:USER_DOT_LABEL}).addTo(runtime.map);
+}
+
+/** Expand at most one card without rebuilding markers or losing keyboard focus. */
+function refreshExpansion(){
+ for(const [key,entry] of entries){entry.view.expanded(key===expandedKey);entry.marker.setZIndexOffset?.(key===expandedKey?1000:0);}
+ layoutNames();
+}
+/** Leaflet owns projection; the shared name placer owns visibility and card bounds. */
+function layoutNames(){
+ const map=runtime.map;if(!map?.latLngToContainerPoint)return;
+ const size=map.getSize();const labels=[];
+ for(const [key,entry] of entries){
+  const shown=runtime.markersLayer.getVisibleParent?.(entry.marker);
+  if(shown&&shown!==entry.marker)continue;
+  labels.push({key,site:entry.site,view:entry.view,point:map.latLngToContainerPoint([entry.site.lat,entry.site.lng]),expanded:key===expandedKey});
+ }
+ layoutPlaceNames(labels,{width:size.x,height:size.y,zoom:map.getZoom(),panBy:offset=>map.panBy?.(offset,{animate:false})});
 }
 
 function isWithinCityBounds(lat, lng) {
@@ -67,7 +103,7 @@ function isWithinCityBounds(lat, lng) {
 function update(snapshot,list){state=snapshot;if(runtime.map)renderMarkers(list);}
 function attach(factory){return factory(runtime.map);}
 function center(lat,lng){if(runtime.map && isWithinCityBounds(lat,lng))runtime.map.setView([lat,lng],13);}
-function dispose(){runtime.map?.remove();runtime.map=null;runtime.markersLayer=null;runtime.userMarker=null;}
+function dispose(){entries.clear();runtime.map?.remove();runtime.map=null;runtime.markersLayer=null;runtime.userMarker=null;}
 
 return {mount:initMap,update,attach,center,contains:isWithinCityBounds,invalidate:()=>runtime.map?.invalidateSize(),servicesVisible(visible){if(visible)runtime.map.addLayer(runtime.markersLayer);else runtime.map.removeLayer(runtime.markersLayer);},dispose};
 }

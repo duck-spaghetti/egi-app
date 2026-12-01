@@ -1,7 +1,8 @@
 import {createBridgeScene} from './bridge-scene.js';
 import {createTransportScene} from '../transport-scene/index.js';
 import {siteMarkers,USER_DOT_HTML,USER_DOT_LABEL} from "../map/pins.js";
-import {clusterSites,clusterAppearance,siteLabel,placeSiteHeads,siteHeadBox,CLUSTER_DISTANCE,STEM_ZOOM,NAME_ZOOM,DETAIL_ZOOM} from "./sites.js";
+import {clusterSites,clusterAppearance,CLUSTER_DISTANCE} from "./sites.js";
+import {createPlaceMarker,layoutPlaceNames,PLACE_CLUSTER_ZOOM} from "../map/place-markers.js";
 import {egiStyle,liftBridgeLabels} from "./style.js";
 /** createMap3d: the 3D mode's map module, on MapLibre GL JS, with the current map's interface.
  *
@@ -14,7 +15,7 @@ import {egiStyle,liftBridgeLabels} from "./style.js";
  * (both injected, so tests can pass fakes).
  */
 const PROTOCOLS = new WeakSet(); // MapLibre instances with the pmtiles protocol registered
-export const CLUSTER_PX = CLUSTER_DISTANCE, CLUSTER_MAX_ZOOM = 15, TILT = 55, ROTATE_STEP = 30;
+export const CLUSTER_PX = CLUSTER_DISTANCE, CLUSTER_MAX_ZOOM = PLACE_CLUSTER_ZOOM, TILT = 55, ROTATE_STEP = 30;
 // Budget (spec, Performance): at least 30 fps while moving, JS memory under 150 MB.
 export const MIN_FPS = 30, MAX_HEAP_MB = 150, BUDGET_SAMPLES = 3;
 
@@ -30,8 +31,9 @@ export function createMap3d({context,sites,describe,emit,maplibre,pmtiles,transl
   devicePixelRatio=globalThis.devicePixelRatio||1,origin=globalThis.location?.origin||"",
   frame=globalThis.requestAnimationFrame?.bind(globalThis),cancelFrame=globalThis.cancelAnimationFrame?.bind(globalThis),
   clock=()=>globalThis.performance?.now?.()??Date.now(),heap=()=>globalThis.performance?.memory?.usedJSHeapSize??null}) {
- let state={},entries=[],visible=true,disposed=false,headsDirty=false,transportScene=null,bridgeScene=null;
- const runtime={map:null,markers:new Map(),user:null,bounds:null,cleanups:[],layout:[],screen:null};
+ let expandedKey=null,previousSelected=null;
+ let state={},entries=[],visible=true,disposed=false,namesDirty=false,transportScene=null,bridgeScene=null;
+ const runtime={map:null,markers:new Map(),user:null,bounds:null,cleanups:[]};
  const t=(key,fallback)=>translate(key,{},fallback);
  const bounds=()=>[[Number(context.boundsWest),Number(context.boundsSouth)],[Number(context.boundsEast),Number(context.boundsNorth)]];
  const move=options=>reduceMotion?runtime.map.jumpTo(options):runtime.map.easeTo({duration:500,...options});
@@ -55,14 +57,16 @@ export function createMap3d({context,sites,describe,emit,maplibre,pmtiles,transl
   map.addControl(new maplibre.NavigationControl({visualizePitch:true,showCompass:true,showZoom:true}),"top-left");
   map.addControl(controls(),"top-left");
   map.on("click",event=>{
+   if(event.originalEvent?.target?.closest?.(".place-marker"))return;
+   expandedKey=null;render();
    if(!state.choosingReference)return;
    event.egiReferencePicked=true;
    emit("pickedReference",{lat:event.lngLat.lat,lng:event.lngLat.lng,label:"Punto scelto sulla mappa"});
   });
   map.on("moveend",render);
-  map.on("move",queueHeadLayout);
-  map.on("render",flushHeadLayout);
-  runtime.cleanups.push(()=>{map.off("move",queueHeadLayout);map.off("render",flushHeadLayout);cancelHeadLayout();});
+  map.on("move",queueNameLayout);
+  map.on("render",flushNameLayout);
+  runtime.cleanups.push(()=>{map.off("move",queueNameLayout);map.off("render",flushNameLayout);cancelNameLayout();});
   if(maplibre.MercatorCoordinate)transportScene=createTransportScene({map,maplibre,onStopSelect:key=>map.fire("egi:stopselect",{key})});
   watchBudget(map);
   map.on("load",()=>{
@@ -118,7 +122,7 @@ export function createMap3d({context,sites,describe,emit,maplibre,pmtiles,transl
 
  /** Keep a selected site reachable while grouping other nearby sites. */
  function cluster(entries) {
-  const selected=entries.filter(site=>site.serviceIds.includes(String(state.selectedId)));
+  const selected=entries.filter(site=>site.key===expandedKey||site.serviceIds.includes(String(state.selectedId)));
   const rest=entries.filter(site=>!selected.includes(site));
   return [...selected.map(site=>({site,members:[site]})),...clusterSites(rest,p=>runtime.map.project(p),runtime.map.getZoom(),CLUSTER_MAX_ZOOM)];
  }
@@ -126,136 +130,67 @@ export function createMap3d({context,sites,describe,emit,maplibre,pmtiles,transl
  function wrap(el){const box=document.createElement("div");box.className="map3d-marker";box.append(el);return box;}
 
  /** Cancel the pending gesture write before settled layout or teardown takes ownership. */
- function cancelHeadLayout(){headsDirty=false;}
+ function cancelNameLayout(){namesDirty=false;}
 
- /** Move the existing head and its SVG endpoint together, without replacing content or the anchor. */
- function positionHead(entry,dx,dy){
-  if(entry.dx===dx&&entry.dy===dy)return;
-  entry.el.style.setProperty?.('--site-head-x',`${dx}px`);entry.el.style.setProperty?.('--site-head-y',`${dy}px`);
-  entry.leader?.setAttribute('d',`M0 0 L${dx} ${dy-21}`);
-  entry.dx=dx;entry.dy=dy;
+ /** Coalesce camera updates after MapLibre has positioned its source-anchored markers. */
+ function queueNameLayout(){if(!disposed&&visible)namesDirty=true;}
+ function flushNameLayout(){if(namesDirty){namesDirty=false;layoutNames();}}
+ function layoutNames(){
+  if(!runtime.map)return;
+  const box=runtime.map.getContainer?.();
+  const names=[];
+  for(const entry of runtime.markers.values())if(entry.view){
+   names.push({key:entry.data.site.key,site:entry.data.site,view:entry.view,
+    point:runtime.map.project(entry.data.lngLat),expanded:entry.data.site.key===expandedKey});
+  }
+  layoutPlaceNames(names,{width:box?.clientWidth||1280,height:box?.clientHeight||800,zoom:runtime.map.getZoom(),panBy:offset=>runtime.map.panBy?.(offset,{duration:0})});
  }
 
- /** Coalesce camera events; update collision placement without rebuilding service content. */
- function queueHeadLayout(){if(!disposed&&visible)headsDirty=true;}
- /** Flush after MapLibre positions its markers, in the same rendered frame rather than a later RAF. */
- function flushHeadLayout(){if(headsDirty){headsDirty=false;layoutHeads();}}
- function layoutHeads(){
-  if(disposed||!runtime.map)return;
-  const zoom=runtime.map.getZoom(),layout=runtime.layout;
-  for(const group of layout)group.point=runtime.map.project(group.lngLat);
-  const heads=placeSiteHeads(layout,{...runtime.screen,zoom,selectedId:state.selectedId});
-  for(const group of layout){
-   const offset=heads.get(group)||{dx:0,dy:0};group.headPoint.x=group.point.x+offset.dx;group.headPoint.y=group.point.y+offset.dy;
-   group.previous=offset;
-   const entry=runtime.markers.get(group.key);if(!entry?.head)continue;
-   entry.head=offset;positionHead(entry,offset.dx,offset.dy);
-   const anchored=String(zoom>=STEM_ZOOM);if(entry.el.dataset.anchored!==anchored)entry.el.dataset.anchored=anchored;
-  }
-  // Retain readable content/accessibility; suppress only labels that now cover a head or another label.
-  const labels=[],intersects=(a,b)=>a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top;
-  for(const group of layout)if(group.label){
-   const {headPoint:p,label:l}=group,box={left:p.x+l.left,right:p.x+l.right,top:p.y+l.top,bottom:p.y+l.bottom};
-   const blocked=box.left<0||box.right>runtime.screen.width||box.top<0||box.bottom>runtime.screen.height||
-    labels.some(other=>intersects(box,other))||
-    layout.some(other=>other!==group&&intersects(box,siteHeadBox(other.headPoint)));
-   const entry=runtime.markers.get(group.key),hidden=String(blocked);if(entry.el.dataset.labelColliding!==hidden)entry.el.dataset.labelColliding=hidden;
-   if(!blocked)labels.push(box);
-  }
- }
-
- function render() {
-  cancelHeadLayout();
-  const map=runtime.map;
-  if(!map||disposed)return;
-  const next=new Map(),labels=[];
-  runtime.layout=[];
+ /** Reuse marker/button identities and update only content changed by the public snapshot. */
+ function render(){
+  cancelNameLayout();const map=runtime.map;if(!map||disposed)return;
+  const next=new Map();
   if(visible){
-   const viewport=map.getContainer?.(),screenWidth=viewport?.clientWidth||Infinity,screenHeight=viewport?.clientHeight||Infinity;
-   runtime.screen={width:screenWidth,height:screenHeight};
-   const onscreen=screenWidth===Infinity?entries:entries.filter(site=>{const p=map.project([site.lng,site.lat]);return p.x>=-120&&p.x<=screenWidth+120&&p.y>=-120&&p.y<=screenHeight+120;});
-   const layout=cluster(onscreen).map(group=>{
-    const {site,members}=group,count=members.length;
-    const lngLat=count>1?[members.reduce((a,m)=>a+m.lng,0)/count,members.reduce((a,m)=>a+m.lat,0)/count]:[site.lng,site.lat];
-    const key=count===1?`site:${site.serviceIds.slice().sort().join(',')}`:`${lngLat[0].toFixed(6)},${lngLat[1].toFixed(6)},${count}`;
-    return {...group,key,lngLat,point:map.project(lngLat),previous:runtime.markers.get(key)?.head};
+   const viewport=map.getContainer?.(),width=viewport?.clientWidth||Infinity,height=viewport?.clientHeight||Infinity;
+   const onscreen=width===Infinity?entries:entries.filter(site=>{
+    const p=map.project([site.lng,site.lat]);return p.x>=-120&&p.x<=width+120&&p.y>=-120&&p.y<=height+120;
    });
-   const heads=placeSiteHeads(layout,{zoom:map.getZoom(),selectedId:state.selectedId});
-   runtime.layout=layout;
-   for(const group of layout){const head=heads.get(group);group.headPoint=head?{x:group.point.x+head.dx,y:group.point.y+head.dy}:group.point;}
-   for(const group of layout){
-    const {site,members,lngLat,point,key}=group,count=members.length;
+   for(const {site,members} of cluster(onscreen)){
+    const count=members.length,lngLat=count>1?[members.reduce((a,m)=>a+m.lng,0)/count,members.reduce((a,m)=>a+m.lat,0)/count]:[site.lng,site.lat];
+    const key=count===1?site.key:`cluster:${members.map(s=>s.key).sort().join('|')}`;
     let entry=runtime.markers.get(key);
     if(!entry){
-     entry={data:null};
-     const el=document.createElement("button");el.type="button";
+     entry={data:null};let el;
      if(count>1){
-      el.className="map3d-cluster";el.textContent=String(count);
-      const appearance=clusterAppearance(count);el.style.width=`${appearance.size}px`;el.style.height=`${appearance.size}px`;
-      el.style.background=appearance.background;el.style.color=appearance.ink;
-      el.setAttribute("aria-label",translate("map.map3d.cluster",{count},`${count} luoghi in quest'area: avvicina`));
-      el.addEventListener("click",()=>move({center:entry.data.lngLat,zoom:Math.min(map.getZoom()+2,CLUSTER_MAX_ZOOM)}));
+      el=document.createElement('button');el.type='button';el.className='map3d-cluster';
+      el.addEventListener('click',event=>{event?.stopPropagation?.();move({center:entry.data.lngLat,zoom:Math.min(map.getZoom()+2,CLUSTER_MAX_ZOOM)});});
      }else{
-      el.className="map3d-pin";
-      el.addEventListener("click",()=>emit("choose",entry.data.site.choose()));
+      entry.view=createPlaceMarker({translate,onExpand:value=>{expandedKey=value===false?null:entry.data.site.key;render();},onChoose:payload=>emit('choose',payload)});
+      el=entry.view.el;
      }
      entry.el=el;
-     entry.marker=new maplibre.Marker({element:wrap(el),anchor:count>1?"center":"bottom",
-      pitchAlignment:"viewport",rotationAlignment:"viewport"}).setLngLat(lngLat).addTo(map);
+     entry.marker=new maplibre.Marker({element:wrap(el),anchor:'center',pitchAlignment:'viewport',rotationAlignment:'viewport'}).setLngLat(lngLat).addTo(map);
     }
     if(entry.data&&(entry.data.lngLat[0]!==lngLat[0]||entry.data.lngLat[1]!==lngLat[1]))entry.marker.setLngLat(lngLat);
     entry.data={site,lngLat};
-    if(count===1){
-     const offset=heads.get(group)||{dx:0,dy:0},headPoint=group.headPoint;
-     entry.head=group.previous=offset;
-     const selected=site.serviceIds.includes(String(state.selectedId));
-     const anchored=map.getZoom()>=STEM_ZOOM,detail=selected||map.getZoom()>=DETAIL_ZOOM;
-     const maxWidth=Math.min(detail?260:200,Math.max(130,(screenWidth-50)/2-30));
-     const statusLength=Math.max(0,...(site.statuses||[]).map(s=>s?.label?.length||0),(site.statuses||[]).length>1?48:0);
-     const intersects=(a,b)=>a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top;
-     let placement=null;
-     // Try a narrower integrated head before dropping information in a dense view.
-     for(const width of new Set([maxWidth,Math.max(130,Math.floor(maxWidth*.7)),130])){
-      const columns=Math.max(1,Math.floor((width-20)/23));
-      const statusLines=Math.max(1,Math.ceil((statusLength*6+12)/(width-20)));
-      const categoryCount=(site.allCategories||site.categories||[]).length;
-      const secondaryHeight=categoryCount>1?23*Math.ceil(categoryCount/columns):site.kinds?.length?20:0;
-      const labelHeight=detail?33+secondaryHeight+14*statusLines:44;
-      const preferred=entry.el.dataset.labelSide?entry.el.dataset.labelSide==='left':headPoint.x+30+width>screenWidth;
-      for(const leftSide of [preferred,!preferred]){
-       const left=leftSide?headPoint.x-30-width:headPoint.x-24,right=leftSide?headPoint.x+24:headPoint.x+30+width;
-       const height=Math.max(44,labelHeight),box={left,right,top:headPoint.y-46-height/2,bottom:headPoint.y-46+height/2};
-       const inFrame=box.left>=0&&box.right<=screenWidth&&box.top>=0&&box.bottom<=screenHeight;
-       const hitsPin=layout.some(other=>other!==group&&intersects(box,siteHeadBox(other.headPoint)));
-       if(inFrame&&!hitsPin&&!labels.some(b=>intersects(box,b))){placement={width,leftSide,box,height};break;}
-      }
-      if(placement)break;
-     }
-     entry.el.style.setProperty?.('--site-label-width',`${(placement?.width||maxWidth)-20}px`);
-     entry.el.style.setProperty?.('--site-head-height',`${placement?.height||44}px`);
-     const labelled=(selected||map.getZoom()>=NAME_ZOOM)&&Boolean(placement);
-     if(labelled)labels.push(placement.box);
-     group.label=labelled?{left:placement.box.left-headPoint.x,right:placement.box.right-headPoint.x,top:placement.box.top-headPoint.y,bottom:placement.box.bottom-headPoint.y}:null;
-     entry.el.dataset.labelColliding='false';
-     entry.el.dataset.labelSide=placement?.leftSide?'left':'right';
-     const html=`<span class="map3d-pin-body">${site.html}${labelled?siteLabel(site,detail,translate):''}</span><span class="map3d-stem" aria-hidden="true"></span><span class="map3d-ground" aria-hidden="true"></span><svg class="map3d-leader" width="1" height="1" aria-hidden="true"><path d="M0 0 L0 -21"></path></svg>`;
-     entry.el.dataset.anchored=String(anchored);entry.el.dataset.labelled=String(labelled);entry.el.dataset.selected=String(selected);
-     const accessible=[selected?`${site.name} · ${site.label}`:site.label,...(site.allCategories||[]).filter(c=>c.matched===false).map(c=>c.label||c.slug),...detail?(site.statuses||[]).map(s=>s?.label):[]].filter(Boolean).join(" · ");
-     if(entry.el.dataset.html!==html+accessible){
-      entry.el.innerHTML=html;entry.el.setAttribute("aria-label",accessible);entry.el.title=selected?accessible:site.label;entry.el.dataset.html=html+accessible;
-      entry.leader=entry.el.querySelector('.map3d-leader path');entry.dx=entry.dy=null;
-     }
-     positionHead(entry,offset.dx,offset.dy);
+    if(count>1){
+     entry.el.textContent=String(count);const appearance=clusterAppearance(count);
+     entry.el.style.width=`${appearance.size}px`;entry.el.style.height=`${appearance.size}px`;
+     entry.el.style.background=appearance.background;entry.el.style.color=appearance.ink;
+     entry.el.setAttribute('aria-label',translate('map.map3d.cluster',{count},`${count} luoghi in quest’area: avvicina`));
+    }else{
+     entry.view.update(site);entry.view.expanded(site.key===expandedKey);
+     entry.marker.getElement().style.zIndex=site.key===expandedKey?'25':'20';
     }
     next.set(key,entry);
    }
   }
   for(const [key,entry] of runtime.markers)if(!next.has(key))entry.marker.remove();
-  runtime.markers=next;
+  runtime.markers=next;layoutNames();
   runtime.user?.remove();runtime.user=null;
   if(state.userLoc){
-   const dot=document.createElement("div");dot.innerHTML=USER_DOT_HTML;dot.setAttribute("role","img");dot.setAttribute("aria-label",USER_DOT_LABEL);
-   runtime.user=new maplibre.Marker({element:dot,anchor:"center"}).setLngLat([state.userLoc.lng,state.userLoc.lat]).addTo(map);
+   const dot=document.createElement('div');dot.innerHTML=USER_DOT_HTML;dot.setAttribute('role','img');dot.setAttribute('aria-label',USER_DOT_LABEL);
+   runtime.user=new maplibre.Marker({element:dot,anchor:'center'}).setLngLat([state.userLoc.lng,state.userLoc.lat]).addTo(map);
   }
  }
 
@@ -265,12 +200,12 @@ export function createMap3d({context,sites,describe,emit,maplibre,pmtiles,transl
  }
  function update(snapshot,rows){
   state=snapshot;
-  entries=siteMarkers(rows,{sites,describe}).map(site=>{
-   if(!site.serviceIds.includes(String(state.selectedId)))return site;
-   const selected=site.choose().items.find(p=>String(p.id)===String(state.selectedId));
-   if(!selected)return site;const view=describe(selected);
-   return {...site,name:view.title||site.name,kinds:[view.kind].filter(Boolean),statuses:[view.status]};
-  });
+  entries=siteMarkers(rows,{sites,describe,translate,selectedId:state.selectedId}).map(site=>({...site,key:site.serviceIds.slice().sort().join(',')}));
+  if(state.selectedId!==previousSelected){
+   previousSelected=state.selectedId;
+   expandedKey=entries.find(site=>site.serviceIds.includes(String(state.selectedId)))?.key||expandedKey;
+  }
+  if(expandedKey&&!entries.some(site=>site.key===expandedKey))expandedKey=null;
   render();
  }
  /** Layer factories receive the MapLibre map and the engine (so they pick their MapLibre version). */
@@ -284,7 +219,6 @@ export function createMap3d({context,sites,describe,emit,maplibre,pmtiles,transl
   for(const clean of runtime.cleanups.splice(0))clean();
   for(const entry of runtime.markers.values())entry.marker.remove();
   runtime.markers.clear();runtime.user?.remove();runtime.user=null;
-  runtime.layout=[];runtime.screen=null;
   bridgeScene?.dispose();bridgeScene=null;
   transportScene?.dispose();transportScene=null;
   runtime.map?.remove();runtime.map=null;
