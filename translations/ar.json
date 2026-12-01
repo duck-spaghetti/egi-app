@@ -134,13 +134,21 @@
       "empty": "لا توجد حافلات في هذه المنطقة للخطوط المختارة.",
       "stale": "بيانات الحافلات قديمة.",
       "unavailable": "الحافلات المباشرة غير متاحة.",
-      "loading": "جارٍ تحميل مواقع الحافلات…"
+      "loading": "جارٍ تحميل مواقع الحافلات…",
+      "vehicle": "الخط {line} · الوجهة: {destination}",
+      "unknown_line": "غير متاح",
+      "unknown_destination": "غير متاحة"
     },
     "category_orientation": "التوجيه",
     "directions": {
       "choose": "الحصول على الاتجاهات",
       "google": "فتح خرائط Google",
       "in_app": "اتجاهات داخل التطبيق · سيراً"
+    },
+    "places": {
+      "several": "خدمات متعددة",
+      "accessible": "{name}: {count} خدمات · {categories}",
+      "open": "فتح التفاصيل: {name}"
     }
   },
   "contribute": {

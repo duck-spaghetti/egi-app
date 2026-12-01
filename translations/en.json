@@ -134,13 +134,21 @@
       "empty": "No buses in this area for the chosen lines.",
       "stale": "Bus feed is out of date.",
       "unavailable": "Live buses unavailable.",
-      "loading": "Loading bus positions…"
+      "loading": "Loading bus positions…",
+      "vehicle": "Line {line} · Destination: {destination}",
+      "unknown_line": "unavailable",
+      "unknown_destination": "unavailable"
     },
     "category_orientation": "Orientation",
     "directions": {
       "choose": "Get directions",
       "google": "Open Google Maps",
       "in_app": "In-app directions · walking"
+    },
+    "places": {
+      "several": "Several services",
+      "accessible": "{name}: {count} services · {categories}",
+      "open": "Open details: {name}"
     }
   },
   "contribute": {

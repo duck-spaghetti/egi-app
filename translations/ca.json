@@ -1,0 +1,72 @@
+{
+  "map": {
+    "places": {
+      "several": "Diversos serveis",
+      "accessible": "{name}: {count} serveis · {categories}",
+      "open": "Obre la fitxa: {name}"
+    },
+    "buses": {
+      "vehicle": "Línia {line} · Destinació: {destination}",
+      "unknown_line": "no disponible",
+      "unknown_destination": "no disponible"
+    }
+  },
+  "favorites": {
+    "title": "Preferits",
+    "device": "Desats al teu dispositiu",
+    "back": "Torna al mapa",
+    "local": "Desats només en aquest navegador. Si esborres les dades del lloc, perdràs els preferits.",
+    "snapshot": "Còpia desada: confirma la informació amb el servei. L’estat d’obertura actual no està disponible.",
+    "language": "Llengua de la interfície",
+    "refresh": "Actualitza",
+    "add": "Afegeix als preferits",
+    "remove": "Elimina dels preferits",
+    "saved": "Preferit desat i disponible sense connexió.",
+    "removed": "Preferit eliminat.",
+    "empty": "Encara no tens preferits. Afegeix un servei des de la seva fitxa.",
+    "updated": "Darrera actualització",
+    "contentLanguage": "Llengua de la fitxa",
+    "unavailable": "Servei ja no disponible",
+    "removedDetails": "Els detalls antics s’han esborrat d’aquest dispositiu.",
+    "refreshing": "S’està actualitzant…",
+    "refreshed": "Preferits actualitzats.",
+    "refreshError": "Algunes fitxes no s’han actualitzat. Conservem la darrera còpia desada.",
+    "offline": "No tens connexió. Estàs llegint les còpies desades.",
+    "storageError": "No es poden llegir ni modificar els preferits. Comprova l’espai i els permisos del navegador; si l’actualització està bloquejada, tanca les altres pestanyes del lloc.",
+    "saveError": "Operació no completada. Cal connexió, espai i permís per desar dades al navegador. Els preferits desats continuen disponibles.",
+    "canonicalOnly": "Els preferits estan disponibles en el mode amb dades públiques aprovades.",
+    "showAll": "Tots els serveis",
+    "onDevice": "Serveis desats al dispositiu"
+  },
+  "lists": {
+    "title": "Les teves llistes",
+    "subtitle": "Col·leccions i PDF al teu dispositiu",
+    "local": "Col·leccions desades al dispositiu. Si esborres les dades del lloc, perdràs les llistes.",
+    "add": "Afegeix a una llista",
+    "choose": "Tria una llista",
+    "new": "Llista nova",
+    "name": "Nom de la llista",
+    "cancel": "Cancel·la",
+    "save": "Afegeix",
+    "saved": "Servei afegit a la llista.",
+    "error": "Operació no completada. Comprova el nom, la connexió i l’espai al dispositiu; cal connexió per afegir un servei.",
+    "create": "Crea una llista",
+    "rename": "Canvia el nom",
+    "delete": "Elimina la llista",
+    "deleteConfirm": "Vols eliminar aquesta llista i les còpies desades? Els preferits i les altres llistes continuaran disponibles.",
+    "print": "Imprimeix / desa com a PDF",
+    "printHelp": "A la finestra d’impressió, tria «Desa com a PDF».",
+    "hint": "Afegeix serveis des de les fitxes o els resultats amb «Afegeix a una llista».",
+    "empty": "Encara no tens llistes. Crea’n una per recollir serveis.",
+    "emptyCollection": "Aquesta llista és buida. Hi pots afegir serveis des del mapa o els resultats.",
+    "remove": "Elimina de la llista",
+    "refreshed": "Llista actualitzada.",
+    "refreshError": "Algunes fitxes no s’han actualitzat. Les còpies desades continuen disponibles.",
+    "savePlace": "Desa en una llista",
+    "savedTitle": "Preferits i llistes",
+    "createNew": "Crea una llista nova",
+    "map": "Vista al mapa",
+    "removed": "Lloc eliminat de la llista.",
+    "back": "Torna a les llistes"
+  }
+}

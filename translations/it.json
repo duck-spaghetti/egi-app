@@ -134,7 +134,10 @@
       "empty": "Nessun bus in questa zona per le linee scelte.",
       "stale": "Dati dei bus non aggiornati.",
       "unavailable": "Bus in tempo reale non disponibili.",
-      "loading": "Carico le posizioni dei bus…"
+      "loading": "Carico le posizioni dei bus…",
+      "vehicle": "Linea {line} · Destinazione: {destination}",
+      "unknown_line": "non disponibile",
+      "unknown_destination": "non disponibile"
     },
     "category_orientation": "Orientamento",
     "directions": {
@@ -142,7 +145,12 @@
       "google": "Apri Google Maps",
       "in_app": "Indicazioni in app · a piedi"
     },
-    "still_valid_action": "Ancora valido?"
+    "still_valid_action": "Ancora valido?",
+    "places": {
+      "several": "Diversi servizi",
+      "accessible": "{name}: {count} servizi · {categories}",
+      "open": "Apri scheda: {name}"
+    }
   },
   "contribute": {
     "title": "Nuovo servizio",

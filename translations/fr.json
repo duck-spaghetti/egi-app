@@ -134,13 +134,21 @@
       "empty": "Aucun bus dans cette zone pour les lignes choisies.",
       "stale": "Les données des bus sont périmées.",
       "unavailable": "Bus en temps réel indisponibles.",
-      "loading": "Chargement des positions des bus…"
+      "loading": "Chargement des positions des bus…",
+      "vehicle": "Ligne {line} · Destination : {destination}",
+      "unknown_line": "indisponible",
+      "unknown_destination": "indisponible"
     },
     "category_orientation": "Orientation",
     "directions": {
       "choose": "Obtenir un itinéraire",
       "google": "Ouvrir Google Maps",
       "in_app": "Itinéraire dans l’application · à pied"
+    },
+    "places": {
+      "several": "Plusieurs services",
+      "accessible": "{name} : {count} services · {categories}",
+      "open": "Ouvrir la fiche : {name}"
     }
   },
   "contribute": {
