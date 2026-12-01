@@ -1,7 +1,7 @@
 import {siteLabel} from './pins.js';
 
 /** Shared dot/card lifecycle and screen-space name placement for Leaflet and MapLibre. */
-export const PLACE_NAME_ZOOM=16, PLACE_CLUSTER_ZOOM=15;
+export const PLACE_NAME_ZOOM=16, PLACE_CLUSTER_ZOOM=15, PLACE_EXPANDED_DIAMETER=44;
 
 /** Keep the focusable dot and card stable across camera movement and data refreshes. */
 export function createPlaceMarker({translate,onExpand,onChoose}) {
@@ -21,6 +21,7 @@ export function createPlaceMarker({translate,onExpand,onChoose}) {
   reveal(){const value=reveal;reveal=false;return value;},
   update(value){
    site=value;
+   el.style.setProperty?.('--place-name-ink',site.categories?.length===1?(site.categories[0].color||'#555'):'#17252c');
    if(dot.innerHTML!==site.html)dot.innerHTML=site.html;
    dot.setAttribute('aria-label',site.label);dot.title=site.label;
    const key=site.name+'|'+site.compactName;
@@ -81,7 +82,7 @@ export function layoutPlaceNames(entries,{width,height,zoom,panBy}) {
    const right=side==='right'?point.x+radius+cardWidth:point.x+radius;
    const top=point.y-radius,bottom=point.y+radius;
    view.el.dataset.side=side;
-   view.el.style.setProperty?.('--place-expanded-size',`${pillHeight-16}px`);
+   view.el.style.setProperty?.('--place-expanded-size',`${PLACE_EXPANDED_DIAMETER}px`);
    view.el.style.setProperty?.('--place-expanded-target',`${pillHeight}px`);
    view.pill.style.left=`${left-point.x+22}px`;view.pill.style.top=`${22-radius}px`;
    view.pill.style.width=`${cardWidth+pillHeight}px`;view.pill.style.height=`${pillHeight}px`;

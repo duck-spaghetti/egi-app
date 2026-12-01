@@ -27,7 +27,7 @@ export function pinHtml(poi, describe) {
   const category=categories[0]||{};
   const icon=iconPath(categories.length>1?'icons/categories/multiservizi.svg':category.icon_path);
   const glyph=icon?`<img src="${escapeHtml(icon)}" alt="">`:escapeHtml(String(category.label||category.slug||'•').trim().charAt(0).toUpperCase());
-  const content=`<span class="place-glyph">${glyph}</span>`+(poi.group_count>1?`<span class="site-total">${poi.group_count}</span>`:'');
+  const content=(categories.length>1?'':`<span class="place-glyph">${glyph}</span>`)+(poi.group_count>1?`<span class="site-total">${poi.group_count}</span>`:'');
   return `<span class="site-pin place-dot ${poi.group_count>1 ? "multi" : "single"}" style="background:conic-gradient(${colorStops})" aria-hidden="true">${content}</span>`;
 }
 

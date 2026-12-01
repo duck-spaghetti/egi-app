@@ -15,6 +15,8 @@ const assert=require('node:assert/strict');const {environment}=require('./module
  const [site]=siteMarkers(pois,{sites,describe});
  assert.deepEqual(Array.from(site.kinds),['Mensa','Dormitorio']);assert.equal(site.lat,41.9);assert.match(site.html,/place-dot multi/);assert.match(site.html,/<span class="site-total">3</);
  assert.match(site.html,/#f00 0% 66.66/);assert.match(site.html,/#00f 66.66[0-9]*% (100|99.9+)%/);
+ assert(!site.html.includes('place-glyph'),'multicolour dot keeps sectors/count without centre glyph');
+ const mono=siteMarkers(pois.slice(0,2),{sites,describe})[0];assert(mono.html.includes('place-glyph'),'single-category multi-service retains icon');
  assert.match(site.label,/^Casa: 3 servizi · /);
  const chosen=site.choose();assert.equal(chosen.items.length,3);assert.deepEqual([...chosen.matched],[1,2,3]);
  const unnamed=pois.map(p=>({...p,raw:{}}));

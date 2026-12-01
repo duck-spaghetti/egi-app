@@ -32,5 +32,14 @@ const assert=require('node:assert/strict');const {environment}=require('./module
  view.update(selected);assert(view.card.innerHTML.includes('Selected type'));assert(view.card.innerHTML.includes('Closed selected'));assert(!view.card.innerHTML.includes('Other type'));assert(!view.card.innerHTML.includes('Open other'));
  assert.equal(selected.name,'Representative','selected service details do not replace the place name');
  assert.equal(selected.choose().items.length,2,'filtered-out sibling remains available in the sheet');
+ const styles={};view.el.style.setProperty=(name,value)=>styles[name]=value;
+ for(const height of [75,103]){
+  view.update({...site,name:'Name '+height,categories:[{color:'#7c5e1a'}]});view.card.offsetHeight=height;
+  view.expanded(false);view.expanded(true);layoutPlaceNames([{key:'fixed',point:{x:250,y:200},view,expanded:true}],{width:800,height:600,zoom:17});
+  assert.equal(styles['--place-expanded-size'],'44px','text height never changes coloured circle diameter');
+  assert.equal(parseFloat(view.pill.style.top)+parseFloat(view.pill.style.height)/2,22,'surround shares the circle centre');
+  assert.equal(styles['--place-name-ink'],'#7c5e1a');
+ }
+ view.update({...site,categories:[{color:'#f00'},{color:'#00f'}]});assert.equal(styles['--place-name-ink'],'#17252c');
  console.log('PASS: shared dot/card two-stage selection, accessibility, escape, dense labels and bounded card');
 })().catch(e=>{console.error(e);process.exitCode=1;});
