@@ -1,3 +1,4 @@
+import {CYCLE_SURFACES,STREET_SOURCE,STREET_COLORS} from "../map3d/streets.js";
 import {CycleLayer} from "./layer.js";
 import {leafletZoom, viewport} from "../transport/layer-gl.js";
 /* Cycleways layer of the 3D mode, on MapLibre: same endpoint, debounce, zoom gate, toggle and
@@ -13,7 +14,7 @@ export function dashes(style) {
 }
 
 function create(map, elements, maplibre) {
-  let disposed = false, visible = false, request = null, timer = null, popup = null;
+  let disposed = false, visible = false, request = null, timer = null, popup = null, physical = false;
   const listeners = new AbortController(), cleanup = [];
   const ownMap = (event, ...args) => { map.on(event, ...args); cleanup.push(() => map.off?.(event, ...args)); };
   const layers = KINDS.map(kind => `${SOURCE}-${kind}`);
@@ -23,11 +24,13 @@ function create(map, elements, maplibre) {
   }
   ready(() => {
     if (disposed || map.getSource?.(SOURCE)) return;
+    physical=Boolean(map.getSource?.(STREET_SOURCE));
+    for(const id of CYCLE_SURFACES)if(map.getLayer?.(id))map.setLayoutProperty(id,"visibility",visible?"visible":"none");
     map.addSource(SOURCE, {type: "geojson", data: {type: "FeatureCollection", features: []}});
     const before = map.getStyle?.().layers?.find(l => l.type === "symbol")?.id;
     KINDS.forEach((kind, i) => {
       const style = CycleLayer.style(kind);
-      const paint = {"line-color": style.color, "line-width": style.weight, "line-opacity": style.opacity};
+      const paint = {"line-color": STREET_COLORS.cycle, "line-width": style.weight, "line-opacity": style.opacity};
       const dash = dashes(style);
       if (dash) paint["line-dasharray"] = dash;
       map.addLayer({id: layers[i], type: "line", source: SOURCE, filter: kind === "path"
@@ -40,9 +43,13 @@ function create(map, elements, maplibre) {
         popup = new maplibre.Popup({maxWidth: "280px"}).setLngLat(event.lngLat).setHTML(CycleLayer.popupHtml(props)).addTo(map);
       });
     });
+    if(physical)ownMap("click","cycle-surface",event=>{
+      const props=event.features?.[0]?.properties;if(!props)return;
+      popup?.remove();popup=new maplibre.Popup({maxWidth:"280px"}).setLngLat(event.lngLat).setHTML(CycleLayer.popupHtml(props)).addTo(map);
+    });
   });
 
-  function draw(features) { map.getSource?.(SOURCE)?.setData({type: "FeatureCollection", features}); }
+  function draw(features) { map.getSource?.(SOURCE)?.setData({type: "FeatureCollection", features:physical?features.filter(f=>f.properties.kind==="shared"):features}); }
 
   async function load() {
     request?.abort();
@@ -76,6 +83,7 @@ function create(map, elements, maplibre) {
   function setVisible(value) {
     if (disposed) return;
     visible = value;
+    for(const id of CYCLE_SURFACES)if(map.getLayer?.(id))map.setLayoutProperty(id,"visibility",value?"visible":"none");
     if (elements.toggle) {
       elements.toggle.classList.toggle("active", visible);
       elements.toggle.setAttribute("aria-pressed", String(visible));
@@ -91,6 +99,7 @@ function create(map, elements, maplibre) {
     disposed = true; visible = false; listeners.abort(); request?.abort(); clearTimeout(timer);
     for (const clean of cleanup) clean();
     popup?.remove();
+    for(const id of CYCLE_SURFACES)if(map.getLayer?.(id))map.setLayoutProperty(id,"visibility","none");
     for (const id of layers) if (map.getLayer?.(id)) map.removeLayer(id);
     if (map.getSource?.(SOURCE)) map.removeSource(SOURCE);
   }};
