@@ -14,26 +14,11 @@ const assert=require('node:assert/strict');const {performance}=require('node:per
  for(let i=0;i<20;i++){const start=performance.now();gl.fire('moveend');timings.push(performance.now()-start);}
  const result={markers:map.markerCount(),describedOnPan:described,p50:timings.sort((a,b)=>a-b)[10]};console.log(JSON.stringify(result));
  if(!process.argv.includes('--baseline')){assert(map.markerCount()<30,'only viewport service markers should be mounted');assert.equal(described,0,'camera moves reuse formatted service data');}
- const crowded=[{id:'c',title:'Centre',longitude:12.5,latitude:41.9},{id:'l',title:'Left',longitude:12.4967,latitude:41.9},{id:'r',title:'Right',longitude:12.5033,latitude:41.9}];
- state.pois=crowded;map.update(state,crowded);
- const centre=markers.filter(m=>!m.removed).map(m=>m.getElement().children[0]).find(b=>b?.title?.startsWith('Centre:'));
- assert.equal(centre.dataset.labelled,'false','a label must not cover another service button');
- assert.equal(map.markerCount(),3,'collision suppression preserves every service button');
- const room=[{id:'c',title:'Centre',longitude:12.5,latitude:41.9},{id:'l',title:'Left',longitude:12.4927,latitude:41.9},{id:'r',title:'Right',longitude:12.5073,latitude:41.9}];
- state.pois=room;map.update(state,room);
- const narrow=markers.filter(m=>!m.removed).map(m=>m.getElement().children[0]).find(b=>b?.title?.startsWith('Centre:'));
- assert.equal(narrow.dataset.labelled,'true','a narrow head fits before information is suppressed');
- const shared=[{id:'a',title:'Matched A',kind:'Kind A',longitude:12.5,latitude:41.9,status:{kind:'open',label:'Open A'}},{id:'b',title:'Selected B',kind:'Kind B',longitude:12.5,latitude:41.9,status:{kind:'closed',label:'Closed B'}}];state.pois=shared;
- map.update({pois:shared,selectedId:'b'},[shared[0]]);
- const chosen=markers.filter(m=>!m.removed).map(m=>m.getElement().children[0]).find(b=>b?.className==='map3d-pin');
- assert(chosen.innerHTML.includes('Kind B'));assert(!chosen.innerHTML.includes('Kind A'));assert(chosen.innerHTML.includes('Closed B'));assert(!chosen.innerHTML.includes('Open A'),'selected filtered-out service keeps its own status');
- container.clientWidth=390;gl.project=([x,y])=>({x:195+(x-12.5)*30000,y:422+(y-41.9)*30000});
- state.pois=[shared[1]];map.update({pois:state.pois,selectedId:'b'},state.pois);
- const mobile=markers.filter(m=>!m.removed).map(m=>m.getElement().children[0]).find(b=>b?.className==='map3d-pin');
- assert.equal(mobile.dataset.labelled,'true','mobile-centred service label fits beside the anchor');// At this Y the head is below both tool rails; either side can fit.
- env.document.documentElement.dir='rtl';map.update({pois:state.pois,selectedId:'b'},state.pois);
- assert.equal(mobile.dataset.labelled,'true');// Control collision geometry is covered by the shared planner tests.
- const adjacent=[{id:'near-a',title:'Via Uno 10',longitude:12.5,latitude:41.9},{id:'near-b',title:'Via Uno 12',longitude:12.50001,latitude:41.9}];
- state.pois=adjacent;map.update(state,adjacent);const nearButtons=markers.filter(m=>!m.removed).map(m=>m.getElement().children[0]);assert.equal(nearButtons.length,2);assert(nearButtons.some(b=>Math.abs(parseFloat(b.style['--site-head-x']))>=50),'close separate sites get an inclined leader');assert.equal(adjacent[1].longitude,12.50001,'head separation preserves source coordinates');
+ const adjacent=[{id:'near-a',title:'Via Uno 10',longitude:12.5,latitude:41.9},{id:'near-b',title:'Via Uno 12',longitude:12.50001,latitude:41.9},{id:'near-c',title:'Via Uno 14',longitude:12.50002,latitude:41.9}];
+ state.pois=adjacent;map.update(state,adjacent);
+ const live=markers.filter(m=>!m.removed);assert.equal(live.length,3);
+ live.forEach((m,i)=>assert.equal(m.getElement().querySelector('.place-target').title.includes(adjacent[i].title),true));
+ assert.equal(adjacent[1].longitude,12.50001,'dots preserve exact source coordinates');
+ const names=live.map(m=>m.getElement().querySelector('.place-name'));assert(names.some(n=>n.hidden),'dense views suppress labels instead of displacing dots');
  map.dispose();
 })().catch(e=>{console.error(e);process.exitCode=1;});

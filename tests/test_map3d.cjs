@@ -34,7 +34,7 @@ const live=c=>c.markers.filter(m=>!m.removed&&m.options.element.children?.[0]);
  const leafletMarkers=[];const L={latLngBounds:()=>({contains:()=>true}),latLng:()=>({}),divIcon:o=>o,
   map:()=>({setView(){return this;},attributionControl:{setPrefix(){}},getBoundsZoom:()=>10,setMinZoom(){},on(){},setMaxBounds(){},panInsideBounds(){},hasLayer:()=>true,addLayer(){},remove(){}}),
   tileLayer:()=>({addTo(){}}),layerGroup:()=>({clearLayers(){leafletMarkers.length=0;},addTo(){},addLayer(m){leafletMarkers.push(m);}}),
-  marker:(ll,o)=>({ll,o,on(){},addTo(){return this;}})};
+  marker:(ll,o)=>({ll,o,on(){},setLatLng(value){this.ll=value;return this;},addTo(){return this;}})};
  const flat=createMap({context,sites,describe,emit(){},leaflet:L});flat.mount();flat.update({},pois);
  const events=[];const {lib,created}=fakeMapLibre(16);
  const map=createMap3d({context,sites,describe,emit:(type,payload)=>events.push([type,payload]),maplibre:lib,pmtiles:{Protocol:class{tile(){}}},origin:'http://localhost',reduceMotion:true});
@@ -47,24 +47,26 @@ const live=c=>c.markers.filter(m=>!m.removed&&m.options.element.children?.[0]);
  map.update({},pois);
  const pins=live(created);
  assert.equal(pins.length,leafletMarkers.length);assert.equal(pins.length,3);
- same(pins.map(m=>m.getElement().children[0].title).sort(),leafletMarkers.map(m=>m.o.title).sort());
+ same(pins.map(m=>m.getElement().querySelector('.place-target').title).sort(),leafletMarkers.map(m=>m.o.icon.html.querySelector('.place-target').title).sort());
  assert.match(pins[0].getElement().children[0].innerHTML,/site-pin/);
  // Selection opens the existing sheet: the same "choose" payload as the current map.
- const first=pins.find(m=>/^A:/.test(m.getElement().children[0].title));
- first.getElement().children[0].click();
+ const first=pins.find(m=>m.getElement().querySelector('.place-target').title.includes('Mangiare'));
+ first.getElement().querySelector('.place-target').click();
+ assert.equal(events.length,0,'dot expands without opening sheet');
+ assert.equal(first.getElement().children[0].dataset.expanded,'true');
+ first.getElement().querySelector('.place-card').click();
  assert.equal(events.at(-1)[0],'choose');assert.equal(events.at(-1)[1].items.length,2);same([...events.at(-1)[1].matched],[1,2,3,4]);
  // Re-render keeps the same marker elements (focus survives moves).
  const before=pins.map(m=>m.getElement());gl.fire('moveend');same(live(created).map(m=>m.getElement()),before);
  // Clustering below z15: nearby sites merge into one button.
- gl.zoom=12;gl.fire('moveend');const clusters=live(created).filter(m=>m.getElement().children[0].className==='map3d-cluster');
+ gl.fire('click',{});gl.zoom=12;gl.fire('moveend');const clusters=live(created).filter(m=>m.getElement().children[0].className==='map3d-cluster');
  assert.equal(clusters.length,1);assert.equal(clusters[0].getElement().children[0].textContent,'2');
  map.update({selectedId:3},pois);assert.equal(live(created).filter(m=>m.getElement().children[0].className==='map3d-cluster').length,0,'selected site stays individually reachable');
  map.update({selectedId:2},pois.filter(p=>p.id!==2));assert.equal(live(created).filter(m=>m.getElement().children[0].className==='map3d-cluster').length,0,'selected filtered-out sibling preserves its site');
  gl.zoom=17;map.update({},pois);
- const suppressed=live(created).find(m=>/^B:/.test(m.getElement().children[0].title)).getElement().children[0];
- assert(!suppressed.innerHTML.includes('map3d-site-label'));
- assert(suppressed.getAttribute('aria-label').includes('open'));
- status='closed';map.update({},pois);assert(suppressed.getAttribute('aria-label').includes('closed'),'accessible hours refresh even without visible label');
+ const suppressed=live(created).find(m=>/^B:/.test(m.getElement().querySelector('.place-target').title)).getElement().children[0];
+ assert(suppressed.querySelector('.place-card').hidden);
+ status='closed';map.update({},pois);assert(suppressed.querySelector('.place-card').getAttribute('aria-label').includes('closed'),'accessible hours refresh even without visible label');
  gl.zoom=16;gl.fire('moveend');
  // Reference pick emits the same event as the current map, only while choosing.
  gl.fire('click',{lngLat:{lat:41.9,lng:12.5}});assert.notEqual(events.at(-1)[0],'pickedReference');
@@ -77,9 +79,14 @@ const live=c=>c.markers.filter(m=>!m.removed&&m.options.element.children?.[0]);
  // Interface parity.
  assert.equal(map.contains(41.9,12.5),true);assert.equal(map.contains(45,9),false);
  map.center(41.9,12.5);same(gl.last.center,[12.5,41.9]);
- map.servicesVisible(false);assert.equal(live(created).filter(m=>m.getElement().children[0]?.className==='map3d-pin').length,0);
+ map.servicesVisible(false);assert.equal(live(created).filter(m=>m.getElement().children[0]?.className==='place-marker').length,0);
  map.servicesVisible(true);assert.equal(map.attach(m=>m),gl);assert.equal(map.attach((m,e)=>e.maplibre),lib);
  map.invalidate();assert.equal(gl.resized,true);
+ const corrected=live(created).find(m=>m.getElement().children[0].className==='place-marker'&&m.lngLat[0]===12.5&&m.lngLat[1]===41.9);
+ pois[0].latitude=pois[1].latitude=41.91;pois[0].longitude=pois[1].longitude=12.51;
+ map.update({},pois);flat.update({},pois);
+ same(corrected.lngLat,[12.51,41.91],'3D reuses marker but accepts a corrected source coordinate');
+ same(leafletMarkers[0].ll,[41.91,12.51],'2D reuses marker but accepts a corrected source coordinate');
  map.dispose();assert.equal(gl.removed,true);assert.equal(created.markers.filter(m=>!m.removed).length,0);
  // View choice: URL, device memory, WebGL2 and data availability.
  const store=new Map();const storage={getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)};
