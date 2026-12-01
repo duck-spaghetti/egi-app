@@ -6,6 +6,8 @@
  * and labels by importance. Palette from the app tokens. Layers added by the 3D components
  * (buildings, landmarks, bridges, fountains, trees) are in layers3d.
  */
+import {STREET_COLORS,fallbackStreets,detailedStreets} from './streets.js';
+
 export const COLORS = {
   land: "#f4f1ea", water: "#b8d4dd", waterLine: "#9cc3cf", hospital: "#f3dfdc", school: "#ece6d6",
   road: "#ffffff", roadCase: "#ddd4c2", major: "#fffaf0", majorCase: "#cdbf9f", highway: "#f6e7c4", highwayCase: "#c9ac70",
@@ -22,10 +24,9 @@ const GREENS = ["park", "garden", "forest", "wood", "grass", "meadow", "grasslan
 
 /** Opacity or height rising from 0 at z0 to value at z1. */
 export const fade = (value, z0, z1) => ["interpolate", ["linear"], ["zoom"], z0, 0, z1, value];
-const roadWidth = (minor, major) => ["interpolate", ["exponential", 1.6], ["zoom"], 12, minor, 18, major];
 
 /** Basemap layers, bottom to top, before the 3D layers. */
-export function baseLayers(C = COLORS) {
+export function baseLayers(C = COLORS, detailed = false) {
   const src = BASEMAP;
   return [
     {id: "background", type: "background", paint: {"background-color": C.land}},
@@ -58,18 +59,7 @@ export function baseLayers(C = COLORS) {
       paint: {"line-color": C.rail, "line-width": 1.4, "line-dasharray": [3, 2]}},
     {id: "path", type: "line", source: src, "source-layer": "roads", minzoom: 15,
       filter: ["==", ["get", "kind"], "path"], paint: {"line-color": "#b9ae98", "line-width": 1, "line-dasharray": [2, 1.5]}},
-    {id: "minor-case", type: "line", source: src, "source-layer": "roads", minzoom: 13,
-      filter: ["==", ["get", "kind"], "minor_road"], layout: {"line-cap": "round", "line-join": "round"},
-      paint: {"line-color": C.roadCase, "line-width": roadWidth(1.5, 16)}},
-    {id: "minor", type: "line", source: src, "source-layer": "roads", minzoom: 13,
-      filter: ["==", ["get", "kind"], "minor_road"], layout: {"line-cap": "round", "line-join": "round"},
-      paint: {"line-color": C.road, "line-width": roadWidth(0.8, 13)}},
-    {id: "major-case", type: "line", source: src, "source-layer": "roads", minzoom: 9,
-      filter: ["in", ["get", "kind"], ["literal", ["major_road", "highway"]]], layout: {"line-cap": "round", "line-join": "round"},
-      paint: {"line-color": ["match", ["get", "kind"], "highway", C.highwayCase, C.majorCase], "line-width": roadWidth(2.5, 24)}},
-    {id: "major", type: "line", source: src, "source-layer": "roads", minzoom: 9,
-      filter: ["in", ["get", "kind"], ["literal", ["major_road", "highway"]]], layout: {"line-cap": "round", "line-join": "round"},
-      paint: {"line-color": ["match", ["get", "kind"], "highway", C.highway, C.major], "line-width": roadWidth(1.5, 20)}},
+    ...fallbackStreets(src,detailed),
     {id: "buildings", type: "fill", source: src, "source-layer": "buildings", minzoom: 13,
       filter: ["==", ["get", "kind"], "building"],
       paint: {"fill-color": C.building, "fill-outline-color": C.buildingLine,
@@ -78,20 +68,22 @@ export function baseLayers(C = COLORS) {
 }
 
 /** Labels, drawn above every other layer. */
-export function labelLayers(C = COLORS) {
+export function labelLayers(C = COLORS, detailed = false) {
   const src = BASEMAP;
   return [
     {id: "water-label", type: "symbol", source: src, "source-layer": "water", minzoom: 13,
       filter: ["all", ["==", ["geometry-type"], "LineString"], ["==", ["get", "kind"], "river"]],
       layout: {"symbol-placement": "line", "text-field": NAME, "text-font": ["Noto Sans Italic"], "text-size": 13},
       paint: {"text-color": C.waterLabel, "text-halo-color": C.halo, "text-halo-width": 1.2}},
-    {id: "road-label", type: "symbol", source: src, "source-layer": "roads", minzoom: 14,
+    {id: "road-label", type: "symbol", source: src, "source-layer": "roads", minzoom: 15,
+      ...(detailed?{maxzoom:16}:{}),
       filter: ["all", ["has", "name"], ["!", ["to-boolean", ["get", "is_bridge"]]],
         ["any", ["in", ["get", "kind"], ["literal", ["major_road", "highway"]]],
           ["all", ["==", ["get", "kind"], "minor_road"], [">=", ["zoom"], 16]]]],
       layout: {"symbol-placement": "line", "text-field": NAME, "text-font": ["Noto Sans Regular"], "symbol-spacing": 400,
-        "text-size": ["interpolate", ["linear"], ["zoom"], 14, 11, 18, 14]},
-      paint: {"text-color": C.label, "text-halo-color": C.halo, "text-halo-width": 1.5}},
+        "text-size": ["interpolate", ["linear"], ["zoom"], 14, 10, 18, 13],
+        "text-pitch-alignment":"map","text-rotation-alignment":"map"},
+      paint: {"text-color": "#fff", "text-halo-color": STREET_COLORS.asphalt, "text-halo-width": .5}},
     {id: "park-label", type: "symbol", source: src, "source-layer": "pois", minzoom: 13,
       filter: ["all", ["has", "name"], [">=", ["zoom"], ["+", ["get", "min_zoom"], 1]],
         ["in", ["get", "kind"], ["literal", ["park", "garden", "nature_reserve", "zoo"]]]],
@@ -121,7 +113,7 @@ export function labelLayers(C = COLORS) {
 
 export const COLORS_3D = {
   extrude: COLORS.building, tall: "#d6d3cc", monument: "#ece3cf", iconic: "#efe2c4", iconicEdge: "#c9b385",
-  iconicLabel: "#5a3d1a", bridge: "#f1ece2", bridgeCase: "#b9ad94", parapet: "#d6c9ae", pier: "#cbbfa6",
+  iconicLabel: "#5a3d1a", bridge: STREET_COLORS.asphalt, bridgeCase: "#b9ad94", parapet: "#d6c9ae", pier: "#cbbfa6",
   treeA: "#9fbd7e", treeB: "#8fb273", treeC: "#adc68c", tree2d: "#a9c98a", wall: "#d9cdb4",
   fountainStone: "#e7e0cf", fountainWater: "#7fbfd6", fountainJet: "#dff3fa",
 };
@@ -198,8 +190,9 @@ export function layers3d(base, C = COLORS_3D) {
         id: `bridge-label-${id}`, type: "symbol", source: "bridges", "source-layer": "lines", minzoom: 14,
         metadata: {"egi:lift": lift}, filter: ["all", ["==", ["get", "water"], water], ["!=", ["get", "name"], ""]],
         layout: {"symbol-placement": "line", "text-field": ["get", "name"], "text-font": ["Noto Sans Regular"],
-          "text-size": ["interpolate", ["linear"], ["zoom"], 14, 11, 18, 14]},
-        paint: {"text-color": COLORS.label, "text-halo-color": COLORS.halo, "text-halo-width": 1.5,
+          "text-size": ["interpolate", ["linear"], ["zoom"], 14, 11, 18, 14],
+          "text-pitch-alignment":"map","text-rotation-alignment":"map"},
+        paint: {"text-color": "#fff", "text-halo-color": STREET_COLORS.asphalt, "text-halo-width": .5,
           "text-translate": [0, 0], "text-translate-anchor": "viewport"}})),
       {id: "landmark-label", type: "symbol", source: "landmark-labels", minzoom: 12,
         layout: {"text-field": ["get", "name"], "text-font": ["Noto Sans Medium"], "text-max-width": 9,
@@ -228,21 +221,22 @@ export function liftBridgeLabels(map) {
 }
 
 /** Complete style for the active data set version. */
-export function egiStyle(base, continuousBridges = false) {
-  const extra = layers3d(base);
+export function egiStyle(base, continuousBridges = false, roadDetails = null) {
+  const extra = layers3d(base),streets=detailedStreets(base,roadDetails);
   if (continuousBridges) {
     extra.sources.bridges.url = `pmtiles://${base}/bridge-plan.pmtiles`;
     extra.layers = extra.layers.filter(layer => !NATIVE_BRIDGES.includes(layer.id));
     extra.layers.find(layer => layer.id === 'bridge-plan').paint['fill-opacity'] = 1;
   }
+  const basic=baseLayers(COLORS,Boolean(roadDetails)),rails=basic.filter(layer=>layer.id==='rail');
   return {
     version: 8,
     glyphs: `${base}/fonts/{fontstack}/{range}.pbf`,
     sources: {
       [BASEMAP]: {type: "vector", url: `pmtiles://${base}/basemap.pmtiles`,
         attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors · Protomaps'},
-      ...extra.sources,
+      ...extra.sources,...streets.sources,
     },
-    layers: [...baseLayers(), ...extra.layers, ...labelLayers(), ...extra.labels],
+    layers: [...basic.filter(layer=>layer.id!=='rail'),...streets.layers,...rails,...extra.layers,...labelLayers(COLORS,Boolean(roadDetails)),...streets.labels,...extra.labels],
   };
 }

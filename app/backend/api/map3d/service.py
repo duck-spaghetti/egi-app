@@ -54,6 +54,8 @@ class Map3d:
         if not manifest:
             return None
         summary = {'version': manifest['version'], 'base': f"/map3d/{manifest['version']}"}
+        if 'road-details.pmtiles' in manifest['files']:
+            summary['roadDetails'] = {'url': 'road-details.pmtiles'}
         name = 'bridge-mesh/index.json.gz'
         if name in manifest['files'] and 'bridge-plan.pmtiles' in manifest['files']:
             path = self.file(manifest['version'], name)
