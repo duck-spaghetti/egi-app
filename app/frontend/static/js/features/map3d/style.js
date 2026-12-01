@@ -154,12 +154,12 @@ export function layers3d(base, C = COLORS_3D) {
       {id: "blocks-3d", type: "fill-extrusion", source: "buildings", "source-layer": "blocks", minzoom: Z0, maxzoom: M0,
         filter: ["!=", ["get", "class"], "replaced"],
         paint: {"fill-extrusion-color": blockColor(["get", "class"]), "fill-extrusion-opacity": 1,
-          "fill-extrusion-vertical-gradient": false,
+          "fill-extrusion-vertical-gradient": true,
           "fill-extrusion-height": grow(["get", "h"]), "fill-extrusion-base": 0}},
       {id: "parts-3d", type: "fill-extrusion", source: "buildings", "source-layer": "parts", minzoom: M0,
         filter: ["!=", ["get", "class"], "replaced"],
         paint: {"fill-extrusion-color": morph(blockColor(["get", "cb"]), partColor), "fill-extrusion-opacity": 1,
-          "fill-extrusion-vertical-gradient": false,
+          "fill-extrusion-vertical-gradient": true,
           "fill-extrusion-base": 0, "fill-extrusion-height": morph(["get", "hb"], ["get", "h"])}},
       {id: "landmarks-3d", type: "fill-extrusion", source: "landmarks", minzoom: 13,
         paint: {"fill-extrusion-color": C.iconic, "fill-extrusion-opacity": 1,
@@ -237,6 +237,7 @@ export function egiStyle(base, continuousBridges = false, roadDetails = null) {
         attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors · Protomaps'},
       ...extra.sources,...streets.sources,
     },
+    light:{anchor:"map",position:[1.5,210,28],color:"#fffaf3",intensity:.22},
     layers: [...basic.filter(layer=>layer.id!=='rail'),...streets.layers,...rails,...extra.layers,...labelLayers(COLORS,Boolean(roadDetails)),...streets.labels,...extra.labels],
   };
 }

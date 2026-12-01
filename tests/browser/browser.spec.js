@@ -189,7 +189,7 @@ test('expanded place pill keeps its round end concentric on the first click',asy
  expect(Math.abs(text.y+text.height/2-(box.y+box.height/2))).toBeLessThan(1);
  expect(Math.abs(circle.height-box.height)).toBeLessThan(1);
  expect(Math.abs(circle.x+circle.width/2-(before.x+before.width/2))).toBeLessThan(1);
- const disc=await dot.locator('.place-dot').boundingBox();expect(Math.abs(box.height-disc.height-16)).toBeLessThan(1);
+ const disc=await dot.locator('.place-dot').boundingBox();expect(disc.height).toBe(44);expect(box.height-disc.height).toBeGreaterThanOrEqual(16);
  expect(Math.abs(disc.y+disc.height/2-box.y-box.height/2)).toBeLessThan(1);
  const radius=await pill.evaluate(el=>window.getComputedStyle(el).borderRadius);expect(parseFloat(radius)).toBeGreaterThanOrEqual(999);
 });

@@ -22,6 +22,7 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
    getContainer(){return container;},getBounds(){return bounds;},getZoom(){return this.zoom;},isStyleLoaded:()=>true,
    getStyle(){return {layers:[{id:'background',type:'background'},...this.layers,{id:'water-label',type:'symbol'}]};},queryRenderedFeatures(){return this.hits||[];},
    addSource(id,s){this.sources[id]={...s,setData(d){this.data=d;this.updates=(this.updates||0)+1;}};},getSource(id){return this.sources[id];},removeSource(id){delete this.sources[id];},
+   setLayoutProperty(id,key,value){const layer=this.getLayer(id);layer.layout={...layer.layout,[key]:value};},
    addLayer(l,before){this.layers.push({...l,before});},getLayer(id){return this.layers.find(l=>l.id===id);},removeLayer(id){this.layers=this.layers.filter(l=>l.id!==id);},
    on(...args){this.handlers.push(args);},once(){},off(){},fitBounds(b){this.fitted=b;}};
  }
@@ -101,5 +102,12 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
  same(cmap.sources['egi-cycleways'].data.features,[way]);
  assert.equal(cstatus.textContent,CycleLayer.statusText(responses['/api/preview/cycleways'],14));
  cycle.dispose();assert.equal(cmap.layers.length,0);
+ const physical=fakeMap();physical.zoom=18;physical.sources['road-details']={};
+ physical.layers.push(...['cycle-edge','cycle-surface'].map(id=>({id,layout:{visibility:'none'}})));
+ const realCycle=CycleLayerGL.create(physical,{},maplibre);realCycle.setVisible(true);await realCycle.reload();
+ assert.equal(physical.getLayer('cycle-surface').layout.visibility,'visible');
+ assert.equal(physical.sources['egi-cycleways'].data.features.length,0,'physical tracks must not also render a centreline overlay');
+ realCycle.setVisible(false);assert.equal(physical.getLayer('cycle-edge').layout.visibility,'none');realCycle.dispose();
+ assert(physical.getLayer('cycle-surface'),'map-owned dataset layers survive cycle module disposal');
  console.log('PASS: transit and cycleways on MapLibre: same requests, lines, stops, popups, departures, focus, dispose');
 })().catch(error=>{console.error(error);process.exitCode=1;});

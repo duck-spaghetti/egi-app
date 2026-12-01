@@ -1,3 +1,7 @@
+# Daytime streets — EGI-208–213
+
+See [daytime map style](docs/daytime-map-style.md) for the approved reference, local-only execution, rounded white sidewalks, grey streets, physical cycling, marker refinements and verification limits.
+
 # Rounded buildings — EGI-205–207
 
 See [rounded-building execution and evidence](docs/rounded-buildings.md). The local preview adopts precomputed joined1.5m building contours; the native per-part trial was rejected because it introduced notches. Target-phone performance acceptance remains pending. Colours are preserved. No commits or publication.
