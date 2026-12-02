@@ -1,45 +1,27 @@
-import {siteLabel} from './pins.js';
+/** Shared grounded pin selection and screen-space name placement for both map engines. */
+export const PLACE_NAME_ZOOM=16, PLACE_CLUSTER_ZOOM=15, PLACE_EXPANDED_DIAMETER=66;
 
-/** Shared dot/card lifecycle and screen-space name placement for Leaflet and MapLibre. */
-export const PLACE_NAME_ZOOM=16, PLACE_CLUSTER_ZOOM=15, PLACE_EXPANDED_DIAMETER=44;
-
-/** Keep the focusable dot and card stable across camera movement and data refreshes. */
-export function createPlaceMarker({translate,onExpand,onChoose}) {
+/** A single button selects a place; its raised head leaves the exact source foot untouched. */
+export function createPlaceMarker({onExpand,onChoose}) {
  const el=document.createElement('div');el.className='place-marker';
- const pill=document.createElement('span');pill.className='place-pill';pill.hidden=true;pill.setAttribute('aria-hidden','true');
+ const stem=document.createElement('span');stem.className='place-stem';stem.hidden=true;stem.setAttribute('aria-hidden','true');
+ const ground=document.createElement('span');ground.className='place-ground';ground.hidden=true;ground.setAttribute('aria-hidden','true');
  const dot=document.createElement('button');dot.type='button';dot.className='place-target';
  const name=document.createElement('span');name.className='place-name';name.setAttribute('aria-hidden','true');
- const card=document.createElement('button');card.type='button';card.className='place-card';card.hidden=true;
- el.append(pill,dot,name,card);
- let site=null,signature='',suppressFocus=false,metrics=null,nameKey='',reveal=false,pillCache=null;
- const expand=event=>{event?.stopPropagation?.();onExpand();};
- dot.addEventListener('click',expand);
- dot.addEventListener('focus',()=>{if(!suppressFocus&&el.dataset.expanded!=='true')onExpand();});
- card.addEventListener('click',event=>{event?.stopPropagation?.();onChoose(site.choose());});
- el.addEventListener('keydown',event=>{if(event.key==='Escape'){event.stopPropagation?.();onExpand(false);suppressFocus=true;dot.focus();suppressFocus=false;}});
- return {el,dot,card,name,pill,
-  reveal(){const value=reveal;reveal=false;return value;},
+ el.append(stem,ground,dot,name);
+ let site=null,metrics=null,nameKey='';
+ dot.addEventListener('click',event=>{event?.stopPropagation?.();onExpand();onChoose(site.choose());});
+ el.addEventListener('keydown',event=>{if(event.key==='Escape'){event.stopPropagation?.();onExpand(false);dot.focus();}});
+ return {el,dot,name,stem,ground,
   update(value){
    site=value;
-   el.style.setProperty?.('--place-name-ink',site.categories?.length===1?(site.categories[0].color||'#555'):'#17252c');
+   const ink=site.categories?.length===1?(site.categories[0].color||'#555'):'#17252c';
+   el.style.setProperty?.('--place-name-ink',ink);el.style.setProperty?.('--place-pin-color',ink);
    if(dot.innerHTML!==site.html)dot.innerHTML=site.html;
-   dot.setAttribute('aria-label',site.label);dot.title=site.label;
+   dot.setAttribute('aria-label',[site.label,...((site.detail||site).statuses||[]).map(s=>s?.label)].filter(Boolean).join(' · '));
+   dot.title=site.label;
    const key=site.name+'|'+site.compactName;
    if(nameKey!==key){nameKey=key;metrics=null;}
-   const html=siteLabel(site.detail||site,true,translate);
-   if(signature!==html){card.innerHTML=html;signature=html;pillCache=null;}
-   card.setAttribute('aria-label',[translate('map.places.open',{name:site.name},`Apri scheda: ${site.name}`),...((site.detail||site).statuses||[]).map(s=>s?.label)].filter(Boolean).join(' · '));
-  },
-  pillSize(width){
-   if(pillCache?.viewport===width)return pillCache;
-   let cardWidth=Math.min(280,Math.max(130,width-90)),height=60;
-   for(let pass=0;pass<6;pass++){
-    card.style.width=`${cardWidth}px`;height=Math.max(60,card.offsetHeight||80);
-    const next=Math.min(280,Math.max(130,width-height-16));
-    if(Math.abs(next-cardWidth)<1)break;cardWidth=next;
-   }
-   card.style.width=`${cardWidth}px`;height=Math.max(60,card.offsetHeight||80);
-   return pillCache={viewport:width,width:cardWidth,height};
   },
   measure(){
    if(metrics)return metrics;
@@ -49,14 +31,11 @@ export function createPlaceMarker({translate,onExpand,onChoose}) {
    name.hidden=true;name.style.visibility='';return metrics;
   },
   expanded(value){
-   if(value&&el.dataset.expanded!=='true'){reveal=true;pillCache=null;el.dataset.side='';}
    el.dataset.expanded=String(value);dot.setAttribute('aria-expanded',String(value));
-   card.hidden=pill.hidden=!value;name.hidden=value;
+   stem.hidden=ground.hidden=!value;
   },
  };
 }
-
-const intersects=(a,b)=>a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top;
 
 /** Fit a selected card beside its anchor, or above/below when neither side has room. */
 export function cardPosition(point,{width,height,cardWidth,cardHeight,gap=24}){
@@ -66,50 +45,31 @@ export function cardPosition(point,{width,height,cardWidth,cardHeight,gap=24}){
  return {left,top:Math.max(8,Math.min(preferredTop,height-cardHeight-8))};
 }
 
-/** Hide colliding names, never move source dots; the expanded card has first priority. */
-export function layoutPlaceNames(entries,{width,height,zoom,panBy}) {
- const occupied=[],dots=entries.map(({point})=>({left:point.x-12,right:point.x+12,top:point.y-12,bottom:point.y+12}));
+
+const intersects=(a,b)=>a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top;
+
+/** Reserve the selected raised head and its name before admitting nearby overview labels. */
+export function layoutPlaceNames(entries,{width,height,zoom}) {
+ const occupied=[],dots=entries.map(({point})=>({left:point.x-17,right:point.x+17,top:point.y-17,bottom:point.y+17}));
  const ordered=[...entries].sort((a,b)=>Number(b.expanded)-Number(a.expanded)||a.key.localeCompare(b.key));
- for(const entry of ordered){
-  const {view,point,expanded}=entry;
+ for(const {view,point,expanded} of ordered){
   view.name.hidden=true;
-  if(expanded){
-   const rightSpace=width-point.x,leftSpace=point.x;
-   const side=view.el.dataset.side||(rightSpace>=leftSpace?'right':'left');
-   const {width:cardWidth,height:pillHeight}=view.pillSize(width);
-   const radius=pillHeight/2;
-   const left=side==='right'?point.x-radius:point.x-radius-cardWidth;
-   const right=side==='right'?point.x+radius+cardWidth:point.x+radius;
-   const top=point.y-radius,bottom=point.y+radius;
-   view.el.dataset.side=side;
-   view.el.style.setProperty?.('--place-expanded-size',`${PLACE_EXPANDED_DIAMETER}px`);
-   view.el.style.setProperty?.('--place-expanded-target',`${pillHeight}px`);
-   view.pill.style.left=`${left-point.x+22}px`;view.pill.style.top=`${22-radius}px`;
-   view.pill.style.width=`${cardWidth+pillHeight}px`;view.pill.style.height=`${pillHeight}px`;
-   view.card.style.left=`${side==='right'?22+radius:22-radius-cardWidth}px`;
-   view.card.style.top=`${22-pillHeight/2}px`;
-   occupied.push({left,right,top,bottom});
-   if(view.reveal()&&panBy){
-    const dx=left<8?left-8:right>width-8?right-width+8:0;
-    const dy=top<8?top-8:bottom>height-8?bottom-height+8:0;
-    if(dx||dy)panBy([dx,dy]);
-   }
-  }
+  if(!expanded)continue;
+  const size=view.measure();
+  view.name.style.left=`${22-size.width/2}px`;view.name.style.top='34px';view.name.hidden=false;
+  occupied.push({left:Math.min(point.x-38,point.x-size.width/2),right:Math.max(point.x+38,point.x+size.width/2),top:point.y-94,bottom:point.y+12+size.height});
  }
  if(zoom<PLACE_NAME_ZOOM)return;
- for(const entry of ordered){
-  if(entry.expanded)continue;
-  const {view,point}=entry;
-  const {width:labelWidth,height:labelHeight}=view.measure();
-
+ for(const {view,point,expanded} of ordered){
+  if(expanded)continue;
+  const size=view.measure();
   for(const side of [1,-1]){
-   const left=side===1?point.x+18:point.x-18-labelWidth;
-   const box={left,right:left+labelWidth,top:point.y-labelHeight/2,bottom:point.y+labelHeight/2};
+   const left=side===1?point.x+23:point.x-23-size.width;
+   const box={left,right:left+size.width,top:point.y-size.height/2,bottom:point.y+size.height/2};
    if(left<8||box.right>width-8||box.top<8||box.bottom>height-8)continue;
    if(occupied.some(b=>intersects(box,b))||dots.some(b=>intersects(box,b)))continue;
-   view.name.style.left=`${left-point.x+22}px`;view.name.style.top=`${22-labelHeight/2}px`;
+   view.name.style.left=`${left-point.x+22}px`;view.name.style.top=`${22-size.height/2}px`;
    view.name.hidden=false;occupied.push(box);break;
   }
-
  }
 }

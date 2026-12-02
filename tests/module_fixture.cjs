@@ -14,7 +14,7 @@ function environment(extra={},fixture=null){
  };
  const document={getElementById:get,querySelector:fixture?unsupported:get,querySelectorAll:fixture?unsupported:()=>[],createElement:make,addEventListener(){},documentElement:{},title:''};
  const context=vm.createContext({console,AbortController,AbortSignal,DOMException,URL,URLSearchParams,structuredClone,setTimeout,clearTimeout,setInterval,clearInterval,
- window:{location:{origin:'http://localhost'},clearTimeout,setTimeout,clearInterval},location:{search:''},navigator:{},document,...extra});
+ window:{location:{origin:'http://localhost'},addEventListener(){},clearTimeout,setTimeout,clearInterval},location:{search:''},navigator:{},document,...extra});
  const root=path.resolve(__dirname,'../app/frontend/static/js'),modules=new Map();
  function getModule(file){
   file=path.resolve(file);if(!modules.has(file))modules.set(file,new vm.SourceTextModule(fs.readFileSync(file,'utf8'),{context,identifier:file}));

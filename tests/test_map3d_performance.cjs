@@ -5,7 +5,7 @@ const assert=require('node:assert/strict');const {performance}=require('node:per
  const createElement=env.document.createElement;env.document.createElement=()=>{const el=createElement();el.style.setProperty=(name,value)=>el.style[name]=value;return el;};
  const {createSites}=await env.load('features/map/sites.js');let gl,described=0;const markers=[];
  const container={clientWidth:1280,clientHeight:720};
- class Map {constructor(){gl=this;this.handlers={};}on(k,f){(this.handlers[k]||=[]).push(f);}off(k,f){this.handlers[k]=(this.handlers[k]||[]).filter(h=>h!==f);}fire(k){for(const f of this.handlers[k]||[])f();}addControl(c){c.onAdd?.(this);}getPitch(){return 45;}getZoom(){return 17;}project([x,y]){return {x:640+(x-12.5)*30000,y:360+(y-41.9)*30000};}getContainer(){return container;}remove(){} }
+ class Map {constructor(){gl=this;this.handlers={};}on(k,f){(this.handlers[k]||=[]).push(f);}off(k,f){this.handlers[k]=(this.handlers[k]||[]).filter(h=>h!==f);}fire(k){for(const f of this.handlers[k]||[])f();}addControl(c){c.onAdd?.(this);}getCenter(){return {lat:41.9,lng:12.5};}getPitch(){return 45;}getZoom(){return 17;}project([x,y]){return {x:640+(x-12.5)*30000,y:360+(y-41.9)*30000};}getContainer(){return container;}remove(){} }
  class Marker {constructor(o){this.o=o;markers.push(this);}setLngLat(){return this;}addTo(){return this;}remove(){this.removed=true;}getElement(){return this.o.element;} }
  const pois=Array.from({length:600},(_,i)=>({id:i,title:'Service '+i,longitude:12.2+i%30*.02,latitude:41.7+Math.floor(i/30)*.02}));
  const state={pois},sites=createSites({context:{canonical:true},snapshot:()=>state});

@@ -231,7 +231,7 @@ function renderServiceHeader(poi, {actions="",notice=""} = {}) {
   const distance=serviceDistance(poi);
   const organiser=serviceOrganiser(poi);
   return `<header class="service-head">
-    <div class="service-head-row">${categoryBadge(cat)}${distance ? `<span class="service-distance">${escapeHtml(distance)}</span>` : ""}<div class="service-head-actions">${actions}<button type="button" class="service-close" data-close-service aria-label="Chiudi la scheda">Chiudi</button></div></div>
+    <div class="service-head-row">${categoryBadge(cat)}${distance ? `<span class="service-distance">${escapeHtml(distance)}</span>` : ""}<div class="service-head-actions">${actions}</div></div>
     <h2 class="service-title">${escapeHtml(serviceTitle(poi))}</h2>
     <p class="service-kind">${escapeHtml(serviceKind(poi))}</p>
     <p class="service-where">${escapeHtml(address || raw.placement?.label || "")}</p>

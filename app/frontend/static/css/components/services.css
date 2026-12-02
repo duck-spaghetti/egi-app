@@ -477,7 +477,7 @@
 
 
 /* Service sheet layout r3 (2026-11-15): fixed header + anchors, one scrolling page, fixed action bar. */
-#sheet-detail.service-mode { height:85vh; }
+
 
 #sheet-detail.service-mode > .sheet-head { display:none; }
 
@@ -544,17 +544,17 @@
 
 .service-top.compact .service-head { padding-bottom:4px; }
 
-.service-top.compact .service-head-row { position:absolute;right:12px; }
+.service-top.compact .service-head-row { position:static; }
 
 .service-top.compact .service-status { margin:2px 0 0;font-size: 0.8125rem;flex-wrap:nowrap;white-space:nowrap;overflow:hidden; }
 
 .service-top.compact .service-status strong { overflow:hidden;text-overflow:ellipsis; }
 
-.service-top.compact .service-head { padding-inline-end:120px; }
+.service-top.compact .service-head { padding-inline-end:18px; }
 
 .service-top.compact .service-where,.service-top.compact .service-title { white-space:nowrap;overflow:hidden;text-overflow:ellipsis; }
 
-.service-top.compact .service-head-row { top:8px; }
+
 
 .service-top { position:relative; }
 
@@ -706,3 +706,17 @@ table.hours-table th[aria-current="date"] { font-weight:700; }
 .service-directions-options a,.service-directions-options button { display:block;width:100%;padding:12px;box-sizing:border-box;background:none;border:0;text-align:start;color:var(--ink);font:600 14px/1.3 system-ui;text-decoration:none;border-radius:8px; }
 .service-directions-options :is(a,button):hover,.service-directions-options :is(a,button):focus-visible { background:#e5ebe9; }
 .service-directions-options button:disabled { opacity:.5;cursor:not-allowed; }
+
+/* Content and controls keep separate rows as titles and translated text grow. */
+.service-head-row { flex-wrap:wrap; }
+.service-head-row .category-badge { max-width:100%;overflow-wrap:anywhere; }
+.service-head-actions { flex:none; }
+.service-title,.service-where,.service-kind,.service-sources { overflow-wrap:anywhere; }
+.service-top { min-height:0;max-height:none;overflow:visible; }
+.service-bar-btn { min-width:0;overflow-wrap:anywhere; }
+
+/* One scroll surface keeps the full header readable in a half-height preview. */
+#detail-body { min-height:0;padding:0;position:relative;overflow-anchor:none; }
+#detail-body .detail-content { padding:16px 18px 24px; }
+#detail-body .service-top { position:relative; }
+#detail-body .service-top.compact { position:sticky;top:0;z-index:2; }

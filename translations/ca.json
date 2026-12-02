@@ -9,7 +9,40 @@
       "vehicle": "Línia {line} · Destinació: {destination}",
       "unknown_line": "no disponible",
       "unknown_destination": "no disponible"
-    }
+    },
+    "drawer": {
+      "region": "Cerca i llista de serveis",
+      "open": "Obre la llista de serveis",
+      "resize": "Amplia o redueix la llista de serveis",
+      "search_label": "Cerca un servei, un lloc, una prestació o una adreça",
+      "search": "Cerca serveis"
+    },
+    "geo": {
+      "recenter": "Torna a la meva ubicació",
+      "searching": "S’està cercant la teva ubicació…",
+      "denied": "Permet l’accés a la ubicació a la configuració del navegador i del sistema i torna-ho a provar. També pots triar una adreça o un punt al mapa.",
+      "unavailable": "La ubicació no està disponible. Comprova que els serveis d’ubicació estiguin activats i torna-ho a provar o tria un punt de referència.",
+      "timeout": "La cerca de la ubicació ha trigat massa. Torna-ho a provar o tria una adreça o un punt al mapa.",
+      "unsupported": "Aquest navegador no ofereix geolocalització. Tria una adreça o un punt al mapa.",
+      "insecure": "La geolocalització necessita una connexió segura. Tria una adreça o un punt al mapa.",
+      "outside": "La teva ubicació és fora del mapa. Tria un punt de referència a Roma i els seus voltants."
+    },
+    "credits": {
+      "title": "Dades i llicències",
+      "active": "Atribució del mapa actiu",
+      "map": "Cartografia i geometries",
+      "buildings": "Els edificis fan servir geometries arrodonides i volums esquemàtics, no un aixecament de l’estat actual.",
+      "transport": "Transports",
+      "transport_note": "Els catàlegs de Roma examinats indiquen CC BY-SA i CC BY 4.0; la fitxa NeTEx no especifica cap llicència. Aquests límits resten pendents d’aclarir. Ferrocarrils i vies ciclistes OpenStreetMap: ODbL 1.0.",
+      "services": "Serveis del catàleg",
+      "services_note": "Cada fitxa conserva les fonts, la procedència i l’estat de verificació. La presència al catàleg no atorga una llicència oberta als continguts de les fonts.",
+      "description": "Fonts de dades i llicències d’ús"
+    },
+    "detail_resize": "Amplia o redueix la fitxa del servei",
+    "location_search": "Cerca una adreça o un lloc públic",
+    "pick_reference": "Tria un punt al mapa",
+    "clear_reference": "Elimina la referència",
+    "transit_resize": "Amplia o redueix la fitxa de transports"
   },
   "favorites": {
     "title": "Preferits",

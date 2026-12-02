@@ -255,7 +255,7 @@ const TransportLayer = (() => {
     let focused = null; // {routeIds, label, stopIds:Set}
     // While a transport popup is open, new data waits: re-rendering would close it
     // (opening a popup pans the map, which triggers a reload).
-    let popupOpen = false;
+    let popupOpen = false,info=null;
     let held = null;
     const chip = document.createElement("div");
     chip.className = "tl-focus-chip";
@@ -270,7 +270,7 @@ const TransportLayer = (() => {
     function render() {
       popupOpen = false;
       held = null;
-      names.clear();layer.clearLayers();
+      info?.remove();info=null;names.clear();layer.clearLayers();
       syncDetail();scale();
       if (disposed || !visible) return;
       const labelled = new Set(),stops=[];
@@ -289,13 +289,17 @@ const TransportLayer = (() => {
             title: props.name,
             zIndexOffset: near ? 1000 : station ? 500 : 0,
             pane: "transportStops",
-          }).bindPopup(popupHtml(props), {maxWidth: 280})
-            .on("popupopen", event => {
-              popupOpen = true;refreshNames();
-              if (!props.untimed) loadDepartures(event.popup, ids, props);
-            })
-            .on("popupclose", releasePopup)
-            .addTo(layer);
+          });
+          if(elements.openInfo){
+            marker.on('click',()=>{
+              info?.remove();info=elements.openInfo(popupHtml(props));popupOpen=true;
+              const selected=info;selected.on('close',()=>{if(info===selected){info=null;releasePopup();}});
+              if(!props.untimed)void loadDepartures(selected,ids,props);
+            });
+          }else marker.bindPopup(popupHtml(props), {maxWidth:280})
+            .on('popupopen',event=>{popupOpen=true;refreshNames();if(!props.untimed)loadDepartures(event.popup,ids,props);})
+            .on('popupclose',releasePopup);
+          marker.addTo(layer);
           stops.push({element:marker.getElement?.(),props,near});
         } else {
           const style = focused ? focusLineStyle(props.transport_type, props.color, props.code) : lineStyle(props.transport_type, props.color);
@@ -305,11 +309,13 @@ const TransportLayer = (() => {
             if (at) L.marker(at, {interactive: false, keyboard: false, icon: L.divIcon({className: "tl-icon", iconSize: null,
               html: `<span class="tl-line-label" style="--line-color:${escapeHtml(style.color)}">${escapeHtml(props.code || props.name)}</span>`}), pane: "transportStops"}).addTo(layer);
           }
-          L.geoJSON(geometry, {style, interactive: true, pane: "transportLines"})
-            .bindPopup(routePopupHtml(props))
-            .on("popupopen", () => { popupOpen = true;refreshNames(); })
-            .on("popupclose", releasePopup)
-            .addTo(layer);
+          const route=L.geoJSON(geometry,{style,interactive:true,pane:'transportLines'});
+          if(elements.openInfo)route.on('click',()=>{
+            info?.remove();info=elements.openInfo(routePopupHtml(props));popupOpen=true;
+            const selected=info;selected.on('close',()=>{if(info===selected){info=null;releasePopup();}});
+          });
+          else route.bindPopup(routePopupHtml(props)).on('popupopen',()=>{popupOpen=true;refreshNames();}).on('popupclose',releasePopup);
+          route.addTo(layer);
         }
       }
       names.update(stops,map.getZoom());
@@ -436,7 +442,7 @@ const TransportLayer = (() => {
     ownMap("moveend", schedule);
     const interval=setInterval(load,60000);
     setVisible(false);
-    return {setVisible, isVisible: () => visible, reload: load, focus, clearFocus, focusedRoutes: () => focused?.routeIds || null, dispose(){disposed=true;visible=false;listeners.abort();request?.abort();clearTimeout(timer);clearInterval(interval);for(const clean of cleanup)clean();names.dispose();layer.off?.();layer.remove?.();chip.remove?.();}};
+    return {setVisible, isVisible: () => visible, reload: load, focus, clearFocus, focusedRoutes: () => focused?.routeIds || null, dispose(){disposed=true;visible=false;info?.remove();info=null;listeners.abort();request?.abort();clearTimeout(timer);clearInterval(interval);for(const clean of cleanup)clean();names.dispose();layer.off?.();layer.remove?.();chip.remove?.();}};
   }
 
   return {palinaPresentation,scalePaline,pointDetail,STOP_POINT_ZOOM,ROAD_STOP_POINT_ZOOM,DETAIL_ZOOM, TRAIN_GLYPH, UNTIMED_NOTE, routePopupHtml, directionTimes, realtimeText, alertsHtml, realtimeNote, create, statusText, viewportQuery, lineStyle, focusLineStyle, lineLabelPoint, colorForLine, stopIconHtml, popupHtml, lineColor, departuresHtml, timeText, wheelchairText};

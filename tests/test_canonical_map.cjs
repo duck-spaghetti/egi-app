@@ -12,7 +12,7 @@ const assert=require('node:assert/strict');const {environment}=require('./module
  const module=createServices({context,scope,loader:{load:async()=>({rows,categories:snapshot.categories,languages:[],areas:[],categoryTranslations:[],taxonomy:snapshot.taxonomy})},sites,transit:{badge:()=>'',shell:()=>''},translate:(_k,_p,f)=>f||'',emit:(...e)=>events.push(e)});
  Object.assign(snapshot,await module.load('it'));module.update(snapshot,snapshot.pois.slice(0,1));
  assert.equal(sites.groups(snapshot.pois.slice(0,1))[0].length,1);assert.equal(sites.siblings(snapshot.pois[0]).length,3);
- await module.show('a');let html=env.get('detail-body').innerHTML;
+ await module.show('a');let html=env.get('detail-content').innerHTML;
  assert(html.includes('Altri servizi qui'));assert.equal((html.match(/fuori dai filtri attivi/g)||[]).length,2);assert(snapshot.filters.cats.has('igiene'));
  assert(html.includes('Chiuso · da verificare'));assert(html.includes('Da verificare'));assert(html.includes('approved condition'));assert(!html.includes('Dati originali'));
  assert(env.get('detail-bar').innerHTML.includes('tel:0645460313'));
@@ -22,6 +22,6 @@ const assert=require('node:assert/strict');const {environment}=require('./module
  assert.equal(module.describe(snapshot.pois[0]).status.label,'Chiuso');
  snapshot.pois[0].raw.hours_display.canonical_opening={status:'open',next_transition_at:'2000-01-01T00:00:00Z'};
  assert.equal(module.describe(snapshot.pois[0]).status.kind,'unknown','expired availability is not freshly open');
- await module.choose(snapshot.pois,new Set(['a']));assert(env.get('detail-body').innerHTML.includes('3 servizi'));assert(snapshot.filters.cats.has('igiene'));
+ await module.choose(snapshot.pois,new Set(['a']));assert(env.get('detail-content').innerHTML.includes('3 servizi'));assert(snapshot.filters.cats.has('igiene'));
  scope.dispose();console.log('PASS: canonical statuses, scoped verification, supplements rendering, exact co-location and out-of-filter siblings');
 })().catch(error=>{console.error(error);process.exitCode=1;});

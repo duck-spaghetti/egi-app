@@ -190,7 +190,7 @@ function focusOriginLines(lines) {
   runtime.transport.focus({routeIds:lines.map(r=>r.route_id),label:`Mezzi vicino a ${origin.label}`,stopIds:lines.flatMap(r=>r.stop_ids),points:[[origin.lat,origin.lng],...lines.map(r=>[r.stop_point[1],r.stop_point[0]])]});
 }
 async function loadOriginTransit() {
-  if (!state.userLoc) return;
+  if (!state.userLoc || !document.getElementById("origin-transit-body")) return;
   runtime.originRequest?.abort();
   const current=new AbortController(); runtime.originRequest=current;
   const origin=state.userLoc;
@@ -210,15 +210,17 @@ async function loadOriginTransit() {
   } catch(error) {if (!scope.signal.aborted && !current.signal.aborted) node.textContent="Mezzi vicini non disponibili al momento. La ricerca servizi resta disponibile.";}
 }
 
-function mount(attach){runtime.transport=attach((map,engine)=>(engine?.maplibre?(m,e)=>TransportLayerGL.create(m,e,engine.maplibre,engine.transportScene):TransportLayer.create)(map,{
- toggle:document.getElementById('transport-toggle'),status:document.getElementById('transport-status'),
+function mount(attach,openInfo){runtime.transport=attach((map,engine)=>(engine?.maplibre?(m,e)=>TransportLayerGL.create(m,e,engine.maplibre,engine.transportScene):TransportLayer.create)(map,{
+ openInfo,toggle:document.getElementById('transport-toggle'),status:document.getElementById('transport-status'),
  modes:Object.fromEntries(['metro','rail','tram','bus'].map(mode=>[mode,document.getElementById('transport-'+mode)]))}));}
 function update(snapshot){state=snapshot;}
 function cancelOrigin(){runtime.originRequest?.abort();}
 function referenceChanged(){
  cancelOrigin();
- document.getElementById('origin-transit-body').textContent='Apri per caricare fermate e partenze dal punto scelto.';
- if(document.getElementById('origin-transit').open)void loadOriginTransit();
+ const body=document.getElementById('origin-transit-body'),panel=document.getElementById('origin-transit');
+ if(!body||!panel)return;
+ body.textContent='Apri per caricare fermate e partenze dal punto scelto.';
+ if(panel.open)void loadOriginTransit();
 }
 function dispose(){cancelOrigin();runtime.transport?.dispose();runtime.transport=null;}
 

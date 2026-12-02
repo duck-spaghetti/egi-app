@@ -59,12 +59,13 @@ export function createMap3d({context,sites,describe,emit,maplibre,pmtiles,transl
   map.addControl(controls(),"top-left");
   map.on("click",event=>{
    if(event.originalEvent?.target?.closest?.(".place-marker"))return;
-   expandedKey=null;render();
+   expandedKey=null;render();emit("dismissPlace");
    if(!state.choosingReference)return;
    event.egiReferencePicked=true;
    emit("pickedReference",{lat:event.lngLat.lat,lng:event.lngLat.lng,label:"Punto scelto sulla mappa"});
   });
   map.on("moveend",render);
+  map.on('moveend',()=>{const point=map.getCenter();emit('cameraChanged',{lat:point.lat,lng:point.lng});});
   map.on("move",queueNameLayout);
   map.on("render",flushNameLayout);
   runtime.cleanups.push(()=>{map.off("move",queueNameLayout);map.off("render",flushNameLayout);cancelNameLayout();});
@@ -167,7 +168,7 @@ export function createMap3d({context,sites,describe,emit,maplibre,pmtiles,transl
       el=document.createElement('button');el.type='button';el.className='map3d-cluster';
       el.addEventListener('click',event=>{event?.stopPropagation?.();move({center:entry.data.lngLat,zoom:Math.min(map.getZoom()+2,CLUSTER_MAX_ZOOM)});});
      }else{
-      entry.view=createPlaceMarker({translate,onExpand:value=>{expandedKey=value===false?null:entry.data.site.key;render();},onChoose:payload=>emit('choose',payload)});
+      entry.view=createPlaceMarker({translate,onExpand:value=>{expandedKey=value===false?null:entry.data.site.key;render();if(value===false)emit('dismissPlace');},onChoose:payload=>emit('choose',payload)});
       el=entry.view.el;
      }
      entry.el=el;
@@ -214,7 +215,11 @@ export function createMap3d({context,sites,describe,emit,maplibre,pmtiles,transl
  function attach(factory){return factory(runtime.map,{maplibre,transportScene});}
  function center(lat,lng){if(runtime.map&&contains(lat,lng))move({center:[lng,lat],zoom:Math.max(runtime.map.getZoom(),15)});}
  /** Centre an opened service at z17.5, tilted; reduced motion jumps immediately. */
- function focusService(lat,lng){if(runtime.map&&contains(lat,lng))move({center:[lng,lat],zoom:17.5,pitch:TILT,duration:reduceMotion?0:650});}
+ function focusService(lat,lng){
+  if(!runtime.map||!contains(lat,lng))return;
+  const box=runtime.map.getContainer?.();const width=box?.clientWidth||725,height=box?.clientHeight||741;
+  move({center:[lng,lat],zoom:17.5,pitch:TILT,offset:width>=960?[Math.min(220,width*.18),0]:[0,-height*.25],duration:reduceMotion?0:650});
+ }
  function servicesVisible(value){visible=Boolean(value);render();}
  function dispose(){
   disposed=true;
@@ -225,6 +230,6 @@ export function createMap3d({context,sites,describe,emit,maplibre,pmtiles,transl
   transportScene?.dispose();transportScene=null;
   runtime.map?.remove();runtime.map=null;
  }
- return {mount,update,attach,center,contains,focusService,invalidate:()=>runtime.map?.resize(),servicesVisible,dispose,
+ return {mount,update,attach,center,contains,focusService,clearSelection(){expandedKey=null;render();},invalidate:()=>runtime.map?.resize(),servicesVisible,dispose,
   bridgeStats:()=>bridgeScene?.stats(),markerCount:()=>runtime.markers.size};
 }

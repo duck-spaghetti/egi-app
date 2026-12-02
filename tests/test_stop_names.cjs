@@ -16,6 +16,8 @@ const assert=require('node:assert/strict');const {performance}=require('node:per
  const obstacles=[{left:218,right:400,top:170,bottom:230}];
  const placed=placeStopNames([a],viewport,obstacles,17).get(a);assert(placed.right<a.box.left,'try the other side before hiding');
  assert.equal(placeStopNames([a],viewport,[viewport],17).size,0,'fully occupied view hides the optional name');
+ const completeName={...a,name:'Eur Magliana',nameWidth:222};
+ assert.equal(placeStopNames([completeName],viewport,[],17).get(completeName).width,222,'use the measured full name, never a capped ellipsis box');
  const dense=Array.from({length:400},(_,i)=>stop('Fermata '+i,20+i%25*31,20+Math.floor(i/25)*35,i%5?'bus':'metro'));
  const start=performance.now(),names=placeStopNames(dense,viewport,[],17);const milliseconds=performance.now()-start;
  const intersects=(a,b)=>a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top;

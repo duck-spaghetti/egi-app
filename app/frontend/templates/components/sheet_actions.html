@@ -1,0 +1,5 @@
+{# Shared utility-sheet navigation; service cards own their selection history. #}
+<div class="sheet-head-actions">
+  <button type="button" class="icon-action" data-panel-back{% if back_id %} id="{{ back_id }}"{% endif %} aria-label="Indietro" data-i18n-aria-label="common.back"><img src="/static/assets/icons/ui/arrow-left.svg" alt="" aria-hidden="true"></button>
+  <button type="button" class="sheet-close icon-action" data-close aria-label="Chiudi" data-i18n-aria-label="common.close"><img src="/static/assets/icons/ui/close.svg" alt="" aria-hidden="true"></button>
+</div>

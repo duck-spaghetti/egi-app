@@ -1,0 +1,54 @@
+/** Shared half/full sheet sizing and trackpad scrolling from otherwise fixed headers. */
+export function bindSheetGestures({panel,handle,body,header,scope}) {
+ let drag=null,suppressClick=false;
+ function setExpanded(value){
+  panel.classList.toggle('detail-expanded',value);handle.setAttribute('aria-expanded',String(value));
+ }
+ handle.addEventListener('click',event=>{
+  if(suppressClick){event.preventDefault();return;}
+  setExpanded(!panel.classList.contains('detail-expanded'));
+ },{signal:scope.signal});
+ handle.addEventListener('keydown',event=>{
+  if(['ArrowUp','ArrowDown','Home','End'].includes(event.key)){
+   event.preventDefault();setExpanded(['ArrowUp','End'].includes(event.key));
+  }
+ },{signal:scope.signal});
+ handle.addEventListener('pointerdown',event=>{
+  if(event.button!==0||!event.isPrimary)return;
+  drag={id:event.pointerId,y:event.clientY,height:panel.getBoundingClientRect().height,expanded:panel.classList.contains('detail-expanded'),moved:false};
+  handle.setPointerCapture(event.pointerId);
+ },{signal:scope.signal});
+ handle.addEventListener('pointermove',event=>{
+  if(!drag||drag.id!==event.pointerId)return;
+  const delta=drag.y-event.clientY;
+  if(Math.abs(delta)>4)drag.moved=true;
+  if(!drag.moved)return;
+  panel.classList.add('resizing');
+  const full=window.innerHeight*.85;
+  panel.style.height=`${Math.max(window.innerHeight*.5,Math.min(full,drag.height+delta))}px`;
+ },{signal:scope.signal});
+ function finish(event){
+  if(!drag||drag.id!==event.pointerId)return;
+  const gesture=drag;drag=null;panel.classList.remove('resizing');panel.style.removeProperty('height');
+  if(event.type==='pointercancel'){setExpanded(gesture.expanded);return;}
+  if(gesture.moved){
+   const delta=gesture.y-event.clientY;
+   setExpanded(Math.abs(delta)>32?delta>0:gesture.expanded);
+   suppressClick=true;scope.later(()=>{suppressClick=false;},0);
+  }
+ }
+ handle.addEventListener('pointerup',finish,{signal:scope.signal});
+ handle.addEventListener('pointercancel',finish,{signal:scope.signal});
+ panel.addEventListener('wheel',event=>{
+  if(!event.deltaY||Math.abs(event.deltaX)>Math.abs(event.deltaY)||body.contains(event.target))return;
+  let delta=event.deltaY*(event.deltaMode===1?20:event.deltaMode===2?body.clientHeight:1);
+  const scrollHeader=header?.contains(event.target)&&header.scrollHeight>header.clientHeight;
+  if(!scrollHeader&&body.scrollHeight<=body.clientHeight)return;
+  event.preventDefault();
+  // Consume the header's available distance, then continue the same gesture in the body.
+  if(scrollHeader){const before=header.scrollTop;header.scrollTop+=delta;delta-=header.scrollTop-before;}
+  body.scrollTop+=delta;
+ },{passive:false,signal:scope.signal});
+ scope.own(()=>{drag=null;panel.style.removeProperty('height');panel.classList.remove('resizing');});
+ return {setExpanded};
+}

@@ -52,10 +52,11 @@ export function createMapPage(context, dependencies={}) {
  const walking=context.view?.mode==='3d'&&factories.walking?factories.walking({context,scope,translate:i18n.t}):null;
  const buses=context.view?.mode==='3d'&&context.localLayers!==false&&factories.buses?factories.buses({scope,http,translate:i18n.t,container:document.getElementById("live-buses-controls")}):null;
  let mounted=false, loading=null, languageGeneration=0, rendering=false, refreshAgain=false;
+ let serviceChooser=null;const serviceHistory=[];
  const openingRequests=new Map();scope.own(()=>openingRequests.clear());
  const shell=factories.shell({state,scope,i18n,emit,actions:{refresh,
   renderFilters,resetFilters,
-  chooseReferencePoint:origin.choose,geocodeAddress:origin.search,locateUser:origin.locate,loadOriginTransit:transit.origin}});
+  chooseReferencePoint:origin.choose,geocodeAddress:origin.search,locateUser:origin.locate,recenter:origin.recenter,loadOriginTransit:transit.origin}});
 
  function snapshot(){return structuredClone(state);}
  function discoverySnapshot(){
@@ -99,7 +100,7 @@ export function createMapPage(context, dependencies={}) {
  function detailReady(poi){
   const button=document.getElementById('detail-bar')?.querySelector('[data-walk-in-app]');
   button?.addEventListener('click',()=>walkTo(poi),{signal:scope.signal});
-  if(state.view==='map'&&Number.isFinite(poi?.latitude)&&Number.isFinite(poi?.longitude)){
+  if(Number.isFinite(poi?.latitude)&&Number.isFinite(poi?.longitude)){
    if(map.focusService)map.focusService(poi.latitude,poi.longitude);else map.center(poi.latitude,poi.longitude);
   }
   void transit.detail(poi);
@@ -137,8 +138,15 @@ export function createMapPage(context, dependencies={}) {
   document.getElementById('service-query').value='';document.getElementById('open-now-filter').checked=false;
   document.getElementById('section-filter').value='all';refresh();
  }
- function select(id){
+ function select(id,remember=true){
   if(scope.signal.aborted)return;
+  if(remember){
+   const sheet=document.getElementById('sheet-detail');
+   if(!sheet.classList.contains('shown'))serviceHistory.length=0;
+   else if(!sheet.classList.contains('service-mode')&&serviceChooser)serviceHistory.push({chooser:serviceChooser});
+   else if(state.selectedId&&String(state.selectedId)!==String(id))serviceHistory.push({id:state.selectedId});
+   if(serviceHistory.length>20)serviceHistory.shift();
+  }
   if(String(state.selectedId)!==String(id)){
    walking?.clear();
    if(state.pendingWalkId!==String(id))cancelReference();
@@ -200,7 +208,14 @@ export function createMapPage(context, dependencies={}) {
     refresh();break;}
    case 'toggleOffer':if(state.filters.offersOff.has(payload.code))state.filters.offersOff.delete(payload.code);else state.filters.offersOff.add(payload.code);refresh();break;
    case 'select':select(payload.id);break;
-   case 'choose':services.choose(payload.items,payload.matched);break;
+   case 'choose':serviceHistory.length=0;serviceChooser=payload;if(payload.items.length>1){const p=payload.items[0];map.focusService?.(p.latitude,p.longitude);}services.choose(payload.items,payload.matched);break;
+   case 'backService':{
+    const previous=serviceHistory.pop();
+    if(previous?.id)select(previous.id,false);
+    else if(previous?.chooser){state.selectedId=null;refresh();serviceChooser=previous.chooser;services.choose(serviceChooser.items,serviceChooser.matched);}
+    else {state.selectedId=null;map.clearSelection?.();shell.close();refresh();}
+    break;}
+
    case 'map3dVersionConflict':
     saveHandoff(browser,'3d',state);
     browser.location.assign(switchUrl(browser.location,{view:'3d',lang:state.lang,service:state.selectedId}));break;
@@ -211,12 +226,15 @@ export function createMapPage(context, dependencies={}) {
     shell.toast(text);break;}
    case 'detailReady':detailReady(payload.poi);break;
    case 'openSheet':shell.open(payload.id);break;
+   case 'closeService':state.selectedId=null;serviceHistory.length=0;map.clearSelection?.();shell.close();refresh();break;
+   case 'dismissPlace':if(document.getElementById('sheet-detail').classList.contains('shown')){state.selectedId=null;serviceHistory.length=0;shell.close();refresh();}break;
    case 'closeSheets':cancelReference();shell.close();break;
    case 'cancelReference':cancelReference();break;
    case 'showMap':shell.close();if(state.view!=='map')shell.toggle();break;
    case 'toast':shell.toast(payload.message);break;
    case 'invalidateMap':map.invalidate();break;
    case 'center':map.center(payload.lat,payload.lng);break;
+   case 'cameraChanged':origin.camera?.(payload);break;
    case 'pickedReference':origin.set(payload.lat,payload.lng,payload.label);break;
    case 'previewVisibility':map.servicesVisible(payload.visible);break;
    case 'reference':walking?.clear();state.choosingReference=false;state.userLoc=payload;state.filters.order='distance';refresh();transit.referenceChanged();map.center(payload.lat,payload.lng);{const poi=state.pendingWalkId&&state.pois.find(p=>String(p.id)===state.pendingWalkId);if(poi)walkTo(poi);}break;
@@ -240,7 +258,7 @@ export function createMapPage(context, dependencies={}) {
     shell.bind();shell.layout();shell.translate();bindView();
     if(walking){walking.mount(map.attach);scope.own(walking.dispose);}
     if(buses){buses.mount(map.attach);scope.own(buses.dispose);}
-    if(context.localLayers!==false){transit.mount(map.attach);cycle.mount(map.attach);}
+    if(context.localLayers!==false){transit.mount(map.attach,shell.info);cycle.mount(map.attach);}
     if(!context.canonical && debug && context.view?.mode!=='3d'){
      const {DebugSources}=await import('../features/preview/debug.js');scope.check();
      const debugPanel=map.attach(leafletMap=>DebugSources.create(leafletMap,{scope,http,setServicesVisible:visible=>emit('previewVisibility',{visible}),openDetail:id=>select(id)}));

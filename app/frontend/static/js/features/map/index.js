@@ -45,11 +45,12 @@ function initMap() {
   runtime.map.panInsideBounds(runtime.cityBounds, { animate: false });
   runtime.map.on("click", event=>{
     if(event.originalEvent?.target?.closest?.(".place-marker"))return;
-    expandedKey=null;refreshExpansion();
+    expandedKey=null;refreshExpansion();emit("dismissPlace");
     if (!state.choosingReference) return;
     emit("pickedReference",{lat:event.latlng.lat,lng:event.latlng.lng,label:"Punto scelto sulla mappa"});
   });
   runtime.map.on("move zoomend animationend",layoutNames);
+  runtime.map.on('moveend',()=>{const point=runtime.map.getCenter();emit('cameraChanged',{lat:point.lat,lng:point.lng});});
   runtime.markersLayer.on?.("animationend",layoutNames);
 }
 
@@ -62,7 +63,7 @@ function renderMarkers(list) {
     let entry=entries.get(key);
     if(!entry){
       entry={site};
-      entry.view=createPlaceMarker({translate,onExpand:value=>{expandedKey=value===false?null:key;refreshExpansion();},onChoose:payload=>emit('choose',payload)});
+      entry.view=createPlaceMarker({translate,onExpand:value=>{expandedKey=value===false?null:key;refreshExpansion();if(value===false)emit("dismissPlace");},onChoose:payload=>emit('choose',payload)});
       entry.marker=L.marker([site.lat,site.lng],{icon:L.divIcon({className:'place-leaflet',html:entry.view.el,iconSize:PIN_SIZE,iconAnchor:PIN_ANCHOR}),keyboard:false,bubblingMouseEvents:false});
     }
     if(entry.site.lat!==site.lat||entry.site.lng!==site.lng)entry.marker.setLatLng([site.lat,site.lng]);
@@ -103,7 +104,14 @@ function isWithinCityBounds(lat, lng) {
 function update(snapshot,list){state=snapshot;if(runtime.map)renderMarkers(list);}
 function attach(factory){return factory(runtime.map);}
 function center(lat,lng){if(runtime.map && isWithinCityBounds(lat,lng))runtime.map.setView([lat,lng],13);}
+/** Centre the selected foot in the map area left visible by its half-height preview. */
+function focusService(lat,lng){
+ if(!runtime.map||!isWithinCityBounds(lat,lng))return;
+ const size=runtime.map.getSize();
+ runtime.map.setView([lat,lng],Math.max(runtime.map.getZoom(),16),{animate:false});
+ runtime.map.panBy(size.x>=960?[-Math.min(220,size.x*.18),0]:[0,size.y*.25],{animate:false});
+}
 function dispose(){entries.clear();runtime.map?.remove();runtime.map=null;runtime.markersLayer=null;runtime.userMarker=null;}
 
-return {mount:initMap,update,attach,center,contains:isWithinCityBounds,invalidate:()=>runtime.map?.invalidateSize(),servicesVisible(visible){if(visible)runtime.map.addLayer(runtime.markersLayer);else runtime.map.removeLayer(runtime.markersLayer);},dispose};
+return {mount:initMap,update,attach,center,focusService,clearSelection(){expandedKey=null;refreshExpansion();},contains:isWithinCityBounds,invalidate:()=>runtime.map?.invalidateSize(),servicesVisible(visible){if(visible)runtime.map.addLayer(runtime.markersLayer);else runtime.map.removeLayer(runtime.markersLayer);},dispose};
 }

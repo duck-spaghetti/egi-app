@@ -12,10 +12,10 @@
 
 .sheet {
   position: fixed;
-  left: 0; right: 0; bottom: 0;
+  left: 8px; right: 8px; bottom: 8px;
   background: var(--paper);
-  border-top-left-radius: 20px;
-  border-top-right-radius: 20px;
+  border-radius: 24px;
+  overflow: hidden;
   box-shadow: 0 -8px 32px rgba(0,0,0,0.18);
   z-index: 701;
   transform: translateY(100%);
@@ -25,6 +25,7 @@
   padding-bottom: var(--safe-bottom);
 }
 
+.sheet:not(.shown) { visibility:hidden; }
 .sheet.shown { transform: translateY(0); }
 
 .sheet-head {
@@ -179,8 +180,28 @@ html[dir="rtl"] .sheet-back-head .arrow,
 
 .layer-panel .source-note { font-size: 0.75rem; }
 
+/* Utility panels share their frame, navigation and type; content determines height. */
+.location-body { display:grid;gap:14px; }
+.location-current { display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;align-items:stretch; }
+.location-current .loc-status { margin:0;padding:10px;border-radius:12px; }
+.location-current .btn { width:auto;min-width:0;padding:10px;white-space:normal;overflow-wrap:anywhere; }
+.location-search { display:grid;gap:8px; }
+.location-search-row { display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px; }
+.location-search-row input { min-width:0; }
+.location-search-row .btn { width:auto;margin:0; }
+.location-search.service-search label { margin:0; }
+.location-search-row input { align-self:stretch; }
+.location-reference-actions { display:flex;flex-wrap:wrap;gap:8px; }
+.location-reference-actions .btn { flex:1;min-width:0;white-space:normal; }
+.location-body > :empty { display:none; }
 @media(min-width:960px) {
- .layer-panel { left:auto;right:20px;bottom:160px;width:360px;max-height:65vh;border-radius:18px; }
-
- .layer-panel .sheet-head h2 { font-size: 1.1875rem; }
+ #sheet-settings,#sheet-filters,#sheet-saved,#sheet-sos,#sheet-credits,#sheet-location,#sheet-layers {
+  left:24px;right:auto;bottom:24px;width:420px;max-height:calc(100dvh - 112px);border-radius:24px;
+ }
+ #sheet-location,#sheet-layers { left:auto;right:24px; }
 }
+
+/* Only Back/Close share the grip row; titles, category and bookmarks stay below. */
+.sheet-nav-row { display:grid;grid-template-columns:88px minmax(44px,1fr) 88px;align-items:center;flex:none;padding:8px 12px 0;min-height:52px; }
+.sheet-nav-row > .grabber { margin:0 auto;width:44px; }
+.sheet-nav-row .sheet-head-actions { gap:0; }

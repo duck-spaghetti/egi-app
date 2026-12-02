@@ -6,7 +6,7 @@ function fakeMapLibre(zoom=16){
   on(name,fn){(this.handlers[name]||=[]).push(fn);} once(name,fn){this.on(name,fn);} off(){}
   fire(name,event={}){(this.handlers[name]||[]).forEach(fn=>fn(event));}
   addControl(control,position){this.controls.push({control,position,element:control.onAdd?.(this)});}
-  getZoom(){return this.zoom;} getBearing(){return this.bearing;} getPitch(){return this.pitch;}
+  getCenter(){const p=this.last?.center||this.options.center;return {lng:p[0],lat:p[1]};} getZoom(){return this.zoom;} getBearing(){return this.bearing;} getPitch(){return this.pitch;}
   setBearing(b){this.bearing=b;} rotateTo(b){this.bearing=b;} jumpTo(o){this.last=o;if(o.pitch!==undefined)this.pitch=o.pitch;} easeTo(o){this.jumpTo(o);}
   addSource(){} project([lng,lat]){return {x:lng*1000,y:-lat*1000};} resize(){this.resized=true;} remove(){this.removed=true;}}
  class Marker{constructor(options){this.options=options;this.removed=false;created.markers.push(this);}
@@ -52,9 +52,8 @@ const live=c=>c.markers.filter(m=>!m.removed&&m.options.element.children?.[0]);
  // Selection opens the existing sheet: the same "choose" payload as the current map.
  const first=pins.find(m=>m.getElement().querySelector('.place-target').title.includes('Mangiare'));
  first.getElement().querySelector('.place-target').click();
- assert.equal(events.length,0,'dot expands without opening sheet');
+ assert.equal(events.length,1,'first activation opens the preview');
  assert.equal(first.getElement().children[0].dataset.expanded,'true');
- first.getElement().querySelector('.place-card').click();
  assert.equal(events.at(-1)[0],'choose');assert.equal(events.at(-1)[1].items.length,2);same([...events.at(-1)[1].matched],[1,2,3,4]);
  // Re-render keeps the same marker elements (focus survives moves).
  const before=pins.map(m=>m.getElement());gl.fire('moveend');same(live(created).map(m=>m.getElement()),before);
@@ -65,8 +64,8 @@ const live=c=>c.markers.filter(m=>!m.removed&&m.options.element.children?.[0]);
  map.update({selectedId:2},pois.filter(p=>p.id!==2));assert.equal(live(created).filter(m=>m.getElement().children[0].className==='map3d-cluster').length,0,'selected filtered-out sibling preserves its site');
  gl.zoom=17;map.update({},pois);
  const suppressed=live(created).find(m=>/^B:/.test(m.getElement().querySelector('.place-target').title)).getElement().children[0];
- assert(suppressed.querySelector('.place-card').hidden);
- status='closed';map.update({},pois);assert(suppressed.querySelector('.place-card').getAttribute('aria-label').includes('closed'),'accessible hours refresh even without visible label');
+ assert(suppressed.querySelector('.place-ground').hidden);
+ status='closed';map.update({},pois);assert(suppressed.querySelector('.place-target').getAttribute('aria-label').includes('closed'),'accessible hours refresh even without visible label');
  gl.zoom=16;gl.fire('moveend');
  // Reference pick emits the same event as the current map, only while choosing.
  gl.fire('click',{lngLat:{lat:41.9,lng:12.5}});assert.notEqual(events.at(-1)[0],'pickedReference');

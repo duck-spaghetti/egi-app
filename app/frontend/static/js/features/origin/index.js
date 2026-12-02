@@ -2,25 +2,67 @@ import {escapeHtml} from "../../format.js";
 /** createOrigin owns its behavior; dependencies and snapshots are explicit. */
 export function createOrigin({context,scope,http,contains,translate,emit}) {
 let state={};const runtime={addressRequest:null};const locStatus=document.getElementById("loc-status");const t=translate;const isWithinCityBounds=contains;const managedFetch=http.request;const toast=message=>emit("toast",{message});
-function locateUser() {
-  if (!navigator.geolocation) {
-    locStatus.className = "loc-status err";
-    locStatus.innerHTML = `<span class="label">${escapeHtml(t("map.position"))}</span>${escapeHtml(t("map.no_position_set"))}`;
-    return;
-  }
+let detected=null, locating=false, generation=0, centered=false;
+const navigation=document.getElementById('recenter-map');
+const geoButton=document.getElementById('geo-btn');
 
-  navigator.geolocation.getCurrentPosition(
-    (position) => {
-      if(scope.signal.aborted)return;
-      setUserLocation(position.coords.latitude, position.coords.longitude, t("map.detected_position"));
-    },
-    () => {
-      if(scope.signal.aborted)return;
-      locStatus.className = "loc-status err";
-      locStatus.innerHTML = `<span class="label">${escapeHtml(t("map.position"))}</span>${escapeHtml(t("map.no_position_set"))}`;
-    },
-    { enableHighAccuracy: true, timeout: 8000 }
-  );
+/** Reflect an actual detected position, independently of a manually chosen reference. */
+function navigationState(){
+  if(!navigation)return;
+  navigation.dataset.centered=String(centered);
+  navigation.setAttribute('aria-pressed',String(centered));
+  navigation.setAttribute('aria-busy',String(locating));
+  navigation.setAttribute('aria-label',t(detected?'map.geo.recenter':'map.find_my_position'));
+}
+
+/** Surface the browser's distinct failure without discarding the previous reference. */
+function locationError(key){
+  locating=false;geoButton.disabled=false;geoButton.removeAttribute('aria-busy');
+  locStatus.className='loc-status err';locStatus.textContent=t(key);navigationState();
+  emit('openSheet',{id:'sheet-location'});
+}
+
+/** Request only after a user action; retry a failed precise fix once with coarse accuracy. */
+function locateUser() {
+  if(locating)return;
+  if(!navigator.geolocation){locationError('map.geo.unsupported');return;}
+  if(globalThis.isSecureContext===false){locationError('map.geo.insecure');return;}
+  const request=++generation;
+  locating=true;geoButton.disabled=true;geoButton.setAttribute('aria-busy','true');
+  locStatus.className='loc-status';locStatus.textContent=t('map.geo.searching');navigationState();
+  const current=()=>!scope.signal.aborted&&request===generation;
+  const success=position=>{
+    if(!current())return;
+    const {latitude:lat,longitude:lng}=position.coords;
+    if(!Number.isFinite(lat)||!Number.isFinite(lng)){locationError('map.geo.unavailable');return;}
+    if(!isWithinCityBounds(lat,lng)){locationError('map.geo.outside');return;}
+    locating=false;geoButton.disabled=false;geoButton.removeAttribute('aria-busy');
+    detected={lat,lng,label:t('map.detected_position')};centered=true;
+    setUserLocation(lat,lng,detected.label);navigationState();
+  };
+  const failed=(error,retried)=>{
+    if(!current())return;
+    if(error.code!==1&&!retried){requestFix(false);return;}
+    locationError(error.code===1?'map.geo.denied':error.code===3?'map.geo.timeout':'map.geo.unavailable');
+  };
+  const requestFix=precise=>{
+    try{navigator.geolocation.getCurrentPosition(success,error=>failed(error,!precise),
+      {enableHighAccuracy:precise,timeout:precise?12000:10000,maximumAge:60000});}
+    catch{if(current())locationError('map.geo.unavailable');}
+  };
+  requestFix(true);
+}
+
+/** Return to the last device fix; choosing an address never overwrites that fix. */
+function recenter(){
+  if(!detected){locateUser();return;}
+  centered=true;setUserLocation(detected.lat,detected.lng,detected.label);navigationState();
+}
+
+/** Camera comparisons also catch service focus, zoom gestures and programmatic pans. */
+function camera({lat,lng}){
+  centered=Boolean(detected&&Math.abs(lat-detected.lat)<.0001&&Math.abs(lng-detected.lng)<.0001);
+  navigationState();
 }
 
 function setUserLocation(lat,lng,label) {
@@ -67,8 +109,8 @@ function chooseReferencePoint() {
   toast("Tocca la mappa per scegliere il riferimento");
 }
 
-function update(snapshot){state=snapshot;}
-function dispose(){runtime.addressRequest?.abort();}
+function update(snapshot){state=snapshot;navigationState();}
+function dispose(){generation++;runtime.addressRequest?.abort();}
 
-return {update,locate:locateUser,search:geocodeAddress,choose:chooseReferencePoint,set:setUserLocation,dispose};
+return {update,recenter,camera,locate:locateUser,search:geocodeAddress,choose:chooseReferencePoint,set:setUserLocation,dispose};
 }

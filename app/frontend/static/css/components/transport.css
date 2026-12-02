@@ -171,6 +171,11 @@
 
 .tl-station { transform:translate(-10px,-10px); }
 
+/* Compact metro plaques retain each route colour with white line lettering. */
+#map .tl-station:not(.tl-rail):not(.tl-palina-metro) { opacity:1; }
+#map .tl-station:not(.tl-rail):not(.tl-palina-metro) .tl-chip { background:var(--line-color,#355c7d);color:#fff;border-color:transparent; }
+
+
 .tl-stop { width:15px;height:15px;border-width:1.5px;opacity:.85;transform:translate(-7.5px,-7.5px); }
 
 .tl-stop svg { width:10px;height:10px; }
@@ -185,7 +190,7 @@
 
 .nearest-stop-link { font-size: 0.8125rem;color:#266044;margin-top:6px !important; }
 /* Names are optional annotations; the original symbol remains the clickable target. */
-.tl-stop-name { position:absolute;display:block;box-sizing:border-box;height:24px;padding:1px 4px;border:0;background:transparent;color:var(--map-label-ink);font:700 15px/22px system-ui;text-shadow:var(--map-label-halo);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none;text-align:start; }
+.tl-stop-name { position:absolute;display:block;box-sizing:border-box;height:24px;padding:1px 4px;border:0;background:transparent;color:var(--map-label-ink);font:700 15px/22px system-ui;text-shadow:var(--map-label-halo);white-space:nowrap;pointer-events:none;text-align:start; }
 .tl-stop-name[hidden] { display:none; }
 
 /* At close zoom the foot, rather than an offset glyph, marks the source coordinate. */
@@ -227,3 +232,14 @@
 .tl-native-stop:focus-visible .tl-compact { opacity:1;outline:3px solid #0570b5;outline-offset:3px; }
 
 .tl-stop-count { position:absolute;top:-16px;left:5px;min-width:12px;padding:1px 3px;border-radius:8px;background:#fff;color:#243239;box-shadow:0 1px 3px #0004;font:700 9px/12px system-ui; }
+
+/* Transport uses the same half/full sheet frame as service details. */
+#sheet-transit .sheet-head { gap:8px;align-items:flex-start; }
+#sheet-transit .sheet-head h2 { min-width:0;overflow-wrap:anywhere; }
+#sheet-transit .sheet-head-actions { flex:none; }
+#transit-body { min-height:0;font-size:.9375rem;line-height:1.45; }
+#transit-body .tl-popup-lines { display:flex;flex-wrap:wrap;gap:6px;margin-block:12px; }
+#transit-body .tl-departures { display:grid;gap:10px;padding:0;list-style:none; }
+#transit-body .tl-departures li { padding:12px;border:1px solid var(--line);border-radius:16px;background:var(--control-surface);overflow-wrap:anywhere; }
+#transit-body .tl-dep-times { display:block;margin-top:8px;font-size:1rem; }
+#transit-body .tl-dep-note,#transit-body>small { color:var(--ink-soft);font-size:.75rem; }

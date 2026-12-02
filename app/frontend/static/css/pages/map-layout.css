@@ -27,7 +27,8 @@
 }
 
 .map-brand .brand-logo {
-  height: var(--map-logo-size);
+  height: calc(var(--map-logo-size) * .7);
+  opacity: .75;
   filter: drop-shadow(0 2px 7px rgba(0,0,0,0.18));
 }
 
@@ -64,53 +65,9 @@ html[dir="rtl"] .map-city-tag,
   left: var(--map-edge-x);
 }
 
-.floating-actions {
-  position: absolute;
-  left: var(--map-edge-x);
-  right: var(--map-edge-x);
-  bottom: calc(var(--map-edge-bottom) + var(--safe-bottom));
-  z-index: 620;
-  display: grid;
-  grid-template-columns: minmax(var(--map-control-size), 1fr) minmax(var(--map-control-size), max-content) minmax(var(--map-control-size), 1fr);
-  grid-template-areas:
-    "filters toggle sos"
-    "filters toggle location"
-    "filters toggle settings";
-  align-items: end;
-  column-gap: var(--map-overlay-gap);
-  row-gap: calc(var(--map-overlay-gap) + clamp(2px, 1.84vw, 5px));
-  pointer-events: none;
-}
-
 #map {
   position: absolute; inset: 0;
   background: #e8e2d2;
-}
-
-.list-view {
-  position: absolute; inset: 0;
-  background: var(--paper);
-  overflow-y: auto;
-  -webkit-overflow-scrolling: touch;
-  display: none;
-  padding-bottom: calc(var(--map-list-bottom-space) + var(--safe-bottom));
-  z-index: 450;
-}
-
-.list-view.shown { display: block; }
-
-.stage.list-mode #map { visibility: hidden; }
-
-.stage.list-mode .nav-btn-location,
-.stage.list-mode .nav-btn-sos {
-  display: none;
-}
-
-.list-header {
-  padding: calc(var(--map-list-top-space) + var(--safe-top)) var(--map-edge-x) 12px;
-  border-bottom: 1px solid var(--line);
-  background: var(--paper);
-  position: sticky; top: 0; z-index: 2;
 }
 
 .list-header h2 {
@@ -156,92 +113,6 @@ html[dir="rtl"] .map-city-tag,
   color: var(--paper);
   font-weight: 700;
   font-size: 0.875rem;
-}
-
-
-.view-toggle {
-  background: transparent;
-  color: var(--control-ink);
-  border: none;
-  font-family: "IBM Plex Sans", sans-serif;
-  font-weight: 600;
-  font-size: 0.625rem;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: flex-end;
-  gap: clamp(4px, 1.2vw, 7px);
-  cursor: pointer;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  padding: 0;
-  min-width: var(--map-control-size);
-  pointer-events: auto;
-}
-
-.view-toggle-track {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: clamp(3px, 1vw, 6px);
-  padding: clamp(3px, 1vw, 6px);
-  border-radius: 999px;
-  background: rgba(36,36,36,0.18);
-  box-shadow: 0 4px 12px rgba(0,0,0,0.18);
-}
-
-.view-toggle-option {
-  width: var(--map-toggle-option-size);
-  min-height: var(--map-toggle-option-size);
-  border-radius: 999px;
-  display: inline-flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: clamp(2px, 0.8vw, 5px);
-  color: rgba(36,36,36,0.72);
-  font-size: 0.5625rem;
-  line-height: 1;
-}
-
-.view-toggle-option img {
-  width: var(--map-icon-size);
-  height: var(--map-icon-size);
-  display: block;
-  filter: brightness(0) saturate(100%) invert(11%) sepia(0%) saturate(949%) hue-rotate(184deg) brightness(94%) contrast(86%);
-  opacity: 0.68;
-}
-
-.view-toggle.is-map .view-toggle-option-map,
-.view-toggle.is-list .view-toggle-option-list {
-  background: var(--control-surface);
-  color: var(--control-ink);
-  box-shadow: 0 3px 9px rgba(0,0,0,0.14);
-}
-
-.view-toggle.is-map .view-toggle-option-map img,
-.view-toggle.is-list .view-toggle-option-list img {
-  opacity: 1;
-}
-
-.floating-actions .nav-btn[data-sheet="filters"] {
-  grid-area: filters;
-  justify-self: start;
-}
-
-.floating-actions .view-toggle {
-  grid-area: toggle;
-  justify-self: center;
-}
-
-.floating-actions .nav-btn[data-sheet="settings"] {
-  grid-area: settings;
-  justify-self: end;
-}
-
-.floating-actions .nav-btn[data-sheet="settings"],
-.nav-btn-location,
-.nav-btn-sos {
-  width: calc(var(--map-control-size) + clamp(10px, 2.5vw, 18px));
 }
 
 
@@ -571,13 +442,7 @@ html[dir="rtl"] .map-city-tag,
 
 
 /* Discovery UX: shared filters, compact controls and source-aware status. */
-.floating-actions { grid-template-areas:"filters toggle location" "filters toggle settings"; }
 
-.layers-trigger { position:absolute;right:var(--map-edge-x);top:calc(82px + var(--safe-top));z-index:620; }
-
-.stage.list-mode .layers-trigger { display:none; }
-
-.stage.list-mode .nav-btn-location { display:flex; }
 
 #filter-controls { min-width:0; }
 
@@ -601,7 +466,6 @@ html[dir="rtl"] .map-city-tag,
 
 .list-header #reference-status { margin:8px 0 0;font-size: 0.75rem; }
 
-.stage.list-mode .floating-actions .nav-btn[data-sheet="filters"] { visibility:hidden; }
 
 .layers-trigger .control-icon img { width:22px;height:22px; }
 

@@ -100,10 +100,10 @@ function create(map, elements, maplibre, transportScene=null) {
 
   function openPopup(lngLat, html, onOpen) {
     popup?.remove();
-    popup = new maplibre.Popup({maxWidth: "280px", anchor:"bottom", focusAfterOpen: true}).setLngLat(lngLat).setHTML(html).addTo(map);
+    popup = elements.openInfo ? elements.openInfo(html) : new maplibre.Popup({maxWidth: "280px", anchor:"bottom", focusAfterOpen: true}).setLngLat(lngLat).setHTML(html).addTo(map);
     const current = popup;
     current.on?.("close", () => { if (popup === current) { popup = null; popupFitter.clear();release(); } });
-    popupFitter.fit(current);refreshNames();onOpen?.(current);
+    if(!current.sheet)popupFitter.fit(current);refreshNames();onOpen?.(current);
   }
 
   function selectStop(entry){openPopup(entry.lngLat,TransportLayer.popupHtml(entry.props),current=>{if(!entry.props.untimed)loadDepartures(current,entry.ids,entry.props);});}
@@ -212,7 +212,7 @@ function create(map, elements, maplibre, transportScene=null) {
       if (response.ok) data = await response.json();
     } catch (_error) { /* shown as unavailable */ }
     if (disposed || listeners.signal.aborted || popup !== current) return;
-    current.setHTML(TransportLayer.popupHtml(props, TransportLayer.departuresHtml(data)));popupFitter.fit(current);refreshNames();
+    current.setHTML(TransportLayer.popupHtml(props, TransportLayer.departuresHtml(data)));if(!current.sheet)popupFitter.fit(current);refreshNames();
   }
 
   function schedule() { if (disposed) return; clearTimeout(timer); timer = setTimeout(load, 180); }

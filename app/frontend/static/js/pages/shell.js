@@ -1,11 +1,13 @@
+import {bindSheetGestures} from './sheet-gestures.js';
+import {createTransportSheet} from './transport-sheet.js';
+import {createServiceDrawer} from './service-drawer.js';
 import {normalizeLang} from "../format.js";
 import {escapeHtml} from "../format.js";
 /** createShell owns its behavior; dependencies and snapshots are explicit. */
 export function createShell({state,scope,i18n,actions,emit}) {
-let sheetReturnFocus=null;
+let sheetReturnFocus=null,activeSheet=null,settingsPage="main";
+const sheetHistory=[];
 const backdrop=document.getElementById("backdrop");
-const stage=document.getElementById("stage");
-const listView=document.getElementById("list-view");
 const viewToggle=document.getElementById("view-toggle");
 const viewToggleLabel=document.getElementById("view-toggle-label");
 const cityLabel=document.getElementById("city-label");
@@ -14,9 +16,16 @@ const langValue=document.getElementById("lang-value");
 const locStatus=document.getElementById("loc-status");
 const suggestions=document.getElementById("suggestions");
 const toast=document.getElementById("toast");
-const settingsBackHead=document.getElementById("settings-back-head");
 const t=i18n.t;
-const {refresh,renderFilters,resetFilters,chooseReferencePoint,geocodeAddress,loadOriginTransit,locateUser}=actions;
+const {refresh,renderFilters,resetFilters,chooseReferencePoint,geocodeAddress,locateUser}=actions;
+const drawer=createServiceDrawer({scope,translate:t,onChange(open){
+  state.view=open?'list':'map';
+  viewToggleLabel.textContent=t(open?'map.map_view':'map.list');
+  emit('refresh');
+}});
+
+const detailGestures=bindSheetGestures({scope,panel:document.getElementById('sheet-detail'),handle:document.getElementById('detail-toggle'),body:document.getElementById('detail-body'),header:document.getElementById('detail-top')});
+const transportSheet=createTransportSheet({scope,show:()=>openSheet('sheet-transit'),hide:()=>{if(activeSheet==='sheet-transit')closeSheets();}});
 
 function bindUi() {
   document.getElementById('open-favorites')?.addEventListener('click',()=>emit('showFavorites'),{signal:scope.signal});
@@ -53,15 +62,12 @@ function bindUi() {
     renderFilters(); closeSheets();
     if (state.view!=="list") toggleView();else refresh();
   }, {signal: scope.signal});
-  document.getElementById("origin-transit").addEventListener("toggle", event => {
-    if (event.target.open) void loadOriginTransit();
-  }, {signal: scope.signal});
   document.addEventListener("keydown", event => {
     if(document.querySelector('dialog[open]'))return;
-    if (event.key==="Escape") dismissSheets();
+    if (event.key==="Escape") {if(document.querySelector("#sheet-detail.shown"))emit("closeService");else if(document.querySelector(".sheet.shown"))dismissSheets();else if(state.view==='list'){drawer.set('compact');viewToggle.focus();}}
     if (event.key!=="Tab") return;
     const sheet=document.querySelector(".sheet.shown");
-    if (!sheet) return;
+    if (!sheet || ['sheet-detail','sheet-transit'].includes(sheet.id)) return;
     const controls=[...sheet.querySelectorAll('button,input,select,a[href],summary,[tabindex="0"]')].filter(el=>el.getClientRects().length && !el.disabled);
     const first=controls[0], last=controls.at(-1);
     if (event.shiftKey && (document.activeElement===first || !sheet.contains(document.activeElement))) {event.preventDefault();last?.focus();}
@@ -73,8 +79,6 @@ function bindUi() {
     document.getElementById("reference-status").textContent="Scegli una posizione per ordinare per distanza";
     emit("referenceCleared");
     locStatus.className="loc-status";locStatus.textContent="Nessun riferimento scelto";
-    document.getElementById("origin-transit-body").textContent="Scegli una posizione per vedere fermate e partenze vicine.";
-    emit("cancelOrigin");
     refresh();
   }, {signal: scope.signal});
   document.querySelectorAll(".nav-btn").forEach((button) => {
@@ -84,11 +88,11 @@ function bindUi() {
     button.addEventListener("click", () => openSheet(`sheet-${button.dataset.sheetOpen}`), {signal: scope.signal});
   });
   document.querySelectorAll("[data-close]").forEach((button) => {
-    button.addEventListener("click", dismissSheets, {signal: scope.signal});
+    button.addEventListener("click",()=>button.closest('#sheet-detail')?emit('closeService'):dismissSheets(), {signal: scope.signal});
   });
   backdrop.addEventListener("click", dismissSheets, {signal: scope.signal});
 
-  viewToggle.addEventListener("click", ()=>{emit("cancelReference");toggleView();}, {signal: scope.signal});
+  scope.later(()=>{document.getElementById('map').classList.add('credits-collapsed');document.getElementById('map-credits').hidden=false;},5000);
   updateViewToggle();
   document.getElementById("reset-filters").addEventListener("click", resetFilters, {signal: scope.signal});
   document.getElementById("filters-search").addEventListener("click", () => {
@@ -96,16 +100,23 @@ function bindUi() {
     if (state.view !== "map") toggleView();
   }, {signal: scope.signal});
   document.getElementById("geo-btn").addEventListener("click", locateUser, {signal: scope.signal});
+  document.getElementById("recenter-map").addEventListener("click", actions.recenter, {signal:scope.signal});
   document.querySelectorAll("[data-sub]").forEach((row) => {
     row.addEventListener("click", () => showSettingsPage(row.dataset.sub), {signal: scope.signal});
   });
   document.querySelectorAll("[data-back]").forEach((button) => {
     button.addEventListener("click", () => showSettingsPage("main"), {signal: scope.signal});
   });
-  settingsBackHead?.addEventListener("click", () => showSettingsPage("main"), {signal: scope.signal});
+  document.querySelectorAll("[data-detail-back]").forEach(button=>button.addEventListener("click",()=>emit("backService"),{signal:scope.signal}));
+  document.querySelectorAll("[data-panel-back]").forEach(button=>button.addEventListener("click",backPanel,{signal:scope.signal}));
 }
 
-function openSheet(id) {
+function openSheet(id,remember=true) {
+  if(remember&&activeSheet&&activeSheet!==id&&document.getElementById(activeSheet)?.classList.contains('shown')){
+    sheetHistory.push({id:activeSheet,focus:document.activeElement,settings:settingsPage});
+    if(sheetHistory.length>12)sheetHistory.shift();
+  }
+  activeSheet=id;
   if (!document.activeElement?.closest?.('.sheet')) sheetReturnFocus = document.activeElement;
   document.querySelectorAll(".sheet").forEach((sheet) => {sheet.classList.remove("shown");if(sheet.id==='sheet-saved'){sheet.inert=true;sheet.setAttribute('aria-hidden','true');}});
   const sheet = document.getElementById(id);
@@ -113,7 +124,14 @@ function openSheet(id) {
     sheet.classList.add("shown");if(id==='sheet-saved'){sheet.inert=false;sheet.setAttribute('aria-hidden','false');}
     sheet.querySelector("button,input,select")?.focus();
   }
-  backdrop.classList.add("shown");
+  if(id==='sheet-credits'){
+    const active=document.querySelector('.maplibregl-ctrl-attrib-inner')||document.querySelector('.leaflet-control-attribution');
+    const credit=document.getElementById('credits-active');if(active)credit.innerHTML=active.innerHTML;
+  }
+  document.getElementById('stage').classList.toggle('detail-preview',['sheet-detail','sheet-transit'].includes(id));
+  document.getElementById('service-drawer').inert=['sheet-detail','sheet-transit'].includes(id);
+  if(id==='sheet-detail')detailGestures.setExpanded(window.innerWidth>=960);
+  backdrop.classList.toggle("shown",!['sheet-detail','sheet-transit'].includes(id));
   document.querySelectorAll(".nav-btn").forEach((button) => button.classList.remove("active"));
   if (id === "sheet-filters") document.querySelector('[data-sheet="filters"]').classList.add("active");
   if (id === "sheet-sos") document.querySelector('[data-sheet="settings"]').classList.add("active");
@@ -121,11 +139,26 @@ function openSheet(id) {
   if (id === "sheet-settings") document.querySelector('[data-sheet="settings"]').classList.add("active");
 }
 
+/** Return through utility panels, then to the underlying map/list without losing filters. */
+function backPanel(){
+  if(activeSheet==='sheet-settings'&&settingsPage!=='main'){
+    const previous=settingsPage;showSettingsPage('main');
+    document.querySelector(`[data-sub="${previous}"]`)?.focus();return;
+  }
+  const previous=sheetHistory.pop();
+  if(!previous){dismissSheets();return;}
+  openSheet(previous.id,false);if(previous.id==='sheet-settings')showSettingsPage(previous.settings);
+  previous.focus?.focus?.();
+}
+
 /** User dismissal abandons reference selection; programmatic sheet changes keep it. */
 function dismissSheets() {emit('cancelReference');closeSheets();}
 
 function closeSheets() {
+  transportSheet.dismiss(false);activeSheet=null;sheetHistory.length=0;
   document.querySelectorAll(".sheet").forEach((sheet) => {sheet.classList.remove("shown");if(sheet.id==='sheet-saved'){sheet.inert=true;sheet.setAttribute('aria-hidden','true');}});
+  document.getElementById('stage').classList.remove('detail-preview');
+  document.getElementById('service-drawer').inert=false;
   backdrop.classList.remove("shown");
   document.querySelectorAll(".nav-btn").forEach((button) => button.classList.remove("active"));
   showSettingsPage("main");
@@ -133,14 +166,9 @@ function closeSheets() {
 }
 
 function toggleView() {
-  state.view = state.view === "map" ? "list" : "map";
-  listView.classList.toggle("shown", state.view === "list");
-  stage.classList.toggle("list-mode", state.view === "list");
-  updateViewToggle();
-  syncFilterLayout();
   closeSheets();
-  emit("refresh");
-  if (state.view === "map") requestAnimationFrame(() => emit("invalidateMap"));
+  drawer.set(state.view==='map'?'half':'compact');
+  updateViewToggle();
 }
 
 function syncFilterLayout() {
@@ -150,9 +178,6 @@ function syncFilterLayout() {
 
 function updateViewToggle() {
   const showMapAction = state.view === "list";
-  viewToggle.classList.toggle("is-map", state.view === "map");
-  viewToggle.classList.toggle("is-list", state.view === "list");
-  viewToggle.setAttribute("aria-pressed", String(state.view === "list"));
   viewToggleLabel.textContent = showMapAction ? t("map.map_view") : t("map.list");
 }
 
@@ -219,7 +244,7 @@ function renderSettings() {
 function applyShellTranslations() {
   i18n.translatePage();
   document.title = `EGI — ${state.city}`;
-  viewToggle.setAttribute("aria-label", t("map.change_view"));
+  drawer.translate();
   viewToggleLabel.textContent = state.view === "list" ? t("map.map_view") : t("map.list");
 
   if (!state.userLoc) {
@@ -229,10 +254,11 @@ function applyShellTranslations() {
 }
 
 function showSettingsPage(name) {
+  settingsPage=name;
   document.getElementById("settings-main").style.display = name === "main" ? "block" : "none";
   document.getElementById("sub-language").classList.toggle("shown", name === "language");
   document.getElementById("sub-city").classList.toggle("shown", name === "city");
-  settingsBackHead?.classList.toggle("hidden", name === "main");
+
 }
 
 function showToast(message) {
@@ -244,5 +270,5 @@ function showToast(message) {
   }, 1800);
 }
 
-return {bind:bindUi,open:openSheet,close:closeSheets,toggle:toggleView,layout:syncFilterLayout,update:renderSettings,translate:applyShellTranslations,languages:renderLanguageList,cities:renderCityList,toast:showToast};
+return {info:transportSheet.open,bind:bindUi,open:openSheet,close:closeSheets,toggle:toggleView,layout:syncFilterLayout,update:renderSettings,translate:applyShellTranslations,languages:renderLanguageList,cities:renderCityList,toast:showToast};
 }

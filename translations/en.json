@@ -149,7 +149,40 @@
       "several": "Several services",
       "accessible": "{name}: {count} services · {categories}",
       "open": "Open details: {name}"
-    }
+    },
+    "drawer": {
+      "region": "Service search and list",
+      "open": "Open the service list",
+      "resize": "Expand or collapse the service list",
+      "search_label": "Search services, places, support or addresses",
+      "search": "Search services"
+    },
+    "geo": {
+      "recenter": "Return to my location",
+      "searching": "Finding your location…",
+      "denied": "Allow location access in your browser and system settings, then try again. You can also choose an address or a point on the map.",
+      "unavailable": "Location is unavailable. Check that location services are enabled, then try again or choose a reference point.",
+      "timeout": "Finding your location took too long. Try again or choose an address or a point on the map.",
+      "unsupported": "This browser does not support geolocation. Choose an address or a point on the map.",
+      "insecure": "Geolocation requires a secure connection. Choose an address or a point on the map.",
+      "outside": "Your detected location is outside the map area. Choose a reference point in Rome and its surroundings."
+    },
+    "credits": {
+      "title": "Data and licences",
+      "active": "Active map attribution",
+      "map": "Maps and geometry",
+      "buildings": "Buildings use rounded geometry and schematic volumes, not a survey of current conditions.",
+      "transport": "Transport",
+      "transport_note": "The Rome catalogues examined indicate CC BY-SA and CC BY 4.0; the NeTEx listing does not specify a licence. These limits remain unresolved. OpenStreetMap railways and cycleways: ODbL 1.0.",
+      "services": "Directory services",
+      "services_note": "Each card retains its sources, provenance and verification status. Inclusion in the directory does not grant an open licence to source content.",
+      "description": "Data sources and usage licences"
+    },
+    "detail_resize": "Expand or collapse service details",
+    "location_search": "Search address or public place",
+    "pick_reference": "Choose a point on the map",
+    "clear_reference": "Remove reference",
+    "transit_resize": "Expand or collapse the transport card"
   },
   "contribute": {
     "title": "New service",

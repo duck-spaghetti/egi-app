@@ -1341,3 +1341,7 @@ pre-bound loopback socket and runs the normal composed Integration command. It r
 its web child and cluster. Set `EGI_PG_BIN` to the selected PostgreSQL18 binary directory;
 all standard Integration provider/schema/wheel prerequisites still apply. No existing
 preview/database, live acquisition or provider dispatch is selected by this command.
+
+### Map search and bottom sheet
+
+See [map search and bottom sheet](docs/map-bottom-sheet.md) for the local desktop/mobile drawer, controls, location recovery, visual adjustments and verification limits.

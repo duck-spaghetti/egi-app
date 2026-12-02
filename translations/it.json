@@ -150,7 +150,40 @@
       "several": "Diversi servizi",
       "accessible": "{name}: {count} servizi · {categories}",
       "open": "Apri scheda: {name}"
-    }
+    },
+    "drawer": {
+      "region": "Ricerca e lista servizi",
+      "open": "Apri la lista servizi",
+      "resize": "Espandi o riduci la lista servizi",
+      "search_label": "Cerca servizio, struttura, prestazione o indirizzo",
+      "search": "Cerca nei servizi"
+    },
+    "geo": {
+      "recenter": "Torna alla mia posizione",
+      "searching": "Cerco la tua posizione…",
+      "denied": "Consenti la posizione nelle impostazioni del browser e del sistema, poi riprova. Puoi anche scegliere un indirizzo o un punto sulla mappa.",
+      "unavailable": "La posizione non è disponibile. Verifica che i servizi di localizzazione siano attivi, poi riprova oppure scegli un riferimento.",
+      "timeout": "Il rilevamento ha impiegato troppo tempo. Riprova oppure scegli un indirizzo o un punto sulla mappa.",
+      "unsupported": "Questo browser non offre la geolocalizzazione. Scegli un indirizzo o un punto sulla mappa.",
+      "insecure": "La geolocalizzazione richiede una connessione sicura. Scegli un indirizzo o un punto sulla mappa.",
+      "outside": "La posizione rilevata è fuori dall’area della mappa. Scegli un riferimento nell’area di Roma e dintorni."
+    },
+    "credits": {
+      "title": "Dati e licenze",
+      "active": "Attribuzioni della mappa attiva",
+      "map": "Cartografia e geometrie",
+      "buildings": "Edifici con geometrie arrotondate e volumi schematici, non un rilievo dello stato attuale.",
+      "transport": "Trasporti",
+      "transport_note": "Per Roma i cataloghi esaminati indicano CC BY-SA e CC BY 4.0; la scheda NeTEx non indica una licenza. Questi limiti restano da chiarire. Ferrovie e piste ciclabili OpenStreetMap: ODbL 1.0.",
+      "services": "Servizi del catalogo",
+      "services_note": "Ogni scheda conserva fonti, provenienza e stato di verifica del servizio. La presenza nel catalogo non attribuisce una licenza aperta ai contenuti delle fonti.",
+      "description": "Fonti dei dati e licenze d’uso"
+    },
+    "detail_resize": "Espandi o riduci la scheda servizio",
+    "location_search": "Cerca indirizzo o luogo pubblico",
+    "pick_reference": "Scegli un punto sulla mappa",
+    "clear_reference": "Rimuovi riferimento",
+    "transit_resize": "Espandi o riduci la scheda trasporti"
   },
   "contribute": {
     "title": "Nuovo servizio",

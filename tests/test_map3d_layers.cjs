@@ -91,6 +91,18 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
  const beforeCustom=created.popups.length;sceneMap.handlers.find(h=>h[0]==='egi:stopselect')[1]({key:sceneRecords[0].key});assert.equal(created.popups.length,beforeCustom+1,'custom pick uses existing station popup owner');
  sceneAvailable=false;sceneMap.handlers.find(h=>h[0]==='egi:transport-scene')[1]();assert(sceneMap.sources['egi-transport-paline'],'failed scene restores native representation');custom.setVisible(false);assert.equal(sceneRecords.length,0);custom.dispose();
  const lateMap=fakeMap();let styleReady=false;lateMap.isStyleLoaded=()=>styleReady;const late=TransportLayerGL.create(lateMap,{},maplibre);assert(!lateMap.sources['egi-transport-paline']);styleReady=true;lateMap.handlers.find(h=>h[0]==='idle')[1]();assert(lateMap.sources['egi-transport-paline'],'idle initializes late-composed layers without waiting forever for load');late.dispose();
+ // The page-supplied sheet replaces native stop popups, retaining asynchronous updates.
+ const sheetMap=fakeMap(),sheets=[];let activeSheet=null;
+ responses['/api/preview/transport']={availability:'available',features:[stop],refresh:{},manifest:{}};
+ const sheetLayer=TransportLayerGL.create(sheetMap,{openInfo(html){
+  const entry={sheet:true,html,on(_event,fn){this.closed=fn;},setHTML(value){this.html=value;},remove(){if(activeSheet===this)activeSheet=null;this.closed?.();}};
+  activeSheet=entry;sheets.push(entry);return entry;
+ }},maplibre);
+ sheetLayer.setVisible(true);await sheetLayer.reload();await wait(20);
+ const nativePopupCount=created.popups.length;
+ created.markers.filter(m=>!m.removed&&m.options.element.title==='Termini').at(-1).options.element.click();await wait(20);
+ assert.equal(created.popups.length,nativePopupCount,'sheet presentation creates no native popup');assert.match(sheets.at(-1).html,/Battistini/,'existing departures reach the sheet');
+ const stale=sheets.at(-1);stale.remove();sheetLayer.dispose();assert.equal(activeSheet,null);
  // Cycleways: same body as the current map's layer, features drawn, same status text.
  const cmap=fakeMap();cmap.zoom=13.2;const ctoggle=element(),cstatus=element();
  const way={type:'Feature',geometry:{type:'LineString',coordinates:[[12.46,41.89],[12.5,41.9]]},properties:{kind:'track',label:'Pista su carreggiata',name:'Tevere'}};

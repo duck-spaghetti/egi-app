@@ -23,8 +23,8 @@ export function placeStopNames(stops,viewport,reserved,zoom){
   .sort((a,b)=>Number(b.near)-Number(a.near)||Number(station(b.props))-Number(station(a.props))||a.key.localeCompare(b.key));
  for(const stop of eligible){
   const b=stop.box,cx=(b.left+b.right)/2,cy=(b.top+b.bottom)/2;
-  const maxWidth=Math.min(190,Math.max(72,Array.from(stop.name).length*7+16));
-  for(const width of new Set([maxWidth,Math.min(maxWidth,110)])){
+  const maxWidth=stop.nameWidth||Math.max(72,Array.from(stop.name).length*9+16);
+  for(const width of [maxWidth]){
    const candidates=[{left:b.right+GAP,top:cy-HEIGHT/2},{left:b.left-GAP-width,top:cy-HEIGHT/2},
     {left:cx-width/2,top:b.top-GAP-HEIGHT},{left:cx-width/2,top:b.bottom+GAP}];
    const box=candidates.map(p=>({...p,right:p.left+width,bottom:p.top+HEIGHT,width}))
@@ -47,7 +47,7 @@ export function createStopNames(root){
   if(!viewport){for(const entry of entries)if(entry.label)entry.label.hidden=true;return;}
   // Include service heads, map controls and open popups; never inspect the raster basemap.
   const scene=root.parentElement||root;
-  const reserved=[...scene.querySelectorAll('.place-target,.place-name:not([hidden]),.place-card:not([hidden]),.vehicle-target,.map3d-cluster,.marker-cluster,.map-mode-tools,.map-brand,.map-city-tag,.floating-actions .nav-btn,.maplibregl-ctrl,.leaflet-control,.map3d-route-status:not([hidden]),.maplibregl-popup,.leaflet-popup,.tl-line-label,.tl-focus-chip:not([hidden])')].map(rect).filter(Boolean);
+  const reserved=[...scene.querySelectorAll('.place-target,.place-name:not([hidden]),.place-card:not([hidden]),.vehicle-target,.map3d-cluster,.marker-cluster,.map-side-tools,.service-drawer,.map-brand,.map-city-tag,.floating-actions .nav-btn,.maplibregl-ctrl,.leaflet-control,.map3d-route-status:not([hidden]),.maplibregl-popup,.leaflet-popup,.tl-line-label,.tl-focus-chip:not([hidden])')].map(rect).filter(Boolean);
   const stops=[];
   for(const entry of entries){
    const symbol=rect(entry.element?.querySelector('.tl-anchored>.tl-station,.tl-anchored>.tl-stop'))||rect(entry.element?.querySelector('.tl-station,.tl-stop')),ground=rect(entry.element?.querySelector('.tl-ground'));
@@ -85,7 +85,14 @@ export function createStopNames(root){
    const label=old?.label||document.createElement('span');
    if(!old||!label.isConnected){label.className='tl-stop-name';label.hidden=true;label.setAttribute('aria-hidden','true');entry.element.appendChild(label);}
    if(label.textContent!==text)label.textContent=text;
-   entry.label=label;previous.delete(entry.element);
+   entry.label=label;
+   if(!old||old.name!==text){
+    label.hidden=false;label.style.visibility='hidden';label.style.width='max-content';
+    entry.nameWidth=Math.ceil(label.getBoundingClientRect?.().width||0)+2;
+    if(entry.nameWidth<=2)entry.nameWidth=0;
+    label.style.visibility='';label.hidden=true;
+   }else entry.nameWidth=old.nameWidth;
+   entry.name=text;previous.delete(entry.element);
   }
   for(const entry of previous.values())entry.label?.remove?.();
   refresh(zoom);

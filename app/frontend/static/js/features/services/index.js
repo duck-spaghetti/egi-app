@@ -82,7 +82,7 @@ function savedCopyNotice(poi) {
 
 /** Remove all retained detail markup after an authoritative withdrawal. */
 function clearDetail() {
-  for(const id of ['detail-top','detail-body','detail-bar'])document.getElementById(id).replaceChildren();
+  for(const id of ['detail-top','detail-content','detail-bar'])document.getElementById(id).replaceChildren();
 }
 
 async function openDetail(id) {
@@ -92,16 +92,17 @@ async function openDetail(id) {
   sheet.classList.add("service-mode");
   document.getElementById("detail-top").innerHTML=renderServiceHeader(poi,{actions:favoriteControls?.button(poi.id,serviceTitle(poi),'detail') || '',notice:savedCopyNotice(poi)});
   favoriteControls?.sync();
-  document.getElementById("detail-body").innerHTML=[
+  document.getElementById("detail-content").innerHTML=[
     renderInfoSection(poi), renderHoursSection(poi), renderContactsSection(poi),
     renderArriveSection(poi), renderOtherServices(poi), renderSourcesSection(poi)].join("");
   document.getElementById("detail-bar").innerHTML=renderServiceBar(poi);
+  document.getElementById("detail-top").classList.remove("compact");
   bindServiceButtons();
   bindServiceSheet(poi);
   emit("detailReady",{poi});
   document.querySelector("#sheet-detail .sheet-body").scrollTop=0;
   emit("openSheet",{id:"sheet-detail"});
-  document.querySelector("#detail-top .service-close")?.focus();
+  document.querySelector("#sheet-detail .service-close")?.focus();
 }
 
 function renderArriveSection(poi) {
@@ -129,7 +130,6 @@ function renderOtherServices(poi) {
 function bindServiceSheet(poi) {
   const top=document.getElementById("detail-top");
   const body=document.getElementById("detail-body");
-  top.querySelector("[data-close-service]")?.addEventListener("click",()=>emit("closeSheets"), {signal: scope.signal});
   const mark=id=>top.querySelectorAll(".service-anchors [data-jump]").forEach(b=>b.classList.toggle("on",b.dataset.jump===id));
   let jumpedAt=0;
   const jump=id=>{
@@ -138,7 +138,8 @@ function bindServiceSheet(poi) {
     if (target.tagName==="DETAILS") target.open=true;
     if (SERVICE_SECTIONS.some(([key])=>key===id)) mark(id);
     jumpedAt=Date.now();
-    body.scrollTo({top:target.offsetTop-body.offsetTop-4,behavior:"smooth"});
+    top.classList.add("compact");
+    body.scrollTo({top:body.scrollTop+target.getBoundingClientRect().top-body.getBoundingClientRect().top-top.offsetHeight-4,behavior:"smooth"});
   };
   top.querySelectorAll("[data-jump]").forEach(b=>b.addEventListener("click",()=>jump(b.dataset.jump), {signal: scope.signal}));
   body.onscroll=()=>{
@@ -148,7 +149,7 @@ function bindServiceSheet(poi) {
     if (Date.now()-jumpedAt<1000) return;
     const atEnd=body.scrollTop+body.clientHeight>=body.scrollHeight-2;
     const edge=atEnd ? body.scrollTop+body.clientHeight-60 : body.scrollTop+40;
-    const passed=SERVICE_SECTIONS.filter(([id])=>{const el=document.getElementById(`sec-${id}`);return el && el.offsetTop-body.offsetTop<=edge;});
+    const passed=SERVICE_SECTIONS.filter(([id])=>{const el=document.getElementById(`sec-${id}`);return el && body.scrollTop+el.getBoundingClientRect().top-body.getBoundingClientRect().top<=edge;});
     mark((passed[passed.length-1] || SERVICE_SECTIONS[0])[0]);
   };
 }
@@ -163,7 +164,7 @@ function openServiceChooser(items, matched = new Set(items.map(p=>p.id))) {
   document.getElementById("detail-top").innerHTML = "";
   document.getElementById("detail-bar").innerHTML = "";
   document.querySelector("#sheet-detail .sheet-head h2").textContent = "Scegli il servizio";
-  document.getElementById("detail-body").innerHTML = `<h2>${escapeHtml(items[0].raw?.facility_name || "Servizi in questo punto")}</h2><p>${items.length} servizi con questa posizione. Scegli una scheda.</p>${items.map(p=>serviceButton(p,matched.has(p.id))).join("")}<p class="source-note">Servizi nella stessa posizione secondo le fonti; ogni servizio mantiene le proprie caratteristiche.</p>`;
+  document.getElementById("detail-content").innerHTML = `<h2>${escapeHtml(items[0].raw?.facility_name || "Servizi in questo punto")}</h2><p>${items.length} servizi con questa posizione. Scegli una scheda.</p>${items.map(p=>serviceButton(p,matched.has(p.id))).join("")}<p class="source-note">Servizi nella stessa posizione secondo le fonti; ogni servizio mantiene le proprie caratteristiche.</p>`;
   bindServiceButtons();
   document.querySelector("#sheet-detail .sheet-body").scrollTop=0;
   emit("openSheet",{id:"sheet-detail"});

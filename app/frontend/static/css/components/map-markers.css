@@ -28,50 +28,22 @@
 /* One text contour for service and transport annotations over the basemap. */
 #map { --map-label-ink:#17252c;--map-label-halo:-1px -1px 0 #fff,1px -1px 0 #fff,-1px 1px 0 #fff,1px 1px 0 #fff,0 0 4px #fff; }
 
-/* A place stays on its source point; its independent touch target is always 44px. */
+/* Every pin's ground dot stays centred on the unchanged 44px source anchor. */
 .place-marker { position:relative;width:44px;height:44px;direction:ltr;pointer-events:none; }
-.place-target,.place-card { box-sizing:border-box;margin:0;font:inherit;color:#17252c;cursor:pointer;pointer-events:auto; }
-.place-target { position:absolute;inset:0;width:44px;height:44px;display:grid;place-items:center;border:0;border-radius:50%;background:transparent;padding:0; }
-.place-dot { position:relative;display:block;box-sizing:border-box;width:20px;height:20px;border:1.5px solid white;border-radius:50%;box-shadow:0 0 0 1px #263b4680,0 1px 3px #0004; }
-.place-marker[data-expanded="true"] .place-dot { width:var(--place-expanded-size,44px);height:var(--place-expanded-size,44px);border:0;box-shadow:inset 0 1px 1px #fff5,inset 0 -2px 2px #0002; }
-.place-marker[data-expanded="true"] .place-target { inset:auto;left:22px;top:22px;transform:translate(-50%,-50%);width:var(--place-expanded-target,60px);height:var(--place-expanded-target,60px); }
-.place-glyph { display:grid;place-items:center;width:100%;height:100%;color:#fff;font:700 12px/1 system-ui; }
-.place-glyph img { display:block;width:12px;height:12px;filter:brightness(0) invert(1) drop-shadow(0 1px 0 #0006); }
-.place-marker[data-expanded="true"] .place-glyph img { width:28px;height:28px;filter:brightness(0) invert(1) drop-shadow(0 1px 0 #0006) drop-shadow(0 2px 1px #0003); }
-.place-pill { position:absolute;box-sizing:border-box;border:1px solid #66767c;border-radius:9999px;background:#fffef9;box-shadow:0 2px 8px #0003;pointer-events:none; }
-.site-total { position:absolute;inset-inline-end:-8px;top:-7px;min-width:15px;height:15px;padding:0 2px;box-sizing:border-box;border:1px solid #fff;border-radius:10px;background:#26343c;color:#fff;font:700 10px/13px system-ui;text-align:center; }
-.place-name { position:absolute;width:max-content;max-width:180px;color:var(--place-name-ink,var(--map-label-ink));font:700 15px/22px system-ui;text-align:start;overflow-wrap:anywhere;pointer-events:none;
- text-shadow:var(--map-label-halo); }
-.place-card { position:absolute;min-height:60px;padding:10px 24px 10px 4px;border:0;border-radius:0;background:transparent;box-shadow:none;text-align:start; }
-.place-marker[data-side="left"] .place-card { padding-left:24px;padding-right:4px; }
-.place-card .map3d-site-label { display:block;max-width:none;padding:0;font:14px/1.4 system-ui;color:#17252c;pointer-events:none; }
-.place-card strong,.place-card small { display:block;white-space:normal;overflow-wrap:anywhere; }
-.place-card strong { font-size:16px;color:var(--place-name-ink,#17252c);text-shadow:var(--map-label-halo); }
-.place-card .map3d-category-row { display:flex;gap:4px;flex-wrap:wrap; }
-.place-card .map3d-category img { width:16px;height:16px; }
-.place-target:focus-visible,.place-card:focus-visible { outline:3px solid #0570b5;outline-offset:2px; }
-.place-marker [hidden] { display:none!important; }
-html[dir="rtl"] .place-name,html[dir="rtl"] .place-card { direction:rtl; }
-.place-leaflet { background:none;border:0; }
-
-.place-card .map3d-category { display:inline-grid;place-items:center;min-width:22px;height:22px;border-radius:50%;font-size:11px;color:#fff; }
-.place-card .map3d-category img { filter:brightness(0) invert(1); }
-.place-card .map3d-category.outside-search { opacity:.5;outline:1px dashed #455a64;outline-offset:1px; }
-.place-card .map3d-site-status i { display:inline-block;width:7px;height:7px;border-radius:50%;margin-inline-end:5px;background:#6b7280; }
-.place-card .map3d-site-status.open i { background:#237443; }
-.place-card .map3d-site-status.closed i { background:#b83938; }
-.place-card .map3d-site-status.closing i { background:#ae7900; }
-
-/* The compact pill previews the sheet; full accessible text remains on its button. */
-.place-card strong,.place-card .map3d-site-status { display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden; }
-.place-card .map3d-site-kind { overflow:hidden;white-space:nowrap;text-overflow:ellipsis; }
-
-/* A shallow highlight shades the existing category colors without replacing their weights. */
+.place-target { box-sizing:border-box;position:absolute;inset:0;width:44px;height:44px;margin:0;padding:0;display:grid;place-items:center;border:0;border-radius:50%;background:transparent;font:inherit;color:#17252c;cursor:pointer;pointer-events:auto; }
+.place-dot { position:relative;display:block;box-sizing:border-box;width:30px;height:30px;border:1.5px solid white;border-radius:50%;box-shadow:0 0 0 1px #263b4680,0 1px 3px #0004; }
+.place-marker[data-expanded="true"] .place-target { inset:auto;left:-16px;top:-72px;width:76px;height:76px; }
+.place-marker[data-expanded="true"] .place-dot { width:66px;height:66px;border:1.5px solid rgb(255 255 255 / .65);box-shadow:inset 0 1px 1px #fff5,inset 0 -2px 2px #0002,0 2px 6px #0003; }
+.place-glyph { position:relative;display:grid;place-items:center;width:100%;height:100%;color:#fff;font:700 12px/1 system-ui; }
+.place-glyph img { display:block;width:18px;height:18px;filter:brightness(0) invert(1) drop-shadow(0 1px 0 #0006); }
+.place-marker[data-expanded="true"] .place-glyph img { width:42px;height:42px; }
+.place-stem { position:absolute;left:21px;top:-2px;width:2px;height:24px;background:rgb(255 255 255 / .65); }
+.place-ground { position:absolute;box-sizing:border-box;left:16px;top:16px;width:12px;height:12px;border:1.5px solid rgb(255 255 255 / .65);border-radius:50%;background:var(--place-pin-color,#26343c); }
 .place-dot::before { content:"";position:absolute;inset:0;border-radius:inherit;background:linear-gradient(145deg,#fff4,transparent 48%,#0002);pointer-events:none; }
-.place-glyph { position:relative; }
-@supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))) {
- .place-pill { background:rgb(255 254 249 / .78);-webkit-backdrop-filter:blur(8px) saturate(1.1);backdrop-filter:blur(8px) saturate(1.1); }
-}
-@media (prefers-reduced-transparency:reduce) {
- .place-pill { background:#fffef9;-webkit-backdrop-filter:none;backdrop-filter:none; }
-}
+.site-total { position:absolute;inset-inline-end:-8px;top:-7px;min-width:15px;height:15px;padding:0 2px;box-sizing:border-box;border:1px solid #fff;border-radius:10px;background:#26343c;color:#fff;font:700 10px/13px system-ui;text-align:center; }
+.place-name { position:absolute;width:max-content;max-width:180px;color:var(--place-name-ink,var(--map-label-ink));font:700 15px/22px system-ui;text-align:start;overflow-wrap:anywhere;pointer-events:none;text-shadow:var(--map-label-halo); }
+.place-marker[data-expanded="true"] .place-name { text-align:center; }
+.place-target:focus-visible { outline:3px solid #0570b5;outline-offset:2px; }
+.place-marker [hidden] { display:none!important; }
+html[dir="rtl"] .place-name { direction:rtl; }
+.place-leaflet { background:none;border:0; }

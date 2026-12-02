@@ -23,7 +23,7 @@ const assert=require('node:assert/strict');const {environment,element}=require('
  assert.deepEqual(three.focused,[[41.91,12.51]],'opening a map detail focuses its point');assert(!three.bar.children.length,'no separate building or walking buttons');
  three.button.click();assert.equal(three.chosen,1);assert.equal(three.walks.length,0);
  three.emit('reference',{lat:41.9,lng:12.5});assert.equal(JSON.stringify(three.walks),JSON.stringify([[[12.5,41.9],[12.51,41.91]]]),'pending directions resume after choosing a reference');
- three.setList();three.emit('detailReady',{poi:three.poi});assert.equal(three.focused.length,1,'List detail leaves camera alone');
+ three.setList();three.emit('detailReady',{poi:three.poi});assert.equal(three.focused.length,2,'List selection focuses the point behind its nonmodal preview');
  three.emit('language',{language:'fr'});await new Promise(setImmediate);assert.equal(three.labels,1);const before=three.updates;three.tick();assert(three.updates>before,'timed refresh invalidates cached legacy opening status');three.page.dispose();
  const abandoned=await fixture('3d');abandoned.button.click();abandoned.emit('select',{id:'another-service'});abandoned.emit('reference',{lat:41.9,lng:12.5});assert.equal(abandoned.walks.length,0,'changing service cancels a pending reference intent');abandoned.page.dispose();
  const cancelled=await fixture('3d');cancelled.button.click();cancelled.emit('cancelReference');cancelled.emit('reference',{lat:41.9,lng:12.5});assert.equal(cancelled.walks.length,0,'explicit cancellation discards pending route intent');cancelled.page.dispose();
