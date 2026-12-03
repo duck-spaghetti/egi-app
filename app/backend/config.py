@@ -174,6 +174,8 @@ class Configuration:
     community_geocoder_live: bool = False
     community_geocoder_private_cache: Path = ROOT / '.local/geocoder-private'
 
+    address_catalog_database_url: SecretStr | None = None
+
     @classmethod
     def load(cls):
         """Validate current environment without constructing readers or network clients."""
@@ -185,6 +187,7 @@ class Configuration:
         if directory:
             directory.territory_code = policy.territory_code
         return cls(policy=policy, canonical=mode == 'canonical',
+            address_catalog_database_url=SecretStr(os.environ['EGI_ADDRESS_CATALOG_DATABASE_URL']) if os.environ.get('EGI_ADDRESS_CATALOG_DATABASE_URL') else None,
             local_layers=os.environ.get('EGI_LOCAL_LAYERS', '0') == '1', directory=directory,
             error_dir=Path(os.environ.get('EGI_ERROR_DIR', ROOT / '.local/errors')),
             transport_roots=(Path(os.environ.get('EGI_TRANSPORT_ROOT', ROOT.parent / '.local/transport')),

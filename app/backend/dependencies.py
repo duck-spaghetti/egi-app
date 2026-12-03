@@ -17,6 +17,7 @@ from .api.cycleways.service import Cycleways
 from .api.map3d.service import Map3d
 from .presentation.catalog import Catalog
 from .api.contribute.intake import Intake
+from .address_catalog import AddressCatalog
 
 def moderation_for(settings, templates, overrides):
     """Build the moderation resources only when the editorial database is configured."""
@@ -48,6 +49,7 @@ class Resources:
     intake: object = None
     community_geocoders: object = None
     civic_providers: tuple = ()
+    address_catalog: object = None
 
     @classmethod
     def create(cls, configuration, overrides=None):
@@ -82,7 +84,7 @@ class Resources:
             overrides.get('map3d') or Map3d(cfg.map3d_root),
             moderation_for(cfg.editorial, templates, overrides),
             overrides.get('intake') or (Intake(cfg.intake_url) if cfg.intake_url and cfg.canonical else None), community_geocoders,
-            civic_providers)
+            civic_providers, overrides.get('address_catalog') or (AddressCatalog(cfg.address_catalog_database_url.get_secret_value()) if cfg.address_catalog_database_url else None))
 
     def close(self):
         """Release only resources owned by this application's lifecycle."""

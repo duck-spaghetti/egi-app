@@ -101,6 +101,8 @@ def mount_selected(application, configuration):
     from .api.address_search.router import router as search
     from .api.map3d.router import router as map3d
     from .api.contribute.router import router as contribute
+    from .api.address_catalog import router as address_catalog
+    application.include_router(address_catalog)
     application.include_router(pages)
     application.include_router(contribute)
     application.include_router(search)

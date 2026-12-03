@@ -1380,3 +1380,8 @@ the entire submitted selection.
 An ordinary offering interval uses the service binding. An uncertain course
 association keeps its own citation and opens an hours case. The moderator must
 accept that gap before handing the revision over.
+
+## Rome ANNCSU catalogue
+
+The separate anonymous local address API and dedicated reader configuration are
+ documented in [the catalogue guide](docs/community/address-catalogue.md).
