@@ -11,6 +11,11 @@ class Intake:
         """Keep the connection string of a login created `IN ROLE egi_intake`."""
         self.dsn = dsn
 
+    def visitor_call(self, sql, params):
+        """Commit one fixed private draft operation under the intake login."""
+        with psycopg.connect(self.dsn, connect_timeout=3) as connection:
+            return connection.execute(sql,params).fetchone()[0]
+
     def submit(self, kind: str, service: str | None, category: str | None, message: str | None,
                contact: str | None, consent: bool, proposals: list[dict], trap: str | None) -> str:
         """Return `stored`, `trapped`, `limited`, `closed` or the database's refusal code.

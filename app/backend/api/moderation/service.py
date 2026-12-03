@@ -54,13 +54,15 @@ class Moderation:
         return response
 
     def start_session(self, response, token: str):
-        """Set the session cookie for a token the database has just accepted."""
-        response.set_cookie(COOKIE, token, max_age=14 * 24 * 3600, path=PATH, httponly=True,
-                            secure=self.settings.secure_cookie, samesite='strict')
+        """Set narrowly scoped cookies for moderation and the dedicated Geocoder."""
+        for path in (PATH, '/api/geocoder/v1'):
+            response.set_cookie(COOKIE, token, max_age=14 * 24 * 3600, path=path, httponly=True,
+                                secure=self.settings.secure_cookie, samesite='strict')
 
     def end_session(self, response):
-        """Remove the session cookie."""
-        response.delete_cookie(COOKIE, path=PATH, httponly=True, secure=self.settings.secure_cookie, samesite='strict')
+        """Remove both narrowly scoped cookies for this same database session."""
+        for path in (PATH, '/api/geocoder/v1'):
+            response.delete_cookie(COOKIE, path=path, httponly=True, secure=self.settings.secure_cookie, samesite='strict')
 
     @staticmethod
     async def form(request: Request) -> dict[str, str]:
@@ -80,3 +82,6 @@ class Moderation:
         if not self.same_origin(request) or (signed_in and not auth.form_token_matches(
                 self.secret, self.session_hash(request) or '', form.get('form_token'))):
             raise HTTPException(403)
+        if signed_in:
+            from ..geocoder.evidence import confirmation
+            confirmation(self.secret, self.session_hash(request), form)

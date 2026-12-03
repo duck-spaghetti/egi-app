@@ -1,13 +1,13 @@
-"""Build closed provider output schemas from the pinned Reviewer's frozen dictionary.
+"""Build closed provider output schemas from the Community field dictionary.
 
 Optional facts are represented as nullable required properties for Structured
 Outputs; clean_result removes only those absent proposal/diagnostic values before
-the independent Reviewer validates actual facts and exact evidence.
+the Community protocol validates actual facts and exact evidence.
 """
 from copy import deepcopy
 
-from review.insertion import DIAGNOSTICS
-from review.insertion_fields import dictionary
+from .insertion import DIAGNOSTICS
+from .insertion_fields import dictionary
 
 
 def object_schema(properties: dict) -> dict:

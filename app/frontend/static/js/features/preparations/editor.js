@@ -105,6 +105,7 @@ async function loadWorkspace() {
   groups?.load(workspace).catch(problem);
   proposals?.render();
   $('workspace-title').textContent = workspace.title;
+  $('worksheet-link').href = '/moderazione/contribuisci/'+workspace.id+'/foglio';
   $('workspace-source').textContent = context.sources.find(source => source.id === workspace.source_id)?.name || text.source;
   $('workspace-permission').textContent = workspace.permission === 'owner' ? text.owner : text[workspace.permission];
   $('workspace-trash').hidden = workspace.permission !== 'owner' || workspace.state !== 'active';

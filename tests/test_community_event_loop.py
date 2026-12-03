@@ -54,7 +54,7 @@ class EventLoopTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_local_matching_runs_away_from_the_loop(self):
         """Catalog CPU work cannot monopolize the loop serving private/read requests."""
-        from review.matching import propose
+        from app.backend.api.preparations.interpretation.matching import propose
         axis = str(uuid4())
         page = {'context':{'kind':'classification','territory_id':str(uuid4()),'axis_id':axis},'complete':True,'next_offset':None,
                 'as_of':date(2026,11,27).isoformat(), 'entries':[{'label':'Mensa','published':True,'effective_from':'2026-01-01','effective_until':None,
@@ -62,7 +62,7 @@ class EventLoopTests(unittest.IsolatedAsyncioTestCase):
         fact = {'fact_id':str(uuid4()),'kind':'category_label','subject':'service','source_value':'Mensa','value':'Mensa'}
         with patch('app.backend.api.preparations.catalog.read_catalog', AsyncMock(return_value=page)):
             await self.assert_offloaded(lambda:suggest(SimpleNamespace(),uuid4(),{'source_facts':[fact]},fact['fact_id'],{'kind':'classification'}),
-                                       'review.matching.propose',propose)
+                                       'app.backend.api.preparations.interpretation.matching.propose',propose)
 
     async def test_queue_write_runs_away_from_the_loop(self):
         """A waiting claim transaction cannot stall other requests."""

@@ -1,0 +1,226 @@
+# Community Geocoder
+
+The independent Python `Geocoder` owns address resolution. Its public methods are
+`normalize`, `read_coordinates` and asynchronous `resolve`; no HTTP request context
+is required. The dedicated router and workers consume this same interface.
+
+## Resolution and evidence
+
+The authorized registry runs before providers. A unique verified civic point ends
+resolution with zero provider calls; competing points stop for review. Source
+coordinates remain attributed, unverified claims. A conflict with the registry is
+visible. Reading an existing point does not launch redundant provider requests.
+
+Outcome, assessment and precision are independent. An exact provider match is a
+`reliable_candidate`, never an editorial verification. A building point is not an
+entrance. Confirmation and publication use existing Community editorial operations.
+
+The M2 geography endpoint delegates to the class and retains its existing
+`verified`/`candidate`/`ambiguous`/`manual` response. Approximate points are not
+presented to old clients as precise points. Its retained decoder has no network
+fallback. PostgreSQL's actual civic key remains the final equality authority.
+
+## Development checks
+
+Run `python -m unittest -v tests.test_geocoder tests.test_community_geocoding` in
+the application environment. Native civic regression uses the composed M1/M2
+schema selected explicitly by `EGI_DATABASE_REPO`; fake registry tests do not
+establish PostgreSQL behavior. The integration manifest pins that native schema.
+
+Specification and execution: Linear Geocoder technical specification r0.1,
+approved C1–C6; EGI-179–186. No live enablement, new dependency, schema change or
+remote delivery is implied by these operations.
+
+## Local HTTP operations
+
+Authenticated moderator/admin POSTs to `/api/geocoder/v1/normalize` and
+`/api/geocoder/v1/coordinates` use the existing same-Origin and form-token checks.
+Bodies are streamed with a 16 KiB bound; unknown outer fields are refused.
+Coordinate values are diagnosed separately from invalid request shape.
+Login/logout maintain a second narrowly scoped session cookie for this router;
+existing sessions need to sign in again to acquire that cookie. No cookie is
+expanded to every application path. Private responses use `Cache-Control: no-store`.
+
+## Registry adapters
+
+`EditorialRegistry` opens a freshly verified transaction for each lookup/comparison
+and releases it before provider work. `ConnectedRegistry` preserves the retained M2
+transactional caller. `AssignedRegistry` accepts a claimed M4 record and its literal
+source span; it calls only `preparation.school_civic`, never the unrestricted
+lookup. Its request components must match that bound address. The worker connection
+must remain in the same active claim transaction and use sync mode. The DB owner
+retains all existing permission and literal-source validation rules.
+
+## HTTP transport
+
+Nominatim accepts an injected HTTP or retained-response transport. Both feed the
+same decoder. The live-capable transport uses the already adopted `httpx` runtime,
+with async streaming and total operation cancellation; no dependency was added.
+It limits decoded responses to 512 KiB, uses an eight-second operation deadline,
+and performs no implicit retries. A successful empty reply has a one-day TTL;
+other successful replies have a 30-day TTL. Failures never become empty results.
+
+Private owner-only files are atomically replaced. Cache identity includes the
+provider, full request and caller disclosure scope. A same-host cache lock
+coalesces duplicates and bounds cache-file cardinality to 10,000 response keys.
+This conservative initial coordinator serializes cache misses even for distinct
+queries; performance measurements must account for that. A shared rate file uses
+the existing address search format so aggregate starts remain bounded. Rate-limit
+cooldown is distinct from result caching. This is not a canonical address registry.
+
+The default application configuration still uses replay/manual-only. Live-capable
+code does not authorize live enablement. Multi-host coordination needs a separate
+operator decision before running across hosts.
+
+## Fallback
+
+Photon shares the HTTP/replay seam and decodes GeoJSON into the same candidate
+values. An exact municipality/street/full-civic match can stop at a unique building
+candidate. A competing exact point stops for review. Missing civics and unsupported
+suffixes cannot become reliable through provider scoring. Approximate suggestions
+are selected only on the requested street and municipality; unrelated points stay
+unselected. Lower-precision and failed attempts remain attributable observations.
+
+## Resolution router and confirmation
+
+`POST /api/geocoder/v1/resolve` accepts one `address`, optional source `coordinates`,
+and paired optional `row_id`/`input_revision`. A supplied worksheet head is checked
+with the existing permission-aware M2 projection before and after provider work.
+The registry opens short transactions; a concurrent row edit produces 409 instead
+of a stale proposal. Permission revocation is rechecked even for unscoped searches.
+
+Outcome `deferred` uses HTTP 429 with safe retry information; technical failure
+without a usable result uses 503. Missing/ambiguous/approximate results use 200.
+The two existing M2 browser callers now consume this router. The old geography
+route remains a compatibility entry point to the same class for retained clients;
+remove it only after those clients have migrated.
+
+A selected proposal includes a per-session signed receipt. Explicit creation of a
+location checks that receipt against the actual point and address. An edited point
+must clear the receipt and become a new manual observation. The accepted candidate
+snapshot (including provider, precision, digest, rule, timestamp when available and
+reasons) is retained in existing governance verification evidence, independent of
+cache eviction. Native tests establish this round-trip without new DB grants.
+
+Operator settings: `EGI_COMMUNITY_GEOCODERS` selects a bounded provider subset;
+`EGI_COMMUNITY_GEOCODER_CACHE` selects retained JSONL. The default is offline replay.
+`EGI_COMMUNITY_GEOCODER_LIVE=1` exists only for separately authorized operator
+activation; it was not enabled during development or verification. Private live
+cache location is `EGI_COMMUNITY_GEOCODER_PRIVATE_CACHE`; the shared rate file is
+`EGI_GEOCODER_RATE_FILE`. Do not send confidential addresses to public endpoints.
+
+## Acceptance and integration handoff
+
+The final review compared the Geocoder changes against the pinned M1/M2
+prerequisite composition. Independent Standards and Spec reviews found and then
+verified remedies for scoped-receipt consumption, registry deadlines/cancellation,
+replay eligibility, effective configuration identity and malformed numeric input.
+Database operational failures have safe class-level outcomes; permission denials
+remain denials. A worksheet-scoped result cannot issue an unscoped confirmation
+receipt. Confirmation of a scoped result must use Community's existing guarded
+revision flow.
+
+Native worker acceptance reuses the original M4 delivery fixture in a fresh private
+composition. `checks/geocoder_worker.py FIXTURE INSTALLED` copies only the installed
+Geocoder into that owned fixture and adds assertions at the existing claim seam.
+It checks a verified hit with no external call plus foreign-row/address/literal
+rejection. M4 logins need no new privilege, including no `civic_key` grant.
+
+`checks/geocoder_timing.py --output REPORT` measures the retained M2 implementation
+at its pinned commit, current class and authenticated router on one temporary native
+fixture. It separately reports cold fake-HTTP and warm technical-cache timings.
+Measurements are local observations; they say nothing about provider coverage or
+live latency. Tests include independent interpreter processes sharing the cache.
+
+| Acceptance | Evidence |
+| --- | --- |
+| AC01–03 | Public class tests and native router/class parity; local operations have no transport path |
+| AC04–06 | Native civic equality and M2 regression, conflicting verified/source points, zero-call assertions |
+| AC07–08 | Shared decoders, exact fallback, missing-civic and competing-point scenarios |
+| AC09–10 | Source provenance/conflict, typed coordinate formats, huge/non-finite/invalid pairs |
+| AC11–12 | Native session/CSRF/body/schema cases and installed M4 assigned-record probe |
+| AC13–16 | Fake HTTP/replay, explicit failures, scope separation, cache reuse and cross-process coalescing |
+| AC17 | Concurrent worksheet edit returns 409; native SQL deadline; scoped receipts cannot enter unscoped forms |
+| AC18–19 | Explicit confirmation evidence round-trip, shared-site regressions and M2 browser consumers |
+| AC20 | Installed native router and worker probes, configured profiles, review and timing reports |
+
+The parent chat consumes the class or the dedicated router; no guided-prototype
+files were changed. Reuse `outcome`, `assessment`, `precision`, `selected`, diagnoses,
+attribution and `input_revision` rather than inferring precision from coordinates.
+Existing sessions need a new sign-in to obtain the dedicated cookie. Live enablement,
+real quality evaluation and any multi-host deployment remain separate decisions.
+
+## r0.2 class-only laboratory extension
+
+The r0.2 extension is independent of Community consumers. `normalize` preserves
+its legacy `AddressInput` result; text or common structured dictionaries return
+`AddressNormalization` with street/civic/city/province/zip/country, original input,
+formatted address, per-field provenance, changes and ambiguity diagnostics.
+Unknown fields remain null. The deterministic Italian baseline recognizes its
+explicit street-type dictionary and conservative case/word boundaries; it does
+not claim postal validation. Province abbreviations are metadata, not guessed
+province names. External reconciliation remains an asynchronous resolution task.
+
+`FreeTestTransport` adds same-host persistent daily and session request-start caps
+above the existing HTTP/cache seam. Cache hits do not consume an outbound start;
+failed outbound calls do consume a reservation. `PolicyProvider` rejects unsupported
+operations or missing credentials before transport. Operator caps are conservative
+local limits and cannot establish remaining account quota used by other systems.
+
+`autocomplete(AutocompleteRequest)` returns typed, revision-bound suggestions.
+It uses only configured autocomplete capabilities, enforces country and explicit
+city filtering, bounds suggestions to five, and rejects superseded results. A
+street suggestion remains a street with an absent civic. The retained Nominatim
+adapter declares resolve only and cannot become an autocomplete fallback.
+
+The standalone `free_test_catalog` constructs Photon, Nominatim, Geoapify,
+LocationIQ and OpenCage without changing application configuration. Server-side
+keys are `GEOAPIFY_API_KEY`, `LOCATIONIQ_API_KEY` and `OPENCAGE_API_KEY`.
+Unconfigured adapters report `not_configured`. Geoapify and LocationIQ support
+address autocomplete; OpenCage is geocoding-only. LocationIQ's free response cache
+is bounded to 48 hours, independently of the other adapters' 30-day local TTL.
+All share conservative 100-start/provider/day and 50-start/session caps; quotas
+used elsewhere remain the operator's responsibility. No account, billing or live
+activation is implied by constructing the catalog.
+
+Constructing `Geocoder(..., comparison=True)` is an owner-only lab experiment
+plan, not a browser override on the existing application router. `resolve` first
+checks its registry/source baseline and otherwise retains each configured provider's
+independent result and elapsed time under one total deadline. Agreement is not a
+vote or verification. Common-address resolutions expose requested and reconciled
+fields separately. Autocomplete selections are opaque, scoped to the same class
+instance, expire after five minutes and are invalidated by a newer query or edited
+address. Existing source coordinates remain explicit unverified claims.
+
+Final review remedies preserve accepted 12/A=12A comparisons before conflict
+classification, bind selected geometry to ZIP/province as well as full civic/city,
+cancel and await superseded autocomplete provider work, and retain unattempted
+rows for every selected comparison provider after a deadline or baseline stop.
+Public method annotations reflect both common and legacy results. The lab shares
+the application's configured aggregate rate coordinator and invalidates selections
+when its provider plan changes. Credentials are stripped before technical cache
+identity is computed; rotating free-plan keys for the same provider/scope does not
+create credential-derived identifiers. Clear private cache if switching accounts
+with incompatible data-retention rights. No secret is serialized into results.
+
+### Autocomplete geographic context and disabled state
+
+Optional `AutocompleteRequest.region` is a hard returned-administrative-state
+constraint; `prefer_city` is a soft ordering preference. Empty values preserve
+existing callers. Lazio aliases Lazio/Latium/IT-62 are equivalent; a missing region
+cannot satisfy the constraint. Rejected/unconfirmed counts appear in attempts.
+Native coarse bounds (Photon/Geoapify/LocationIQ) and Rome focus (Photon/Geoapify)
+reduce the search space where supported; stable Rome priority applies among returned
+candidates without excluding other Lazio municipalities. This does not establish
+independent geographic correctness or measured performance gains. With no providers
+selected, autocomplete returns `disabled`, distinct from an empty online reply.
+Photon street features can expose their street in `name`; the adapter retains this
+only for street/highway features. The deterministic prefix dictionary also accepts
+`pzza`, preserving the original source and its transformation trace.
+
+HTTP 401/403 produces `provider_access_denied`, never a cached empty result.
+
+Comma-separated street/civic text such as `Viale Stefanini, 15 Roma` uses the same
+local civic grammar as an unsplit address. Only the immediately following numeric
+part is reconciled; source input and existing suffix/ambiguity rules remain intact.
+A parsed civic does not upgrade a provider's office/area result to building precision.

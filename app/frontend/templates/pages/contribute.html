@@ -4,6 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="robots" content="noindex" />
+    <script type="module" src="/static/js/features/preparations/visitor.js"></script>
     <title>{{ t('contribute.intake.title') }} · EGI</title>
     <link rel="stylesheet" href="/static/css/foundations/fonts.css" />
     <link rel="stylesheet" href="/static/css/foundations/tokens.css" />
@@ -57,6 +58,19 @@
           <label>{{ t('contribute.intake.note') }}<textarea name="message" maxlength="2000" rows="3">{{ values.message }}</textarea></label>
           {% endif %}
           {% if mode != 'still_valid' %}
+          <fieldset id="visitor-evidence" hidden>
+            <legend>{{ t('contribute.intake.evidence') }}</legend>
+            <input type="file" aria-label="{{ t('contribute.intake.evidence') }}" id="visitor-file" />
+            <label>{{ t('contribute.intake.evidence_source') }}<input id="visitor-source-ref" maxlength="2048"></label>
+            <p class="hint">{{ t('contribute.intake.evidence_retention') }}</p>
+            {% if development_drafts %}
+            <label>Testo della fonte <textarea id="visitor-source" rows="4" maxlength="4000" placeholder="Nome: Sportello di quartiere&#10;Offerta: Orientamento"></textarea></label>
+            <label><input type="checkbox" id="visitor-attested"> Confermo che il testo della fonte è pubblico e può essere analizzato</label>
+            <button type="button" id="visitor-generate">Genera una bozza di sviluppo</button>
+            <div id="visitor-candidates"></div>
+            {% endif %}
+            <p id="visitor-status" role="status"></p>
+          </fieldset>
           <fieldset>
             <legend>{{ t('contribute.intake.contact_title') }}</legend>
             <label>{{ t('contribute.intake.contact') }}<input name="contact" maxlength="200" value="{{ values.contact }}" /></label>

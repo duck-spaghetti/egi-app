@@ -8,7 +8,7 @@ from uuid import uuid4
 import httpx
 import psycopg
 from psycopg.types.json import Jsonb
-from review.matching import make_context
+from app.backend.api.preparations.interpretation.matching import make_context
 
 from app.backend.api.moderation import auth
 from tests import test_community_worker_native as existing

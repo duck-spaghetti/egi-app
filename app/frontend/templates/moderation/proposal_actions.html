@@ -31,6 +31,8 @@
       <label>{{ t(r ~ 'requirement') }}<select name="requirement_state">{% for k in requirements %}<option value="{{ k }}">{{ t(w ~ 'values.requirement_state.' ~ k) }}</option>{% endfor %}</select></label>
     {% elif target == 'hours' %}
       <p class="hint">{{ t(r ~ 'hours_hint') }}</p>
+      <label><input type="checkbox" name="hours_verified" value="1" required /> Ho verificato giorno, fascia oraria e ambito della segnalazione.</label>
+      <label>Fonte o riscontro specifico sugli orari<textarea name="hours_support" required maxlength="700">{{ input_values.hours_support or '' }}</textarea></label>
       <label>{{ t(w ~ 'audience') }}<select name="schedule"><option value="">{{ t(r ~ 'new_schedule') }}</option>{% for s in review_body.schedules or [] %}<option value="{{ s.component_id }}">{{ t(w ~ 'scopes.' ~ s.scope) }}{% if s.contact_component_id %} · {{ s.contact_component_id }}{% endif %}</option>{% endfor %}</select></label>
       <label>{{ t(r ~ 'new_scope') }}<select name="scope"><option value="service">{{ t(w ~ 'scopes.service') }}</option><option value="intake">{{ t(w ~ 'scopes.intake') }}</option></select></label>
       <label>{{ t(w ~ 'day') }}<select name="weekday">{% for d in range(1,8) %}<option value="{{ d }}">{{ t(w ~ 'weekdays.' ~ d) }}</option>{% endfor %}</select></label>

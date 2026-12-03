@@ -36,11 +36,6 @@ def check_provider(root, entry, target):
             return Check(entry['name'], 'failed', 'Provider aggregate contradicts its stages')
         details = {'source': value['source'], 'report': str(destination / (entry['name'] + '.json')),
                    'stages': [{'name': item['name'], 'status': item['status']} for item in value['checks']]}
-        if entry['name'] == 'reviewer' and state == 'passed':
-            receipt = json.loads((target / '.local/wheel-last.json').read_text())
-            if receipt['source'] != entry['revision'] or receipt['sha256'] != entry['wheel_sha256']:
-                return Check('reviewer', 'failed', 'Provider wheel identity differs from the integration pin')
-            details['artifact'] = receipt
         return Check(entry['name'], state, json.dumps(details), value.get('seconds', 0))
     except (OSError, ValueError, KeyError, subprocess.SubprocessError):
         return Check(entry['name'], 'blocked', 'Provider command/report prerequisite unavailable')
@@ -53,9 +48,8 @@ def main():
         checks = [check_provider(ROOT, entry, context['sources'][entry['name']])
                   for entry in context['policy']['providers']]
         checks.append(Check('native-schema-identity', 'passed', git(context['native_schema'], 'rev-parse', 'HEAD')))
-        checks.append(Check('consumer-wheel-identity', 'passed', json.dumps(context['policy']['consumer_wheel'])))
     except (PrerequisiteError, OSError, ValueError, KeyError, subprocess.SubprocessError):
-        checks = [Check('integration-prerequisites', 'blocked', 'Identified provider/schema/wheel prerequisites unavailable')]
+        checks = [Check('integration-prerequisites', 'blocked', 'Identified database provider/schema prerequisites unavailable')]
     result = report('app', 'integration', ROOT, checks)
     destination = ROOT / '.local/integration'
     destination.mkdir(parents=True, exist_ok=True)

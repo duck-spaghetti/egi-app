@@ -1,0 +1,18 @@
+{% extends 'moderation/base.html' %}
+{% block title %}Revisione offerte{% endblock %}
+{% block body %}
+<section id="stage-review" data-token="{{ form_token }}">
+<h1>Revisione offerte</h1>
+<form id="queue-filter" class="desk-inline">
+<label>Fase <select name="stage"><option value="">Tutte</option>{% for key,label in stages.items() %}<option value="{{ key }}">{{ label }}</option>{% endfor %}</select></label>
+<button>Filtra</button><button type="button" id="review-batch" hidden>Altre offerte del lotto</button><a id="review-global" href="/moderazione/revisione">Tutti i lotti</a>
+</form>
+<p role="status" id="review-status"></p>
+<section id="paired" hidden class="desk-card"></section>
+<form id="ready-confirm" class="desk-form"><label>Nota per l’amministratore <input name="note" maxlength="1000"></label>
+<button disabled>Consegna selezione (0)</button></form>
+<div id="stage-rows"></div>
+<nav><button id="review-prev">Precedenti</button> <button id="review-next">Successive</button></nav>
+{% if person.role == 'admin' %}<h2>Consegne e riaperture</h2><div id="handoffs"></div><button id="more-handoffs">Altre consegne</button>{% endif %}
+</section><script type="module" src="/static/js/features/preparations/stages.js"></script>
+{% endblock %}

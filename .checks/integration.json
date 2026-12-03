@@ -4,8 +4,8 @@
   "native_schema": {
     "name": "Community schema",
     "environment": "EGI_DATABASE_SCHEMA",
-    "path": "../egi_database-consolidation",
-    "revision": "c1c4495aa1d2416f9cf5757c70904530a0d36962"
+    "path": "../../prototypes/community-geography/schema-m2-worker",
+    "revision": "ea0d8000994dabca5cafeae86a821800baf586c7"
   },
   "providers": [
     {

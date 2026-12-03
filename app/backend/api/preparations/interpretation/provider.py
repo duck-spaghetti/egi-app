@@ -9,9 +9,9 @@ import re
 
 import httpx
 from pydantic import SecretStr
-from review.insertion import INSTRUCTIONS
-from review.insertion_fields import ContractError
-from review.matching import validate_context
+from .insertion import INSTRUCTIONS
+from .insertion_fields import ContractError
+from .matching import validate_context
 
 from .schema import clean_result, output_schema
 
@@ -56,6 +56,22 @@ def validate_config(config: dict) -> dict:
     return dict(config)
 
 
+def operation_config(config: dict, task: str) -> dict:
+    """Resolve the model from the immutable job configuration and operation name."""
+    if not isinstance(config, dict):
+        raise ConfigurationError('invalid_provider_configuration')
+    defaults = dict(config)
+    models = defaults.pop('operation_models', {})
+    supported = {'extract_text', 'classify_cards', 'group_labels', 'draft_selected_fields'}
+    if not isinstance(models, dict) or models.keys() - supported:
+        raise ConfigurationError('invalid_operation_models')
+    validate_config(defaults)
+    if any(not isinstance(model, str) or not re.fullmatch(r'[a-zA-Z0-9._:-]{1,120}', model)
+           for model in models.values()):
+        raise ConfigurationError('invalid_provider_model')
+    return {**defaults, 'model': models.get(task, defaults['model'])}
+
+
 class OpenAIAdapter:
     """Keep one exchange's safe outcome and usage for its owning worker instance."""
 
@@ -77,8 +93,12 @@ class OpenAIAdapter:
             raise ConfigurationError('provider_already_called')
         self.called = True
         workbench = request.get('task') in ('classify_cards', 'group_labels')
-        if workbench:
-            from review import workbench as protocol
+        field_draft = request.get('task') == 'draft_selected_fields'
+        if field_draft:
+            from .field_drafts import SCHEMA, INSTRUCTIONS as field_instructions
+            schema, instructions = SCHEMA, field_instructions
+        elif workbench:
+            from . import workbench as protocol
             schema = protocol.output_schema(request)
             instructions = protocol.instructions(request)
         else:
@@ -117,7 +137,7 @@ class OpenAIAdapter:
                             return self.response
                         raw.extend(chunk)
             data = json.loads(raw)
-            self.response = self.decode(data,request_id,clean_legacy=not workbench)
+            self.response = self.decode(data,request_id,clean_legacy=not (workbench or field_draft))
         except httpx.TimeoutException:
             self.response = self.failure('timeout')
         except httpx.HTTPError:

@@ -352,9 +352,9 @@ class WorkerNativeTests(unittest.TestCase):
         self.assertEqual(self.owner.execute('SELECT count(*) FROM data.services').fetchone()[0],canonical_before)
 
     def test_public_context_matches_cross_one_worker_exchange_and_materialize_unconfirmed(self):
-        """The pinned wheel, real HTTP catalog and DB worker agree on the context digest."""
+        """The Community protocol, real HTTP catalog and DB worker agree on the context digest."""
         from datetime import date
-        from review.matching import make_context, propose
+        from app.backend.api.preparations.interpretation.matching import make_context, propose
         workspace,input_id = self.prepare('Istruzione')
         catalog = self.post('/preparazioni/'+workspace+'/catalogo', {'query':{'kind':'taxonomy_context'}})
         self.assertEqual(catalog.status_code,200,catalog.text)

@@ -5,8 +5,8 @@ main polls durable jobs with safe status-only output; it installs no scheduler,
 creates no database roles/configurations and makes no calls merely on import.
 """
 import argparse
-from importlib.metadata import PackageNotFoundError, version
 import json
+import os
 import signal
 from threading import Event
 
@@ -27,12 +27,10 @@ class WorkerSettings(BaseSettings):
 
 
 def load_settings() -> WorkerSettings:
-    """Refuse missing settings or a wrong Reviewer build without echoing inputs."""
+    """Refuse missing settings without echoing inputs."""
     try:
-        if version('egi-reviewer') != '0.5.1':
-            raise ValueError('reviewer_version')
         return WorkerSettings()
-    except (ValidationError,ValueError,PackageNotFoundError):
+    except ValidationError:
         raise RuntimeError('Invalid Community worker configuration') from None
 
 
@@ -40,12 +38,22 @@ def main(argv=None) -> int:
     """Poll one job at a time; signals stop after the current bounded exchange."""
     parser = argparse.ArgumentParser(description='Process durable Community interpretation jobs')
     parser.add_argument('--once',action='store_true',help='Process at most one queued job')
+    parser.add_argument('--draft-fixture', action='store_true', help='Process eligible visitor and worksheet development drafts')
     options = parser.parse_args(argv)
-    try:
-        settings = load_settings()
-    except RuntimeError:
-        print(json.dumps({'code':'worker_configuration_invalid'}))
-        return 2
+    if options.draft_fixture:
+        from .draft_worker import DevelopmentWorker
+        dsn = os.environ.get('EGI_PREPARATION_WORKER_DATABASE_URL')
+        if not dsn or os.environ.get('EGI_COMMUNITY_DRAFT_MODE') != 'fixture':
+            print(json.dumps({'code':'worker_configuration_invalid'}))
+            return 2
+        run = DevelopmentWorker(dsn).run_once
+    else:
+        try:
+            settings = load_settings()
+        except RuntimeError:
+            print(json.dumps({'code':'worker_configuration_invalid'}))
+            return 2
+        run = Worker(JobQueue(settings.database_url.get_secret_value()), settings.api_key).run_once
     stopped = Event()
 
     def stop(*_):
@@ -53,12 +61,11 @@ def main(argv=None) -> int:
         stopped.set()
     for sig in (signal.SIGINT,signal.SIGTERM):
         signal.signal(sig,stop)
-    worker = Worker(JobQueue(settings.database_url.get_secret_value()),settings.api_key)
     while not stopped.is_set():
         try:
-            result = worker.run_once()
+            result = run()
             if result is not None:
-                print(json.dumps({'code':'job_processed','state':result.get('state','unknown')}),flush=True)
+                print(json.dumps({'code':'job_processed','state':result.get('state',result.get('status','unknown'))}),flush=True)
         except Exception:
             print(json.dumps({'code':'worker_operation_unavailable'}),flush=True)
             if options.once:

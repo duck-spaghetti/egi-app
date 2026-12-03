@@ -4,3 +4,5 @@ __pycache__/
 .local/
 .env
 node_modules
+build/
+*.egg-info/

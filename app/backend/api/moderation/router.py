@@ -275,3 +275,5 @@ router.include_router(queue_router)
 router.include_router(workspace_router)
 from .decisions import router as decisions_router  # noqa: E402
 router.include_router(decisions_router)
+from .shared_sites import router as shared_sites_router  # noqa: E402
+router.include_router(shared_sites_router)

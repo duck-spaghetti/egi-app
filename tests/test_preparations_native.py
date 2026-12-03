@@ -29,6 +29,7 @@ class PreparationHttpTests(unittest.TestCase):
         cls.cluster.__init__(65457, 'egi_preparation_http')
         cls.cluster.file(Path(REPOSITORY)/'tests/contract/fixtures.sql', Path(REPOSITORY)/'tests/contract/helpers.sql', ROOT/'tests/canonical-fixture.sql')
         cls.cluster.sql('CREATE ROLE egi_preparation_http LOGIN IN ROLE egi_editorial')
+        cls.cluster.sql('CREATE ROLE egi_worksheet_worker LOGIN IN ROLE egi_preparation_worker')
         cls.people = people(cls.cluster, 'egi_preparation_http')
         cls.errors = tempfile.TemporaryDirectory()
         cls.addClassCleanup(cls.errors.cleanup)
@@ -61,6 +62,219 @@ class PreparationHttpTests(unittest.TestCase):
         """Send raw text with explicit upload preconditions and attestation."""
         headers = self.headers(**{'Content-Type': 'text/plain; charset=utf-8', 'X-EGI-Expected-Revision': str(expected), 'X-EGI-Public-Material': 'false', 'X-EGI-Request-Key': key or str(uuid4()), **extra})
         return client.post(f'{BASE}/preparazioni/{workspace}/input', content=raw, headers=headers)
+
+    def test_edition_upload_replays_with_exact_csv_and_json_locators(self):
+        """Register both original formats via HTTP and reject conflicting or unauthorized reuse."""
+        owner = self.browser('mod1')
+        outsider = self.browser('mod2')
+        workspace = self.prepare(owner)
+        base = f'{BASE}/preparazioni/{workspace}/edizioni'
+        self.assertEqual(owner.get(f'/moderazione/contribuisci/{workspace}/foglio').status_code,200)
+        for content_type, raw, options in (
+                ('text/csv', b'\xef\xbb\xbfNome;Note\r\nCentro;"Uno\r\ndue"\r\n', {'delimiter':';'}),
+                ('application/json', '{"scuole":[{"nome":"Centro","orari":[null,"lunedì"]}]}'.encode(),
+                 {'record_path':['scuole']})):
+            key = str(uuid4())
+            headers = self.headers(**{'Content-Type':content_type,'X-EGI-Request-Key':key,
+                                      'X-EGI-Edition-Options':json.dumps(options)})
+            first = owner.post(base,content=raw,headers=headers)
+            self.assertEqual(first.status_code,201,first.text)
+            self.assertEqual(first.json(),owner.post(base,content=raw,headers=headers).json())
+            self.assertEqual(first.json(),owner.get(base+'/ricevute/'+key).json())
+            self.assertEqual(outsider.get(base+'/ricevute/'+key).status_code,404)
+            edited = raw.replace(b'Centro',b'Altro')
+            self.assertEqual(owner.post(base,content=edited,headers=headers).status_code,409)
+        bad = owner.post(base,content=b'a,b\n1,2,3\n',headers=self.headers(**{
+            'Content-Type':'text/csv','X-EGI-Request-Key':str(uuid4())}))
+        self.assertEqual((bad.status_code,bad.json()['record_no']),(422,1))
+
+    def test_worksheet_correction_remap_reopen_and_replay_in_both_formats(self):
+        """An alternative mapping retains the correction, original citation, selection and untouched columns."""
+        owner = self.browser('mod1')
+        workspace = self.prepare(owner)
+        base = f'{BASE}/preparazioni/{workspace}'
+        def post(path, body):
+            """Exercise the registered app route and fail with the content-free error envelope."""
+            result = owner.post(path,json=body,headers=self.headers())
+            self.assertLess(result.status_code,300,result.text)
+            return result.json()
+        template = owner.get(BASE+'/foglio/modello.csv')
+        self.assertIn('servizi-v1.csv',template.headers['content-disposition'])
+        csv_receipt = owner.post(base+'/edizioni',content=template.content,headers=self.headers(**{
+            'Content-Type':'text/csv','X-EGI-Request-Key':str(uuid4())}))
+        self.assertEqual(csv_receipt.status_code,201,csv_receipt.text)
+        for fmt, raw, options, initial, alternate in (
+            ('text/csv', 'Nome;Altro;Privato\r\nCentro;Altro nome;"Più\r\nrighe"\r\n'.encode(),
+             {'delimiter':';'}, {'column':0}, {'column':1}),
+            ('application/json','{"scuole":[{"fonte":{"nome":"Centro"},"altro":"Altro nome","privato":"Più righe"}]}'.encode(),
+             {'record_path':['scuole']}, {'relative_path':['fonte','nome']}, {'relative_path':['altro']})):
+            response = owner.post(base+'/edizioni',content=raw,headers=self.headers(**{'Content-Type':fmt,
+                'X-EGI-Edition-Options':json.dumps(options),'X-EGI-Request-Key':str(uuid4())}))
+            self.assertEqual(response.status_code,201,response.text)
+            receipt = response.json()
+            eid = receipt['edition_id']
+            member = receipt['members'][0]
+            edition = f'{BASE}/edizioni/{eid}'
+            def read():
+                """Read the page again through the authenticated route."""
+                return owner.get(edition+'/righe').json()
+            row = read()['rows'][0]
+            mapping = {'edition_id':eid,'index_id':member['index_id'],'fields':{'name':initial}}
+            def remap(row, version, mapping):
+                """Preview and replay a conditional mapping against one row."""
+                body = {'mapping':mapping,'selected_heads':{row['row_id']:row['head']}}
+                self.assertIn('rows',post(base+'/mappatura/anteprima',body))
+                body.update(mapping_version=version,request_key=str(uuid4()))
+                first = post(base+'/mappatura',body)
+                self.assertEqual(post(base+'/mappatura',body), first)
+                return read()
+            data = remap(row,None,mapping)
+            row = data['rows'][0]
+            original = row['cells']['name']['original_locator_id']
+            self.assertEqual(owner.get(BASE+'/fatti/'+original).json()['original_value'],'Centro')
+            edit = {'changes':[{'row_id':row['row_id'],'expected_head':row['head'],'selected':True,
+                'cells':{'name':{'value':'Correzione operatore','reason':'Verifica locale'}}}], 'request_key':str(uuid4())}
+            saved = post(base+'/righe',edit)
+            self.assertEqual(post(base+'/righe',edit),saved)
+            stale = owner.post(base+'/righe',json={**edit,'request_key':str(uuid4())},headers=self.headers())
+            self.assertEqual(stale.status_code,409,stale.text)
+            row = read()['rows'][0]
+            remap(row,data['mapping_version'],{**mapping,'fields':{'name':alternate}})
+            reopened = self.browser('mod1')
+            self.assertIn(eid,[e['edition_id'] for e in reopened.get(base+'/edizioni').json()['editions']])
+            after = reopened.get(edition+'/righe').json()
+            self.assertEqual(after['total'],1)
+            row = after['rows'][0]
+            self.assertTrue(row['selected'])
+            cell = row['cells']['name']
+            self.assertEqual((cell['value'],cell['original_locator_id']),('Correzione operatore',original))
+            self.assertIn('conflict', json.dumps(cell['evidence']))
+            raw_view = reopened.get(edition+'/membri/'+member['member_id']).json()
+            self.assertIn('Più',json.dumps(raw_view,ensure_ascii=False))
+            self.assertEqual(reopened.get(edition+'/membri/'+member['member_id']+'/originale').content,raw)
+            # Retire generated fields while preserving a manual cell and its earlier citation.
+            mapping['fields'] = {'description': initial, 'name': alternate}
+            with_description = remap(row, after['mapping_version'], mapping)
+            current = with_description['rows'][0]
+            self.assertEqual(current['cells']['description']['value'], 'Centro')
+            fields = {'description': {'relative_path': ['assente']}} if fmt == 'application/json' else {}
+            removed = remap(current, with_description['mapping_version'], {**mapping, 'fields': fields})
+            self.assertNotIn('description', removed['rows'][0]['cells'])
+            kept = removed['rows'][0]['cells']['name']
+            self.assertEqual((kept['value'], kept['original_locator_id']), ('Correzione operatore', original))
+            alternate_offer = {'index_id':member['index_id'],'record_no':row['record_no'],'request_key':str(uuid4())}
+            extra = post(edition+'/righe',alternate_offer)
+            self.assertEqual(post(edition+'/righe',alternate_offer),extra)
+            self.assertEqual(read()['total'],2)
+
+    def test_targeted_draft_context_and_independent_manual_changes(self):
+        """A late schedule survives an unrelated edit and becomes stale after a course correction."""
+        from dataclasses import replace
+        ordinary = self.browser('mod1')
+        configuration = ordinary.app.state.resources.configuration
+        self.app = create_app(replace(configuration,development_drafts=True),{'source':StaticSubjectSource([])})
+        editor = self.browser('mod1')
+        wid = self.prepare(editor)
+        base = f'{BASE}/preparazioni/{wid}'
+        def post(url, body):
+            """Submit an authenticated workspace mutation."""
+            response = editor.post(url,json=body,headers=self.headers())
+            self.assertLess(response.status_code,300,response.text)
+            return response.json()
+        source = [{'course':'Pre-A1','schedules':'Mar e gio 18:00–20:00','contacts':'Telefono in verifica'},
+                  {'course':'Base','schedules':'Mar e gio 18:00–20:00','contacts':'Solo su richiesta'}]
+        upload = editor.post(base+'/edizioni',content=json.dumps(source).encode(),headers=self.headers(**{
+            'Content-Type':'application/json','X-EGI-Request-Key':str(uuid4())}))
+        self.assertEqual(upload.status_code,201,upload.text)
+        receipt = upload.json()
+        eid = receipt['edition_id']
+        grid = f'{BASE}/edizioni/{eid}/righe'
+        def rows():
+            """Read the latest persisted worksheet rows."""
+            return editor.get(grid).json()['rows']
+        initial = rows()
+        selected = [{'row_id':r['row_id'],'expected_head':r['head'],'selected':True} for r in initial]
+        post(base+'/righe',{'changes':selected,'request_key':str(uuid4())})
+        heads = {r['row_id']:r['head'] for r in rows()}
+        mapping = {'edition_id':eid,'index_id':receipt['members'][0]['index_id'],
+                   'fields':{field:{'relative_path':[field]} for field in source[0]}}
+        post(base+'/mappatura',{'mapping':mapping,'mapping_version':None,'selected_heads':heads,'request_key':str(uuid4())})
+        first, second = rows()
+        body = {'targets':[{'row_id':r['row_id'],'head':r['head'],'field':'schedules'} for r in (first,second)],
+                'public_attestation':True,'request_key':str(uuid4())}
+        denied = ordinary.post(base+'/bozze',json=body,headers=self.headers())
+        self.assertEqual(denied.status_code,404)
+        queued = post(base+'/bozze',body)
+        self.assertEqual(queued['status'],'queued')
+        self.assertEqual(post(base+'/bozze',body),queued)
+        # Discard the web app that accepted the request; recover with a new app and worker process.
+        editor.close()
+        self.app = create_app(replace(configuration,development_drafts=True),{'source':StaticSubjectSource([])})
+        editor = self.browser('mod1')
+        pending = editor.get(base+'/bozze',params={'edition':eid}).json()['jobs']
+        self.assertIn(body['request_key'],[job['request_key'] for job in pending])
+        def work():
+            """Start an independent keyless worker against the same durable queue."""
+            import os
+            import subprocess
+            import sys
+            env = {**os.environ,'EGI_COMMUNITY_DRAFT_MODE':'fixture',
+                   'EGI_PREPARATION_WORKER_DATABASE_URL':self.cluster.dsn('egi_worksheet_worker')}
+            env.pop('OPENAI_API_KEY',None)
+            result = subprocess.run([sys.executable,'-m','app.backend.api.preparations.worker','--draft-fixture','--once'],
+                                    cwd=ROOT,env=env,check=True,text=True,capture_output=True,timeout=20)
+            self.assertIn('job_processed',result.stdout)
+        # A disconnected worker committed its claim but never delivered a result.
+        import getpass
+        import psycopg
+        with psycopg.connect(self.cluster.dsn('egi_worksheet_worker')) as lost:
+            abandoned = lost.execute('SELECT preparation.claim_worksheet_analysis()').fetchone()[0]
+        with psycopg.connect(self.cluster.dsn(getpass.getuser())) as owner:
+            owner.execute("UPDATE preparation.worksheet_analysis SET lease_until=clock_timestamp()-interval '1 second' WHERE id=%s",
+                          (abandoned['job_id'],))
+        work()
+        with psycopg.connect(self.cluster.dsn('egi_worksheet_worker')) as old:
+            outcome = old.execute('SELECT preparation.finish_worksheet_analysis_job(%s,%s,%s::jsonb)',
+                                  (abandoned['job_id'],abandoned['lease'],json.dumps({'candidates':[],'diagnostics':[]}))).fetchone()[0]
+            self.assertEqual(outcome['status'],'superseded')
+        lookup = {'targets':body['targets'],'request_key':body['request_key']}
+        proposals = post(base+'/bozze/risultato',lookup)
+        self.assertEqual(proposals['status'],'completed')
+        self.assertEqual(len(proposals['proposals']),2,proposals)
+        self.assertEqual(post(base+'/bozze/risultato',lookup),proposals)
+        edits=[{'row_id':first['row_id'],'expected_head':first['head'],'cells':{'contacts':{'value':'Recapito corretto','reason':'Verifica'}}},
+               {'row_id':second['row_id'],'expected_head':second['head'],'cells':{'course':{'value':'A2','reason':'Verifica'}}}]
+        post(base+'/righe',{'changes':edits,'request_key':str(uuid4())})
+        self.assertEqual(post(base+'/bozze/risultato',lookup),proposals)
+        for row in rows():
+            proposal, = row['proposals']
+            self.assertEqual(proposal['field'],'schedules')
+            fact = editor.get(BASE+'/fatti/'+proposal['locator_id']).json()
+            self.assertEqual(fact['original_value'],'Mar e gio 18:00–20:00')
+            self.assertEqual(proposal['value']['course'],source[row['record_no']]['course'])
+            citation = proposal['citation']
+            self.assertEqual(citation['quote'],'Mar e gio 18:00–20:00')
+            self.assertEqual(citation['quote'],fact['original_value'][citation['start']:citation['end']])
+            post(base+'/bozze/'+proposal['proposal_id']+'/accetta',{'request_key':str(uuid4())})
+        kept, stale = rows()
+        self.assertEqual(kept['proposals'][0]['status'],'applied')
+        self.assertEqual(kept['cells']['contacts']['value'],'Recapito corretto')
+        self.assertEqual(stale['proposals'][0]['status'],'stale')
+        self.assertEqual(stale['cells']['course']['value'],'A2')
+        target = {'row_id':kept['row_id'],'head':kept['head'],'field':'schedules'}
+        retry = {'targets':[target],'request_key':str(uuid4())}
+        post(base+'/bozze',{**retry,'public_attestation':True})
+        work()
+        rerun = post(base+'/bozze/risultato',retry)
+        self.assertEqual(len(rerun['proposals']),1)
+        self.assertEqual(len(rows()[1]['proposals']),1)
+        # An unmapped field abstains and retains its own request receipt.
+        skip = {'targets':[{**target,'field':'cost_note'}],'request_key':str(uuid4())}
+        queued = post(base+'/bozze',{**skip,'public_attestation':True})
+        if queued['status']=='queued': work()
+        abstention = post(base+'/bozze/risultato',skip)
+        self.assertEqual((abstention['status'],abstention['proposals'],abstention['abstained']),('completed',[],1))
+        self.assertEqual(post(base+'/bozze/risultato',skip),abstention)
 
     def test_access_replay_versions_history_and_trash(self):
         """Owner/edit/read/outsider rights apply to reads, mutations and replays."""

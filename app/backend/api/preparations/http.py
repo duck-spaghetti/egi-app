@@ -23,6 +23,13 @@ from ..moderation.service import HEADERS
 MAX_JSON = 1024 * 1024
 MAX_TEXT = 50000
 SAFE_CODES = {
+    'worksheet_head_conflict': 409, 'worksheet_mapping_conflict': 409,
+    'worksheet_row_unavailable': 404, 'visitor_evidence_unavailable': 404,
+    'delivery_conflict': 409, 'edition_unavailable': 404, 'edition_expired': 404,
+    'updated_revision_required': 409, 'review_changed': 409, 'worksheet_head_changed': 409, 'handoff_changed': 409, 'reopen_required': 409,
+    'offering_revision_changed': 409, 'outstanding_moderation': 409, 'update_draft_required': 409,
+    'hours_evidence_required': 422, 'decision_reason_required': 422,
+    'site_impact_changed': 409, 'site_correction_required': 422, 'location_not_found': 404,
     'preparation_not_found': 404, 'input_not_found': 404, 'item_not_found': 404,
     'job_not_found': 404, 'operation_not_found': 404, 'source_not_found': 404,
     'preparation_permission_denied': 403, 'owner_required': 403, 'admin_required': 403,
@@ -177,7 +184,7 @@ def unique_object(pairs):
     return result
 
 
-async def read_json(request, required, optional=()):
+async def read_json(request, required, optional=(), *, parse_float=float):
     """Read a bounded closed JSON object, rejecting malformed UTF-8 and non-JSON values."""
     session(request, True)
     if request.headers.get('content-type', '').split(';')[0].strip().lower() != 'application/json':
@@ -185,8 +192,8 @@ async def read_json(request, required, optional=()):
     raw = await bounded_bytes(request, MAX_JSON)
     try:
         value = json.loads(raw.decode('utf-8'), object_pairs_hook=unique_object,
-                           parse_constant=reject_constant)
-        json.dumps(value, ensure_ascii=False, allow_nan=False).encode('utf-8')
+                           parse_constant=reject_constant, parse_float=parse_float)
+        json.dumps(value, ensure_ascii=False, allow_nan=False, default=str).encode('utf-8')
     except (ValueError, UnicodeError, RecursionError):
         raise Failure(422, 'invalid_request') from None
     if not isinstance(value, dict) or not set(required) <= value.keys() or value.keys() - set(required) - set(optional):

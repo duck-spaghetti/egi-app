@@ -175,3 +175,46 @@ Shared Community content links use the accent palette, including visited links.
 Queue/inline/editor form controls share rounded borders and visible keyboard focus;
 transparent card editing remains intact. Styling is scoped to authenticated editorial
 content and does not change public-map controls.
+
+## Private CSV and JSON worksheet (EGI-160, EGI-26)
+
+From **Moderazione → Contribuisci**, open a preparation and choose **Foglio**.
+Download `servizi-v1.csv` for the UTF-8 BOM template, stable headings and an
+example with an accent, a comma and a multiline description. Replace the
+example before uploading your own data. Empty and unmapped columns remain in
+the original. Organization and category labels represent literal source terms.
+
+Upload up to 5 MiB and 1,000 nonblank data records. For CSV, choose comma,
+semicolon or tab and UTF-8 or explicit Latin-1. For nested JSON, enter the
+typed record path, for example `["scuole"]`. A width error stops registration
+and identifies the zero-based logical record. Quoted cells can span physical
+lines. The original preview flags empty name cells and possible duplicates
+when two records have the same name and address.
+
+For a new edition the worksheet suggests unambiguous matches from CSV headings or JSON keys, including Italian source terms such as Ente, Sede and Orari. Review the suggested fields, adjust any selection, select the relevant rows, preview and confirm. Competing or unrecognized headings remain available for manual mapping. Reopening a saved mapping restores the confirmed choices. Inspect **Dati originali** for unmapped
+cells or the JSON record path. Edit a cell and save it. After a remap, **Leggi
+fonte** resolves the competing source assertions. Use **Aggiungi offerta per
+questo record** when a single record describes two offerings. Filtering,
+pagination and reopening preserve row identity. A complete-edition declaration
+requires an explicit source and scope.
+
+To try suggested CSV mappings, upload the [Italian headings fixture](../../tests/fixtures/worksheet-italian.csv).
+The five recognized headings have suggestions before a row is selected. In the
+[ambiguous fixture](../../tests/fixtures/worksheet-ambiguous.csv), Ente and
+Organizzazione both refer to the organization field and await a manual choice.
+The existing Chromium worksheet journey exercises both files on a disposable database.
+
+Extensions can subscribe to `worksheet-page` on `#worksheet` after the grid
+renders. The event carries the selected receipt, page and rows, each correlated
+with an article's `data-row` attribute. `#worksheet-data` identifies the open
+edition in `data-edition`.
+
+
+The worksheet limits suggested nested JSON paths to 32 and accepts additional
+typed relative paths. Source projections and editable cells carry exact JSON
+literals for integers and decimals. A manual JSON edit keeps the other digits
+in the same structured value. A new preview is required after changing a
+selector, page or edition. The preview identifies removed mappings and paths
+missing on a record. Manual values retain their provenance. Multiple accepted
+schedule passages can cite the same source cell; each has its own decision and
+citation offsets.

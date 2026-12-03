@@ -2,10 +2,10 @@
 
 The group desk uses the same preparation, selected cards and draft store as the
 card/field editor. It proposes no canonical merge and makes no provider call.
-Manual groups work without IA configuration or Reviewer availability. Local spelling
-variants reuse the pinned `review.workbench.normalize_label`: NFC, casefold and
-whitespace only. Missing Reviewer disables only variants and explicitly offers
-manual grouping; no credential/setup flow is introduced.
+Manual grouping and local spelling variants work without IA configuration. The
+Community workbench normalizes labels with NFC, case folding and whitespace
+normalization, preserving each original occurrence.
+
 
 ## Backend boundary
 

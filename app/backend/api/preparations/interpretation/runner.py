@@ -1,6 +1,6 @@
 """Run one-dispatch interpretation jobs and retain usage outside semantic validation.
 
-build_request filters the eligible envelope to the pinned Reviewer contract.
+build_request filters the eligible envelope to the Community interpretation contract.
 Heartbeat renews only lease authority. Worker processes jobs without holding a
 canonical transaction across provider I/O and never silently retries a provider.
 """
@@ -8,17 +8,17 @@ from contextlib import AbstractContextManager
 from threading import Event, Thread
 from uuid import uuid4
 
-from review.insertion import OUTPUT_SHAPE, OUTPUT_SHAPE_V2, interpret, validate_request
-from review.insertion_fields import VERSION, VERSION_V2, ContractError
+from .insertion import OUTPUT_SHAPE, OUTPUT_SHAPE_V2, interpret, validate_request
+from .insertion_fields import VERSION, VERSION_V2, ContractError
 
-from .provider import ConfigurationError, OpenAIAdapter, validate_config
+from .provider import ConfigurationError, OpenAIAdapter, operation_config
 
 
 def build_request(claim: dict) -> dict:
     """Select the frozen protocol and use only eligible text/metadata and its map."""
-    config = validate_config(claim['provider_config'])
+    config = operation_config(claim['provider_config'], claim['task'])
     if claim['task'] in ('classify_cards', 'group_labels'):
-        from review import workbench
+        from . import workbench
         request = workbench.validate_request(claim['eligible_payload'])
         if request['task'] != claim['task'] or request['config_version'] != claim['config_version']:
             raise ConfigurationError('invalid_workbench_claim')
@@ -87,11 +87,12 @@ class Worker:
             if dispatch['state'] != 'running':
                 return dispatch
             dispatched = True
-            adapter = self.adapter_factory(dispatch['provider_config'],self.api_key,
+            effective = operation_config(dispatch['provider_config'], claim['task'])
+            adapter = self.adapter_factory(effective,self.api_key,
                 dispatch['max_input_tokens'],dispatch['max_output_tokens'])
             with Heartbeat(self.queue,claim,dispatch['dispatch_id'],self.heartbeat_interval):
                 if claim['task'] in ('classify_cards', 'group_labels'):
-                    from review import workbench
+                    from . import workbench
                     result = workbench.interpret(request,adapter)
                 else:
                     result = interpret(request,adapter)

@@ -116,6 +116,12 @@ def mount_selected(application, configuration):
         application.include_router(moderation)
         from .api.preparations.router import router as preparations
         application.include_router(preparations)
+        from .api.preparations.editions import router as editions
+        application.include_router(editions)
+        from .api.preparations.worksheet import router as worksheet
+        application.include_router(worksheet)
+        from .api.preparations.worksheet_drafts import router as worksheet_drafts
+        application.include_router(worksheet_drafts)
         from .api.preparations.catalog import router as preparation_catalog
         application.include_router(preparation_catalog)
         from .api.preparations.workbench import router as preparation_workbench
@@ -124,6 +130,12 @@ def mount_selected(application, configuration):
         application.include_router(preparation_proposals)
         from .api.preparations.groups import router as preparation_groups
         application.include_router(preparation_groups)
+        from .api.preparations.geography import router as geography
+        application.include_router(geography)
+        from .api.geocoder.router import router as geocoder_router
+        application.include_router(geocoder_router)
+        from .api.preparations.moderation_stages import router as stages
+        application.include_router(stages)
         from .api.preparations.pages import router as preparation_pages
         application.include_router(preparation_pages)
         from .api.preparations.review import router as community_review

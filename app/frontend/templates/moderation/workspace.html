@@ -163,6 +163,7 @@
 <section class="desk-card" id="luogo">
   <h2>{{ t(w ~ 'place') }}</h2>
   {% if place %}<p>{{ place.name or '—' }}{% if place.address %} · {{ place.address }}{% endif %}{% if not place.public %} <span class="badge state-new">{{ t(w ~ 'place_unpublished') }}</span>{% endif %}</p>
+  {% if place.location_id %}<a href="/moderazione/sedi/{{ place.location_id }}/correggi">{{ t(w ~ 'shared_site.title') }}</a>{% endif %}
   {% else %}<p class="hint">{{ t(w ~ 'no_place') }}</p>{% endif %}
   <p class="hint">{{ t(w ~ 'move_hint') }}</p>
   <form method="get" action="/moderazione/servizio/{{ service_id }}#luogo" class="desk-filters" role="search">

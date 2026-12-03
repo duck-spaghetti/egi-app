@@ -3,10 +3,13 @@
 Every read and step runs as the verified person; the database records who did what.
 A claim never locks the service: publication keeps its exact-revision check.
 """
+import base64
+from uuid import UUID
+
 from fastapi import APIRouter, Depends, Request
 from starlette.concurrency import run_in_threadpool
 
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, RedirectResponse, Response
 
 from .desk import Refused
 from .service import Moderation, PATH
@@ -88,6 +91,17 @@ def contribution_page(request: Request, module: Moderation, contribution: str, *
 def contribution(request: Request, contribution: str, module: Moderation = Depends(moderation)):
     """Show one contribution: text, contact, proposals and every step taken."""
     return contribution_page(request, module, contribution)
+
+
+@router.get('/contributo/{contribution}/allegato/{evidence}')
+def attachment(request: Request, contribution: UUID, evidence: UUID, module: Moderation = Depends(moderation)):
+    """Download retained evidence under the moderator's current session and binding."""
+    with module.desk.acting(module.session_hash(request)) as (connection, _):
+        item = connection.execute('SELECT editorial.read_visitor_evidence(%s,%s) AS evidence',
+                                  (contribution, evidence)).fetchone()['evidence']
+    return Response(base64.b64decode(item['original_base64']), media_type='application/octet-stream',
+                    headers={'Content-Disposition': 'attachment; filename="allegato"',
+                             'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'private, no-store'})
 
 
 @router.post('/contributo/{contribution}/presa')

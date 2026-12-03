@@ -1,3 +1,7 @@
+[build-system]
+requires = ["setuptools==75.1.0"]
+build-backend = "setuptools.build_meta"
+
 [project]
 name = "egi-app"
 version = "0.1.0"
@@ -18,4 +22,11 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = []
-community = ["egi-reviewer==0.5.1"]
+community = []
+
+[tool.setuptools.packages.find]
+include = ["app", "app.*", "translations"]
+
+[tool.setuptools.package-data]
+"*" = ["*.yaml", "*.json"]
+"app" = ["frontend/static/**/*", "frontend/templates/**/*"]

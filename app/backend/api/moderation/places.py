@@ -108,9 +108,18 @@ def location_values(form: dict) -> dict:
 def create_location(connection, form: dict, note: str) -> str:
     """Create a location draft from the form, citing the person's observation; return its entity."""
     values = location_values(form)
+    precision = form.get('location_precision', 'approximate')
+    if 'latitude' in values and (precision not in ('civic', 'approximate') or
+                                 (precision == 'civic' and not values.get('street'))):
+        raise Refused('invalid_position_verification')
+    origin = form.get('location_point_source', '')
+    if origin in ('nominatim.openstreetmap.org','photon.komoot.io') and 'latitude' in values:
+        values['coordinate_attribution'] = origin + ' · © OpenStreetMap contributors, ODbL'
+    elif origin == 'database' and 'latitude' in values:
+        values['coordinate_attribution'] = 'Community verified civic lookup'
     territory = chosen_territory(connection, form, 'location_')
     cited = observation(connection, 'location', values, form)
-    body = {'location_kind': values['location_kind'], 'coordinate_state': 'known' if 'latitude' in values else 'unknown',
+    body = {'location_kind': values['location_kind'], 'coordinate_state': ('known' if precision == 'civic' else 'uncertain') if 'latitude' in values else 'unknown',
             'territories': [territory], 'original_language': 'it',
             'evidence': {'record': [item for items in cited.values() for item in items],
                          'location_kind': cited['location_kind'], 'territories': []}}
@@ -127,6 +136,11 @@ def create_location(connection, form: dict, note: str) -> str:
         body['addresses'] = [{key: value for key, value in address.items() if value is not None}]
     revision = connection.execute("SELECT governance.save_revision('location',NULL,NULL,NULL,%s,%s) AS r",
                                   (json.dumps(body), note)).fetchone()['r']
+    if 'latitude' in values and 'address' in values:
+        connection.execute(
+            '''SELECT editorial.verify_position(revision_id,component_id,%s,%s,%s)
+               FROM data.addresses WHERE revision_id=%s''',
+            (precision, form['method'], form.get('_geocoder_evidence') or cited['address'][0]['assertion_id'], revision))
     return connection.execute('SELECT entity_id::text FROM governance.entity_revisions WHERE revision_id=%s',
                               (revision,)).fetchone()['entity_id']
 

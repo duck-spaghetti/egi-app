@@ -289,6 +289,9 @@
       "submission_failed": "Invio fallito: {error}"
     },
     "intake": {
+      "evidence": "Allega una prova (facoltativa, massimo 5 MiB)",
+      "evidence_source": "Fonte della prova (link o riferimento facoltativo)",
+      "evidence_retention": "Il file è privato. Una bozza non inviata scade dopo 24 ore. Se invii la segnalazione, il file scade alla chiusura o, al più tardi, 90 giorni dopo l’invio.",
       "title": "Contribuisci",
       "unavailable": "I contributi non sono ancora disponibili qui.",
       "unknown_service": "Questo servizio non è tra quelli pubblicati.",
@@ -329,6 +332,7 @@
         "too_long": "Uno dei campi è troppo lungo.",
         "category_required": "Scegli che cosa non va.",
         "name_and_offer_required": "Servono il nome e che cosa offre.",
+        "draft_unavailable": "La bozza non è più disponibile. Seleziona di nuovo il file e riprova.",
         "consent_required": "Per lasciare un contatto serve il consenso.",
         "invalid": "Non siamo riusciti a ricevere il contributo. Controlla i campi e riprova."
       }
@@ -505,6 +509,7 @@
       "territory_required": "Scegli il territorio.",
       "method_required": "Indica come hai verificato i dati.",
       "note_too_long": "La nota supera i 1000 caratteri.",
+      "invalid_position_verification": "Per verificare il civico indica via, numero e comune del punto esatto.",
       "invalid_point": "Coordinate non valide: servono latitudine e longitudine, in gradi decimali.",
       "name_required": "Il nome del servizio è obbligatorio.",
       "mode_required": "Scegli la modalità del servizio.",
@@ -732,6 +737,14 @@
       "no_places_found": "Nessun luogo trovato.",
       "new_place": "Crea un nuovo luogo",
       "create_place": "Crea il luogo e usalo",
+      "shared_site": {
+        "title": "Correggi la sede condivisa",
+        "affected": "Offerte interessate",
+        "address": "Indirizzo da correggere",
+        "consent": "Applica la correzione alla sede delle offerte elencate",
+        "save": "Salva la correzione in bozza",
+        "saved": "Correzione salvata. Il punto pubblico cambia alla pubblicazione da parte di un amministratore."
+      },
       "location": {
         "name": "Nome del luogo",
         "kind": "Tipo",
@@ -744,6 +757,16 @@
         "postal_code": "CAP",
         "locality": "Comune",
         "territory": "Territorio",
+        "lookup": "Cerca le coordinate del civico",
+        "lookup_verified": "Coordinate verificate già presenti nel catalogo.",
+        "lookup_candidate": "Civico proposto dal geocoder. Verifica il punto prima di confermarlo.",
+        "lookup_ambiguous": "Ci sono più ingressi possibili. Seleziona il punto sulla mappa.",
+        "lookup_manual": "Civico non risolto. Puoi indicare una posizione approssimativa.",
+        "lookup_changed": "I dati sono cambiati durante la ricerca. Ripeti la verifica.",
+        "lookup_failed": "Ricerca non disponibile. Puoi inserire il punto manualmente.",
+        "precision": "Precisione del punto",
+        "approximate": "Posizione approssimativa, da verificare",
+        "civic": "Ingresso verificato al numero civico",
         "point_hint": "Punto sulla mappa, facoltativo: clicca sulla mappa o scrivi le coordinate.",
         "latitude": "Latitudine",
         "longitude": "Longitudine"
@@ -831,6 +854,7 @@
     }
   },
   "community": {
+    "worksheet_open": "Apri foglio CSV o JSON",
     "title": "Contribuisci",
     "intro": "Prepara schede da un testo, correggi i campi e condividi il lavoro con altre persone.",
     "preparations": "Preparazioni",
@@ -1139,6 +1163,7 @@
     "card_address_details": "Altri dettagli dell’indirizzo",
     "card_location_details": "Dettagli del luogo",
     "card_add_location": "Prepara il luogo del servizio",
+    "worksheet_course": "Corso",
     "literal_org": "Ente indicato nella fonte",
     "literal_location_org": "Ente della sede indicato nella fonte",
     "literal_category": "Categoria nella fonte",
