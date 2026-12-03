@@ -1,10 +1,10 @@
-"""Canonical commit-title policy and exact historical exceptions for all EGI repos."""
+"""Validate nonempty commit subjects, merge/revert structure and historical exceptions."""
 import json
 from pathlib import Path
 import re
 import subprocess
 
-TITLE = re.compile(r"EGI-[1-9][0-9]*: \S[^\r\n]*\Z")
+TITLE = re.compile(r"\S[^\r\n]*\Z")
 SHA = re.compile(r"[0-9a-f]{40}|[0-9a-f]{64}")
 
 
@@ -15,20 +15,20 @@ def git(root, *args):
 
 
 def valid_message(root, message, *, merge=False):
-    """Validate an ordinary title or an identified Git-generated merge/revert."""
+    """Accept free-form subjects while checking identified Git merge/revert messages."""
     title = message.splitlines()[0] if message.splitlines() else ""
-    if TITLE.fullmatch(title):
-        return True
-    if merge and title.startswith(("Merge branch ", "Merge remote-tracking branch ", "Merge pull request ")):
-        return True
+    if title.startswith(("Merge branch ", "Merge remote-tracking branch ", "Merge pull request ")):
+        return merge
     target = re.search(r"^This reverts commit ([0-9a-f]{40}|[0-9a-f]{64})\.$", message, re.M)
-    if re.fullmatch(r'Revert ".+"', title) and target:
-        try:
-            git(root, "cat-file", "-e", target[1] + "^{commit}")
-            return True
-        except subprocess.CalledProcessError:
-            pass
-    return False
+    if re.fullmatch(r'Revert ".+"', title):
+        if target:
+            try:
+                git(root, "cat-file", "-e", target[1] + "^{commit}")
+                return True
+            except subprocess.CalledProcessError:
+                pass
+        return False
+    return bool(TITLE.fullmatch(title))
 
 
 def exceptions(root):

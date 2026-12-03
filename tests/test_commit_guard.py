@@ -1,4 +1,4 @@
-"""Real disposable Git histories verify titles, bypass resistance and push checks."""
+"""Real disposable Git histories verify free-form titles and retained push checks."""
 import json
 from pathlib import Path
 import subprocess
@@ -47,17 +47,22 @@ class CommitGuardTests(unittest.TestCase):
                               input=input, text=True, capture_output=True, timeout=30)
 
     def test_title_and_commit_body(self):
-        """The format applies to the subject, with additional references allowed in the body."""
+        """Subjects need no ticket prefix; empty subjects and spoofed merges remain invalid."""
         message = self.root / ".git/message"
-        for title, valid in [("EGI-129: Add checks\n\nAlso EGI-130", True), ("EGI-0: Invalid", False),
-                             ("Checks (EGI-129)", False), ("EGI-129: ", False), ("Merge branch 'pretend'", False)]:
+        for title, valid in [("EGI-129: Add checks\n\nAlso EGI-130", True), ("EGI-0: Free form", True),
+                             ("Checks (EGI-129)", True), ("EGI-129: ", True),
+                             ("feat(map): refine service drawers and transport previews", True),
+                             ("Improve map", True), ("", False), ("   ", False),
+                             ("Merge branch 'pretend'", False)]:
             message.write_text(title)
             self.assertEqual(self.command("commit-msg", str(message)).returncode == 0, valid, title)
 
-    def test_bypassed_bad_commit_fails_range(self):
-        """CI/pre-push sees invalid objects even when commit-msg was not installed."""
-        tip = self.commit("Bypassed invalid title")
-        self.assertNotEqual(self.command("range", self.base, tip).returncode, 0)
+    def test_free_form_commit_passes_range_and_push(self):
+        """The removed naming rule stays removed in both CI ranges and pre-push."""
+        tip = self.commit("feat(map): refine service drawers and transport previews")
+        self.assertEqual(self.command("range", self.base, tip).returncode, 0)
+        update = f"refs/heads/map {tip} refs/heads/map {self.base}\n"
+        self.assertEqual(self.command("pre-push", input=update).returncode, 0)
 
     def test_workflow_changes_require_integration(self):
         """A workflow edit cannot be delivered with only a passing Complete profile."""
@@ -69,16 +74,19 @@ class CommitGuardTests(unittest.TestCase):
         update = f'refs/heads/checks {tip} refs/heads/checks {self.base}\n'
         self.assertNotEqual(self.command('pre-push', input=update).returncode, 0)
 
-    def test_exact_legacy_exception_does_not_exempt_another_commit(self):
-        """Only an inventoried published identity is grandfathered."""
+    def test_exception_policy_still_validated_for_free_form_titles(self):
+        """Free-form subjects need no exceptions; malformed legacy policy still fails closed."""
         legacy = self.commit("Historical fixture")
         (self.root / ".checks").mkdir()
         (self.root / ".checks/commit-exceptions.json").write_text(json.dumps(
             {"schema_version": 1, "commits": {legacy: "Synthetic published exception"}}))
         tip = self.commit("EGI-2: Record exception")
         self.assertEqual(self.command("range", self.base, tip).returncode, 0)
-        bad = self.commit("Another invalid commit")
-        self.assertNotEqual(self.command("range", self.base, bad).returncode, 0)
+        free = self.commit("Another free-form commit")
+        self.assertEqual(self.command("range", self.base, free).returncode, 0)
+        (self.root / ".checks/commit-exceptions.json").write_text(json.dumps(
+            {"schema_version": 1, "commits": {"not-a-sha": "Malformed fixture"}}))
+        self.assertNotEqual(self.command("range", self.base, free).returncode, 0)
 
     def test_revert_must_identify_an_existing_commit(self):
         """A generated revert has an existing target and the ordinary Git message shape."""
@@ -125,8 +133,8 @@ class CommitGuardTests(unittest.TestCase):
         spoofed=self.commit("Merge branch 'pretend'")
         self.assertNotEqual(self.command("range",self.base,spoofed).returncode,0)
 
-    def test_real_hook_rejects_commit_without_running_complete(self):
-        """Scoped installation rejects a bad commit but permits valid checkpoints."""
+    def test_real_hook_accepts_free_form_checkpoint_and_preserves_push_checks(self):
+        """Scoped hooks allow free-form checkpoints while empty subjects and blocked pushes fail."""
         import shlex
         sys.path.insert(0,str(ROOT/"scripts"))
         from install_hooks import install
@@ -142,12 +150,12 @@ class CommitGuardTests(unittest.TestCase):
         install(self.root)
         other=subprocess.run(['git','-C',str(sibling),'config','--get','core.hooksPath'],capture_output=True)
         self.assertNotEqual(other.returncode,0,'hook activation must not leak into another worktree')
-        rejected=subprocess.run(["git","-C",str(self.root),"commit","--allow-empty","-m","Invalid title"],capture_output=True)
+        rejected=subprocess.run(["git","-C",str(self.root),"commit","--allow-empty","--allow-empty-message","-m",""],capture_output=True)
         self.assertNotEqual(rejected.returncode,0)
         self.assertEqual(self.git("rev-parse","HEAD"),self.base)
         (self.root/".git/check-mode").write_text("blocked")
         self.git("add",".")
-        self.git("commit","--allow-empty","-q","-m","EGI-7: Incomplete checkpoint")
+        self.git("commit","--allow-empty","-q","-m","feat(map): incomplete checkpoint")
         self.assertEqual(self.git("config","--worktree","--get","core.hooksPath"),str(hooks))
         refused=subprocess.run(['git','-C',str(self.root),'push',str(remote),'HEAD:refs/heads/dev'],capture_output=True)
         self.assertNotEqual(refused.returncode,0)

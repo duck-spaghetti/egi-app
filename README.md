@@ -70,7 +70,9 @@ Integration when shared developer/product boundaries changed. Required report st
 profile and source identity must agree with the process exit. Hook bypass cannot
 hide an invalid new commit from range validation. PR-to-dev CI runs the same policy, Complete and composed Integration; its job identity is `EGI / app`. Remote rule and validation evidence is recorded separately from workflow configuration.
 
-Ordinary titles use `EGI-<positive number>: <summary>`. Git-generated merge messages
+As decided on 3 December 2026, ordinary commit subjects are free-form and need only
+be nonempty; an `EGI-<number>:` prefix is not required by the guard. This replaces
+the earlier enforced title format. Git-generated merge messages
 require merge context/parents; automatic reverts identify an existing target. Exact
 historical SHAs are inventoried in the owning exception policy; they do not approve
 feature integration or history rewriting. Commit bodies allow additional references.

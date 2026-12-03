@@ -2,7 +2,6 @@
 import argparse
 import json
 from pathlib import Path
-import re
 import subprocess
 import sys
 
@@ -79,7 +78,7 @@ def main(argv=None):
             if not merge_head.is_absolute():
                 merge_head = root / merge_head
             if not valid_message(root, args.file.read_text(), merge=merge_head.is_file()):
-                raise ValueError("Expected EGI-<positive number>: <summary>")
+                raise ValueError("Expected a nonempty subject or a valid Git merge/revert message")
         elif args.action == "range":
             invalid = validate_range(root, args.base, args.tip)
             if invalid:
