@@ -40,6 +40,7 @@ cache results or invoke an external geocoder. Uvicorn access logging remains off
 Deploying behind a proxy requires the same no-address/no-IP logging policy.
 
 The adapter opens one dedicated read-only transaction per request, with a 3 s
-connection timeout and 3 s statement timeout. It has no connection pool or query
+connection timeout and 3 s statement timeout. JIT compilation is disabled locally
+for these short interactive transactions to avoid per-request compilation cost. It has no connection pool or query
 cache; synchronous DB calls run in Starlette's bounded worker pool. All snapshots,
 ranking, civic equivalence and point classification remain database responsibilities.

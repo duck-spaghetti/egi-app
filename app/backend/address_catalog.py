@@ -35,7 +35,7 @@ class AddressCatalog:
                                  application_name='egi_address_catalog') as connection:
                 connection.read_only = True
                 with connection.cursor() as cursor:
-                    cursor.execute("SET LOCAL statement_timeout = '3s'")
+                    cursor.execute("SET LOCAL statement_timeout = '3s'; SET LOCAL jit = off")
                     cursor.execute(sql, parameters)
                     return cursor.fetchone()[0]
         except psycopg.Error as error:
