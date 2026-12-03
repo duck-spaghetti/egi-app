@@ -39,9 +39,16 @@ class AddressCatalog:
                     cursor.execute(sql, parameters)
                     return cursor.fetchone()[0]
         except psycopg.Error as error:
-            status, code = {
+            known = {
                 'P0002': (404, 'street_not_found'),
                 '40001': (409, 'snapshot_changed'),
                 '22023': (422, 'invalid_request'),
-            }.get(error.sqlstate, (503, 'catalogue_unavailable'))
-            raise Failure(status, code) from None
+                '55000': (503, 'catalogue_unavailable'),
+                '57014': (503, 'catalogue_unavailable'),
+            }.get(error.sqlstate)
+            if known:
+                raise Failure(*known) from None
+            if isinstance(error, (psycopg.OperationalError, psycopg.InterfaceError)):
+                raise Failure(503, 'catalogue_unavailable') from None
+            # Unexpected SQL/internal faults reach the route's content-free 500 handler.
+            raise

@@ -72,17 +72,20 @@ class CatalogueHttpTests(unittest.TestCase):
                 response = self.client.post('/api/address-catalog/v1/suggest', json=body)
                 self.assertEqual(response.status_code, 422)
                 self.assertEqual(set(response.json()), {'schema_version', 'code', 'request_id'})
-        for raw in [b'{"query":"one","query":"two"}', b'{"query":NaN}', b'\xff', b'[]', b'{']:
+        for raw in [b'{"query":"one","query":"two"}', b'{"query":NaN}', b'{"query":"\\ud800"}', b'\xff', b'[]', b'{']:
             self.assertEqual(self.client.post('/api/address-catalog/v1/suggest', content=raw,
                 headers={'content-type': 'application/json'}).status_code, 422)
         self.assertEqual(self.client.post('/api/address-catalog/v1/suggest?query=private', json={'query':'via'}).status_code, 422)
         self.assertEqual(self.client.post('/api/address-catalog/v1/suggest', content=b' '*16385,
             headers={'content-type':'application/json'}).status_code, 413)
+        self.assertEqual(self.client.post('/api/address-catalog/v1/suggest', content=iter([b' '*8192,b' '*8193]),
+            headers={'content-type':'application/json'}).status_code, 413)
         self.assertEqual(self.catalogue.calls, [])
 
     def test_safe_errors_and_absence(self):
         """Keep failures free of query/SQL content, and keep auth on Geocoder routes."""
-        for error, status in [(Failure(409, 'snapshot_changed'),409), (RuntimeError('sensitive SQL/address'),500)]:
+        import psycopg
+        for error, status in [(psycopg.errors.SyntaxError('sensitive SQL/address'),500),(Failure(409, 'snapshot_changed'),409), (RuntimeError('sensitive SQL/address'),500)]:
             self.catalogue.error = error
             response = self.client.post('/api/address-catalog/v1/suggest', json={'query':'secret address'})
             self.assertEqual(response.status_code, status)
@@ -110,3 +113,18 @@ class CatalogueDatabaseErrors(unittest.TestCase):
             with self.assertRaises(Failure) as raised:
                 AddressCatalog('private dsn').suggest('private query')
         self.assertEqual((raised.exception.status, raised.exception.code), (503,'catalogue_unavailable'))
+
+    def test_domain_and_unexpected_database_faults(self):
+        """Keep stale/domain failures separate from unexpected SQL programming errors."""
+        import psycopg
+        for exception, status in [(psycopg.errors.SerializationFailure,409),
+                                  (psycopg.errors.ObjectNotInPrerequisiteState,503),
+                                  (psycopg.errors.NoDataFound,404),
+                                  (psycopg.errors.InvalidParameterValue,422)]:
+            with patch('app.backend.address_catalog.psycopg.connect',side_effect=exception('private SQL')):
+                with self.assertRaises(Failure) as raised:
+                    AddressCatalog('private').suggest('private')
+            self.assertEqual(raised.exception.status,status)
+        with patch('app.backend.address_catalog.psycopg.connect',side_effect=psycopg.errors.SyntaxError('private SQL')):
+            with self.assertRaises(psycopg.errors.SyntaxError):
+                AddressCatalog('private').suggest('private')
