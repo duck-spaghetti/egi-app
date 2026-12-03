@@ -116,10 +116,10 @@ html[dir="rtl"] .map-city-tag,
 }
 
 
-.grabber {
-  width: 44px; height: 4px; background: var(--line);
-  border-radius: 2px;
-  margin: 10px auto 4px;
+.grabber,.drawer-grip {
+  width: 48px; height: 4px; background: var(--ink-faint);
+  border-radius: 4px;
+  margin: 0;
   flex-shrink: 0;
 }
 

@@ -1,7 +1,21 @@
 /** Shared half/full sheet sizing and trackpad scrolling from otherwise fixed headers. */
 export function bindSheetGestures({panel,handle,body,header,scope}) {
  let drag=null,suppressClick=false;
+ /** Size the initial preview to include its summary even on a short phone. */
+ function fitPreview(){
+  const summary=header?.querySelector('.service-summary');
+  if(!summary){panel.style.removeProperty('--detail-preview-height');return;}
+  if(!summary.offsetHeight || header.classList.contains('compact'))return;
+  const content=summary.getBoundingClientRect().bottom-body.getBoundingClientRect().top+body.scrollTop;
+  const required=(panel.querySelector('.sheet-nav-row')?.offsetHeight || 0)+content+(panel.querySelector('.service-bar')?.offsetHeight || 0)+12;
+  panel.style.setProperty('--detail-preview-height',`${Math.ceil(Math.min(window.innerHeight*.85,required))}px`);
+ }
+ if(globalThis.ResizeObserver && header){
+  const observer=new ResizeObserver(fitPreview);observer.observe(header);scope.own(()=>observer.disconnect());
+ }
+ window.addEventListener('resize',fitPreview,{signal:scope.signal});
  function setExpanded(value){
+  fitPreview();
   panel.classList.toggle('detail-expanded',value);handle.setAttribute('aria-expanded',String(value));
  }
  handle.addEventListener('click',event=>{
@@ -49,6 +63,6 @@ export function bindSheetGestures({panel,handle,body,header,scope}) {
   if(scrollHeader){const before=header.scrollTop;header.scrollTop+=delta;delta-=header.scrollTop-before;}
   body.scrollTop+=delta;
  },{passive:false,signal:scope.signal});
- scope.own(()=>{drag=null;panel.style.removeProperty('height');panel.classList.remove('resizing');});
+ scope.own(()=>{drag=null;panel.style.removeProperty('height');panel.style.removeProperty('--detail-preview-height');panel.classList.remove('resizing');});
  return {setExpanded};
 }

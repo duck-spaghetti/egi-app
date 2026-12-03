@@ -213,32 +213,26 @@ function sourceNames(poi) {
   return names.length ? [...new Set(names)] : [sourceName(poi)];
 }
 
-/** Course-site flags in the header: old page (decision 5) and stated summer closure. */
-
-function courseFlags(raw) {
-  if (!raw.site_page_url) return "";
-  return `${raw.freshness?.stale ? '<span class="flag-hours">dato da verificare · pagina non aggiornata da oltre 12 mesi</span>' : ""}${raw.summer_closure ? '<span class="flag-hours">chiusa in estate</span>' : ""}`;
+/** Short opening value; the full next transition remains available as its title. */
+function openingSummary(status) {
+ return status.kind==='unknown'?t('map.card.unknown',{},'Non disponibile'):status.label.split(' · ')[0];
 }
 
-function renderServiceHeader(poi, {actions="",notice=""} = {}) {
-  const raw=poi.raw || {};
-  const cat=resolveCategory(poi) || {};
-  const address=poi.address || "";
+/** Preview puts useful actions and concise status ahead of supporting details. */
+function renderServiceHeader(poi, {notice=""} = {}) {
+  const raw=poi.raw || {},cat=resolveCategory(poi) || {};
   const status=sourceOpeningStatus(raw.hours_display);
-  const today=todayHours(raw.hours_display);
-  const report=reportErrorAction(poi);
-  const stillValid=stillValidHref(poi);
   const distance=serviceDistance(poi);
-  const organiser=serviceOrganiser(poi);
   return `<header class="service-head">
-    <div class="service-head-row">${categoryBadge(cat)}${distance ? `<span class="service-distance">${escapeHtml(distance)}</span>` : ""}<div class="service-head-actions">${actions}</div></div>
+    <div class="service-identity">${categoryBadge(cat)}${serviceKind(poi)!==serviceTitle(poi)&&folded(serviceKind(poi))!==folded(cat.label || '')?`<span class="service-kind service-subtitle"><span class="taxonomy-separator" aria-hidden="true">›</span> ${escapeHtml(serviceKind(poi))}</span>`:''}</div>
     <h2 class="service-title">${escapeHtml(serviceTitle(poi))}</h2>
-    <p class="service-kind">${escapeHtml(serviceKind(poi))}</p>
-    <p class="service-where">${escapeHtml(address || raw.placement?.label || "")}</p>
-    <p class="service-status ${status.kind}" data-opening-service="${escapeHtml(poi.id)}"><strong>${escapeHtml(status.label)}</strong>${today ? `<span class="service-today">${escapeHtml(today)}</span>` : ""}${hoursNeedReview(raw.hours_display) ? '<span class="flag-hours">orari da verificare</span>' : ""}${courseFlags(raw)}<small hidden></small></p>
-    <div class="service-extra">
-      ${organiser ? `<p class="service-line"><span class="service-key">Organizzato da</span> ${escapeHtml(organiser)}</p>` : ""}
-      <p class="service-line service-sources"><span class="service-key">Fonti</span> ${sourceNames(poi).map(n=>`<span class="source-chip">${escapeHtml(n)}</span>`).join("")}<button type="button" class="flag-data" data-jump="fonti">da verificare</button>${report ? `<a class="service-report" href="${escapeHtml(report.href)}" aria-label="Segnala un errore" title="Segnala un errore"><img src="/static/assets/icons/default/report.svg" alt="" aria-hidden="true"></a>` : ""}${stillValid ? `<a class="service-still-valid" href="${escapeHtml(stillValid)}">${escapeHtml(t("map.still_valid_action", {}, "Ancora valido?"))}</a>` : ""}</p>
+    <p class="service-where">${escapeHtml(poi.address || raw.placement?.label || "")}</p>
+    <div class="service-quick-actions">${renderQuickActions(poi)}</div>
+    <div class="service-summary">
+      <div class="service-summary-cell"><span class="service-summary-label">${escapeHtml(t('map.card.hours',{},'Orario'))}</span><p class="service-status ${status.kind}" data-opening-summary data-opening-service="${escapeHtml(poi.id)}"><strong title="${escapeHtml(status.label)}">${escapeHtml(openingSummary(status))}</strong><small hidden></small></p></div>
+      ${distance?`<div class="service-summary-cell"><span class="service-summary-label">${escapeHtml(t('map.card.distance',{},'Distanza'))}</span><span class="service-distance">${escapeHtml(distance)}</span></div>`:''}
+      <div class="service-summary-cell"><span class="service-summary-label">${escapeHtml(t('map.card.category',{},'Categoria'))}</span>${categoryBadge(cat,true)}</div>
+      <div class="service-summary-cell service-sources"><span class="service-summary-label">${escapeHtml(t('map.card.source',{},'Fonte'))}</span><span class="service-summary-source">${escapeHtml(sourceNames(poi).join(', '))}</span></div>
     </div>
     ${notice}
   </header>
@@ -322,18 +316,46 @@ function renderSourcesSection(poi) {
   </details>`;
 }
 
-/** Fixed bar: call first (or e-mail / website), then directions. */
+/** One usable contact per kind, with service contacts ahead of place fallbacks. */
+function preferredContacts(poi) {
+ const actions=contactActions([...(poi.contacts || []),...(poi.place_contacts || [])].filter(c=>c?.is_active!==false));
+ return ['phone','email','website'].map(kind=>actions.find(a=>a.kind===kind)).filter(Boolean);
+}
 
-function renderServiceBar(poi) {
-  const actions=contactActions((poi.contacts || []).filter(c=>c?.is_active!==false));
-  const reach=actions.find(a=>a.kind==="phone") || actions.find(a=>a.kind==="email") || actions.find(a=>a.kind==="website");
-  const go=directionsAction(poi);
-  const label={phone:"Chiama",email:"Scrivi",website:"Sito web"};
-  const buttons=[
-    reach ? `<a class="service-bar-btn primary ${reach.kind}" href="${escapeHtml(reach.href)}"${reach.external ? ' target="_blank" rel="noopener noreferrer"' : ""}><span class="contact-action-icon">${contactActionIcon(reach)}</span>${label[reach.kind]}</a>` : "",
-    go ? `<details class="service-directions"><summary class="service-bar-btn${reach ? "" : " primary"}"><span class="contact-action-icon">${contactActionIcon(go)}</span>${escapeHtml(t('map.directions.choose',{},'Ottieni indicazioni'))}</summary><div class="service-directions-options"><a href="${escapeHtml(go.href)}" target="_blank" rel="noopener noreferrer">${escapeHtml(t('map.directions.google',{},'Apri Google Maps'))}</a><button type="button" data-walk-in-app${Number.isFinite(poi.latitude)&&Number.isFinite(poi.longitude)&&(context.view?.mode==='3d'||context.view?.available)?'':' disabled'}>${escapeHtml(t('map.directions.in_app',{},'Indicazioni in app · a piedi'))}</button></div></details>` : "",
-  ].filter(Boolean);
-  return buttons.join("");
+function actionLabel(kind) {
+ return t(`map.card.${kind}`,{},({phone:'Chiama',email:'Mail',website:'Sito web','report-error':'Segnala un problema'})[kind] || kind);
+}
+
+/** Render the same contact target wherever its action is offered. */
+function actionLink(action) {
+ return `<a class="service-bar-btn ${action.kind}" href="${escapeHtml(action.href)}"${action.external?' target="_blank" rel="noopener noreferrer"':''}><span class="contact-action-icon">${contactActionIcon(action)}</span>${escapeHtml(actionLabel(action.kind))}</a>`;
+}
+
+/** Keep Google and in-app directions available from either action surface. */
+function renderDirections(poi) {
+ const go=directionsAction(poi);if(!go)return '';
+ return `<details class="service-directions"><summary class="service-bar-btn"><span class="contact-action-icon">${contactActionIcon(go)}</span>${escapeHtml(t('map.directions_action',{},'Indicazioni'))}<span class="directions-chevron" aria-hidden="true">›</span></summary><div class="service-directions-options"><a href="${escapeHtml(go.href)}" target="_blank" rel="noopener noreferrer">${escapeHtml(t('map.directions.google',{},'Apri Google Maps'))}</a><button type="button" data-walk-in-app${Number.isFinite(poi.latitude)&&Number.isFinite(poi.longitude)&&(context.view?.mode==='3d'||context.view?.available)?'':' disabled'}>${escapeHtml(t('map.directions.in_app',{},'Indicazioni in app · a piedi'))}</button></div></details>`;
+}
+
+/** Directions and one preferred contact keep the preview focused. */
+function renderQuickActions(poi) {
+ return renderDirections(poi)+preferredContacts(poi).slice(0,1).map(actionLink).join('');
+}
+
+/** Collection choice, independent quick favorite and the complete action menu. */
+function renderServiceBar(poi, {favorite=''} = {}) {
+ const contacts=preferredContacts(poi);
+ return `<div class="service-toolbar"><button type="button" class="service-list-add" data-add-to-list="${escapeHtml(poi.id)}" aria-label="${escapeHtml(t('lists.add',{},'Aggiungi a una lista'))}"><span aria-hidden="true">＋</span></button>${favorite}<button type="button" class="icon-action service-share" data-share-service aria-label="${escapeHtml(t('map.card.share',{},'Condividi la scheda'))}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M12 16V3m-4 4 4-4 4 4M6 10H4v11h16V10h-2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+ <details class="service-more"><summary class="icon-action" aria-label="${escapeHtml(t('map.card.options',{},'Opzioni della scheda'))}"><span aria-hidden="true">•••</span></summary><div class="service-more-options">
+ ${renderDirections(poi)}${contacts.map(actionLink).join('')}
+ <button type="button" disabled>${escapeHtml(t('map.card.claim',{},'Gestisci questo servizio'))}<small>${escapeHtml(t('map.card.coming',{},'In arrivo'))}</small></button><button type="button" disabled>${escapeHtml(t('map.card.photo',{},'Aggiungi foto'))}<small>${escapeHtml(t('map.card.coming',{},'In arrivo'))}</small></button>
+ </div></details></div>`;
+}
+
+/** Put the existing report flow at the end of the service content. */
+function renderServiceEnd(poi) {
+ const report=reportErrorAction(poi);
+ return report?`<section class="service-end-actions">${actionLink(report)}</section>`:'';
 }
 
 /** Close, anchors, the header's data flag, and the compact header while scrolling. */
@@ -464,15 +486,6 @@ function directionsAction(poi) {
   };
 }
 
-function stillValidHref(poi) {
-  if (!poi?.id) return null;
-  const url = new URL("/contribuisci", window.location.origin);
-  url.searchParams.set("lang", normalizeLang(snapshot().lang));
-  url.searchParams.set("poi_id", String(poi.id));
-  url.searchParams.set("issue", "still_valid");
-  return url.pathname + url.search;
-}
-
 function reportErrorAction(poi) {
   if (!poi?.id) return null;
   const url = new URL("/contribuisci", window.location.origin);
@@ -583,10 +596,10 @@ function serviceButton(poi, matches = true) {
   return `<button type="button" class="related-service${matches ? "" : " outside-search"}" data-service-id="${escapeHtml(poi.id)}">${categoryBadge(resolveCategory(poi))}<span>${escapeHtml(poi.title)}</span><small>${escapeHtml(poi.raw?.place?.address || "")}</small>${matches?"":'<em>Altro servizio nel punto · fuori dai filtri attivi</em>'}<small>${escapeHtml((poi.raw?.native_classifications?.prestazioni || []).map(p=>p.nome).join(" · "))}</small></button>`;
 }
 
-function categoryBadge(category) {
+function categoryBadge(category, plain=false) {
   const c=displayCategory(category) || {};
   const url=normalizeCategoryIconPath(c.icon_path);
-  return `<span class="category-badge" style="background:${escapeHtml(c.color || "#555")}">${url?`<img src="${escapeHtml(url)}" alt="">`:""}<span>${escapeHtml(categoryCaption(c.label || c.slug))}</span></span>`;
+  return `<span class="category-badge"${plain?'':` style="background:${escapeHtml(c.color || "#555")}"`}>${url?`<img src="${escapeHtml(url)}" alt="">`:""}<span>${escapeHtml(categoryCaption(c.label || c.slug))}</span></span>`;
 }
 
 function renderCanonicalInfo(poi) {
@@ -822,5 +835,5 @@ function describe(poi, now=new Date()) {
   status:sourceOpeningStatus(poi.raw?.hours_display,now),today:todayHours(poi.raw?.hours_display,now)};
 }
 
-return {localDayKey,displayCategory,describe,normalizePublicService,normalizeArea,normalizeCategory,mergeServiceCategories,applyCategoryLabels,normalizeCategoryIconPath,resolveCategory,categoryBadge,serviceTitle,serviceKind,serviceOrganiser,sourceNames,formatDistance,sourceOpeningStatus,todayHours,renderServiceHeader,renderInfoSection,renderHoursSection,renderContactsSection,renderSourcesSection,renderServiceBar,serviceButton,SERVICE_SECTIONS,escapeHtml,t};
+return {localDayKey,displayCategory,describe,normalizePublicService,normalizeArea,normalizeCategory,mergeServiceCategories,applyCategoryLabels,normalizeCategoryIconPath,resolveCategory,categoryBadge,serviceTitle,serviceKind,serviceOrganiser,sourceNames,formatDistance,sourceOpeningStatus,todayHours,openingSummary,renderServiceEnd,renderServiceHeader,renderInfoSection,renderHoursSection,renderContactsSection,renderSourcesSection,renderServiceBar,serviceButton,SERVICE_SECTIONS,escapeHtml,t};
 }

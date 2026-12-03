@@ -9,17 +9,17 @@ export function createFavoriteControls({favorites, scope, translate, notify, cha
   let entries = [], savedIds = new Set(), ready = false, generation = 0;
   const pending = new Set();
   const t = key => translate(`favorites.${key}`);
-  const selected = id => savedIds.has(id);
+  const selected = (id,quick=false) => quick ? entries.some(entry=>entry.id===id) : savedIds.has(id);
   function button(id, title, position) {
     return `<button type="button" class="favorite-toggle" id="favorite-${position}-${escapeHtml(id)}"
-      data-favorite-id="${escapeHtml(id)}" data-favorite-title="${escapeHtml(title)}"
-      aria-pressed="${selected(id)}" aria-label="${escapeHtml(chooseList ? translate('lists.savePlace') : t(selected(id) ? 'remove' : 'add'))} · ${escapeHtml(title)}"
+      data-favorite-id="${escapeHtml(id)}" ${position==='detail'?'data-favorite-quick':''} data-favorite-title="${escapeHtml(title)}"
+      aria-pressed="${selected(id,position==='detail')}" aria-label="${escapeHtml(chooseList && position!=='detail' ? translate('lists.savePlace') : t(selected(id,position==='detail') ? 'remove' : 'add'))} · ${escapeHtml(title)}"
       ${!ready || pending.has(id) ? 'disabled' : ''}>${bookmarkIcon()}</button>`;
   }
   function sync() {
     root.querySelectorAll('[data-favorite-id]').forEach(control => {
-      const saved = selected(control.dataset.favoriteId);
-      const label = `${chooseList ? translate('lists.savePlace') : t(saved ? 'remove' : 'add')} · ${control.dataset.favoriteTitle}`;
+      const saved = selected(control.dataset.favoriteId,control.hasAttribute('data-favorite-quick'));
+      const label = `${chooseList && !control.hasAttribute('data-favorite-quick') ? translate('lists.savePlace') : t(saved ? 'remove' : 'add')} · ${control.dataset.favoriteTitle}`;
       control.setAttribute('aria-pressed', String(saved));
       control.setAttribute('aria-label', label);
       control.setAttribute('title', ready ? label : t('storageError'));
@@ -44,7 +44,7 @@ export function createFavoriteControls({favorites, scope, translate, notify, cha
   async function toggle(control) {
     const id = control.dataset.favoriteId;
     if (!ready || pending.has(id)) return;
-    const saved = selected(id), focus = root.activeElement === control;
+    const saved = selected(id,control.hasAttribute('data-favorite-quick')), focus = root.activeElement === control;
     const controlId = control.id;
     const language = control.closest('[data-language]')?.dataset.language || root.documentElement.lang || 'it';
     pending.add(id); generation++; sync();
@@ -70,7 +70,7 @@ export function createFavoriteControls({favorites, scope, translate, notify, cha
     const control = event.target.closest?.('[data-favorite-id]');
     if (!control || control.disabled) return;
     event.stopPropagation();
-    if(chooseList)void chooseList(control,control.dataset.favoriteId,
+    if(chooseList && !control.hasAttribute('data-favorite-quick'))void chooseList(control,control.dataset.favoriteId,
       control.closest('[data-language]')?.dataset.language || root.documentElement.lang || 'it',
       entries.find(entry=>entry.id===control.dataset.favoriteId));
     else void toggle(control);

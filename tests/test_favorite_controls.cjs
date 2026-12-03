@@ -5,10 +5,10 @@ const id='00000000-0000-0000-0000-000000000001';
 const wait=()=>new Promise(setImmediate);
 const deferred=()=>{let resolve;return {promise:new Promise(r=>{resolve=r;}),resolve};};
 function control(position){
-  const attributes=new Map();
+  const attributes=new Map(position==='detail'?[['data-favorite-quick','']]:[]);
   return {id:`favorite-${position}-${id}`,dataset:{favoriteId:id,favoriteTitle:'Public <service>'},
     disabled:false,isConnected:true,closest:()=>null,
-    setAttribute:(key,value)=>attributes.set(key,value),getAttribute:key=>attributes.get(key),
+    setAttribute:(key,value)=>attributes.set(key,value),getAttribute:key=>attributes.get(key),hasAttribute:key=>attributes.has(key),
     focus(){root.activeElement=this;}};
 }
 let root;
@@ -50,6 +50,7 @@ let root;
     listSaved:async()=>[id],chooseList:async()=>{chosen++;},translate:key=>key,notify(){},changed(){}});
   await pickerControls.load();
   assert.equal(list.getAttribute('aria-pressed'),'true','bookmark is selected for a named-list membership');
+  assert.equal(detail.getAttribute('aria-pressed'),'false','quick favorite excludes named-list membership');
   assert(!pickerControls.button(id,'Title','list').includes('data-collection-service'),'one bookmark action only');
   listeners.click(event(list));assert.equal(chosen,1,'bookmark opens destination picker instead of toggling favorites');
   pickerScope.dispose();

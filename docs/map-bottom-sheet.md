@@ -10,7 +10,7 @@ The map stays mounted while a persistent search bar expands into the existing
 service list. Search, menu, Back and X share one row when open, with navigation
 adjacent at the end and no visible List title. Closed corners are fully rounded;
 map controls and the bar use translucent backgrounds with an opaque fallback for
-reduced-transparency preferences. The handle supports click, drag, Arrow Up/Down, Home/End and Escape.
+reduced-transparency preferences. Open-list, utility, service and transport grips share a 48×4px rounded bar in the same muted ink color, 8px from the top edge. Resizable sheets retain a 44px handle target; Back/Close retain their separate 44px targets and top clearance. The handle supports click, drag, Arrow Up/Down, Home/End and Escape.
 Three stops provide a compact bar, a 55% sheet and an expanded sheet. Enter in
 search expands the list. Open results have a back arrow (one height lower) and an
 X (collapse completely without clearing the query). Service headers and place
@@ -189,3 +189,102 @@ Delivery verification on 2026-12-02: configured Complete profile182 passed,
 The full local report is retained outside Git in
 `.local/bottom-sheet/delivery-complete.json`. Physical-phone and live location
 provider acceptance remain separate from this developer verification.
+
+
+## Service preview actions — 2026-12-03
+
+The preview leads with the name, then directions and one contact kind,
+choosing a telephone number, email and website in that order. One active usable
+contact per kind is selected, preferring service contacts over place fallbacks;
+missing contacts never produce a dead quick action. Opening status, available
+reference distance, category and source follow the actions. Service kind/address
+remain as supporting text, with full hours, contacts and provenance below.
+
+The persistent footer contains collection choice (+), a quick Favorites toggle,
+and a native disclosure with directions, phone, email, website, report problem
+and disabled Add photo / Coming soon. Unavailable contact kinds are omitted from
+the complete menu. Collection choice reuses the saved-list picker and cached
+copies; the footer bookmark operates on Favorites alone, independently of other
+list memberships. Existing list-row bookmarks keep their collection picker.
+Directions on both surfaces retain Google Maps and in-app walking; Escape closes
+the options disclosure first and returns focus to its trigger. No photo upload
+endpoint, dependency or data schema was added. Labels cover all five app languages.
+
+Validation: Complete passed182/182 checks (86.535s, exit0), including31 browser journeys, offline and PDF stages. A focused mobile menu test additionally checks expanded directions remain inside the half card.
+
+
+Screenshot clarification, 2026-12-03: header metadata now forms four labelled
+summary cells (Hours, Distance, Category, Source), switching to two columns below
+361px. The opening value is concise with its full transition in the title; timed
+refreshes use the same presentation helper. Uncomputed reference distance is omitted.
+Report error moves from the options menu to the end of the scrollable content,
+using the existing contribution URL. Manage this service is a disabled Coming
+soon option in the three-dot menu; no ownership/authentication flow is implied.
+
+
+Action refinements, 2026-12-03: category badge/icon again leads the title, with
+service kind as a small subtitle below it. Quick actions alternate dark and
+outlined surfaces. Directions has a disclosure chevron and an absolutely
+positioned adjacent menu, preserving summary layout (a single-action row uses an
+overlay below the button). The footer uses icon-only collection add, quick
+Favorites, Share and options. Accessible action names remain present. Share uses
+native Web Share when available, otherwise clipboard with a success notice; an
+unavailable clipboard falls back to a selectable public link in a dialog. Shared
+links contain only /map, language and public service id, without camera, query,
+reference position or list state. Cancelling native share is silent.
+
+
+Footer/dialog styling, 2026-12-03: the four controls share one centered capsule
+at intrinsic width; its surrounding footer has no full-width border or separate
+surface. The plus has no individual border. The existing native list selector
+keeps its keyboard and change semantics, styled with the shared paper/line tokens,
+rounded fields, down-open icon, Fraunces heading and dark primary action. The same
+dialog styling applies to the manual-share fallback. No picker behavior changed.
+Three existing browser journeys passed (10.1s), along with presentation unit,
+ESLint and diff whitespace checks. Mobile/tablet screenshots inspected.
+
+
+Mobile summary and scrolled identity, 2026-12-03: summary cells center their labels
+and values. Only one preferred contact is prominent, always on a light surface;
+remaining usable contacts stay in options. The toolbar is approximately178×46px
+(previously216×58px) with44px touch targets. Initial service previews measure the
+space through the summary plus navigation/footer, using at least half the viewport
+and at most85%; a ResizeObserver tracks header/font/width changes. Transport sheets
+retain their existing sizing. Expanded-scrolled service headers retain category,
+subtitle and summary; quick actions/address collapse while content remains scrollable.
+The preview still supports drag/click/keyboard expansion and restores its size on
+cancel. At very large text sizes, the existing85% cap preserves a scrollable surface.
+
+Final validation of the mobile summary/scrolled-header state: Complete182/182 passed,0failed/blocked/skipped,93.237s,exit0, including33 browser journeys plus offline and PDF stages.
+
+
+Taxonomy/address refinement, 2026-12-03: service kind appears beside the category
+badge as a taxonomy continuation (without duplicating an identical category or
+facility name). Address sits immediately below the facility title and before the
+quick actions. Both remain available in the scrolled header. Summary distance
+resets legacy auto margins so its value is centered like the other cells. In the
+two-column narrow layout, a single final cell spans the full row and is centered.
+Focused browser coverage includes an actual geolocation-derived distance,
+three-cell narrow orphan centering and the address/action order.
+
+
+## Retained-map navigation boundary — 2026-12-03
+
+The Rome 3D basemap was extracted for12.234,41.655–12.856,42.141, while the
+territory fallback exposes11.5,41.0–13.7,42.7. Its PMTiles header retains world
+bounds and cannot identify the extract's true coverage. The style owns the retained
+basemap extent; camera maxBounds intersects it with the selected territory.
+A synchronous Mercator viewport guard also constrains tilted/rotated corners,
+adjusting center/zoom before paint and on resize, with bounded recursion and owned
+listeners. All catalogue services and counts remain unchanged. The global 2D tile
+map retains its existing territory constraint.
+
+The decision on out-of-coverage services is tracked in
+[EGI-222](https://linear.app/aquaradja/issue/EGI-222/decide-how-services-outside-the-served-map-area-affect-coverage-and): expand coverage, exclude them from current-map counts, or serve them through
+another map. No choice or data exclusion is implemented here. A future different
+3D data set must provide its matching coverage extent rather than reuse Rome's.
+
+Validation:182 Quick checks passed (20.691s,exit0). Real vendored MapLibre on the
+local4349 preview passed324 edge/zoom/pitch/bearing combinations at996×741,
+675×741 and390×667; every visible ground bound stayed in the retained extent.
+The local harness is retained under `.local/bottom-sheet/camera-boundary-check.cjs`.

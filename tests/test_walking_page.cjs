@@ -4,7 +4,7 @@ const assert=require('node:assert/strict');const {environment,element}=require('
  const intervals=[];const env=environment({setInterval:fn=>{intervals.push(fn);return intervals.length;},clearInterval(){}});const {createMapPage}=await env.load('pages/map.js');
  async function fixture(mode,located=true,handoff=null){
   let emit,chosen=0,walks=[],mounted=0,labels=0,selected,focused=[],pageState,redirect,updates=0,routeGeneration=0,routeViews=0;const completions=[];
-  const bar=env.get('detail-bar'),button=element();bar.children=[];bar.querySelector=()=>button;
+  const bar=env.get('detail-bar'),button=element();bar.children=[];bar.querySelector=()=>button;env.get('sheet-detail').querySelectorAll=()=>[button];
   const poi={id:'service',latitude:located?41.91:null,longitude:located?12.51:null};
   const feature={update(){},mount(){},dispose(){},summaries(){},detail(){},origin(){},referenceChanged(){},choose(){chosen++;},set(){}};
   const services={savedServices:()=>[poi],load:async()=>({pois:[poi]}),update(){},show(){},choose(){},refreshHours(){},describe:()=>({}),dispose(){}};

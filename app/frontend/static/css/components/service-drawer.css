@@ -14,7 +14,6 @@
  display:flex;align-items:center;justify-content:center;flex:none;position:absolute;top:0;width:100%;height:12px;
  padding:0;border:0;background:transparent;cursor:ns-resize;touch-action:none;
 }
-.drawer-grip { width:48px;height:4px;border-radius:4px;background:var(--ink-faint); }
 .service-drawer:not([data-snap="compact"]) .drawer-handle { height:20px; }
 .service-drawer:not([data-snap="compact"]) .drawer-search-row { padding-top:20px; }
 .drawer-search-row { display:flex;align-items:center;gap:6px;flex:none;padding:12px 8px;min-height:0;box-sizing:border-box; }
@@ -107,7 +106,8 @@
 }
 
 /* A selected place previews in a nonmodal half sheet; click the handle for the full card. */
-#sheet-detail,#sheet-transit { height:50dvh;max-height:calc(100dvh - 60px); }
+#sheet-detail { height:max(50dvh,var(--detail-preview-height,0px));max-height:calc(100dvh - 60px); }
+#sheet-transit { height:50dvh;max-height:calc(100dvh - 60px); }
 #sheet-detail.detail-expanded,#sheet-transit.detail-expanded { height:85dvh; }
 .detail-handle { display:grid;place-items:center;flex:none;width:100%;height:44px;border:0;padding:0;background:transparent;cursor:ns-resize;touch-action:none; }
 .detail-handle .grabber { margin:0; }

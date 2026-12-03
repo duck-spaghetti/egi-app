@@ -202,6 +202,9 @@ html[dir="rtl"] .sheet-back-head .arrow,
 }
 
 /* Only Back/Close share the grip row; titles, category and bookmarks stay below. */
-.sheet-nav-row { display:grid;grid-template-columns:88px minmax(44px,1fr) 88px;align-items:center;flex:none;padding:8px 12px 0;min-height:52px; }
-.sheet-nav-row > .grabber { margin:0 auto;width:44px; }
-.sheet-nav-row .sheet-head-actions { gap:0; }
+.sheet-nav-row { position:relative;display:grid;grid-template-columns:88px minmax(44px,1fr) 88px;align-items:center;flex:none;padding:8px 12px 0;min-height:52px; }
+/* Match the open service-list grip: 8px above and below its 4px bar. */
+.sheet-nav-row > .grabber { position:absolute;top:8px;left:50%;transform:translateX(-50%); }
+.sheet-nav-row > .detail-handle { position:absolute;top:0;left:100px;width:calc(100% - 200px);height:44px; }
+.sheet-nav-row > .detail-handle .grabber { align-self:start;margin-top:8px; }
+.sheet-nav-row .sheet-head-actions { grid-column:3;gap:0; }

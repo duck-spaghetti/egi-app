@@ -42,7 +42,25 @@
     "location_search": "Cerca una adreça o un lloc públic",
     "pick_reference": "Tria un punt al mapa",
     "clear_reference": "Elimina la referència",
-    "transit_resize": "Amplia o redueix la fitxa de transports"
+    "transit_resize": "Amplia o redueix la fitxa de transports",
+    "card": {
+      "phone": "Truca",
+      "email": "Correu",
+      "website": "Lloc web",
+      "report-error": "Informa d’un error",
+      "options": "Opcions de la fitxa",
+      "photo": "Afegeix una foto",
+      "coming": "Properament",
+      "source": "Font",
+      "hours": "Horari",
+      "distance": "Distància",
+      "category": "Categoria",
+      "unknown": "No disponible",
+      "claim": "Gestiona aquest servei",
+      "share": "Comparteix la fitxa",
+      "copied": "Enllaç copiat",
+      "copy": "Copia aquest enllaç"
+    }
   },
   "favorites": {
     "title": "Preferits",

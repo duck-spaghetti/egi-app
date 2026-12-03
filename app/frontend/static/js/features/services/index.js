@@ -10,7 +10,7 @@ import {createPresentation} from "./presentation.js";
 export function createServices({context,scope,loader,sites,transit,translate,emit}) {
 let state={pois:[],categories:[],languages:[],categoryTranslations:[],taxonomy:{course_levels:[]},filters:{cats:new Set(),offersOff:new Set()},lang:context.languageCode||'it',matchedIds:new Set()};
 const model=createPresentation({snapshot:()=>state,context,translate});
-const {normalizePublicService,normalizeArea,normalizeCategory,mergeServiceCategories,applyCategoryLabels,categoryBadge,formatDistance,sourceOpeningStatus,renderServiceHeader,renderInfoSection,renderHoursSection,renderContactsSection,renderSourcesSection,renderServiceBar,serviceButton,serviceTitle,SERVICE_SECTIONS,escapeHtml,t}=model;
+const {normalizePublicService,normalizeArea,normalizeCategory,mergeServiceCategories,applyCategoryLabels,categoryBadge,formatDistance,sourceOpeningStatus,renderServiceHeader,renderInfoSection,renderServiceEnd,renderHoursSection,renderContactsSection,renderSourcesSection,renderServiceBar,serviceButton,serviceTitle,SERVICE_SECTIONS,escapeHtml,t}=model;
 let descriptions=new Map(),refreshTime=null;
 /** Memoization belongs to one coherent refresh, including its clock/reference/language context. */
 function beginRefresh(snapshot,now=new Date()){state=snapshot;refreshTime=now;descriptions=new Map();}
@@ -20,6 +20,15 @@ function describe(poi,now=refreshTime||new Date()){
  const key=poi.raw||poi;if(!descriptions.has(key))descriptions.set(key,model.describe(poi,now));return descriptions.get(key);
 }
 const closeSheets=()=>emit('closeSheets');
+document.addEventListener('click',event=>{
+ document.querySelectorAll('.service-more[open],.service-directions[open]').forEach(menu=>{if(!menu.contains(event.target))menu.open=false;});
+},{signal:scope.signal});
+document.addEventListener('keydown',event=>{
+ if(event.key!=='Escape')return;
+ const menu=document.querySelector('.service-directions[open]') || document.querySelector('.service-more[open]');
+ if(menu){event.preventDefault();event.stopPropagation();menu.open=false;menu.querySelector('summary')?.focus();}
+},{signal:scope.signal,capture:true});
+
 const favorites=context.canonical ? createFavorites({territory:context.profile?.territory_code || 'roma',prepare:prepareOffline}) : null;
 const collections=context.canonical?createCollections({territory:context.profile?.territory_code || 'roma',prepare:prepareOffline}):null;
 let collectionEntries=new Map();
@@ -85,17 +94,38 @@ function clearDetail() {
   for(const id of ['detail-top','detail-content','detail-bar'])document.getElementById(id).replaceChildren();
 }
 
+/** Share only the public service identity, never map position or private list state. */
+async function shareService(poi, button) {
+ const url=new URL('/map',window.location.origin);
+ url.searchParams.set('lang',state.lang);url.searchParams.set('servizio',String(poi.id));
+ button.disabled=true;
+ try {
+  if(navigator.share)await navigator.share({title:serviceTitle(poi),url:url.href});
+  else {await navigator.clipboard.writeText(url.href);scope.check();emit('toast',{message:t('map.card.copied',{},'Link copiato')});}
+ } catch(error) {
+  if(error.name==='AbortError'||scope.signal.aborted)return;
+  const dialog=document.createElement('dialog');dialog.className='collection-dialog';
+  dialog.innerHTML=`<h2>${escapeHtml(t('map.card.share',{},'Condividi la scheda'))}</h2><label>${escapeHtml(t('map.card.copy',{},'Copia questo link'))}<input readonly value="${escapeHtml(url.href)}"></label><div class="collection-actions"><button type="button">${escapeHtml(t('common.close',{},'Chiudi'))}</button></div>`;
+  document.body.append(dialog);dialog.querySelector('button').addEventListener('click',()=>dialog.close());
+  dialog.addEventListener('close',()=>{dialog.remove();button.isConnected&&button.focus();},{once:true});
+  scope.signal.addEventListener('abort',()=>dialog.remove(),{once:true});
+  dialog.showModal();dialog.querySelector('input').select();
+ } finally {if(!scope.signal.aborted)button.disabled=false;}
+}
+
 async function openDetail(id) {
   const poi=[...state.pois,...(state.catalogPois || [])].find(p=>String(p.id)===String(id));
   if (!poi) return emit("toast",{message:"Servizio non disponibile"});
   const sheet=document.getElementById("sheet-detail");
   sheet.classList.add("service-mode");
-  document.getElementById("detail-top").innerHTML=renderServiceHeader(poi,{actions:favoriteControls?.button(poi.id,serviceTitle(poi),'detail') || '',notice:savedCopyNotice(poi)});
-  favoriteControls?.sync();
+  document.getElementById("detail-top").innerHTML=renderServiceHeader(poi,{notice:savedCopyNotice(poi)});
   document.getElementById("detail-content").innerHTML=[
     renderInfoSection(poi), renderHoursSection(poi), renderContactsSection(poi),
-    renderArriveSection(poi), renderOtherServices(poi), renderSourcesSection(poi)].join("");
-  document.getElementById("detail-bar").innerHTML=renderServiceBar(poi);
+    renderArriveSection(poi), renderOtherServices(poi), renderSourcesSection(poi), renderServiceEnd(poi)].join("");
+  document.getElementById("detail-bar").innerHTML=renderServiceBar(poi,{favorite:favoriteControls?.button(poi.id,serviceTitle(poi),'detail') || ''});
+  favoriteControls?.sync();
+  document.querySelector('[data-share-service]')?.addEventListener('click',event=>void shareService(poi,event.currentTarget),{signal:scope.signal});
+  document.querySelector('[data-add-to-list]')?.addEventListener('click',event=>chooseSavedList?.(event.currentTarget,String(poi.id),state.lang,[...favoriteControls.entries(),...[...collectionEntries.values()].flat()].find(entry=>entry.id===String(poi.id) && entry.status==='saved')),{signal:scope.signal});
   document.getElementById("detail-top").classList.remove("compact");
   bindServiceButtons();
   bindServiceSheet(poi);
@@ -229,7 +259,8 @@ function updateOpeningBadges() {
     if (!poi) return;
     const status=sourceOpeningStatus(poi.raw?.hours_display);
     el.className=`${el.classList.contains("service-status") ? "service-status" : "source-opening"} ${status.kind}`;
-    el.querySelector("strong").textContent=status.label;
+    el.querySelector("strong").textContent=el.hasAttribute('data-opening-summary')?model.openingSummary(status):status.label;
+    el.querySelector("strong").title=status.label;
     el.querySelector("small").textContent=status.note;
   });
 }

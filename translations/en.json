@@ -182,7 +182,25 @@
     "location_search": "Search address or public place",
     "pick_reference": "Choose a point on the map",
     "clear_reference": "Remove reference",
-    "transit_resize": "Expand or collapse the transport card"
+    "transit_resize": "Expand or collapse the transport card",
+    "card": {
+      "phone": "Call",
+      "email": "Email",
+      "website": "Website",
+      "report-error": "Report an error",
+      "options": "Card options",
+      "photo": "Add photo",
+      "coming": "Coming soon",
+      "source": "Source",
+      "hours": "Hours",
+      "distance": "Distance",
+      "category": "Category",
+      "unknown": "Unavailable",
+      "claim": "Manage this service",
+      "share": "Share service",
+      "copied": "Link copied",
+      "copy": "Copy this link"
+    }
   },
   "contribute": {
     "title": "New service",

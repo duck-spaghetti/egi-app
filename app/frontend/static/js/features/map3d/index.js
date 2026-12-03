@@ -1,10 +1,11 @@
+import {constrainCoverage} from './coverage.js';
 import {attachStreetNames} from './street-names.js';
 import {createBridgeScene} from './bridge-scene.js';
 import {createTransportScene} from '../transport-scene/index.js';
 import {siteMarkers,USER_DOT_HTML,USER_DOT_LABEL} from "../map/pins.js";
 import {clusterSites,clusterAppearance,CLUSTER_DISTANCE} from "./sites.js";
 import {createPlaceMarker,layoutPlaceNames,PLACE_CLUSTER_ZOOM} from "../map/place-markers.js";
-import {egiStyle,liftBridgeLabels} from "./style.js";
+import {egiStyle,liftBridgeLabels,BASEMAP_BOUNDS} from "./style.js";
 /** createMap3d: the 3D mode's map module, on MapLibre GL JS, with the current map's interface.
  *
  * mount, update(snapshot, list), attach(factory), center, contains, invalidate,
@@ -36,7 +37,9 @@ export function createMap3d({context,sites,describe,emit,maplibre,pmtiles,transl
  let state={},entries=[],visible=true,disposed=false,namesDirty=false,transportScene=null,bridgeScene=null;
  const runtime={map:null,markers:new Map(),user:null,bounds:null,cleanups:[]};
  const t=(key,fallback)=>translate(key,{},fallback);
- const bounds=()=>[[Number(context.boundsWest),Number(context.boundsSouth)],[Number(context.boundsEast),Number(context.boundsNorth)]];
+ // Camera coverage is the intersection of the chosen territory and retained tiles.
+ const bounds=()=>[[Math.max(Number(context.boundsWest),BASEMAP_BOUNDS[0][0]),Math.max(Number(context.boundsSouth),BASEMAP_BOUNDS[0][1])],
+  [Math.min(Number(context.boundsEast),BASEMAP_BOUNDS[1][0]),Math.min(Number(context.boundsNorth),BASEMAP_BOUNDS[1][1])]];
  const move=options=>reduceMotion?runtime.map.jumpTo(options):runtime.map.easeTo({duration:500,...options});
 
  function mount() {
@@ -55,6 +58,7 @@ export function createMap3d({context,sites,describe,emit,maplibre,pmtiles,transl
    pixelRatio:Math.min(devicePixelRatio,2),canvasContextAttributes:{antialias:devicePixelRatio<2},
    maxTileCacheSize:120,renderWorldCopies:false,maxBounds:runtime.bounds,minZoom:10,maxZoom:19,
   });
+  runtime.cleanups.push(constrainCoverage(map,runtime.bounds));
   map.addControl(new maplibre.NavigationControl({visualizePitch:true,showCompass:true,showZoom:true}),"top-left");
   map.addControl(controls(),"top-left");
   map.on("click",event=>{

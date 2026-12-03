@@ -98,8 +98,8 @@ export function createMapPage(context, dependencies={}) {
   void walking.walk([state.userLoc.lng,state.userLoc.lat],[poi.longitude,poi.latitude]);
  }
  function detailReady(poi){
-  const button=document.getElementById('detail-bar')?.querySelector('[data-walk-in-app]');
-  button?.addEventListener('click',()=>walkTo(poi),{signal:scope.signal});
+  document.getElementById('sheet-detail')?.querySelectorAll('[data-walk-in-app]').forEach(button=>
+   button.addEventListener('click',()=>walkTo(poi),{signal:scope.signal}));
   if(Number.isFinite(poi?.latitude)&&Number.isFinite(poi?.longitude)){
    if(map.focusService)map.focusService(poi.latitude,poi.longitude);else map.center(poi.latitude,poi.longitude);
   }

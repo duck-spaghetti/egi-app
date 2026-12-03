@@ -182,7 +182,25 @@
     "location_search": "Rechercher une adresse ou un lieu public",
     "pick_reference": "Choisir un point sur la carte",
     "clear_reference": "Supprimer le repère",
-    "transit_resize": "Agrandir ou réduire la fiche des transports"
+    "transit_resize": "Agrandir ou réduire la fiche des transports",
+    "card": {
+      "phone": "Appeler",
+      "email": "E-mail",
+      "website": "Site web",
+      "report-error": "Signaler une erreur",
+      "options": "Options de la fiche",
+      "photo": "Ajouter une photo",
+      "coming": "Bientôt disponible",
+      "source": "Source",
+      "hours": "Horaires",
+      "distance": "Distance",
+      "category": "Catégorie",
+      "unknown": "Indisponible",
+      "claim": "Gérer ce service",
+      "share": "Partager la fiche",
+      "copied": "Lien copié",
+      "copy": "Copiez ce lien"
+    }
   },
   "contribute": {
     "title": "Nouveau service",

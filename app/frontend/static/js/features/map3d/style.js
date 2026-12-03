@@ -17,6 +17,10 @@ export const COLORS = {
   landmarkLabel: "#6b4f2a",
 };
 
+// Retained Rome basemap extraction extent (importer map3d/captures.py BBOX).
+// The PMTiles header retains world bounds, so it cannot define this camera limit.
+export const BASEMAP_BOUNDS = [[12.234,41.655],[12.856,42.141]];
+
 export const BASEMAP = "basemap";
 const NAME = ["coalesce", ["get", "name:it"], ["get", "name"]];
 const GREENS = ["park", "garden", "forest", "wood", "grass", "meadow", "grassland", "nature_reserve", "cemetery",

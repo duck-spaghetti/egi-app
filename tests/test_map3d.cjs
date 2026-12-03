@@ -43,7 +43,7 @@ const live=c=>c.markers.filter(m=>!m.removed&&m.options.element.children?.[0]);
  same(created.protocols,['pmtiles']);
  assert.equal(gl.options.style.sources.basemap.url,'pmtiles://http://localhost/map3d/20261126T120000Z/basemap.pmtiles');
  assert.equal(gl.options.pixelRatio<=2,true);assert.equal(gl.options.touchPitch,false);assert.equal(gl.options.renderWorldCopies,false);
- same(gl.options.maxBounds,[[12.2,41.6],[12.9,42.2]]);
+ same(gl.options.maxBounds,[[12.234,41.655],[12.856,42.141]],'camera cannot roam beyond the retained Rome basemap even when territory bounds are broader');
  map.update({},pois);
  const pins=live(created);
  assert.equal(pins.length,leafletMarkers.length);assert.equal(pins.length,3);
