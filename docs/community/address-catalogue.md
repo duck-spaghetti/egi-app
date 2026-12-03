@@ -44,3 +44,6 @@ connection timeout and 3 s statement timeout. JIT compilation is disabled locall
 for these short interactive transactions to avoid per-request compilation cost. It has no connection pool or query
 cache; synchronous DB calls run in Starlette's bounded worker pool. All snapshots,
 ranking, civic equivalence and point classification remain database responsibilities.
+
+The full Rome acceptance measurements and their limits are recorded in the
+[performance report](address-catalogue-performance.md).
