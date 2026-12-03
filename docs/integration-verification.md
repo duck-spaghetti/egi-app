@@ -68,3 +68,35 @@ The hook-routing regression uses two real disposable Git repositories and verifi
 that a fixture identity write affects only the checked fixture. A foreign repository
 configuration must remain byte-identical when inherited GIT_DIR/GIT_WORK_TREE point
 to it. Synthetic identities never configure the shared application repository.
+
+## Rome ANNCSU composition
+
+The catalogue milestone consumes the exact ANNCSU database worktree/revision in
+`.checks/integration.json`; native tests and the provider's Integration command use
+the same source. The transport fixture also follows the clean selected importer
+revision. The legacy Reviewer still consumes its explicitly pinned accepted tool
+checkout (`providers[].devtools`) without changing its code or weakening clean
+source/source-revision checks. The current app and ANNCSU database consume the
+user-approved descriptive-title policy; no inherited commit is rewritten.
+
+`checks/address_catalogue.py --help` documents the separately invoked real-Rome
+acceptance check. Supply exact clean provider revisions, an installed importer,
+its selected Python, an app wheel and its separate installed target, the retained
+prepared Rome package, and an evidence destination. It owns a socket-only database
+and loopback HTTP child, loads the full package through the actual importer CLI,
+checks restricted reader privileges and installed wheel bytes, then measures at
+least 1000 complete HTTP responses with ten concurrent in-flight requests. It
+retains source identities, build hash, data counts, corpus, cold observations,
+warm-up conditions, category percentiles, errors, throughput and settings. The
+retained native SQL comparison also measures JIT on/off outside the HTTP sample.
+Run the performance check without other verification suites concurrently.
+
+The check subsequently builds a separately attributed synthetic snapshot only in
+that disposable cluster. It copies the real Rome data, hides one plain numeric
+interior civic coordinate on each of 200 deterministic distinct streets, activates
+the copy through the real catalogue function, and calls the installed API with
+and without approximation. `holdouts.json` records estimates, refusal diagnoses,
+anchor distances and errors against withheld source coordinates. It also verifies
+that a failed activation leaves subsequent HTTP results unchanged. This measures
+agreement with ANNCSU, not entrance ground truth, and does not change the 200 m
+anchor-separation threshold. The original source catalogue is benchmarked first.

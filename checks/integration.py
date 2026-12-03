@@ -7,14 +7,15 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'scripts'))
-from devchecks.integration import prepare, git
+from devchecks.integration import prepare, git, provider
 from devchecks.report import Check, report, exit_code
 from devchecks.resources import PrerequisiteError
 
 
 def check_provider(root, entry, target):
     """Run the provider's public command, reject protocol/source drift and retain actual output."""
-    environment = dict(os.environ, EGI_DEVTOOLS_SOURCE=str(root))
+    tools = provider(root, entry['devtools']) if 'devtools' in entry else root
+    environment = dict(os.environ, EGI_DEVTOOLS_SOURCE=str(tools))
     destination = root / '.local/integration'
     destination.mkdir(parents=True, exist_ok=True)
     try:
