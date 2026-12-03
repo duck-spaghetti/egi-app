@@ -3,3 +3,6 @@ __pycache__/
 *.py[cod]
 .local/
 .env
+node_modules
+build/
+*.egg-info/

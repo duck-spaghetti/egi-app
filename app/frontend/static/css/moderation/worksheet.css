@@ -1,0 +1,18 @@
+/* Keep source passages readable and worksheet controls usable at narrow widths. */
+#worksheet, #worksheet-data, #worksheet-rows {
+  display: grid;
+  min-width: 0;
+  gap: 1rem;
+}
+#worksheet-data[hidden], #worksheet [hidden] { display: none; }
+#worksheet #worksheet-rows > article { min-width: 0; }
+#worksheet :is(pre, code, q) { white-space: pre-wrap; overflow-wrap: anywhere; }
+#worksheet :is(label, summary, p) { overflow-wrap: anywhere; }
+#worksheet :is(fieldset, input, textarea, select) { min-width: 0; box-sizing: border-box; }
+#worksheet :is(button, summary) { cursor: pointer; }
+#worksheet button { width: fit-content; margin: .25rem .35rem .25rem 0; }
+#worksheet #mapping-fields, #worksheet #draft-fields {
+  display: grid; gap: .5rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+}
+#worksheet #mapping-fields label { display: grid; gap: .25rem; }
+#worksheet #worksheet-rows textarea { vertical-align: middle; }

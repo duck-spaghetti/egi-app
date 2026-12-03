@@ -25,23 +25,25 @@
 
 .marker-cluster-large div { background-color: #d06a2c !important; }
 
-/* One source site can offer independent services across several categories. */
-.site-pin { position:relative;box-sizing:border-box;width:44px;height:44px;padding:4px;border-radius:50%;box-shadow:0 2px 8px #0005;border:1px solid #fff; }
+/* One text contour for service and transport annotations over the basemap. */
+#map { --map-label-ink:#17252c;--map-label-halo:-1px -1px 0 #fff,1px -1px 0 #fff,-1px 1px 0 #fff,1px 1px 0 #fff,0 0 4px #fff; }
 
-.site-pin-icons { width:100%;height:100%;background:#fffdf7;border-radius:50%;display:grid;grid-template-columns:repeat(2,1fr);align-items:center;justify-items:center;padding:4px;box-sizing:border-box;gap:1px; }
-
-.site-pin-icons.count-1 { grid-template-columns:1fr; }
-
-.site-pin-icons img { width:13px;height:13px;object-fit:contain; }
-
-.site-pin-icons.count-1 img { width:23px;height:23px; }
-
-.site-pin-count { position:absolute;right:-7px;top:-7px;min-width:19px;box-sizing:border-box;padding:2px 4px;border-radius:20px;background:#252722;color:#fff;font:700 11px/15px system-ui;text-align:center;border:1px solid white; }
-
-.site-pin { display:grid;place-items:center;padding:0; }
-
-.single-pin-icon { display:grid;place-items:center;color:#fff;font-weight:700; }
-
-.single-pin-icon img { width:25px;height:25px;filter:brightness(0) invert(1); }
-
-.site-total { display:grid;place-items:center;width:25px;height:25px;border-radius:50%;background:#fff;color:#242424;font:800 14px/1 system-ui; }
+/* Every pin's ground dot stays centred on the unchanged 44px source anchor. */
+.place-marker { position:relative;width:44px;height:44px;direction:ltr;pointer-events:none; }
+.place-target { box-sizing:border-box;position:absolute;inset:0;width:44px;height:44px;margin:0;padding:0;display:grid;place-items:center;border:0;border-radius:50%;background:transparent;font:inherit;color:#17252c;cursor:pointer;pointer-events:auto; }
+.place-dot { position:relative;display:block;box-sizing:border-box;width:30px;height:30px;border:1.5px solid white;border-radius:50%;box-shadow:0 0 0 1px #263b4680,0 1px 3px #0004; }
+.place-marker[data-expanded="true"] .place-target { inset:auto;left:-16px;top:-72px;width:76px;height:76px; }
+.place-marker[data-expanded="true"] .place-dot { width:66px;height:66px;border:1.5px solid rgb(255 255 255 / .65);box-shadow:inset 0 1px 1px #fff5,inset 0 -2px 2px #0002,0 2px 6px #0003; }
+.place-glyph { position:relative;display:grid;place-items:center;width:100%;height:100%;color:#fff;font:700 12px/1 system-ui; }
+.place-glyph img { display:block;width:18px;height:18px;filter:brightness(0) invert(1) drop-shadow(0 1px 0 #0006); }
+.place-marker[data-expanded="true"] .place-glyph img { width:42px;height:42px; }
+.place-stem { position:absolute;left:21px;top:-2px;width:2px;height:24px;background:rgb(255 255 255 / .65); }
+.place-ground { position:absolute;box-sizing:border-box;left:16px;top:16px;width:12px;height:12px;border:1.5px solid rgb(255 255 255 / .65);border-radius:50%;background:var(--place-pin-color,#26343c); }
+.place-dot::before { content:"";position:absolute;inset:0;border-radius:inherit;background:linear-gradient(145deg,#fff4,transparent 48%,#0002);pointer-events:none; }
+.site-total { position:absolute;inset-inline-end:-8px;top:-7px;min-width:15px;height:15px;padding:0 2px;box-sizing:border-box;border:1px solid #fff;border-radius:10px;background:#26343c;color:#fff;font:700 10px/13px system-ui;text-align:center; }
+.place-name { position:absolute;width:max-content;max-width:180px;color:var(--place-name-ink,var(--map-label-ink));font:700 15px/22px system-ui;text-align:start;overflow-wrap:anywhere;pointer-events:none;text-shadow:var(--map-label-halo); }
+.place-marker[data-expanded="true"] .place-name { text-align:center; }
+.place-target:focus-visible { outline:3px solid #0570b5;outline-offset:2px; }
+.place-marker [hidden] { display:none!important; }
+html[dir="rtl"] .place-name { direction:rtl; }
+.place-leaflet { background:none;border:0; }

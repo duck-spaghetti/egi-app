@@ -1,3 +1,7 @@
+[build-system]
+requires = ["setuptools==75.1.0"]
+build-backend = "setuptools.build_meta"
+
 [project]
 name = "egi-app"
 version = "0.1.0"
@@ -10,9 +14,19 @@ dependencies = [
     "psycopg[binary]==3.3.8",
     "pydantic-settings==2.16.3",
     "PyYAML==6.0.4",
+    "argon2-cffi==25.1.0",
+    "pyotp==2.12.1",
+    "authlib==1.9.10",
+    "httpx>=0.28.1,<0.29.0",
 ]
 
 [project.optional-dependencies]
-dev = [
-    "httpx>=0.28.1,<0.29.0",
-]
+dev = []
+community = []
+
+[tool.setuptools.packages.find]
+include = ["app", "app.*", "translations"]
+
+[tool.setuptools.package-data]
+"*" = ["*.yaml", "*.json"]
+"app" = ["frontend/static/**/*", "frontend/templates/**/*"]

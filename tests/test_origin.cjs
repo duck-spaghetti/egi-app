@@ -1,0 +1,19 @@
+/** Browser failures, coarse fallback and manual references preserve the last device fix. */
+const assert=require('node:assert/strict');
+const {environment}=require('./module_fixture.cjs');
+(async()=>{
+ let pending,attempts=[];const controller=new AbortController();
+ const env=environment({navigator:{geolocation:{getCurrentPosition(ok,fail,options){attempts.push(options);pending={ok,fail};}}}});
+ const {createOrigin}=await env.load('features/origin/index.js');const events=[];
+ const origin=createOrigin({context:{cityName:'Roma'},scope:{signal:controller.signal},http:{},contains:(lat,lng)=>lat>41&&lat<43&&lng>11&&lng<14,translate:key=>key,emit:(type,payload)=>events.push([type,payload])});
+ origin.locate();origin.locate();assert.equal(attempts.length,1,'deduplicate pending fixes');assert(env.get('geo-btn').disabled);
+ pending.fail({code:1});assert.equal(env.get('loc-status').textContent,'map.geo.denied');assert.equal(attempts.length,1,'denial must not retry');assert(!env.get('geo-btn').disabled);
+ origin.locate();pending.fail({code:3});assert.equal(attempts.at(-1).enableHighAccuracy,false,'retry a precise timeout once with coarse accuracy');pending.fail({code:3});assert.equal(env.get('loc-status').textContent,'map.geo.timeout');
+ origin.locate();pending.ok({coords:{latitude:41.9,longitude:12.5}});assert.equal(events.filter(([t])=>t==='reference').length,1);assert.equal(env.get('recenter-map').dataset.centered,'true');
+ origin.set(41.8,12.4,'Manual reference');origin.camera({lat:41.8,lng:12.4});assert.equal(env.get('recenter-map').dataset.centered,'false');origin.recenter();
+ const reference=events.filter(([t])=>t==='reference').at(-1)[1];assert.equal(reference.lat,41.9);assert.equal(reference.lng,12.5,'manual point does not replace detected position');
+ const before=events.filter(([t])=>t==='reference').length;
+ origin.locate();pending.ok({coords:{latitude:45,longitude:9}});assert.equal(env.get('loc-status').textContent,'map.geo.outside');assert.equal(events.filter(([t])=>t==='reference').length,before);
+ origin.locate();controller.abort();pending.ok({coords:{latitude:41.9,longitude:12.5}});assert.equal(events.filter(([t])=>t==='reference').length,before,'late fixes never mutate a disposed page');origin.dispose();
+ console.log('PASS: location denial/timeout, one coarse fallback, pending deduplication, separate manual/device points, bounds and late callbacks');
+})().catch(error=>{console.error(error);process.exitCode=1;});
