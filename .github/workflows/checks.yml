@@ -33,6 +33,8 @@ jobs:
           policy = json.load(open('.checks/integration.json'))
           pins = {entry['name']: entry['revision'] for entry in policy['providers']}
           pins.update(schema=policy['native_schema']['revision'], importer=policy['importer_fixture']['revision'])
+          reviewer = next(entry for entry in policy['providers'] if entry['name'] == 'reviewer')
+          pins['reviewer_devtools'] = reviewer['devtools']['revision']
           with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
               for name, revision in pins.items():
                   output.write(name + '=' + revision + '\n')
@@ -48,6 +50,20 @@ jobs:
           repository: duck-spaghetti/egi-db
           ref: ${{ steps.inputs.outputs.schema }}
           path: .local/providers/schema
+          persist-credentials: false
+      - name: Check out the exact Reviewer provider
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: duck-spaghetti/egi-reviewer
+          ref: ${{ steps.inputs.outputs.reviewer }}
+          path: .local/providers/reviewer
+          persist-credentials: false
+      - name: Check out the accepted Reviewer development tools
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: duck-spaghetti/egi-app
+          ref: ${{ steps.inputs.outputs.reviewer_devtools }}
+          path: .local/providers/reviewer-devtools
           persist-credentials: false
       - name: Require explicitly configured private importer access
         if: github.event.pull_request.head.repo.full_name == github.repository
@@ -90,6 +106,9 @@ jobs:
           echo "EGI_DATABASE_PROVIDER=$GITHUB_WORKSPACE/.local/providers/database" >> "$GITHUB_ENV"
           echo "EGI_DATABASE_SCHEMA=$GITHUB_WORKSPACE/.local/providers/schema" >> "$GITHUB_ENV"
           echo "EGI_IMPORTER_REPO=$GITHUB_WORKSPACE/.local/providers/importer" >> "$GITHUB_ENV"
+          echo "EGI_REVIEWER_PROVIDER=$GITHUB_WORKSPACE/.local/providers/reviewer" >> "$GITHUB_ENV"
+          echo "EGI_REVIEWER_DEVTOOLS_SOURCE=$GITHUB_WORKSPACE/.local/providers/reviewer-devtools" >> "$GITHUB_ENV"
+          echo "EGI_REVIEWER_PYTHON=$(command -v python)" >> "$GITHUB_ENV"
       - name: Install selected PostgreSQL18/PostGIS and Sqitch prerequisites
         run: |
           sudo install -d /usr/share/postgresql-common/pgdg

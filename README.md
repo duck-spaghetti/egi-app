@@ -1385,3 +1385,14 @@ accept that gap before handing the revision over.
 
 The separate anonymous local address API and dedicated reader configuration are
  documented in [the catalogue guide](docs/community/address-catalogue.md).
+
+
+### Composed CI provider setup
+
+The app workflow checks out the exact database provider/schema, Reviewer provider,
+and accepted Reviewer development-tool revisions from `.checks/integration.json`.
+It passes their explicit paths and the runner Python to the existing Integration
+command; local sibling defaults do not identify CI checkouts. Reviewer tooling
+remains pinned separately because its accepted source uses that shared interface.
+Private importer and retained pilot access still requires the dedicated
+`EGI_IMPORTER_READ_TOKEN`; provider setup never makes that input optional.
