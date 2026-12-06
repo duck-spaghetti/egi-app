@@ -162,8 +162,8 @@ card fields identical to the base after removing only the approved additive
 `organizers` field. No current service has a published organizer link. The catalogue,
 source coordinates, opening/verification values and database/importer code are unchanged.
 
-Final product commit 13d3dee: Complete 209 passed in 116.546s (all 53 browser tests),
-composed Integration 210 passed in 205.558s; both 0 failed/blocked/skipped. Independent
+Final product commit 13d3dee: Complete 209 passed in  116.546s (all 53 browser tests),
+composed Integration 210 passed in  205.558s; both 0 failed/blocked/skipped. Independent
 Standards and Spec reviews, including the final dismissal delta, have 0 unresolved
 findings. Subsequent changes only record this evidence in documentation.
 
@@ -199,3 +199,10 @@ stops mean 0.0590→0.0958ms, p95 0.0650→0.1035ms; rendering 8 directions with
 mean 0.0103→0.0140ms, p95 0.0098→0.0150ms. Measurements exclude HTTP/DB, actual DOM
 layout and GPU; no new performance threshold is asserted. Raw reports remain under
 `.local/map-review-corrections/`.
+
+
+Correction product commit c1721f9: Complete 209 passed in  119.09s (all 54 browser
+tests); composed Integration 210 passed in 206.942s. Both 0 failed/blocked/skipped.
+Independent Standards and Spec reviews have 0 unresolved findings after stale
+completion and manual-tab-offset corrections. The final documentation-only commit
+records these results; user visual acceptance remains pending.

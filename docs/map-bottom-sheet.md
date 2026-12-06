@@ -384,9 +384,9 @@ supplies the optional organizer cell; missing links produce no cell. Source deta
 remain under Sources. The two generic publication/calendar advice paragraphs are
 removed without changing opening calculations or retained verification facts.
 
-The user rejected the glass navigation and transparent lower surface. The original
-opaque sheet, navigation and bottom-bar background are restored. The navigation row and lower toolbar container float transparently over the
-scrollable content; the card itself remains opaque. Content clips at the outer card
+The latest user clarification keeps the card opaque and removes glass entirely.
+The navigation row and lower toolbar container float transparently over the
+scrollable content; the inner toolbar retains its original surface. Content clips at the outer card
 edge, with initial/end padding to keep all text reachable. No glass or fade remains.
 Sticky tabs remain below the navigation controls. Summary cells align vertically.
 Map controls are hidden while a sheet is open and restored on close.
