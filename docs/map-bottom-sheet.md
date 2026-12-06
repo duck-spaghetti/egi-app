@@ -81,6 +81,16 @@ The in-app route uses its calculated length. Nearby stops still estimate a
 walking distance at 1.3 times the straight-line distance. The setting updates
 the displayed durations without rebuilding the route or requesting new data.
 
+### Overlapping place pins
+
+Canonical services share a marker and sheet when they have the same location ID.
+Source previews require the same source group and source position. When distinct
+individual place targets overlap, clicking a pin opens a fan around its screen
+position, with a connector to each original map anchor. Geographic clusters
+continue to zoom at wider scales. At close zoom, Leaflet and MapLibre use the
+same pixel layout, with 44 px targets and room reserved for map controls. The fan
+closes on selection, outside tap, Escape or camera movement.
+
 ## Local operation
 
 Worktree `.scratch/worktrees/egi_app-bottom-sheet`, branch `ms/map-bottom-sheet`.

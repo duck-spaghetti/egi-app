@@ -2,7 +2,7 @@
 export const PLACE_NAME_ZOOM=16, PLACE_CLUSTER_ZOOM=15, PLACE_EXPANDED_DIAMETER=66;
 
 /** A single button selects a place; its raised head leaves the exact source foot untouched. */
-export function createPlaceMarker({onExpand,onChoose}) {
+export function createPlaceMarker({onExpand,onChoose,fan}) {
  const el=document.createElement('div');el.className='place-marker';
  const stem=document.createElement('span');stem.className='place-stem';stem.hidden=true;stem.setAttribute('aria-hidden','true');
  const ground=document.createElement('span');ground.className='place-ground';ground.hidden=true;ground.setAttribute('aria-hidden','true');
@@ -10,7 +10,9 @@ export function createPlaceMarker({onExpand,onChoose}) {
  const name=document.createElement('span');name.className='place-name';name.setAttribute('aria-hidden','true');
  el.append(stem,ground,dot,name);
  let site=null,metrics=null,nameKey='';
- dot.addEventListener('click',event=>{event?.stopPropagation?.();onExpand();onChoose(site.choose());});
+ const choose=()=>{onExpand();onChoose(site.choose());};
+ fan?.bind(dot,{site:()=>site,choose});
+ dot.addEventListener('click',event=>{event?.stopPropagation?.();if(!fan?.open(dot))choose();});
  el.addEventListener('keydown',event=>{if(event.key==='Escape'){event.stopPropagation?.();onExpand(false);dot.focus();}});
  return {el,dot,name,stem,ground,
   update(value){

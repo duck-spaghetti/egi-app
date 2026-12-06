@@ -4,7 +4,7 @@ export function createSites({context,snapshot}) {
 
 function sourceSiteKey(poi) {
   if (!Number.isFinite(poi.latitude) || !Number.isFinite(poi.longitude) || poi.raw?.placement?.section === "directory") return null;
-  if (context.canonical) return `point:${poi.latitude}:${poi.longitude}`;
+  if (context.canonical) return poi.place_id ? `place:${poi.place_id}` : `service:${poi.id}`;
   return [poi.raw?.source_group?.external_key || poi.id,poi.latitude,poi.longitude,poi.raw?.itinerant_source ? "itinerant" : "fixed"].join(":");
 }
 
@@ -21,20 +21,21 @@ function siteGroups(list) {
   return [...groups.values()];
 }
 
-let indexed=null,points=new Map(),sources=new Map();
-/** Rebuild exact source relationships once per refresh; never merge approximate positions. */
+let indexed=null,bySite=new Map();
+/** Index the same identity for marker groups and the services shown in their sheet. */
 function reset(){
- indexed=snapshot().pois;points=new Map();sources=new Map();
- for(const poi of indexed){const key=sourceSiteKey(poi),source=poi.raw?.source_group?.external_key;
-  if(key){if(!points.has(key))points.set(key,[]);points.get(key).push(poi);}
-  if(source){if(!sources.has(source))sources.set(source,[]);sources.get(source).push(poi);}
+ indexed=snapshot().pois;bySite=new Map();
+ for(const poi of indexed){
+  const key=sourceSiteKey(poi);
+  if(!key)continue;
+  if(!bySite.has(key))bySite.set(key,[]);
+  bySite.get(key).push(poi);
  }
 }
-function sameSourceGroup(poi) {
+function siblings(poi){
  if(indexed!==snapshot().pois)reset();
- if(context.canonical){const key=sourceSiteKey(poi);return key?points.get(key)||[]:[poi];}
- const id=poi.raw?.source_group?.external_key;return id?sources.get(id)||[]:[poi];
+ return bySite.get(sourceSiteKey(poi))||[poi];
 }
 
-return {key:sourceSiteKey,groups:siteGroups,siblings:sameSourceGroup,reset,dispose(){indexed=null;points.clear();sources.clear();}};
+return {key:sourceSiteKey,groups:siteGroups,siblings,reset,dispose(){indexed=null;bySite.clear();}};
 }

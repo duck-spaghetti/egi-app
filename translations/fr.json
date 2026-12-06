@@ -149,6 +149,8 @@
       "in_app": "Itinéraire dans l’application · à pied"
     },
     "places": {
+      "overlapping": "Lieux superposés",
+      "next_overlapping": "Afficher les autres lieux superposés",
       "several": "Plusieurs services",
       "accessible": "{name} : {count} services · {categories}",
       "open": "Ouvrir la fiche : {name}"

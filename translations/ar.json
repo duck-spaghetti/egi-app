@@ -149,6 +149,8 @@
       "in_app": "اتجاهات داخل التطبيق · سيراً"
     },
     "places": {
+      "overlapping": "أماكن متداخلة",
+      "next_overlapping": "عرض أماكن متداخلة أخرى",
       "several": "خدمات متعددة",
       "accessible": "{name}: {count} خدمات · {categories}",
       "open": "فتح التفاصيل: {name}"

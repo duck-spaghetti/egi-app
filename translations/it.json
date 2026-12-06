@@ -150,6 +150,8 @@
     },
     "still_valid_action": "Ancora valido?",
     "places": {
+      "overlapping": "Luoghi sovrapposti",
+      "next_overlapping": "Mostra altri luoghi sovrapposti",
       "several": "Diversi servizi",
       "accessible": "{name}: {count} servizi · {categories}",
       "open": "Apri scheda: {name}"

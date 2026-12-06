@@ -149,6 +149,8 @@
       "in_app": "In-app directions · walking"
     },
     "places": {
+      "overlapping": "Overlapping places",
+      "next_overlapping": "Show more overlapping places",
       "several": "Several services",
       "accessible": "{name}: {count} services · {categories}",
       "open": "Open details: {name}"

@@ -5,6 +5,8 @@
     "emergency_numbers": "Telèfons d’emergència",
     "remote_services": "Serveis a distància",
     "places": {
+      "overlapping": "Llocs superposats",
+      "next_overlapping": "Mostra més llocs superposats",
       "several": "Diversos serveis",
       "accessible": "{name}: {count} serveis · {categories}",
       "open": "Obre la fitxa: {name}"
