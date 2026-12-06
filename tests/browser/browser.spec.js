@@ -904,6 +904,7 @@ for(const [mode,kind] of [['metro','Stazione metro'],['rail','Stazione ferroviar
   await page.route('**/api/preview/transport',route=>route.fulfill({json:{availability:'available',features:[station],service_date:'2026-12-02',refresh:{},manifest:{}}}));
   await page.route('**/api/preview/transit/departures?**',route=>route.fulfill({json:{availability:'available',departures:[{code:'A',mode,headsign:'Direzione test',times:[{time:'20:10',in_min:4},{time:'20:15',in_min:9},{time:'20:20',in_min:14}]}],alerts:[],now:'20:06'}}));
   await page.goto('/map?vista=2d&lang=it');await page.locator('[data-sheet="layers"]').click();await page.locator('#transport-toggle').click();await page.locator('#sheet-layers [data-close]').click();
+  await expect(page.locator('.tl-icon .transport-line-items')).toHaveCount(0);
   await page.locator('.tl-icon').first().click();
   const meta=page.locator('#sheet-transit .transit-heading-meta');await expect(meta).toContainText(kind);await expect(page.locator('#transit-title')).toHaveText('Fermata di verifica');
   await expect(page.locator('#transit-body .tl-popup-kind,#transit-body .tl-popup-lines')).toHaveCount(0);
@@ -944,9 +945,9 @@ test('service summary reuses stops and organizer facts, removes redundant advice
  await page.route('**/api/preview/transport',route=>route.fulfill({json:{availability:'available',features:[],refresh:{}}}));
  await openMap(page);await page.locator('#poi-list [data-id="'+SERVICE+'"] .poi-item').click();
  const sheet=page.locator('#sheet-detail'),summary=sheet.locator('.service-summary');
- await expect(summary.locator('.summary-stop')).toHaveCount(2);await expect(summary).toContainText('Termini');await expect(summary).not.toContainText('Repubblica');await expect(summary).toContainText('Ripetta/Ara Pacis');await expect(summary).not.toContainText('628');await expect(summary).not.toContainText('≈');await expect(summary.locator('[data-walk-distance]')).toHaveCount(0);
+ await expect(summary.locator('.summary-stop')).toHaveCount(2);await expect(summary).toContainText('Termini');await expect(summary).not.toContainText('Repubblica');await expect(summary).toContainText('Ripetta/Ara Pacis');await expect(summary).toContainText('628');await expect(summary).not.toContainText('≈');await expect(summary.locator('[data-walk-distance]')).toHaveCount(0);
  await expect(summary).toContainText('Organizzatore');await expect(summary).toContainText('Associazione città');expect(requests).toBe(1);
- await expect(summary.locator('.line-chip')).toHaveCount(2);await expect(summary.locator('.line-chip.metro')).toHaveAttribute('title','Metro');await expect(summary.locator('.line-chip.bus')).toHaveAttribute('title','Autobus');await expect(summary.locator('.line-code')).toHaveCount(0);
+ await expect(summary.locator('.line-chip')).toHaveCount(2);await expect(summary.locator('.line-chip.metro')).toHaveAttribute('title','Metro A');await expect(summary.locator('.line-chip.bus')).toHaveAttribute('title','Autobus 628');await expect(summary.locator('.line-code')).toHaveCount(2);
  await expect(summary.locator('.line-chip.metro .line-mode')).toHaveCSS('background-color','rgb(196, 22, 28)');await expect(summary.locator('.line-chip.metro .line-mode')).toHaveCSS('color','rgb(255, 255, 255)');
  await expect(sheet).not.toContainText('La pubblicazione locale conserva');await expect(sheet).not.toContainText('Calendario interpretato come completo');
  await expect(sheet.locator('.sheet-nav-row')).toHaveCSS('backdrop-filter','none');
@@ -983,3 +984,37 @@ test('address panel holds its height until two quiet seconds after shorter resul
  await page.clock.runFor(2100);await expect.poll(async()=>(await panel.boundingBox()).height).toBeLessThan(before.height-30);
  await expect(page.locator('#pick-reference-location')).toBeInViewport();await expect(page.locator('#clear-reference')).toBeInViewport();
 });
+
+
+for(const [width,language] of [[470,'it'],[320,'ar']]){
+ test('busy transport groups disclose complete routes without opening a service '+language,async({page},info)=>{
+  await page.setViewportSize({width,height:662});
+  await page.route(/\/map\?/,async route=>{const response=await route.fetch();await route.fulfill({response,body:(await response.text()).replace('localLayers: false','localLayers: true')});});
+  const lines=Array.from({length:12},(_,i)=>({route_id:'bus-'+i,mode:'bus',code:String(100+i),color:'#3d4a5c'}));
+  const stop={mode:'bus',stop_name:'Fermata con molte linee',modes:['bus'],stop_ids:['busy'],distance_m:100,walk_min:2,lines};
+  let details=0;
+  await page.route(/\/api\/public\/services\?/,async route=>{
+   const response=await route.fetch(),services=await response.json();
+   for(const service of services){service.place_id='busy-place';service.place={...service.place,id:'busy-place'};}
+   await route.fulfill({response,json:services});
+  });
+  await page.route('**/api/preview/transit/places',route=>route.fulfill({json:{availability:'available',places:{'busy-place':{mode_groups:[stop]}}}}));
+  await page.route('**/api/preview/transit/places/*',route=>{details++;return route.fulfill({json:{availability:'available',lines,stops:[stop],alerts:[]}});});
+  await openMap(page,language);
+  const row=page.locator('#poi-list .service-list-item').first(),toggle=row.locator('.transport-lines-toggle');
+  await expect(toggle).toHaveText('12 linee');await expect(toggle).toHaveAttribute('aria-expanded','false');
+  await expect(row.locator('.transport-line-items')).not.toBeVisible();
+  await expect(row.locator('.poi-item button')).toHaveCount(0);expect(details).toBe(0);
+  await toggle.press('Enter');await expect(toggle).toHaveAttribute('aria-expanded','true');
+  await expect(row.locator('.transport-line')).toHaveCount(12);await expect(row.locator('.transport-line').last()).toBeVisible();
+  await expect(page.locator('#sheet-detail')).not.toHaveClass(/shown/);expect(details).toBe(0);
+  const bounds=await row.evaluate(el=>({width:el.clientWidth,scroll:el.scrollWidth}));expect(bounds.scroll).toBeLessThanOrEqual(bounds.width+1);
+  await toggle.press('Space');await expect(row.locator('.transport-line-items')).not.toBeVisible();
+  await row.locator('.poi-item').click();
+  const summary=page.locator('.service-transit-summary');await expect(summary.locator('.transport-lines-toggle')).toHaveText('12 linee');
+  await summary.locator('.transport-lines-toggle').click();await expect(summary.locator('.transport-line').last()).toBeVisible();
+  const badge=summary.locator('.transport-line').first();await expect(badge).toHaveCSS('background-color','rgb(255, 255, 255)');await expect(badge).toHaveCSS('border-top-color','rgb(61, 74, 92)');
+  await expect(summary.locator('.transport-group')).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
+  await page.screenshot({path:info.outputPath('busy-transport-expanded.png')});
+ });
+}

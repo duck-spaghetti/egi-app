@@ -246,3 +246,45 @@ Final r0.4 correction state after a8ad7b8: Complete 209 passed in 120.484s
 zero failed/blocked/skipped checks. Integration covers the pinned provider path;
 the browser/offline/PDF evidence comes from Complete. Independent Standards and
 Spec reviews report zero findings. User visual acceptance remains pending; no merge.
+
+
+## Compact transport standard (r0.6)
+
+User-approved correction after27bd3f3: mode-only map symbols at every zoom; separate
+mode and line boxes for all modes; all lines visible through three, otherwise an
+expandable complete count. Rail/tram/bus line boxes are white with colored borders
+and text; Metro retains filled line colors. Current unverified rail palette values
+use train green in both chips and paths. Complete line groups arrive in one bulk
+request; source/calendar/ranking and the two-mode service-header cap remain.
+
+New browser regressions use twelve lines in Italian470px and Arabic320px layouts.
+They verify Enter/Space expansion/collapse, every line retained, no service detail
+navigation or extra detail HTTP call on expansion, no nested buttons, and no row
+horizontal overflow. Existing four-mode transport-sheet tests now assert zero map
+line-chip elements. Python covers a shared hub whose route has a nearer different
+stop: all active hub memberships remain, inactive/unrelated routes stay out, and
+legacy nearest-route rows do not change. Internal complete stop calls are stripped
+from public summary/detail/origin responses.
+
+Actual4348 inspection checked CasaAfrica with14 bus lines: compact total,
+keyboard-accessible complete expansion, separate Metro/Bus boxes, and zero map
+line chips after opening the service in3D. Health and ANNCSU readers are ready.
+The code snapshot is retained in .local/transport-standard/review-r06-final;
+independent Standards and Spec reviews both have zero unresolved findings after
+correcting membership completeness and reusing the shared mode order.
+
+Final Complete:210 passed,0 failed/blocked/skipped,122.040s, including all56 browser
+journeys. This records the actual changed product state before its local commit;
+adding this evidence paragraph does not change product inputs. User visual acceptance
+remains pending. Delivery is local only: no push, PR update or merge.
+
+Measured spatial-scan+summary against27bd3f3 on the real Roma network for6December,
+point12.5/41.9,20 warmups and100 calls: mean0.228→0.727ms, p95 0.263→0.769ms.
+This adds complete memberships and excludes HTTP/DB/layout/GPU. Real4348 bulk data
+for580 located places measured780,191 bytes; reconstructed legacy shape without
+the additive mode_groups field is306,563 bytes (not a second live baseline server).
+Five warm local HTTP requests after one warmup: mean384.51ms, maximum531.46ms.
+These measurements establish the increased cost of complete data; no new performance
+threshold or improvement claim is made. Reports live in .local/transport-standard/.
+
+Composed Integration on that same product state: 211 passed,0 failed/blocked/skipped, 206.949s. The retained-provider and isolated PostgreSQL path passed; browser/offline/PDF evidence remains the Complete result above. The authoritative integration report was copied from .local/ci-integration.json before other checks could replace it.

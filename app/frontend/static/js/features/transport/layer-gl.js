@@ -121,24 +121,11 @@ function create(map, elements, maplibre, transportScene=null) {
     const lines={type:"FeatureCollection",features:shown.filter(f=>f.geometry.type!=="Point").map(f=>lineFeature(f,focused))};
     const encoded=JSON.stringify(lines);
     if(source&&encoded!==lineData){source.setData(lines);lineData=encoded;}
-    const labelled = new Set(),stops=[];
+    const stops=[];
     const stations=stationMarkers(shown);
     for (const feature of roadMarkers(stations,map.project?.bind(map))) {
       const props = feature.properties;
       if (feature.geometry.type !== "Point") {
-        if (focused && !labelled.has(props.route_id)) {
-          labelled.add(props.route_id);
-          const at = TransportLayer.lineLabelPoint(feature.geometry, focused.center);
-          const style = TransportLayer.focusLineStyle(props.transport_type, props.color, props.code);
-          if (at) {
-            const key=`line:${props.route_id}`,html=`<span class="tl-line-label" style="--line-color:${style.color}">${escape(props.code || props.name)}</span>`;
-            let entry=previous.get(key);
-            if(!entry){const element=document.createElement('span');element.className='tl-icon';entry={element,marker:new maplibre.Marker({element,anchor:'center'}).setLngLat([at[1],at[0]]).addTo(map)};}
-            if(entry.html!==html){entry.element.innerHTML=html;entry.html=html;}
-            const position=JSON.stringify(at);if(entry.position!==position){entry.marker.setLngLat([at[1],at[0]]);entry.position=position;}
-            next.set(key,entry);
-          }
-        }
         continue;
       }
       const [lng, lat] = feature.geometry.coordinates;

@@ -3,7 +3,10 @@
 nearby_lines answers: which metro, tram and bus lines running on a given day stop near this
 point, at which nearest stop, and how many minutes on foot. Walking time is an
 estimate from straight-line distance (no routing), deliberately on the slow side.
-The stop index is built once per immutable network version.
+The stop index is built once per immutable network version. group_by_stop ranks
+physical stop groups enriched from nearby_rows calendar-qualified calls; mode_groups
+projects their full line identities for list
+badges while summary retains the legacy representatives.
 """
 
 from __future__ import annotations
@@ -100,15 +103,15 @@ def stop_index(version: str, network: dict) -> StopIndex:
     return _indexes[version]
 
 
-def nearby_lines(
-    index: StopIndex, active_services: set[str], lon: float, lat: float
-) -> list[dict]:
-    """List each line running today with its nearest stop within the mode radius.
+def nearby_lines(index: StopIndex, active_services: set[str], lon: float, lat: float) -> list[dict]:
+    """Return each calendar-qualified line at its nearest stop, preserving legacy ranking."""
+    return nearby_rows(index, active_services, lon, lat)[0]
 
-    One row per route_id; rows are ordered metro first, then by walking time.
-    """
+
+def nearby_rows(index: StopIndex, active_services: set[str], lon: float, lat: float) -> tuple[list[dict], list[dict]]:
+    """Return nearest-route rows and complete qualified stop calls from one spatial scan."""
     best: dict[str, tuple[float, dict, list]] = {}
-    calls: dict[str, list[tuple[dict, list]]] = defaultdict(list)
+    calls: dict[str, list[tuple[float, dict, list]]] = defaultdict(list)
     for distance, stop, point in index.near(lon, lat, max(RADIUS_M.values())):
         for route_id, services in stop["services_by_route"].items():
             if not local_route(index.routes[route_id]):
@@ -116,14 +119,15 @@ def nearby_lines(
             mode = index.routes[route_id]["mode"]
             if distance > RADIUS_M[mode] or not active_services.intersection(services):
                 continue
-            calls[route_id].append((stop, point))
+            calls[route_id].append((distance, stop, point))
             if route_id not in best or distance < best[route_id][0]:
                 best[route_id] = (distance, stop, point)
-    rows = []
-    for route_id, (distance, stop, point) in best.items():
+    rows, stop_rows = [], []
+    for route_id, candidates in calls.items():
         route = index.routes[route_id]
-        rows.append(
-            {
+        siblings = [(other, where) for _, other, where in candidates]
+        for distance, stop, point in candidates:
+            row = {
                 "route_id": route_id,
                 "code": display_code(route["code"], route["mode"]),
                 "mode": route["mode"],
@@ -135,13 +139,15 @@ def nearby_lines(
                 "stop_point": point,
                 # Same-named stops of this line nearby: platforms or the other side of
                 # the street, so both directions' departures can be shown.
-                "stop_ids": sibling_stops(stop, point, calls[route_id]),
+                "stop_ids": sibling_stops(stop, point, siblings),
                 "wheelchair": stop.get("wheelchair_boarding", "unknown"),
                 "distance_m": round(distance),
                 "walk_min": walk_minutes(distance),
             }
-        )
-    return sorted(rows, key=line_sort_key)
+            stop_rows.append(row)
+            if stop["stop_id"] == best[route_id][1]["stop_id"]:
+                rows.append(row)
+    return sorted(rows, key=line_sort_key), stop_rows
 
 
 def sibling_stops(stop: dict, point: list, candidates: list[tuple[dict, list]]) -> list[str]:
@@ -177,22 +183,28 @@ def rank_stops(stops: list[dict]) -> list[dict]:
     return result
 
 
-def group_by_stop(rows: list[dict]) -> list[dict]:
+def same_stop(row: dict, group: dict) -> bool:
+    """Match same-named stop calls within the existing platform-group radius."""
+    lon, lat = row["stop_point"]
+    glon, glat = group["stop_point"]
+    kx = 111_320 * math.cos(math.radians(lat))
+    return group["stop_name"].casefold() == row["stop_name"].casefold() and math.hypot(
+        (lon - glon) * kx, (lat - glat) * 110_540
+    ) <= SIBLING_M
+
+
+def group_by_stop(rows: list[dict], stop_rows: list[dict] | None = None) -> list[dict]:
     """Group line rows by physical stop: same stop name within SIBLING_M.
 
     Each group has the stop name, the union of stop_ids, the nearest distance and
     walking time, its modes and its lines (rows) in line order. Groups are ordered
-    by bounded mode preference, with stable distance/name/ID ties.
+    by bounded mode preference, with stable distance/name/ID ties. Optional complete
+    stop calls enrich only those represented groups, without adding other stops.
     """
     groups: list[dict] = []
     for row in rows:
-        lon, lat = row["stop_point"]
-        kx = 111_320 * math.cos(math.radians(lat))
         for group in groups:
-            glon, glat = group["stop_point"]
-            if group["stop_name"].casefold() == row["stop_name"].casefold() and math.hypot(
-                (lon - glon) * kx, (lat - glat) * 110_540
-            ) <= SIBLING_M:
+            if same_stop(row, group):
                 break
         else:
             group = {
@@ -209,19 +221,50 @@ def group_by_stop(rows: list[dict]) -> list[dict]:
         group["stop_ids"] += [s for s in row.get("stop_ids", [row["stop_id"]]) if s not in group["stop_ids"]]
         if row["distance_m"] < group["distance_m"]:
             group.update(distance_m=row["distance_m"], walk_min=row["walk_min"], stop_point=row["stop_point"])
+    # Enrich only represented groups: another route's nearer stop must not hide
+    # its membership here, and extra calls must not introduce additional groups.
+    for row in stop_rows or []:
+        for group in groups:
+            if not same_stop(row, group):
+                continue
+            if not any(line["route_id"] == row["route_id"] for line in group["lines"]):
+                group["lines"].append(row)
+            group["stop_ids"] += [sid for sid in row["stop_ids"] if sid not in group["stop_ids"]]
+            break
     for group in groups:
         group["lines"].sort(key=line_sort_key)
         group["modes"] = sorted({r["mode"] for r in group["lines"]}, key=["metro", "rail", "tram", "bus"].index)
     return rank_stops(groups)
 
 
-def summary(rows: list[dict]) -> dict:
-    """Compact list badge: nearest metro, nearest daytime tram/bus line, total lines."""
+def mode_groups(rows: list[dict], stop_rows: list[dict] | None = None) -> list[dict]:
+    """Project all known lines of the first ranked stop for each mode, retaining identity."""
+    result = []
+    seen = set()
+    for stop in group_by_stop(rows, stop_rows):
+        for mode in stop["modes"]:
+            if mode in seen:
+                continue
+            seen.add(mode)
+            result.append({
+                "mode": mode, "stop_name": stop["stop_name"],
+                "stop_ids": stop["stop_ids"], "distance_m": stop["distance_m"],
+                "walk_min": stop["walk_min"],
+                "lines": [{key: row.get(key) for key in (
+                    "route_id", "mode", "code", "display_code", "color", "night", "untimed"
+                )} for row in stop["lines"] if row["mode"] == mode],
+            })
+    return result
+
+
+def summary(rows: list[dict], stop_rows: list[dict] | None = None) -> dict:
+    """Retain legacy representatives and add complete per-mode stop groups for list badges."""
     return {
         "metro": next((r for r in rows if r["mode"] == "metro"), None),
         "rail": next((r for r in rows if r["mode"] == "rail"), None),
         "surface": next((r for r in rows if r["mode"] in ("tram", "bus") and not r["night"]), None),
         "lines": len(rows),
+        "mode_groups": mode_groups(rows, stop_rows),
     }
 
 
@@ -254,13 +297,11 @@ def lines_near_places(
         result["availability"] = "outside_calendar"
         return result
     index = stop_index(manifest["version"], network)
+    nearby = {place_id: nearby_rows(index, active, lon, lat) for place_id, (lon, lat) in points.items()}
     result.update(
-        availability="available",
-        source_url=manifest.get("source_url"),
-        places={
-            place_id: nearby_lines(index, active, lon, lat)
-            for place_id, (lon, lat) in points.items()
-        },
+        availability="available", source_url=manifest.get("source_url"),
+        places={key: rows[0] for key, rows in nearby.items()},
+        stop_lines={key: rows[1] for key, rows in nearby.items()},
     )
     return result
 
@@ -276,8 +317,12 @@ def lines_near_places_all(points: dict[str, tuple[float, float]], roots, day: st
     states = [r["availability"] for r in results]
     merged["availability"] = "available" if "available" in states else states[0]
     places: dict[str, list] = {}
+    stop_lines: dict[str, list] = {}
     for result in results:
         for place_id, rows in result.get("places", {}).items():
             places.setdefault(place_id, []).extend(rows)
+        for place_id, rows in result.get("stop_lines", {}).items():
+            stop_lines.setdefault(place_id, []).extend(rows)
     merged["places"] = {k: sorted(v, key=line_sort_key) for k, v in places.items()}
+    merged["stop_lines"] = stop_lines
     return merged

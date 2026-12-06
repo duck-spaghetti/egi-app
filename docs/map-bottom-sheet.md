@@ -428,3 +428,46 @@ Transport headings stay centred; directions and explicit departure lists align t
 row, with real-time and scheduled lists kept distinct. Delay annotations stay with
 their arrival. The first upward touch/wheel gesture expands a transport sheet;
 subsequent gestures scroll its body like service details.
+
+
+## Shared transport groups (r0.6)
+
+`features/transport/badges.js` owns mode names, palette, group rendering, busy-group
+disclosures and line chips; `transport-badges.css` owns their visual treatment.
+Legend, regular/saved/site service rows, service stop summaries, nearby/origin
+stops, transport headings and departure identifiers consume it. A direction uses
+the line subcomponent while its sheet heading groups the mode once.
+
+Every mode has a separate filled mode box. Metro lines retain filled own-color
+boxes; train/tram/bus lines have white boxes with colored text and borders. Current
+rail colors are unverified preview conventions (including Metromare blue and
+Roma–Viterbo brown from the importer); shared chips and path styles use train green
+instead. This does not rewrite source captures or importer outputs. Tram uses T or
+Tram, Metro uses M or Metro, never a repeated symbol plus name.
+
+Cards and lists display every line up to three per mode. Above three, an inline
+button shows the total and expands/collapses the complete set; it never chooses an
+arbitrary subset. Native buttons support Enter/Space and expose aria-expanded;
+delegated handling is tied to the transport lifecycle. Service-list transport groups
+are siblings of the selection button, so expanding lines does not open a service
+and interactive controls are not nested. Hidden lines retain their route identities.
+
+Map symbols use only the shared mode box at every zoom, including highlighted,
+hovered and focused markers. There are no route-code labels along selected paths;
+paths remain visible/selectable and stop names remain available. Native physical3D
+paline remain scene objects; accessible overlays show the mode only. Map density is
+independent of how many lines serve a stop.
+
+The bulk `GET /api/preview/transit/places` retains its existing fields and adds
+per-place `mode_groups`: the first ranked represented stop for each mode, with
+`mode`, `stop_name`, `stop_ids`, `distance_m`, `walk_min`, and all known `lines` at
+that represented stop. Line projection keeps `route_id`, `mode`, `code`,
+`display_code`, `color`, `night`, and `untimed`. Lines from other stops are not
+merged into that stop. Empty input yields an empty array. Existing ranking,
+calendar/source availability and the two-distinct-stop header limit are retained.
+One spatial scan retains calendar-qualified stop calls alongside legacy nearest-route
+rows. Group enrichment uses those calls only for already represented physical stops,
+so a route is not lost when it also serves a nearer stop elsewhere. The internal call
+collection is stripped before HTTP serialization; origin departures also cover these
+represented-stop memberships. Rows do not trigger individual
+HTTP requests. Older summary payloads retain a representative-line fallback.

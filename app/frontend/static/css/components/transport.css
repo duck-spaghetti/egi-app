@@ -1,10 +1,7 @@
 .tl-focused .leaflet-transportLines-pane, .tl-focused .leaflet-transportStops-pane { opacity: 1; }
 
-.line-chip { display:inline-flex;align-items:center;gap:3px;min-height:22px;padding:2px 7px 2px 3px;border-radius:6px;background:var(--line-color,#4a4a4a);color:#fff;font: 700 0.75rem/1 system-ui;white-space:nowrap; }
 
-.line-chip .line-mode { display:inline-flex;align-items:center;justify-content:center;min-width:18px;min-height:18px;padding:0 3px;border-radius:4px;background:rgba(255,255,255,.95);color:var(--line-color,#4a4a4a);font-size: 0.6875rem; }
 
-.line-chip.metro .line-mode { border-radius:50%;width:18px;padding:0; }
 
 .transit-badge { display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:6px 0 4px;font-size: 0.75rem;color:var(--ink-soft); }
 
@@ -150,9 +147,7 @@
 
 .stop-lines > summary { cursor:pointer;font-size: 0.8125rem;margin:8px 0; }
 
-.line-chip { background:#fff;color:var(--line-color,#333);border:1px solid currentColor; }
 
-.line-chip .line-mode { background:var(--line-color,#333);color:#fff; }
 
 .tl-chip { background:#fff;color:var(--line-color,#333);border:1px solid currentColor; }
 
@@ -252,9 +247,6 @@
 #transit-body .tl-departures>li {padding:10px}
 
 /* One metro badge format matches map roundels and line plates. */
-.line-chip.metro {background:transparent;color:var(--ink);padding:0;gap:3px}
-.line-chip.metro .line-mode {background:#c4161c;color:white;border:0;border-radius:50%;width:20px;height:20px;min-width:20px;padding:0}
-.line-chip.metro .line-code {background:var(--line-color);color:white;border-radius:4px;padding:3px 5px}
 .summary-stop {display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:3px 5px;font:500 .75rem/1.35 system-ui;margin-block:5px}
 .service-transit-summary {min-width:0}
 

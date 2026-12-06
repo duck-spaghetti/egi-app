@@ -121,10 +121,10 @@
         <label><input type="checkbox" id="transport-bus"> Autobus</label>
       </div>
       <ul class="transport-legend" aria-label="Legenda trasporti">
-        <li><span class="tl-station"><span class="tl-roundel">M</span><span class="tl-chip" style="--line-color:#E27439">A</span><span class="tl-chip" style="--line-color:#0570B5">B</span><span class="tl-chip" style="--line-color:#008456">C</span></span> Stazione metro da zoom 14; sigle delle linee da zoom 16 o al passaggio del mouse</li>
-        <li><span class="tl-station tl-rail"><span class="tl-roundel tl-train">FS</span><span class="tl-chip" style="--line-color:#00704A">REG</span></span> Stazioni dei treni regionali e metropolitani da zoom 14</li>
-        <li><span class="tl-stop tl-tram">T</span> Fermata tram da zoom 15; linee da zoom 12</li>
-        <li><span class="tl-stop tl-bus"><svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M4 1.5h8a2 2 0 0 1 2 2V12a1 1 0 0 1-1 1v1.25a.75.75 0 0 1-1.5 0V13h-7v1.25a.75.75 0 0 1-1.5 0V13a1 1 0 0 1-1-1V3.5a2 2 0 0 1 2-2Zm0 2v4h8v-4Zm.75 6.25a1 1 0 1 0 0 2 1 1 0 0 0 0-2Zm6.5 0a1 1 0 1 0 0 2 1 1 0 0 0 0-2Z"/></svg></span> Fermata autobus da zoom 16; percorsi solo selezionando una linea</li>
+        <li><span data-transport-legend="metro"></span> Stazione metro da zoom 14; linee nel dettaglio</li>
+        <li><span data-transport-legend="rail"></span> Stazioni ferroviarie da zoom 14; linee nel dettaglio</li>
+        <li><span data-transport-legend="tram"></span> Fermata tram da zoom 15; linee nel dettaglio</li>
+        <li><span data-transport-legend="bus"></span> Fermata autobus da zoom 16; linee nel dettaglio</li>
       </ul>
       <div id="live-buses-controls" hidden></div>
       <p id="transport-status" class="source-note" role="status">Verifica dati trasporti…</p>

@@ -4,20 +4,33 @@ const assert=require('node:assert/strict');const {environment}=require('./module
  const env=environment();const {TransportLayer:T}=await env.load('features/transport/layer.js'),{CycleLayer:C}=await env.load('features/cycleways/layer.js');
  for(const [code,color] of [['A','#e87426'],['B','#0071bc'],['B1','#0071bc'],['C','#008c45']]){
   const badge=T.lineChip({mode:'metro',code,color:'#ffffff'});assert(badge.includes(color));assert(badge.includes('>M</span>'));assert(badge.includes('>'+code+'</span>'));
-  assert(T.departuresHtml({availability:'available',departures:[{mode:'metro',code,times:[{time:'20:10',in_min:1}]}]}).includes(badge));
+  assert(T.departuresHtml({availability:'available',departures:[{mode:'metro',code,times:[{time:'20:10',in_min:1}]}]}).includes(T.lineTag({mode:'metro',code,color:'#ffffff'})));
  }
  for(const [mode,label] of [['metro','Metro'],['rail','Treno'],['tram','Tram'],['bus','Autobus']]){
   const badge=T.lineChip({mode});assert(badge.includes(`title="${label}"`));assert(!badge.includes('undefined'));assert(!badge.includes('class="line-code"'),'mode-only badges omit the route identifier');
  }
+ const groups=T.transportGroups([{mode:'metro',code:'A',route_id:'a'},{mode:'metro',code:'B',route_id:'b'},{mode:'bus',code:'64',route_id:'64'},{mode:'bus',code:'105',route_id:'105'}],{interactive:true});
+ assert.equal((groups.match(/class="transport-mode line-mode"/g)||[]).length,2,'one mode label for all its lines');
+ assert.equal((groups.match(/data-focus-route=/g)||[]).length,4,'each known line retains its selection identity');
+ assert(!groups.includes('M Metro'));assert(T.transportGroup('tram',[],{expanded:true}).includes('>Tram</span>'));
+ assert(!T.stopIconHtml({transport_type:'bus',routes:[{code:'64',route_id:'64'}]},true,true).includes('transport-line'),'map never renders route-code chips, even highlighted and anchored');
+ const crowded=T.transportGroup('bus',Array.from({length:12},(_,i)=>({route_id:String(i),code:String(i)})),{interactive:true});
+ assert(crowded.includes('>12 linee</button>'));assert(crowded.includes('aria-expanded="false"'));assert(crowded.includes(' hidden>'));
+ assert.equal((crowded.match(/data-focus-route=/g)||[]).length,12,'all routes retained behind the disclosure');
+ assert(!T.transportGroup('bus',[{code:'1'},{code:'2'},{code:'3'}]).includes('transport-lines-toggle'));
+ for(const color of ['#2a6fb0','#b5651d']){
+  assert.equal(T.lineColor('rail',color),'#00704A','unverified preview rail colors use mode green');
+  const chip=T.lineTag({mode:'rail',code:'Metromare',color});assert(chip.includes('--line-color:#00704A'));assert(!chip.includes(color));
+ }
  assert(T.popupHtml({kind:'stop',transport_type:'bus',name:'<b>x',routes:[]}).includes('&lt;b&gt;x'));
  assert(T.stopIconHtml({kind:'stop',transport_type:'tram',routes:[]}).includes('tl-tram'));
  assert(T.stopIconHtml({kind:'stop',transport_type:'bus',routes:[]}).includes('tl-bus'));
- assert(T.stopIconHtml({kind:'stop',transport_type:'rail',routes:[{mode:'rail',display_code:'REG'}]}).includes('REG'));
+ assert(!T.stopIconHtml({kind:'stop',transport_type:'rail',routes:[{mode:'rail',display_code:'REG'}]}).includes('REG'));
  for(const mode of ['bus','tram','metro']){
   const props={kind:'stop',transport_type:mode,routes:[]};
   assert(!T.stopIconHtml(props).includes('tl-palina'),'compact symbols have no palina');
-  const close=T.stopIconHtml(props,true,true);assert(close.includes('tl-palina-'+mode));assert(close.includes('tl-near'));assert(close.includes('tl-ground'));
-  if(mode!=='metro')assert(!close.includes('tl-codes'),'road signs have no automatic extra information');
+  const close=T.stopIconHtml(props,true,true);assert(close.includes('transport-group'));assert(close.includes('tl-near'));assert(close.includes('tl-ground'));
+  assert(close.includes('tl-anchored'),'the same badge retains the exact ground anchor');
  }
  const start=T.palinaPresentation(19,19),middle=T.palinaPresentation(19.5,19),end=T.palinaPresentation(20,19);
  assert.equal(T.palinaPresentation(19,19,19).progress,1,'Leaflet max19 shows road sign');assert.equal(T.palinaPresentation(18,19,19).progress,0);

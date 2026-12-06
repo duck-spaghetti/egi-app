@@ -231,12 +231,11 @@ function renderListItem(poi,{position='list',selectAttribute='data-id',showAddre
       <span class="service-kind">${escapeHtml(display.kind)}${!inSite&&siblings>1?` <span class="service-key">· ${siblings} servizi qui</span>`:""}</span>
       ${showAddress?`<span class="facility-name">${escapeHtml(poi.address || "")}</span>`:''}
       <span class="service-status ${status.kind}" data-opening-service="${escapeHtml(poi.id)}"><strong>${escapeHtml(status.label)}</strong>${today ? `<span class="service-today">${escapeHtml(today)}</span>` : ""}<small hidden></small></span>
-      ${transit.badge(poi)}
       ${access.length?`<span class="related-service-access">${access.map(escapeHtml).join(' · ')}</span>`:''}
       <span class="list-who">${escapeHtml(who.join(" · "))} · <span class="list-flag">da verificare</span></span>
       ${savedCopyNotice(poi)}
       ${matches?'':'<em>Altro servizio nel punto · fuori dai filtri attivi</em>'}
-    </span></button>${favoriteControls?.button(poi.id,display.title,position) || ''}</div>`;
+    </span></button>${favoriteControls?.button(poi.id,display.title,position) || ''}${transit.badge(poi)}</div>`;
 }
 function renderList(list) {
   document.getElementById("list-count").textContent=String(list.length);
