@@ -150,8 +150,8 @@ export function createAddressCatalogue({scope,http,translate:t,select,onSelectIn
       if(!response.ok)throw Error('catalogue_unavailable');
       const data=await response.json();
       if(current.signal.aborted||scope.signal.aborted||current.revision!==revision||data.input_revision!==body.input_revision)return;
-      rows=data.suggestions.slice(0,5);
-      if(submit){const exact=rows.filter(row=>exactSuggestion(row,query));if(exact.length===1)return resolve(exact[0]);input.focus({preventScroll:true});}
+      const candidates=data.suggestions;rows=candidates.slice(0,5);
+      if(submit){const exact=candidates.filter(row=>exactSuggestion(row,query));if(exact.length===1)return resolve(exact[0]);input.focus({preventScroll:true});}
       render();
     }catch{if(!current.signal.aborted&&!scope.signal.aborted)status.textContent=t('map.catalogue.unavailable');}
   }

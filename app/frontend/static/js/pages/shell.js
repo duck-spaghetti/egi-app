@@ -179,7 +179,7 @@ function openSheet(id,remember=true) {
   if (id === "sheet-filters") document.querySelector('[data-sheet="filters"]').classList.add("active");
   if (id === "sheet-sos") document.querySelector('[data-sheet="settings"]').classList.add("active");
   if (id === "sheet-location") document.querySelector('[data-sheet="location"]').classList.add("active");
-  if (id === 'sheet-location')locationGestures.setExpanded(window.innerWidth>=960);
+  if (id === 'sheet-location')locationGestures.setExpanded(false);
   if (id === "sheet-settings") document.querySelector('[data-sheet="settings"]').classList.add("active");
 }
 

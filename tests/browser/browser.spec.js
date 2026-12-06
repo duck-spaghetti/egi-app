@@ -650,7 +650,7 @@ test('sheet grips match the service list while navigation stays usable and deskt
   await page.locator('[data-sheet="'+name+'"]').click();const sheet=page.locator('#sheet-'+name);
   await expect(sheet).toHaveCSS('transform','matrix(1, 0, 0, 1, 0, 0)');
   const rows=await sheet.evaluate(el=>{
-   const grip=el.querySelector('.sheet-nav-row>.grabber').getBoundingClientRect(),back=el.querySelector('[data-panel-back]').getBoundingClientRect(),title=el.querySelector('.sheet-head h2').getBoundingClientRect();
+   const grip=el.querySelector('.sheet-nav-row .grabber').getBoundingClientRect(),back=el.querySelector('[data-panel-back]').getBoundingClientRect(),title=el.querySelector('.sheet-head h2').getBoundingClientRect();
    const reference=document.querySelector('.drawer-grip'),style=window.getComputedStyle(el.querySelector('.grabber'));
    return {matched:grip.width===reference.offsetWidth && grip.height===reference.offsetHeight && grip.top-el.getBoundingClientRect().top===8 && style.backgroundColor===window.getComputedStyle(reference).backgroundColor,titleBelow:title.y>=back.bottom};
   });expect(rows.matched).toBe(true);expect(rows.titleBelow).toBe(true);await sheet.locator('[data-close]').click();
@@ -827,7 +827,7 @@ for(const viewport of [{width:470,height:662},{width:390,height:844},{width:320,
    return {overlap:menu.top<button.bottom&&menu.bottom>button.top,panelTop:el.getBoundingClientRect().top,menuBottom:menu.bottom};
   });
   expect(dimensions.overlap).toBe(false);expect(dimensions.panelTop).toBeGreaterThanOrEqual(0);
-  await input.press('ArrowDown');await expect(input).toHaveAttribute('aria-activedescendant','address-option-0');
+  await input.fill('via');await expect(input).toHaveAttribute('aria-expanded','true');await input.press('ArrowDown');await expect(input).toHaveAttribute('aria-activedescendant','address-option-0');
   await input.press('Escape');await expect(panel.locator('[role="listbox"]')).not.toBeVisible();
   await page.locator('#pick-reference-location').scrollIntoViewIfNeeded();await expect(page.locator('#pick-reference-location')).toBeInViewport();
  });
@@ -841,6 +841,7 @@ test('standalone expanded service goes back to preview while list selection retu
  await panel.locator('[data-close-service]').click();await page.locator('#view-toggle').click();
  await page.locator('#poi-list [data-id="'+SERVICE+'"] .poi-item').click();await page.locator('#detail-toggle').press('End');
  await panel.locator('[data-back-service]').click();await expect(panel).not.toHaveClass(/shown/);await expect(page.locator('#poi-list .poi-item').first()).toBeVisible();
+ await page.locator('.place-target').first().press('Enter');await expect(panel).toHaveClass(/shown/);await page.locator('#detail-toggle').press('End');await panel.locator('[data-back-service]').click();await expect(panel).toHaveClass(/shown/);await expect(panel).not.toHaveClass(/detail-expanded/);
 });
 
 test('different canonical IDs with identical fixed-site evidence open one site chooser',async({page})=>{
@@ -866,7 +867,17 @@ for(const [mode,kind] of [['metro','Stazione metro'],['rail','Stazione ferroviar
   await page.locator('.tl-icon').first().click();
   const meta=page.locator('#sheet-transit .transit-heading-meta');await expect(meta).toContainText(kind);await expect(page.locator('#transit-title')).toHaveText('Fermata di verifica');
   await expect(page.locator('#transit-body .tl-popup-kind,#transit-body .tl-popup-lines')).toHaveCount(0);
-  expect((await meta.boundingBox()).y).toBeLessThan((await page.locator('#transit-title').boundingBox()).y);
+  await expect(page.locator('#sheet-transit')).toHaveCSS('transform','matrix(1, 0, 0, 1, 0, 0)');
+  await expect.poll(()=>page.locator('#sheet-transit .sheet-head').evaluate(el=>{const meta=el.querySelector('.transit-heading-meta'),title=el.querySelector('#transit-title');return Boolean(meta&&meta.getBoundingClientRect().bottom<=title.getBoundingClientRect().top);})).toBe(true);
   expect(await page.locator('#transit-body').evaluate(el=>getComputedStyle(el).textAlign)).toBe('center');
  });
 }
+
+test('saved-library service back restores its saved origin',async({page})=>{
+ await openMap(page);await openSaved(page);
+ // Create a saved entry through the existing visible controls.
+ await page.locator('#sheet-saved [data-close]').click();await page.locator('#poi-list [data-id="'+SERVICE+'"] [data-favorite-id]').click();await saveTo(page);
+ await openSaved(page);await page.locator('#sheet-saved [data-saved-select]').first().click();
+ const panel=page.locator('#sheet-detail');await expect(panel).toHaveClass(/shown/);
+ await panel.locator('[data-back-service]').click();await expect(panel).not.toHaveClass(/shown/);await expect(page.locator('#sheet-saved')).toHaveClass(/shown/);
+});

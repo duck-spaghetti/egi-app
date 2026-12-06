@@ -141,11 +141,11 @@ export function createMapPage(context, dependencies={}) {
   document.getElementById('service-query').value='';document.getElementById('open-now-filter').checked=false;
   document.getElementById('section-filter').value='all';refresh();
  }
- function select(id,remember=true){
+ function select(id,remember=true,origin=null){
   if(scope.signal.aborted)return;
   if(remember){
    const sheet=document.getElementById('sheet-detail');
-   if(!sheet.classList.contains('shown')){serviceHistory.length=0;if(state.view==='list')serviceHistory.push({list:true});}
+   if(!sheet.classList.contains('shown')){serviceHistory.length=0;if(origin)serviceHistory.push({origin});}
    else if(!sheet.classList.contains('service-mode')&&serviceChooser)serviceHistory.push({chooser:serviceChooser});
    else if(state.selectedId&&String(state.selectedId)!==String(id))serviceHistory.push({id:state.selectedId});
    if(serviceHistory.length>20)serviceHistory.shift();
@@ -202,7 +202,7 @@ export function createMapPage(context, dependencies={}) {
    case 'savedMap':resetFilters();state.filters.favoritesOnly=true;state.filters.savedCollection=payload.id;
     state.savedEntries=payload.entries;state.savedListName=payload.name;state.focusSiteKey=null;
     shell.close();if(state.view!=='map')shell.toggle();refresh();
-    if(payload.selectId)select(payload.selectId);break;
+    if(payload.selectId)select(payload.selectId,true,'saved');break;
    case 'allServices':shell.close();resetFilters();
     document.getElementById(state.view==='list' ? 'list-title' : 'view-toggle')?.focus();break;
    case 'filter':state.filters[payload.key]=payload.value;refresh();break;
@@ -214,13 +214,13 @@ export function createMapPage(context, dependencies={}) {
     }else state.filters.cats.add(slug);
     refresh();break;}
    case 'toggleOffer':if(state.filters.offersOff.has(payload.code))state.filters.offersOff.delete(payload.code);else state.filters.offersOff.add(payload.code);refresh();break;
-   case 'select':select(payload.id);break;
+   case 'select':select(payload.id,true,payload.origin);break;
    case 'choose':serviceHistory.length=0;serviceChooser=payload;if(payload.items.length>1){const p=payload.items[0];map.focusService?.(p.latitude,p.longitude);}services.choose(payload.items,payload.matched);break;
    case 'backService':{
     const previous=serviceHistory.pop();
     if(previous?.id)select(previous.id,false);
     else if(previous?.chooser){state.selectedId=null;refresh();serviceChooser=previous.chooser;services.choose(serviceChooser.items,serviceChooser.matched);}
-    else if(previous?.list){state.selectedId=null;map.clearSelection?.();shell.close();refresh();}
+    else if(previous?.origin){state.selectedId=null;map.clearSelection?.();shell.close();refresh();if(previous.origin==='saved')void services.openSaved?.();}
     else if(!shell.collapseDetail?.()){state.selectedId=null;map.clearSelection?.();shell.close();refresh();}
     break;}
 
