@@ -156,6 +156,7 @@
       "open": "Open details: {name}"
     },
     "drawer": {
+      "clear_search": "Clear search",
       "region": "Service search and list",
       "open": "Open the service list",
       "resize": "Expand or collapse the service list",

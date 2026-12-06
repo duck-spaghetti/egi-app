@@ -290,6 +290,10 @@ test('list back steps down one height and X collapses it without clearing search
  await page.locator('#drawer-back').click();await expect(drawer).toHaveAttribute('data-snap','compact');await expect(page.locator('#view-toggle')).toBeFocused();
  await query.focus();await expect(drawer).toHaveAttribute('data-snap','half');
  await page.locator('#drawer-close').click();await expect(drawer).toHaveAttribute('data-snap','compact');await expect(query).toHaveValue('orientamento');
+ await page.locator('#service-query-clear').click();
+ await expect(query).toHaveValue('');
+ await expect(drawer).toHaveAttribute('data-snap','compact');
+ await expect(page.locator('#service-query-clear')).toBeHidden();
 });
 
 test('first wheel expands the service sheet before reading and keeps actions reachable',async({page})=>{
@@ -314,7 +318,7 @@ test('first wheel expands the service sheet before reading and keeps actions rea
  await page.mouse.wheel(0,120);
  await expect(panel).toHaveClass(/detail-expanded/);
  await expect(panel.locator('#detail-toggle')).toHaveAttribute('aria-expanded','true');
- await expect(header.locator('.service-quick-actions')).toBeHidden();
+ await expect(header.locator('.service-quick-actions')).toBeVisible();
  expect(await title.evaluate(el=>parseFloat(window.getComputedStyle(el).fontSize))).toBeGreaterThan(initialSize);
  expect(await panel.locator('#detail-body').evaluate(el=>el.scrollTop)).toBe(0);
  await surface.hover();
@@ -326,6 +330,8 @@ test('first wheel expands the service sheet before reading and keeps actions rea
  await expect(title).toHaveCSS('text-align','center');
  await expect(panel).toHaveClass(/detail-expanded/);
  await panel.locator('[data-jump="orari"]').click();
+ const anchorOffset=()=>panel.locator('#detail-anchors').evaluate(nav=>nav.getBoundingClientRect().top-nav.parentElement.getBoundingClientRect().top);
+ await expect.poll(anchorOffset).toBeLessThan(2);
  const week=panel.locator('.hours-week');
  await expect(week).not.toHaveAttribute('open','');
  await week.locator('summary').press('Enter');

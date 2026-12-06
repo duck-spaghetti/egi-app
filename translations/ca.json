@@ -17,6 +17,7 @@
       "unknown_destination": "no disponible"
     },
     "drawer": {
+      "clear_search": "Esborra la cerca",
       "region": "Cerca i llista de serveis",
       "open": "Obre la llista de serveis",
       "resize": "Amplia o redueix la llista de serveis",

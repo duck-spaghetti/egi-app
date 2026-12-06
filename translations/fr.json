@@ -156,6 +156,7 @@
       "open": "Ouvrir la fiche : {name}"
     },
     "drawer": {
+      "clear_search": "Effacer la recherche",
       "region": "Recherche et liste des services",
       "open": "Ouvrir la liste des services",
       "resize": "Agrandir ou réduire la liste des services",

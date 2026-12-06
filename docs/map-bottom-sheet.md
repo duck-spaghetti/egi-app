@@ -45,7 +45,9 @@ service card or multi-service chooser. On narrow screens a service starts at hal
 height, then the first scroll into its content expands it before the body scrolls.
 The handle can collapse it again. Scroll gestures can start over the quick
 actions. The expanded sheet uses a larger title from the start. The title and
-quick actions stay together and scroll with the content. The chooser opens
+quick actions stay together and scroll with the content. The section navigation
+sticks to the top of the scroll area once it reaches it. The search clear button
+works at every drawer stop. The chooser opens
 expanded, shows the shared place name and address where available, and fits service
 choices into a single vertical list. On desktop the
 sheet opens expanded at the side. The selected circular head

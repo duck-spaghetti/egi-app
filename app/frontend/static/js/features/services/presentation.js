@@ -235,8 +235,11 @@ function renderServiceHeader(poi, {notice=""} = {}) {
       <div class="service-summary-cell service-sources"><span class="service-summary-label">${escapeHtml(t('map.card.source',{},'Fonte'))}</span><span class="service-summary-source">${escapeHtml(sourceNames(poi).join(', '))}</span></div>
     </div>
     ${notice}
-  </header>
-  <nav class="service-anchors" aria-label="Sezioni della scheda">${SERVICE_SECTIONS.map(([id,label],i)=>`<button type="button" data-jump="${id}" class="${i===0 ? "on" : ""}">${label}</button>`).join("")}</nav>`;
+  </header>`;
+}
+
+function renderServiceAnchors(){
+ return SERVICE_SECTIONS.map(([id,label],i)=>`<button type="button" data-jump="${id}" class="${i===0?"on":""}">${label}</button>`).join("");
 }
 
 function chipList(items, interpreted=new Set()) {
@@ -864,5 +867,5 @@ function describe(poi, now=new Date()) {
   status:sourceOpeningStatus(poi.raw?.hours_display,now),today:todayHours(poi.raw?.hours_display,now)};
 }
 
-return {localDayKey,displayCategory,describe,normalizePublicService,normalizeArea,normalizeCategory,mergeServiceCategories,applyCategoryLabels,normalizeCategoryIconPath,resolveCategory,categoryBadge,serviceTitle,serviceKind,serviceOrganiser,sourceNames,formatDistance,sourceOpeningStatus,todayHours,openingSummary,renderServiceEnd,renderServiceHeader,renderInfoSection,renderHoursSection,renderDirections,renderContactsSection,renderSourcesSection,renderServiceBar,serviceButton,SERVICE_SECTIONS,escapeHtml,t};
+return {localDayKey,displayCategory,describe,normalizePublicService,normalizeArea,normalizeCategory,mergeServiceCategories,applyCategoryLabels,normalizeCategoryIconPath,resolveCategory,categoryBadge,serviceTitle,serviceKind,serviceOrganiser,sourceNames,formatDistance,sourceOpeningStatus,todayHours,openingSummary,renderServiceEnd,renderServiceHeader,renderServiceAnchors,renderInfoSection,renderHoursSection,renderDirections,renderContactsSection,renderSourcesSection,renderServiceBar,serviceButton,SERVICE_SECTIONS,escapeHtml,t};
 }

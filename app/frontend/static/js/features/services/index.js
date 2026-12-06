@@ -11,7 +11,7 @@ import {createPresentation} from "./presentation.js";
 export function createServices({context,scope,loader,sites,transit,translate,emit}) {
 let state={pois:[],categories:[],languages:[],categoryTranslations:[],taxonomy:{course_levels:[]},filters:{cats:new Set(),offersOff:new Set()},lang:context.languageCode||'it',matchedIds:new Set()};
 const model=createPresentation({snapshot:()=>state,context,translate});
-const {normalizePublicService,normalizeArea,normalizeCategory,mergeServiceCategories,applyCategoryLabels,categoryBadge,formatDistance,sourceOpeningStatus,renderServiceHeader,renderInfoSection,renderServiceEnd,renderHoursSection,renderContactsSection,renderSourcesSection,renderServiceBar,serviceButton,serviceTitle,SERVICE_SECTIONS,escapeHtml,t}=model;
+const {normalizePublicService,normalizeArea,normalizeCategory,mergeServiceCategories,applyCategoryLabels,categoryBadge,formatDistance,sourceOpeningStatus,renderServiceHeader,renderServiceAnchors,renderInfoSection,renderServiceEnd,renderHoursSection,renderContactsSection,renderSourcesSection,renderServiceBar,serviceButton,serviceTitle,SERVICE_SECTIONS,escapeHtml,t}=model;
 let descriptions=new Map(),refreshTime=null;
 /** Memoization belongs to one coherent refresh, including its clock/reference/language context. */
 function beginRefresh(snapshot,now=new Date()){state=snapshot;refreshTime=now;descriptions=new Map();}
@@ -96,7 +96,7 @@ function savedCopyNotice(poi) {
 
 /** Remove all retained detail markup after an authoritative withdrawal. */
 function clearDetail() {
-  for(const id of ['detail-top','detail-content','detail-bar'])document.getElementById(id).replaceChildren();
+  for(const id of ['detail-top','detail-anchors','detail-content','detail-bar'])document.getElementById(id).replaceChildren();
 }
 
 /** Share only the public service identity, never map position or private list state. */
@@ -124,6 +124,7 @@ async function openDetail(id) {
   const sheet=document.getElementById("sheet-detail");
   sheet.classList.add("service-mode");
   document.getElementById("detail-top").innerHTML=renderServiceHeader(poi,{notice:savedCopyNotice(poi)});
+  document.getElementById("detail-anchors").innerHTML=renderServiceAnchors();
   document.getElementById("detail-content").innerHTML=[
     renderInfoSection(poi), renderHoursSection(poi), renderContactsSection(poi),
     renderArriveSection(poi), renderOtherServices(poi), renderSourcesSection(poi), renderServiceEnd(poi)].join("");
@@ -162,9 +163,9 @@ function renderOtherServices(poi) {
 /** The only place that details how reliable the card is (one flag in the header). */
 
 function bindServiceSheet() {
-  const top=document.getElementById("detail-top");
+  const anchors=document.getElementById("detail-anchors");
   const body=document.getElementById("detail-body");
-  const mark=id=>top.querySelectorAll(".service-anchors [data-jump]").forEach(b=>b.classList.toggle("on",b.dataset.jump===id));
+  const mark=id=>anchors.querySelectorAll("[data-jump]").forEach(b=>b.classList.toggle("on",b.dataset.jump===id));
   let jumpedAt=0;
   const jump=id=>{
     const target=document.getElementById(`sec-${id}`);
@@ -173,15 +174,15 @@ function bindServiceSheet() {
     if (SERVICE_SECTIONS.some(([key])=>key===id)) mark(id);
     jumpedAt=Date.now();
     emit("expandService");
-    body.scrollTo({top:body.scrollTop+target.getBoundingClientRect().top-body.getBoundingClientRect().top-8,behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth"});
+    body.scrollTo({top:body.scrollTop+target.getBoundingClientRect().top-body.getBoundingClientRect().top-anchors.offsetHeight-8,behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth"});
   };
-  top.querySelectorAll("[data-jump]").forEach(b=>b.addEventListener("click",()=>jump(b.dataset.jump), {signal: scope.signal}));
+  anchors.querySelectorAll("[data-jump]").forEach(b=>b.addEventListener("click",()=>jump(b.dataset.jump), {signal: scope.signal}));
   body.onscroll=()=>{
     // Keep the requested section while the jump scrolls, and at the end, where a short last
     // section cannot reach the top.
     if (Date.now()-jumpedAt<1000) return;
     const atEnd=body.scrollTop+body.clientHeight>=body.scrollHeight-2;
-    const edge=atEnd ? body.scrollTop+body.clientHeight-60 : body.scrollTop+40;
+    const edge=atEnd ? body.scrollTop+body.clientHeight-60 : body.scrollTop+anchors.offsetHeight+40;
     const passed=SERVICE_SECTIONS.filter(([id])=>{const el=document.getElementById(`sec-${id}`);return el && body.scrollTop+el.getBoundingClientRect().top-body.getBoundingClientRect().top<=edge;});
     mark((passed[passed.length-1] || SERVICE_SECTIONS[0])[0]);
   };
@@ -196,6 +197,7 @@ function openServiceChooser(items, matched = new Set(items.map(p=>p.id))) {
   document.getElementById("sheet-detail").classList.remove("service-mode");
   document.getElementById("detail-body").onscroll=null;
   document.getElementById("detail-top").innerHTML = "";
+  document.getElementById("detail-anchors").replaceChildren();
   document.getElementById("detail-bar").innerHTML = "";
   const addresses=items.map(p=>(p.address || p.raw?.place?.address || '').trim());
   const commonName=placeTitle(items);

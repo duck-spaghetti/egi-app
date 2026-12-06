@@ -34,7 +34,9 @@
         <span class="drawer-grip" aria-hidden="true"></span><span class="sr-only" id="view-toggle-label">Lista</span>
       </button>
       <div class="drawer-search-row">
-        <label class="drawer-search" for="service-query"><img src="/static/assets/icons/default/search.svg" alt="" aria-hidden="true"><span class="sr-only" data-i18n="map.drawer.search_label">Cerca servizio, struttura, prestazione o indirizzo</span><input id="service-query" type="search" placeholder="Cerca nei servizi" data-i18n-placeholder="map.drawer.search" autocomplete="off" enterkeyhint="search"></label>
+        <div class="drawer-search"><label for="service-query"><img src="/static/assets/icons/default/search.svg" alt="" aria-hidden="true"><span class="sr-only" data-i18n="map.drawer.search_label">Cerca servizio, struttura, prestazione o indirizzo</span><input id="service-query" type="search" placeholder="Cerca nei servizi" data-i18n-placeholder="map.drawer.search" autocomplete="off" enterkeyhint="search"></label>
+          <button type="button" id="service-query-clear" aria-label="Cancella ricerca" data-i18n-aria-label="map.drawer.clear_search" hidden><img src="/static/assets/icons/ui/close.svg" alt="" aria-hidden="true"></button>
+        </div>
         <button type="button" class="nav-btn drawer-menu" data-sheet="settings" aria-label="Menu" data-i18n-aria-label="map.menu"><span class="control-icon"><img src="/static/assets/icons/ui/menu-dots.svg" alt="" aria-hidden="true"></span></button>
       <div class="drawer-navigation" id="drawer-navigation" hidden>
         <button type="button" class="icon-action" id="drawer-back" aria-label="Indietro" data-i18n-aria-label="common.back"><img src="/static/assets/icons/ui/arrow-left.svg" alt="" aria-hidden="true"></button>

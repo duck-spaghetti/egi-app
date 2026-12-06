@@ -10,6 +10,8 @@ let sheetReturnFocus=null,activeSheet=null,settingsPage="main";
 const sheetHistory=[];
 const backdrop=document.getElementById("backdrop");
 const viewToggle=document.getElementById("view-toggle");
+const serviceQuery=document.getElementById("service-query");
+const clearServiceQuery=document.getElementById("service-query-clear");
 const viewToggleLabel=document.getElementById("view-toggle-label");
 const cityLabel=document.getElementById("city-label");
 const cityValue=document.getElementById("city-value");
@@ -55,7 +57,16 @@ function bindUi() {
   document.getElementById('favorites-menu-all')?.addEventListener('click',()=>emit('allServices'),{signal:scope.signal});
   document.getElementById('favorites-show-all')?.addEventListener('click',()=>emit('allServices'),{signal:scope.signal});
   document.getElementById("open-now-filter").addEventListener("change",event=>{state.filters.openNow=event.target.checked; refresh();}, {signal: scope.signal});
-  document.getElementById("service-query").addEventListener("input",event=>{state.filters.q=event.target.value; refresh();}, {signal: scope.signal});
+  function applyServiceQuery(){
+    state.filters.q=serviceQuery.value;refresh();
+  }
+  serviceQuery.addEventListener("input",applyServiceQuery,{signal:scope.signal});
+  clearServiceQuery.addEventListener("click",()=>{
+    serviceQuery.value="";
+    const focusTarget=state.view==="list"?serviceQuery:viewToggle;
+    focusTarget.focus({preventScroll:true});
+    applyServiceQuery();
+  },{signal:scope.signal});
   for (const [id,key] of [["source-filter","source"],["issue-filter","issue"],["access-filter","access"],["audience-filter","audience"],["section-filter","section"],["sort-services","order"]]) {
     document.getElementById(id).addEventListener("change",event=>{
       state.filters[key]=event.target.value;
@@ -292,5 +303,5 @@ function showToast(message) {
   }, 1800);
 }
 
-return {info:transportSheet.open,expandDetail:()=>detailGestures.setExpanded(true),bind:bindUi,open:openSheet,close:closeSheets,toggle:toggleView,layout:syncFilterLayout,update:renderSettings,translate:applyShellTranslations,languages:renderLanguageList,cities:renderCityList,toast:showToast};
+return {info:transportSheet.open,expandDetail:()=>detailGestures.setExpanded(true),bind:bindUi,open:openSheet,close:closeSheets,toggle:toggleView,layout:syncFilterLayout,update(){clearServiceQuery.hidden=!serviceQuery.value;renderSettings();},translate:applyShellTranslations,languages:renderLanguageList,cities:renderCityList,toast:showToast};
 }

@@ -157,6 +157,7 @@
       "open": "Apri scheda: {name}"
     },
     "drawer": {
+      "clear_search": "Cancella ricerca",
       "region": "Ricerca e lista servizi",
       "open": "Apri la lista servizi",
       "resize": "Espandi o riduci la lista servizi",

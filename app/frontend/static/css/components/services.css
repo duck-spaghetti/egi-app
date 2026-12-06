@@ -483,7 +483,7 @@
 
 #sheet-detail:not(.service-mode) .service-top,#sheet-detail:not(.service-mode) .service-bar { display:none; }
 
-.service-top { flex-shrink:0;border-bottom:1px solid var(--line);background:var(--paper); }
+.service-top { flex-shrink:0;background:var(--paper); }
 
 .service-head { padding:4px 18px 8px; }
 
@@ -550,7 +550,9 @@
 
 .service-top { position:relative; }
 
-.service-anchors { display:flex;overflow-x:auto;padding:0 10px;gap:2px;scrollbar-width:none; }
+.service-anchors { position:sticky;top:0;z-index:2;background:var(--paper);border-bottom:1px solid var(--line);display:flex;overflow-x:auto;padding:0 10px;gap:2px;scrollbar-width:none; }
+
+.service-anchors:empty { display:none; }
 
 .service-anchors button { flex:1 0 auto;background:none;border:0;border-bottom:2px solid transparent;padding:8px 8px 7px;font: 500 0.8125rem/1.2 system-ui;color:var(--ink-soft);cursor:pointer;white-space:nowrap; }
 
