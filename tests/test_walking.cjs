@@ -4,9 +4,9 @@ const {environment,element}=require('./module_fixture.cjs');
 const same=(a,b)=>assert.equal(JSON.stringify(a),JSON.stringify(b));
 (async()=>{
  const env=environment();const router=await env.load('features/walking/router.js');
- const {normalizePace,readPace,writePace,walkingMinutes}=await env.load('features/walking/pace.js');
- assert.equal(normalizePace(100),4);assert.equal(normalizePace('5'),5);
- same([3,4,5].map(speed=>walkingMinutes(1000,speed)),[20,15,12]);
+ const {WALKING_PACES,normalizePace,readPace,writePace,walkingMinutes}=await env.load('features/walking/pace.js');
+ assert.equal(normalizePace(100),4);assert.equal(normalizePace('6'),6);
+ same(WALKING_PACES.map(speed=>walkingMinutes(1000,speed)),[30,20,15,10,8]);
  const storage={value:null,getItem(){return this.value;},setItem(_,value){this.value=value;}};
  assert.equal(readPace(storage),4);writePace(storage,3);assert.equal(readPace(storage),3);
  const {VectorTile}=await env.load('../vendor/walking/vector-tile.js');const {default:Pbf}=await env.load('../vendor/walking/pbf.js');

@@ -719,7 +719,6 @@ table.hours-table th[aria-current="date"] { font-weight:700; }
 #detail-body { min-height:0;padding:0;position:relative;overflow-anchor:none; }
 #detail-body .detail-content { padding:16px 18px 24px; }
 #detail-body .service-top { position:relative; }
-#detail-body .service-top.compact { position:sticky;top:0;z-index:2; }
 
 /* The preview has three quick actions; the persistent bar owns save and all options. */
 .service-quick-actions { display:flex;align-items:flex-start;gap:6px;margin:12px 0; }
@@ -828,10 +827,6 @@ table.hours-table th[aria-current="date"] { font-weight:700; }
 .hours-today > div > span { display:block; }
 .hours-week { margin-block-end:8px; }
 .hours-week > summary { cursor:pointer;min-height:44px;padding-block:10px;box-sizing:border-box; }
-.detail-directions:not(:empty) { margin-block:8px; }
-.detail-directions .service-bar-btn { width:fit-content;max-width:100%; }
-.detail-directions .service-directions-options { position:static;min-width:0;width:fit-content;max-width:100%;margin-block:4px; }
-
 @media (max-width:959px) {
  #sheet-detail:not(.detail-expanded) .service-head:has(.service-quick-actions > *) .service-title { font-size:1.125rem; }
  #sheet-detail.detail-expanded .service-top:not(.service-actions-restored) .service-quick-actions { display:none; }

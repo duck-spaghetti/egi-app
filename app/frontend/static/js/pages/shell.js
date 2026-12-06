@@ -1,6 +1,7 @@
 import {bindSheetGestures} from './sheet-gestures.js';
 import {createTransportSheet} from './transport-sheet.js';
 import {createServiceDrawer} from './service-drawer.js';
+import {DEFAULT_PACE,WALKING_PACES} from '../features/walking/pace.js';
 import {normalizeLang} from "../format.js";
 import {escapeHtml} from "../format.js";
 /** createShell owns its behavior; dependencies and snapshots are explicit. */
@@ -32,10 +33,16 @@ function bindUi() {
   const pace=document.getElementById('walking-pace');
   const cityPicker=document.getElementById('map-city-picker');
   if(pace){
-    pace.value=String(state.walkingPace);
-    const showPace=()=>{const text=`${pace.value} km/h`;pace.setAttribute('aria-valuetext',text);document.getElementById('walking-pace-value').textContent=text;};
+    const badge=document.getElementById('walking-pace-value');
+    pace.value=String(WALKING_PACES.indexOf(state.walkingPace));
+    function showPace(){
+      const speed=WALKING_PACES[Number(pace.value)] ?? DEFAULT_PACE;
+      pace.setAttribute('aria-valuetext',`${speed} km/h`);
+      badge.textContent=String(speed);
+      return speed;
+    }
     showPace();
-    pace.addEventListener('input',()=>{showPace();emit('walkingPace',{value:pace.value});},{signal:scope.signal});
+    pace.addEventListener('input',()=>emit('walkingPace',{value:showPace()}),{signal:scope.signal});
   }
   document.addEventListener('click',event=>{if(cityPicker?.open&&!cityPicker.contains(event.target))cityPicker.open=false;},{signal:scope.signal});
   cityPicker?.addEventListener('keydown',event=>{

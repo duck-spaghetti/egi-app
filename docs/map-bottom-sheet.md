@@ -75,7 +75,7 @@ entry. The data status remains visible in that panel. Narrow detail sheets can
 expand immediately below the header. Structured opening hours show the weekday
 in the territory's timezone and put the weekly disclosure above today's hours.
 
-Preferences store the walking pace on this device at 3, 4 (default), or 5 km/h.
+Preferences store the walking pace on this device at 2, 3, 4 (default), 6, or 8 km/h.
 The in-app route uses its calculated length. Nearby stops still estimate a
 walking distance at 1.3 times the straight-line distance. The setting updates
 the displayed durations without rebuilding the route or requesting new data.

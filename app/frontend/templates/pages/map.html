@@ -191,12 +191,14 @@
         <button type="button" class="row favorites-menu" id="favorites-menu-all" hidden data-i18n="favorites.showAll">Tutti i servizi</button>
         {% include 'components/text_zoom.html' %}
         <div class="row walking-pace-row">
-          <label for="walking-pace" class="name" data-i18n="map.walk.pace">Velocità di camminata</label>
+          <span class="left">
+            <span class="icon walking-pace-badge" aria-hidden="true"><strong id="walking-pace-value">4</strong><small>km/h</small></span>
+            <label for="walking-pace" class="name" data-i18n="map.walk.pace">Velocità di camminata</label>
+          </span>
           <div class="walking-pace-control">
-            <span aria-hidden="true">🐢</span>
-            <input id="walking-pace" type="range" min="3" max="5" step="1" value="4" aria-valuetext="4 km/h">
-            <span aria-hidden="true">🐇</span>
-            <output id="walking-pace-value" for="walking-pace">4 km/h</output>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 15c0-4 3-7 7-7s7 3 7 7H3Zm3 0-1 3m9-3 1 3m2-4 2-3c1-1 3 0 3 1s-1 2-3 2h-2ZM3 14l-2-1M7 10l1 5m5-5-1 5"/></svg>
+            <input id="walking-pace" type="range" min="0" max="4" step="1" value="2" aria-valuetext="4 km/h">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 16a5 5 0 0 1 4-5c2-1 4 0 5 1l2-3c-1-2-2-6-1-7 2 0 3 3 4 6 1-3 2-5 3-4s0 4-1 6c2 1 3 2 2 4l-3 1-2 4H5v-2l-2-1 1-2m4 5 3-3 4 1"/></svg>
           </div>
         </div>
         <div class="row" data-sub="city">

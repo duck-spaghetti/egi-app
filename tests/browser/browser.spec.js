@@ -331,7 +331,7 @@ test('first wheel expands the service sheet before reading and keeps actions rea
  await week.locator('summary').press('Enter');
  await expect(week).toHaveAttribute('open','');
  await panel.locator('[data-jump="arrivare"]').click();
- await expect(panel.locator('#sec-arrivare .service-directions > summary')).toBeVisible();
+ await expect(panel.locator('#sec-arrivare .service-directions')).toHaveCount(0);
 });
 
 test('service back restores the previous service and place chooser; X dismisses',async({page})=>{

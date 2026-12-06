@@ -17,7 +17,9 @@
 .preview-banner.map-topbar {
   display:flex;align-items:center;justify-content:space-between;gap:8px;
   min-height:44px;padding:0 12px;box-sizing:border-box;text-align:start;
-  background:rgb(239 239 237 / .88);color:var(--ink,#1a1a1a);backdrop-filter:blur(8px);
+  background:rgb(247 247 244 / .7);color:var(--ink,#1a1a1a);
+  border-bottom:1px solid rgb(255 255 255 / .6);backdrop-filter:blur(16px) saturate(1.15);
+  -webkit-backdrop-filter:blur(16px) saturate(1.15);
 }
 .map-wordmark,.map-topbar-controls { display:flex;align-items:center;gap:8px; }
 .map-wordmark { flex:none; }
@@ -40,14 +42,17 @@
   max-height:50dvh;overflow:auto;box-shadow:0 4px 14px #0002;
 }
 .walking-pace-control { display:grid;grid-template-columns:auto minmax(52px,1fr) auto;align-items:center;gap:0 6px;min-width:0; }
-.walking-pace-control input { min-width:0;width:100%;max-width:130px;min-height:34px;accent-color:var(--ink); }
-.walking-pace-control output { grid-column:2;text-align:center;white-space:nowrap; }
+.walking-pace-control input { min-width:0;width:100%;max-width:130px;min-height:34px;accent-color:#4b4d50; }
+.settings-list .walking-pace-badge { flex-direction:column;justify-content:center;gap:0;line-height:1; }
+.walking-pace-badge strong { font-size:1.04rem; }
+.walking-pace-badge small { font-size:.47rem; }
+.walking-pace-control svg { display:block;width:19px;height:19px;fill:none;stroke:#4b4d50;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round; }
 @media (prefers-reduced-transparency:reduce) {
-  .preview-banner.map-topbar { background:#efefed;backdrop-filter:none; }
+  .preview-banner.map-topbar { background:#efefed;backdrop-filter:none;-webkit-backdrop-filter:none; }
 }
 
 #map {
-  position: absolute; inset: 0;
+  position: absolute; inset: 0; inset-block-start:calc(-1 * var(--egi-banner-height,44px));
   background: #e8e2d2;
 }
 
