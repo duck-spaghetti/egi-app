@@ -130,7 +130,7 @@ visual grouping across distinct canonical IDs; and transport headings for metro,
 rail, tram and bus. Actual canonical4348 checks complement the synthetic browser
 fixtures; they do not establish entrance accuracy or current transport operation.
 
-## Card and preview refinements — EGI-237–244
+## Initial card refinements — EGI-237–244 (visual acceptance rejected)
 
 The r0.2 follow-up adds actual browser assertions for two-stop/organizer summaries,
 shared red-M/orange-A badges, the two removed advice paragraphs, glass navigation,
@@ -166,3 +166,36 @@ Final product commit 13d3dee: Complete 209 passed in 116.546s (all 53 browser te
 composed Integration 210 passed in 205.558s; both 0 failed/blocked/skipped. Independent
 Standards and Spec reviews, including the final dismissal delta, have 0 unresolved
 findings. Subsequent changes only record this evidence in documentation.
+
+
+## Corrections after user visual review
+
+The correction baseline is 1317cb1. Regressions now require the original opaque sheet
+and footer, transparent control overlays above the opaque card, vertically aligned summary cells, at most
+two distinct transport modes with no line/walk metadata, and the 500 m hierarchy.
+The location-panel test uses a controlled browser clock to check stable size during
+replacement, inert obsolete choices and shrink after two quiet seconds. Existing
+320/390/470 px cases verify both manual buttons remain in the viewport. The site
+chooser fixture requires offering, opening and access text. All four transport
+modes require three vertically separated departures and first-wheel expansion.
+A real-time unit regression keeps delay text inside its arrival rather than splitting
+it into another list item.
+
+Actual retained 4348 inspection at 675×662 checked S. Rocco all'Augusteo: opaque full
+sheet and lower surface, no map-control overlap, and compact BUS
+Ripetta/Ara Pacis / METRO Spagna rows. ANNCSU inspection measured the action row
+at y 583.8–630.7 inside the viewport, with results ending at 573.8 and no overlap.
+
+
+The latest user clarification removes the interim fade entirely: the whole card
+remains opaque, while the top navigation row and bottom toolbar container are
+transparent overlays. The scroll surface extends to the card edges, with measured
+padding at the initial/end positions so controls do not make text unreachable.
+The inner toolbar retains its own original surface. This supersedes the earlier
+restoration-only/fade interpretation, which the user did not accept.
+
+CPU measurements against 1317cb1 (100 warmups, 1,000 iterations): ranking 28 grouped
+stops mean 0.0590→0.0958ms, p95 0.0650→0.1035ms; rendering 8 directions with 3 departures
+mean 0.0103→0.0140ms, p95 0.0098→0.0150ms. Measurements exclude HTTP/DB, actual DOM
+layout and GPU; no new performance threshold is asserted. Raw reports remain under
+`.local/map-review-corrections/`.

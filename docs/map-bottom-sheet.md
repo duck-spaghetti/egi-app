@@ -360,13 +360,10 @@ site/name, address and exact coordinates agree. Missing/protected evidence and
 itinerant services do not use that fallback. IDs and database records are unchanged;
 separate sites continue to use separate fan targets in both map renderers.
 
-Nearby metro stations within 300 m take priority. Otherwise mode preference applies
-within 130% of the nearest remaining distance: metro, rail, tram, bus; distance and
-stable name/ID ties apply within each mode. Repeated selection gives a deterministic
-order. Origin connections annotate that selection rather than overriding it. Existing
-stop eligibility radii, walking estimates and untimed-source limits remain unchanged.
-Transport sheets center compact mode/line information above the stop name and omit
-the duplicate body header, including after departure refresh.
+Transport mode hierarchy applies to eligible stops within 500 m: metro, rail,
+tram, bus. Within each mode, nearer stops come first. Beyond that common window,
+the existing 130% distance preference remains. This replaces the earlier 300 m
+metro-only floor following the user's visual review.
 
 Changed-path measurements on the retained 594-service catalogue (Apple M4, local,
 100 warmup +1,000 measured iterations, no concurrent suite) compare accepted
@@ -379,16 +376,20 @@ end-to-end HTTP measurements. Retained raw samples/reports live outside Git unde
 
 ## Card and preview refinements (EGI-237–244, 6 December 2026)
 
-The summary replaces the repeated category with at most two nearby stops, retaining
-backend priority and the selected walking pace. It reuses the detail request and
+The summary replaces the repeated category with at most two nearby stops of different
+modes, retaining backend priority. Each row shows only mode and readable stop name;
+line codes and walk estimates remain in transport details. It reuses the detail request and
 ignores replies for detached service panels. A named public `organizer` relationship
 supplies the optional organizer cell; missing links produce no cell. Source details
 remain under Sources. The two generic publication/calendar advice paragraphs are
 removed without changing opening calculations or retained verification facts.
 
-The navigation row (handle, Back, Close) uses the existing glass surface and blur;
-reading content stays opaque. Reduced transparency, increased contrast, forced
-colors and browsers without backdrop blur use opaque paper.
+The user rejected the glass navigation and transparent lower surface. The original
+opaque sheet, navigation and bottom-bar background are restored. The navigation row and lower toolbar container float transparently over the
+scrollable content; the card itself remains opaque. Content clips at the outer card
+edge, with initial/end padding to keep all text reachable. No glass or fade remains.
+Sticky tabs remain below the navigation controls. Summary cells align vertically.
+Map controls are hidden while a sheet is open and restored on close.
 
 Fan membership uses the collapsed 30px visible glyph at its original projected
 foot, independently of the 44px touch target and raised selected head. Captions are
@@ -404,3 +405,13 @@ an open sheet when needed). Return or Escape cancels active preview work and res
 the first preceding navigation camera, including 3D inclination. Nested previews
 retain that camera until the last owner releases it; 2D stays 2D. No reload or
 forced timeout occurs, and discovery/reference/list state remains owned by the page.
+
+
+## Visual review corrections (6 December 2026)
+
+Site choices show offering/title, opening state and up to three existing access
+conditions, retaining uncertainty labels. No source fact or organizer is inferred.
+Transport directions are centred and contain explicit departure lists, one time per
+row, with real-time and scheduled lists kept distinct. Delay annotations stay with
+their arrival. The first upward touch/wheel gesture expands a transport sheet;
+subsequent gestures scroll its body like service details.

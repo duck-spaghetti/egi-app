@@ -819,9 +819,17 @@ table.hours-table th[aria-current="date"] { font-weight:700; }
  #sheet-detail.service-mode:not(.detail-expanded) .service-title { font-size:1.125rem; }
 }
 
-/* Only navigation is translucent; reading content retains the paper surface. */
-#sheet-detail {background:transparent}
-#sheet-detail>.sheet-nav-row {background:rgb(251 249 243 / .76);backdrop-filter:blur(16px) saturate(1.15);-webkit-backdrop-filter:blur(16px) saturate(1.15);border-bottom:1px solid rgb(255 255 255 / .7)}
-#sheet-detail>.sheet-head,#detail-body {background:var(--paper)}
-@supports not (backdrop-filter:blur(1px)) {#sheet-detail>.sheet-nav-row {background:var(--paper)}}
-@media (prefers-reduced-transparency:reduce),(prefers-contrast:more),(forced-colors:active) {#sheet-detail>.sheet-nav-row {background:var(--paper);backdrop-filter:none;-webkit-backdrop-filter:none}}
+/* Summary values share a vertical centre, including multi-stop cells. */
+.service-summary {align-items:center}
+
+.place-service-list .related-service {display:flex;flex-direction:column;align-items:flex-start;gap:6px}
+.related-service-title {font-weight:700}
+.related-service-offers,.related-service-access {font-size:.8125rem;line-height:1.4}
+
+/* The opaque card clips content only at its outer edge; controls float over it. */
+#sheet-detail.service-mode {--detail-nav-height:60px;--detail-bar-height:64px}
+#sheet-detail.service-mode>.sheet-nav-row {position:absolute;inset:0 0 auto;z-index:10;background:transparent;pointer-events:none}
+#sheet-detail.service-mode>.sheet-nav-row :is(button,.sheet-head-actions) {pointer-events:auto}
+#sheet-detail.service-mode>#detail-body {padding-block:var(--detail-nav-height) var(--detail-bar-height);box-sizing:border-box}
+#sheet-detail.service-mode>#detail-bar {position:absolute;inset:auto 0 0;z-index:10;background:transparent;pointer-events:none}
+#sheet-detail.service-mode>#detail-bar>.service-toolbar {pointer-events:auto}

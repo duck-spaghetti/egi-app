@@ -27,6 +27,7 @@ const assert=require('node:assert/strict');const {environment}=require('./module
  const live=T.directionTimes({realtime:[{time:'22:07',in_min:6,delay_min:4}],times:[{time:'22:03',in_min:2}]});
  assert(live.live);assert(live.text.includes('+4′'));assert(live.scheduled.includes('22:03'));
  assert(!T.directionTimes({realtime:[],times:[{time:'22:03',in_min:2}]}).live);
+ const liveRows=T.departuresHtml({availability:'available',departures:[{code:'63',mode:'bus',times:[{time:'22:03',in_min:2}],realtime:[{time:'22:07',in_min:6,delay_min:4}]}]});assert.equal((liveRows.match(/class="tl-departure-time"/g)||[]).length,2,'one real-time arrival plus one scheduled arrival; delay stays on its own arrival');
  assert(T.alertsHtml([{header:'<Deviazione>',routes:['89']}]).includes('&lt;Deviazione&gt;'));
  const collapsed=T.alertsHtml([{header:'a',routes:['89','64']},{header:'b',routes:['89']},{header:'c',routes:['89']}],new Set(['89']));assert(collapsed.includes('3 avvisi'));assert(!collapsed.includes('64'));
  assert(T.realtimeNote({realtime:{status:'stale'}}).includes('non aggiornato'));

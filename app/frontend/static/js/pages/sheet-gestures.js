@@ -7,11 +7,13 @@ export function bindSheetGestures({panel,handle,body,header,scope,expandOnScroll
   if(!summary){panel.style.removeProperty('--detail-preview-height');return;}
   if(!summary.offsetHeight)return;
   const content=summary.getBoundingClientRect().bottom-body.getBoundingClientRect().top+body.scrollTop;
-  const required=(panel.querySelector('.sheet-nav-row')?.offsetHeight || 0)+content+(panel.querySelector('.service-bar')?.offsetHeight || 0)+12;
+  const navHeight=panel.querySelector('.sheet-nav-row')?.offsetHeight||0,barHeight=panel.querySelector('.service-bar')?.offsetHeight||0;
+  panel.style.setProperty('--detail-nav-height',navHeight+'px');panel.style.setProperty('--detail-bar-height',barHeight+'px');
+  const required=content+barHeight+12;
   panel.style.setProperty('--detail-preview-height',`${Math.ceil(Math.min(window.innerHeight*.85,required))}px`);
  }
  if(globalThis.ResizeObserver && header){
-  const observer=new ResizeObserver(fitPreview);observer.observe(header);scope.own(()=>observer.disconnect());
+  const observer=new ResizeObserver(fitPreview);observer.observe(header);for(const node of panel.querySelectorAll('.sheet-nav-row,.service-bar'))observer.observe(node);scope.own(()=>observer.disconnect());
  }
  window.addEventListener('resize',fitPreview,{signal:scope.signal});
  function setExpanded(value){
@@ -87,6 +89,6 @@ export function bindSheetGestures({panel,handle,body,header,scope,expandOnScroll
   if(scrollHeader){const before=header.scrollTop;header.scrollTop+=delta;delta-=header.scrollTop-before;}
   body.scrollTop+=delta;
  },{passive:false,signal:scope.signal});
- scope.own(()=>{drag=null;panel.style.removeProperty('height');panel.style.removeProperty('--detail-preview-height');panel.classList.remove('resizing');});
+ scope.own(()=>{drag=null;panel.style.removeProperty('height');panel.style.removeProperty('--detail-preview-height');panel.style.removeProperty('--detail-nav-height');panel.style.removeProperty('--detail-bar-height');panel.classList.remove('resizing');});
  return {setExpanded};
 }

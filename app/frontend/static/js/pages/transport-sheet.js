@@ -8,7 +8,7 @@ export function createTransportSheet({scope,show,hide}) {
   const previous=current;current=null;
   previous?.closed();if(notify)hide();
  }
- const gestures=bindSheetGestures({panel,handle,body,header:panel.querySelector('.sheet-head'),scope});
+ const gestures=bindSheetGestures({panel,handle,body,header:panel.querySelector('.sheet-head'),scope,expandOnScroll:()=>window.innerWidth<960});
  scope.own(()=>dismiss(false));
  function open(html){
   dismiss(false);const callbacks=new Set();

@@ -35,6 +35,7 @@ const locationGestures=bindSheetGestures({scope,panel:locationPanel,handle:docum
 /** Keep the sheet inside the visible area when a mobile keyboard changes it. */
 function fitLocationViewport(){
  const viewport=window.visualViewport;
+ locationPanel.classList.toggle('location-short',(viewport?.height||window.innerHeight)<450);
  locationPanel.style.setProperty('--location-height',`${viewport?.height||window.innerHeight}px`);
  locationPanel.style.setProperty('--location-bottom',`${Math.max(0,window.innerHeight-(viewport?.offsetTop||0)-(viewport?.height||window.innerHeight))}px`);
 }
@@ -160,6 +161,7 @@ function openSheet(id,remember=true) {
     if(sheetHistory.length>12)sheetHistory.shift();
   }
   activeSheet=id;
+  document.getElementById('stage').classList.add('sheet-open');
   if (!document.activeElement?.closest?.('.sheet')) sheetReturnFocus = document.activeElement;
   document.querySelectorAll(".sheet").forEach((sheet) => {sheet.classList.remove("shown");if(sheet.id==='sheet-saved'){sheet.inert=true;sheet.setAttribute('aria-hidden','true');}});
   const sheet = document.getElementById(id);
@@ -201,7 +203,7 @@ function dismissSheets() {emit('cancelReference');closeSheets();}
 function closeSheets() {
   transportSheet.dismiss(false);activeSheet=null;sheetHistory.length=0;
   document.querySelectorAll(".sheet").forEach((sheet) => {sheet.classList.remove("shown");if(sheet.id==='sheet-saved'){sheet.inert=true;sheet.setAttribute('aria-hidden','true');}});
-  document.getElementById('stage').classList.remove('detail-preview');
+  document.getElementById('stage').classList.remove('detail-preview','sheet-open');
   document.getElementById('service-drawer').inert=false;
   backdrop.classList.remove("shown");
   document.querySelectorAll(".nav-btn").forEach((button) => button.classList.remove("active"));

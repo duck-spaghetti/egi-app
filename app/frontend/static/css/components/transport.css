@@ -240,7 +240,7 @@
 #transit-body { min-height:0;font-size:.9375rem;line-height:1.45; }
 #transit-body .tl-popup-lines { display:flex;flex-wrap:wrap;gap:6px;margin-block:12px; }
 #transit-body .tl-departures { display:grid;gap:10px;padding:0;list-style:none; }
-#transit-body .tl-departures li { padding:12px;border:1px solid var(--line);border-radius:16px;background:var(--control-surface);overflow-wrap:anywhere; }
+#transit-body .tl-departures>li { padding:12px;border:1px solid var(--line);border-radius:16px;background:var(--control-surface);overflow-wrap:anywhere; }
 #transit-body .tl-dep-times { display:block;margin-top:8px;font-size:1rem; }
 #transit-body .tl-dep-note,#transit-body>small { color:var(--ink-soft);font-size:.75rem; }
 
@@ -249,7 +249,7 @@
 .transit-heading-meta .tl-popup-lines {display:flex;flex-wrap:wrap;justify-content:center;gap:4px}
 #transit-body {text-align:center}
 #transit-body .tl-departures {margin-block:8px}
-#transit-body .tl-departures li {padding:10px}
+#transit-body .tl-departures>li {padding:10px}
 
 /* One metro badge format matches map roundels and line plates. */
 .line-chip.metro {background:transparent;color:var(--ink);padding:0;gap:3px}
@@ -265,3 +265,12 @@
 .map-preview-controls>.tl-focus-chip,.map-preview-controls>.map3d-route-status {position:static;transform:none;inset:auto;max-width:100%;margin:0;padding:0;background:transparent;color:inherit;box-shadow:none;flex:1;min-width:0}
 .map-preview-controls .tl-focus-chip button {display:none}
 .map-preview-controls .preview-exit {flex:none;min-height:44px;padding:6px 10px;border:1px solid var(--line);border-radius:999px;background:var(--paper);color:var(--ink);font:inherit;cursor:pointer}
+
+/* Each direction has a centred, explicit list of departures. */
+#transit-body .tl-departures>li {text-align:center;display:block}
+#transit-body .tl-direction {display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:4px}
+#transit-body .tl-dep-times {text-align:center}
+#transit-body .tl-departure-time {display:block;margin-block:4px}
+
+.tl-departure-list {list-style:none;padding:0;margin:6px 0;text-align:center}
+#transit-body .tl-departure-time {padding:0;border:0;background:transparent}

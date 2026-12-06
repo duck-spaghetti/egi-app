@@ -165,6 +165,7 @@ function renderOtherServices(poi) {
 function bindServiceSheet() {
   const anchors=document.getElementById("detail-anchors");
   const body=document.getElementById("detail-body");
+  const navigationHeight=()=>document.querySelector('#sheet-detail .sheet-nav-row')?.offsetHeight||0;
   const mark=id=>anchors.querySelectorAll("[data-jump]").forEach(b=>b.classList.toggle("on",b.dataset.jump===id));
   let jumpedAt=0;
   const jump=id=>{
@@ -174,7 +175,7 @@ function bindServiceSheet() {
     if (SERVICE_SECTIONS.some(([key])=>key===id)) mark(id);
     jumpedAt=Date.now();
     emit("expandService");
-    body.scrollTo({top:body.scrollTop+target.getBoundingClientRect().top-body.getBoundingClientRect().top-anchors.offsetHeight-8,behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth"});
+    body.scrollTo({top:body.scrollTop+target.getBoundingClientRect().top-body.getBoundingClientRect().top-anchors.offsetHeight-navigationHeight()-8,behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth"});
   };
   anchors.querySelectorAll("[data-jump]").forEach(b=>b.addEventListener("click",()=>jump(b.dataset.jump), {signal: scope.signal}));
   body.onscroll=()=>{
@@ -182,7 +183,7 @@ function bindServiceSheet() {
     // section cannot reach the top.
     if (Date.now()-jumpedAt<1000) return;
     const atEnd=body.scrollTop+body.clientHeight>=body.scrollHeight-2;
-    const edge=atEnd ? body.scrollTop+body.clientHeight-60 : body.scrollTop+anchors.offsetHeight+40;
+    const edge=atEnd ? body.scrollTop+body.clientHeight-60 : body.scrollTop+navigationHeight()+anchors.offsetHeight+40;
     const passed=SERVICE_SECTIONS.filter(([id])=>{const el=document.getElementById(`sec-${id}`);return el && body.scrollTop+el.getBoundingClientRect().top-body.getBoundingClientRect().top<=edge;});
     mark((passed[passed.length-1] || SERVICE_SECTIONS[0])[0]);
   };

@@ -157,7 +157,7 @@ def sibling_stops(stop: dict, point: list, candidates: list[tuple[dict, list]]) 
 
 
 def rank_stops(stops: list[dict]) -> list[dict]:
-    """Prefer metro within 300m, then mode within 130% of the nearest remaining stop.
+    """Prefer mode hierarchy within 500m, then within 130% of the nearest remaining stop.
 
     Repeated selection yields a total order without a cyclic pairwise comparator.
     Equal-mode candidates retain distance/name/ID ties, independently of input order.
@@ -167,8 +167,8 @@ def rank_stops(stops: list[dict]) -> list[dict]:
     result = []
     while remaining:
         nearest = min(stop['distance_m'] for stop in remaining)
-        eligible = [stop for stop in remaining if stop['distance_m'] <= nearest * 1.3
-                    or ('metro' in stop['modes'] and stop['distance_m'] <= 300)]
+        limit = max(500, nearest * 1.3)
+        eligible = [stop for stop in remaining if stop['distance_m'] <= limit]
         chosen = min(eligible, key=lambda stop: (
             min(modes[mode] for mode in stop['modes']), stop['distance_m'],
             stop['stop_name'].casefold(), sorted(stop['stop_ids'])))

@@ -158,9 +158,10 @@ const TransportLayer = (() => {
    * Realtime only covers trips already tracked, so a nearer scheduled trip may
    * have no prediction yet: scheduled times stay visible as a second line. */
   function directionTimes(d) {
-    const scheduled = d.times.length ? d.times.map(timeText).join(" · ") : "nessun’altra corsa oggi";
-    if (d.realtime?.length) return {live: true, text: d.realtime.map(realtimeText).join(" · "), scheduled};
-    return {live: false, text: scheduled, scheduled: null};
+    const scheduledEntries=d.times.length?d.times.map(timeText):['nessun’altra corsa oggi'];
+    const scheduled=scheduledEntries.join(' · ');
+    if(d.realtime?.length){const entries=d.realtime.map(realtimeText);return {live:true,text:entries.join(' · '),scheduled,entries,scheduledEntries};}
+    return {live:false,text:scheduled,scheduled:null,entries:scheduledEntries,scheduledEntries:null};
   }
 
   /** Alerts ("⚠ header", description on demand); only lines in `relevant` are named.
@@ -193,9 +194,10 @@ const TransportLayer = (() => {
     const hidden = data.departures.length - shownDepartures.length;
     const rows = shownDepartures.map(d => {
       const shown = directionTimes(d);
-      const times = shown.text;
+      const times = shown.entries;
       const towards = d.headsign ? ` → ${escapeHtml(d.headsign)}` : "";
-      return `<li>${lineChip(d)}${towards}<br><span class="tl-dep-times${shown.live ? " live" : ""}">${shown.live ? '<span class="tl-live-dot" aria-label="tempo reale"></span>' : ""}${escapeHtml(times)}</span>${shown.scheduled ? `<br><span class="tl-dep-scheduled">orario: ${escapeHtml(shown.scheduled)}</span>` : ""}</li>`;
+      const listing=values=>`<ol class="tl-departure-list">${values.map(time=>`<li class="tl-departure-time">${escapeHtml(time)}</li>`).join('')}</ol>`;
+      return `<li><div class="tl-direction">${lineChip(d)}<span>${towards}</span></div><div class="tl-dep-times${shown.live ? " live" : ""}">${shown.live ? '<span class="tl-live-dot" aria-label="tempo reale"></span>' : ""}${listing(times)}</div>${shown.scheduled ? `<div class="tl-dep-scheduled">Orari programmati${listing(shown.scheduledEntries)}</div>` : ""}</li>`;
     }).join("");
     const shownRoutes = new Set(data.departures.map(d => d.route_id));
     const more = hidden > 0 ? `<p class="tl-dep-note">${hidden === 1 ? "1 altra destinazione" : `${hidden} altre destinazioni`} senza corse a breve non ${hidden === 1 ? "mostrata" : "mostrate"}.</p>` : "";

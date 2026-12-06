@@ -396,7 +396,7 @@ test('first wheel expands the service sheet before reading and keeps actions rea
  await expect(title).toHaveCSS('text-align','center');
  await expect(panel).toHaveClass(/detail-expanded/);
  await panel.locator('[data-jump="orari"]').click();
- const anchorOffset=()=>panel.locator('#detail-anchors').evaluate(nav=>nav.getBoundingClientRect().top-nav.parentElement.getBoundingClientRect().top);
+ const anchorOffset=()=>panel.locator('#detail-anchors').evaluate(nav=>nav.getBoundingClientRect().top-nav.parentElement.getBoundingClientRect().top-document.querySelector('#sheet-detail .sheet-nav-row').offsetHeight);
  await expect.poll(anchorOffset).toBeLessThan(2);
  const week=panel.locator('.hours-week');
  await expect(week).not.toHaveAttribute('open','');
@@ -764,8 +764,10 @@ test('short mobile preview shows centered summary and scroll pins sections befor
   await expect(panel.locator('.service-title')).not.toBeInViewport();
   await expect(panel.locator('.service-quick-actions')).not.toBeInViewport();
   await expect(anchors).toBeInViewport();
-  await expect.poll(()=>anchors.evaluate(el=>Math.abs(el.getBoundingClientRect().top-el.parentElement.getBoundingClientRect().top))).toBeLessThan(1);
+  await expect.poll(()=>anchors.evaluate(el=>Math.abs(el.getBoundingClientRect().top-el.parentElement.getBoundingClientRect().top-document.querySelector('#sheet-detail .sheet-nav-row').offsetHeight))).toBeLessThan(1);
   await page.screenshot({path:info.outputPath(`sections-scrolled-${width}.png`)});
+  await body.evaluate(el=>{const target=document.getElementById('sec-orari');el.scrollTop+=target.getBoundingClientRect().top-el.getBoundingClientRect().top-document.getElementById('detail-anchors').offsetHeight-document.querySelector('#sheet-detail .sheet-nav-row').offsetHeight-20;});
+  await expect(anchors.locator('[data-jump="orari"]')).toHaveClass(/on/);
   await body.evaluate(el=>{el.scrollTop=0;});
   await expect(panel.locator('.service-title')).toBeInViewport();
   await expect(panel.locator('.service-identity .category-badge span')).toBeVisible();
@@ -839,9 +841,10 @@ for(const viewport of [{width:470,height:662},{width:390,height:844},{width:320,
   const rows=await panel.locator('[role="option"]').evaluateAll(els=>els.map(el=>el.getBoundingClientRect().height));
   const field=await input.boundingBox(),menu=await panel.locator('[role="listbox"]').boundingBox();
   expect(Math.abs(menu.y-field.y-field.height)).toBeLessThan(1);expect(Math.abs(menu.width-field.width)).toBeLessThan(1);
-  expect(menu.height).toBeGreaterThanOrEqual(rows.reduce((a,b)=>a+b,0));
+  expect(menu.height).toBeLessThanOrEqual(rows.reduce((a,b)=>a+b,0)+2);
   const gaps=await panel.locator('[role="option"]').evaluateAll(els=>els.slice(1).map((el,i)=>el.getBoundingClientRect().top-els[i].getBoundingClientRect().bottom));
   expect(gaps.every(gap=>Math.abs(gap)<1)).toBe(true);expect(menu.height-rows.reduce((a,b)=>a+b,0)).toBeLessThan(3);
+  await expect(page.locator('#pick-reference-location')).toBeInViewport();await expect(page.locator('#clear-reference')).toBeInViewport();
   await expect(page.locator('#address-search-status')).toHaveClass(/visually-hidden/);
   expect(dimensions.overlap).toBe(false);expect(dimensions.panelTop).toBeGreaterThanOrEqual(0);expect(dimensions.navTop).toBeGreaterThanOrEqual(dimensions.headerBottom);
   await input.fill('via');await expect(input).toHaveAttribute('aria-expanded','true');await input.press('ArrowDown');await expect(input).toHaveAttribute('aria-activedescendant','address-option-0');
@@ -865,12 +868,13 @@ test('standalone expanded service goes back to preview while list selection retu
 test('different canonical IDs with identical fixed-site evidence open one site chooser',async({page})=>{
  await page.route(/\/api\/public\/services\?/,async route=>{
   const response=await route.fetch(),rows=await response.json(),first=rows[0],extra=structuredClone(first);
-  first.delivery_mode='in_person';first.source_code='helpinet';first.name='Binario di esempio';first.place.name='Binario di esempio';
+  first.delivery_mode='in_person';first.source_code='helpinet';first.name='Binario di esempio';first.place.name='Binario di esempio';first.offers=[{label:'Orientamento al lavoro'}];first.conditions=[{text:'Accesso libero',state:'known'}];
   Object.assign(extra,{id:'00000000-0000-0000-0000-000000000009',name:first.name,service_title:first.name,delivery_mode:'in_person',source_code:'helpinet',place_id:'different-site-id'});
   extra.place={...first.place,id:'different-site-id'};await route.fulfill({response,json:[first,extra]});
  });
  await page.route('https://**/*',route=>route.abort());await page.goto('/map?vista=2d&lang=it');
  await page.locator('.place-target').first().click();await expect(page.locator('.place-service-count')).toHaveText('2 servizi');
+  await expect(page.locator('.place-service-list').first()).toContainText('Orientamento al lavoro');await expect(page.locator('.place-service-list').first()).toContainText('Accesso libero');await expect(page.locator('.place-service-list .service-status')).toHaveCount(2);
  await expect(page.locator('.place-fan')).toHaveCount(0);
 });
 
@@ -880,7 +884,7 @@ for(const [mode,kind] of [['metro','Stazione metro'],['rail','Stazione ferroviar
   await page.route(/\/map\?/,async route=>{const response=await route.fetch();await route.fulfill({response,body:(await response.text()).replace('localLayers: false','localLayers: true')});});
   const station={type:'Feature',geometry:{type:'Point',coordinates:[12.54,41.92]},properties:{kind:mode==='metro'||mode==='rail'?'station':'stop',transport_type:mode,name:'Fermata di verifica',stop_ids:['test-stop'],routes:[{route_id:'test-route',code:'A',mode}]}};
   await page.route('**/api/preview/transport',route=>route.fulfill({json:{availability:'available',features:[station],service_date:'2026-12-02',refresh:{},manifest:{}}}));
-  await page.route('**/api/preview/transit/departures?**',route=>route.fulfill({json:{availability:'available',departures:[],alerts:[],now:'20:06'}}));
+  await page.route('**/api/preview/transit/departures?**',route=>route.fulfill({json:{availability:'available',departures:[{code:'A',mode,headsign:'Direzione test',times:[{time:'20:10',in_min:4},{time:'20:15',in_min:9},{time:'20:20',in_min:14}]}],alerts:[],now:'20:06'}}));
   await page.goto('/map?vista=2d&lang=it');await page.locator('[data-sheet="layers"]').click();await page.locator('#transport-toggle').click();await page.locator('#sheet-layers [data-close]').click();
   await page.locator('.tl-icon').first().click();
   const meta=page.locator('#sheet-transit .transit-heading-meta');await expect(meta).toContainText(kind);await expect(page.locator('#transit-title')).toHaveText('Fermata di verifica');
@@ -888,6 +892,10 @@ for(const [mode,kind] of [['metro','Stazione metro'],['rail','Stazione ferroviar
   await expect(page.locator('#sheet-transit')).toHaveCSS('transform','matrix(1, 0, 0, 1, 0, 0)');
   await expect.poll(()=>page.locator('#sheet-transit .sheet-head').evaluate(el=>{const meta=el.querySelector('.transit-heading-meta'),title=el.querySelector('#transit-title');return Boolean(meta&&meta.getBoundingClientRect().bottom<=title.getBoundingClientRect().top);})).toBe(true);
   expect(await page.locator('#transit-body').evaluate(el=>window.getComputedStyle(el).textAlign)).toBe('center');
+  await expect(page.locator('#transit-body .tl-departure-list li')).toHaveCount(3);
+  const times=await page.locator('#transit-body .tl-departure-time').evaluateAll(els=>els.map(el=>el.getBoundingClientRect().top));expect(times[0]).toBeLessThan(times[1]);expect(times[1]).toBeLessThan(times[2]);
+  await page.locator('#transit-body').hover();await page.mouse.wheel(0,100);await expect(page.locator('#sheet-transit')).toHaveClass(/detail-expanded/);
+  await expect(page.locator('.map-side-tools').first()).not.toBeVisible();
  });
 }
 
@@ -907,18 +915,20 @@ test('service summary reuses stops and organizer facts, removes redundant advice
  await page.route(/\/map\?/,async route=>{const response=await route.fetch();await route.fulfill({response,body:(await response.text()).replace('localLayers: false','localLayers: true')});});
  const line={route_id:'MA',code:'A',mode:'metro',color:'#ffffff',stop_ids:['test-stop']};
  const stops=[{stop_name:'Termini',modes:['metro'],distance_m:280,walk_min:5,lines:[line],stop_ids:['test-stop']},
- {stop_name:'Repubblica',modes:['metro'],distance_m:350,walk_min:7,lines:[line],stop_ids:['second-stop']}];
+ {stop_name:'Repubblica',modes:['metro'],distance_m:350,walk_min:7,lines:[line],stop_ids:['second-stop']},
+ {stop_name:'RIPETTA/ARA PACIS',modes:['bus'],distance_m:400,walk_min:8,lines:[{...line,mode:'bus',code:'628'}],stop_ids:['bus-stop']}];
  await page.route(/\/api\/public\/services\?/,async route=>{const response=await route.fetch(),rows=await response.json();rows[0].organizers=[{id:'org',name:'Associazione città'}];await route.fulfill({response,json:rows});});
  await page.route('**/api/preview/transit/places/*',route=>{requests++;return route.fulfill({json:{availability:'available',lines:[line],stops,alerts:[]}});});
  await page.route('**/api/preview/transport',route=>route.fulfill({json:{availability:'available',features:[],refresh:{}}}));
  await openMap(page);await page.locator('#poi-list [data-id="'+SERVICE+'"] .poi-item').click();
  const sheet=page.locator('#sheet-detail'),summary=sheet.locator('.service-summary');
- await expect(summary.locator('.summary-stop')).toHaveCount(2);await expect(summary).toContainText('Termini');await expect(summary).toContainText('Repubblica');
+ await expect(summary.locator('.summary-stop')).toHaveCount(2);await expect(summary).toContainText('Termini');await expect(summary).not.toContainText('Repubblica');await expect(summary).toContainText('BUS Ripetta/Ara Pacis');await expect(summary).not.toContainText('628');await expect(summary).not.toContainText('≈');await expect(summary.locator('[data-walk-distance]')).toHaveCount(0);
  await expect(summary).toContainText('Organizzatore');await expect(summary).toContainText('Associazione città');expect(requests).toBe(1);
- await expect(summary.locator('.line-mode').first()).toHaveCSS('background-color','rgb(196, 22, 28)');
- await expect(summary.locator('.line-code').first()).toHaveCSS('background-color','rgb(232, 116, 38)');
+ await expect(summary.locator('.summary-mode')).toHaveText(['METRO','BUS']);
  await expect(sheet).not.toContainText('La pubblicazione locale conserva');await expect(sheet).not.toContainText('Calendario interpretato come completo');
- await expect(sheet.locator('.sheet-nav-row')).toHaveCSS('backdrop-filter','blur(16px) saturate(1.15)');
+ await expect(sheet.locator('.sheet-nav-row')).toHaveCSS('backdrop-filter','none');
+ await expect(sheet.locator('.sheet-nav-row')).toHaveCSS('position','absolute');await expect(sheet.locator('#detail-bar')).toHaveCSS('position','absolute');
+ const extent=await sheet.locator('#detail-body').evaluate(el=>({body:el.getBoundingClientRect(),card:el.parentElement.getBoundingClientRect(),nav:document.querySelector('#sheet-detail .sheet-nav-row').getBoundingClientRect()}));expect(Math.abs(extent.body.top-extent.card.top)).toBeLessThan(2);expect(Math.abs(extent.body.bottom-extent.card.bottom)).toBeLessThan(2);
  await sheet.locator('#detail-toggle').press('End');await sheet.locator('[data-focus-route="MA"]').first().scrollIntoViewIfNeeded();await sheet.locator('[data-focus-route="MA"]').first().click();
  const exit=page.getByRole('button',{name:'Torna alla mappa',exact:true});await expect(exit).toBeVisible();
  const box=await exit.boundingBox(),header=await page.locator('.map-topbar').boundingBox();expect(box.y).toBeGreaterThanOrEqual(header.y+header.height);
@@ -930,4 +940,21 @@ test('service summary reuses stops and organizer facts, removes redundant advice
  await page.locator('#drawer-close').click();await page.locator('#view-toggle').click();await page.locator('#poi-list [data-id="'+SERVICE+'"] .poi-item').click();
  await sheet.locator('#detail-toggle').press('End');await sheet.locator('[data-focus-route="MA"]').first().click();await expect(exit).toBeVisible();
  await page.keyboard.press('Escape');await expect(exit).not.toBeVisible();await expect(page.locator('#service-query')).toHaveValue('');
+});
+
+
+test('address panel holds its height until two quiet seconds after shorter results',async({page})=>{
+ await page.setViewportSize({width:675,height:662});await catalogueFixture(page);
+ await page.route('**/api/address-catalog/v1/suggest',route=>{
+  const body=route.request().postDataJSON();return route.fulfill({json:{input_revision:body.input_revision,suggestions:Array.from({length:body.query==='via d'?1:5},(_,i)=>({kind:'street',street_id:String(i),label:'Via di esempio '+i,address:{street:'Via di esempio '+i}}))}});
+ });
+ await openMap(page);await page.locator('[data-sheet="location"]').click();const input=page.locator('#addr-input'),panel=page.locator('#sheet-location');
+ await input.fill('via');await expect(panel.locator('[role="option"]')).toHaveCount(5);await expect(panel).toHaveCSS('transform','matrix(1, 0, 0, 1, 0, 0)');const before=await panel.boundingBox();
+ await page.clock.install();await input.fill('via d');await expect(page.locator('#address-results')).toHaveJSProperty('inert',true);
+ await input.press('End');await input.press('Tab');await expect(input).toHaveValue('via d');await input.press('End');
+ expect(Math.abs((await panel.boundingBox()).y-before.y)).toBeLessThan(1);
+ await page.clock.runFor(250);await expect(panel.locator('[role="option"]')).toHaveCount(1);
+ expect(Math.abs((await panel.boundingBox()).height-before.height)).toBeLessThan(1);
+ await page.clock.runFor(2100);await expect.poll(async()=>(await panel.boundingBox()).height).toBeLessThan(before.height-30);
+ await expect(page.locator('#pick-reference-location')).toBeInViewport();await expect(page.locator('#clear-reference')).toBeInViewport();
 });

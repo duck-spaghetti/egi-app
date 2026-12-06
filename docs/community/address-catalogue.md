@@ -90,3 +90,12 @@ when viewport/keyboard space is insufficient. Result counts are announced throug
 the visually hidden live status rather than displayed between field and results.
 Errors and action-required messages remain visible. Ranking, the API's ten-result
 limit and ambiguity checks over the complete response are unchanged.
+
+
+During replacement searches, the last result set is inert and the location panel
+retains its largest recent size. After two seconds without replacement results it
+can shrink; current results determine natural height once that interval ends.
+Escape, explicit selection and dismissal release the reservation immediately.
+Viewport/keyboard resizing clamps the held size. Manual reference buttons retain
+space below the scrollable results when available; very short viewports scroll
+the body so those actions remain reachable. Actionable errors stay visible.

@@ -596,7 +596,10 @@ function renderProvenance(poi) {
 }
 
 function serviceButton(poi, matches = true, showAddress = true) {
-  return `<button type="button" class="related-service${matches ? "" : " outside-search"}" data-service-id="${escapeHtml(poi.id)}">${categoryBadge(resolveCategory(poi))}<span>${escapeHtml(poi.title)}</span>${showAddress&&(poi.address||poi.raw?.place?.address)?`<small>${escapeHtml(poi.address||poi.raw.place.address)}</small>`:''}${matches?"":'<em>Altro servizio nel punto · fuori dai filtri attivi</em>'}<small>${escapeHtml((poi.raw?.native_classifications?.prestazioni || []).map(p=>p.nome).join(" · "))}</small></button>`;
+  const raw=poi.raw||{},status=sourceOpeningStatus(raw.hours_display);
+  const offers=uniqueLabels([...(raw.offers||[]).map(row=>row.label),...(raw.native_classifications?.prestazioni||[]).map(row=>row.nome)]);
+  const access=uniqueLabels([...(raw.conditions||[]).filter(row=>row.text).map(row=>row.text+(row.state==='unknown'?' · da verificare':'')),...(raw.access_tags||[]).map(row=>row.label)]).slice(0,3);
+  return `<button type="button" class="related-service${matches ? "" : " outside-search"}" data-service-id="${escapeHtml(poi.id)}">${categoryBadge(resolveCategory(poi))}<span class="related-service-title">${escapeHtml(poi.title)}</span>${offers.length?`<span class="related-service-offers">${offers.map(escapeHtml).join(' · ')}</span>`:''}<span class="service-status ${status.kind}">${escapeHtml(status.label)}</span>${access.length?`<span class="related-service-access">${access.map(escapeHtml).join(' · ')}</span>`:''}${showAddress&&(poi.address||raw.place?.address)?`<small>${escapeHtml(poi.address||raw.place.address)}</small>`:''}${matches?"":'<em>Altro servizio nel punto · fuori dai filtri attivi</em>'}</button>`;
 }
 
 function categoryBadge(category, plain=false) {

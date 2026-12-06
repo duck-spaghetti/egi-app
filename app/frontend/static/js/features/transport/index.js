@@ -137,6 +137,21 @@ function renderTransitRows(data, origin = null) {
   return `${nearestStopHtml(choice, chosen, alerts)}${more}`;
 }
 
+/** Compact summary retains one station per mode, in the backend's ranked order. */
+function summaryStops(stops){
+  const seen=new Set(),shown=[];
+  for(const stop of stops){
+    const mode=['metro','rail','tram','bus'].find(mode=>stop.modes.includes(mode));
+    if(!mode||seen.has(mode))continue;
+    seen.add(mode);shown.push({stop,mode});if(shown.length===2)break;
+  }
+  return shown.map(({stop,mode})=>{
+    const name=stop.stop_name===stop.stop_name.toLocaleUpperCase('it')
+      ?stop.stop_name.toLocaleLowerCase('it').replace(/(^|[\s/])\p{L}/gu,part=>part.toLocaleUpperCase('it')):stop.stop_name;
+    return `<span class="summary-stop"><span class="summary-mode">${escapeHtml(mode==='bus'?'BUS':modeName(mode).toLocaleUpperCase('it'))}</span> <span>${escapeHtml(name)}</span></span>`;
+  }).join('');
+}
+
 async function loadTransitDetail(poi) {
   const summary=document.querySelector(`[data-summary-transit-service="${poi.id}"]`);
   const node = document.querySelector("[data-transit-place]");
@@ -163,7 +178,7 @@ async function loadTransitDetail(poi) {
   node.innerHTML = renderTransitRows(data, origin);
   if(summary?.isConnected){
     summary.innerHTML=data.availability!=='available'?escapeHtml(translate('map.card.stops_unavailable',{},'Dati non disponibili')):
-     (data.stops||[]).slice(0,2).map(stop=>`<span class="summary-stop">${lineChip(stop.lines[0])}<span>${escapeHtml(stop.stop_name)}</span><span>≈ ${stopTime(stop)} min</span></span>`).join('')||escapeHtml(translate('map.card.stops_none',{},'Nessuna fermata vicina'));
+     summaryStops(data.stops||[])||escapeHtml(translate('map.card.stops_none',{},'Nessuna fermata vicina'));
   }
   node.querySelectorAll("[data-focus-route]").forEach(button => button.addEventListener("click", () => {
     const id = button.dataset.focusRoute;

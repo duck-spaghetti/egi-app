@@ -224,3 +224,13 @@ html[dir="rtl"] .sheet-back-head .arrow,
 #sheet-location .location-body {display:flex;flex-direction:column;flex:none;flex-shrink:1;min-height:0}
 #sheet-location .location-body>* {flex-shrink:0}
 #sheet-location .catalogue-options {flex-shrink:0}
+
+/* Keep manual reference actions visible; only the suggestions yield on short screens. */
+#sheet-location .location-body {display:flex;flex-direction:column;gap:10px;overflow:hidden}
+#sheet-location .location-current,#sheet-location .location-reference-actions {flex:none}
+#sheet-location #address-search-form {flex:0 1 auto;min-height:0;grid-template-rows:auto auto minmax(0,auto)}
+#sheet-location #address-results {min-height:0;overflow:auto}
+#sheet-location .location-reference-actions {margin-top:auto;background:var(--paper)}
+
+#sheet-location.location-short .location-body {overflow:auto}
+#sheet-location.location-short #address-search-form {flex-shrink:0}
