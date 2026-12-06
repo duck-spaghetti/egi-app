@@ -446,7 +446,7 @@ html[dir="rtl"] .map-city-tag,
 
 #filter-controls { min-width:0; }
 
-.menu-directory { display:grid;gap:8px;margin-bottom:24px; }
+.directory-menu { margin-bottom:16px; }
 
 #addr-input { width:100%; }
 

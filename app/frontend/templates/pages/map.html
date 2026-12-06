@@ -164,7 +164,14 @@
   <div class="sheet-body">
     <div id="settings-main">
       <div class="settings-section-title">Rubrica</div>
-      <div class="menu-directory"><button class="btn" id="open-emergency">Numeri di emergenza</button><button class="btn" id="open-directory">Servizi a distanza</button></div>
+      <div class="settings-list directory-menu">
+        <button type="button" class="row" id="open-emergency">
+          <span class="left"><span class="icon"><img src="/static/assets/icons/ui/phone.svg" alt=""></span><span class="name" data-i18n="map.emergency_numbers">Numeri di emergenza</span></span><span class="value" aria-hidden="true">→</span>
+        </button>
+        <button type="button" class="row" id="open-directory">
+          <span class="left"><span class="icon"><img src="/static/assets/icons/default/web.svg" alt=""></span><span class="name" data-i18n="map.remote_services">Servizi a distanza</span></span><span class="value" aria-hidden="true">→</span>
+        </button>
+      </div>
       <div class="settings-section-title" data-i18n="map.preferences">Preferenze</div>
       <div class="settings-list">
         {% if canonical %}<button type="button" class="row favorites-menu" id="open-favorites">
@@ -206,7 +213,7 @@
           </div>
           <div class="value">→</div>
         </a>
-        <a class="row" href="https://github.com" target="_blank" rel="noreferrer">
+        <a class="row" href="https://github.com/duck-spaghetti/egi-app" target="_blank" rel="noreferrer">
           <div class="left">
             <div class="icon"><img src="/static/assets/icons/brands/github.svg" alt="" aria-hidden="true" /></div>
             <div class="text">

@@ -29,6 +29,7 @@
     "open_map": "افتح الخريطة"
   },
   "map": {
+    "remote_services": "خدمات عن بُعد",
     "title": "الخريطة",
     "nearby_places": "الخدمات",
     "results_count": "{count} نتيجة",
@@ -184,6 +185,12 @@
     "clear_reference": "إزالة النقطة المرجعية",
     "transit_resize": "توسيع بطاقة النقل أو تصغيرها",
     "card": {
+      "hours_today": "اليوم",
+      "hours_all": "جميع ساعات العمل",
+      "hours_closed": "مغلق",
+      "hours_unknown": "يجب التحقق من ساعات العمل",
+      "services_at_point": "الخدمات في هذا الموقع",
+      "services_count": "عدد الخدمات: {count}",
       "phone": "اتصال",
       "email": "البريد الإلكتروني",
       "website": "الموقع الإلكتروني",
@@ -334,7 +341,7 @@
     "onDevice": "الخدمات المحفوظة على هذا الجهاز"
   },
   "accessibility": {
-    "title": "إمكانية الوصول",
+    "title": "تكبير النص",
     "textZoom": "اضبط تكبير النص",
     "reset": "إعادة ضبط",
     "decrease": "تصغير النص",

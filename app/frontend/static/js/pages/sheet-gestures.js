@@ -1,5 +1,5 @@
 /** Shared half/full sheet sizing and trackpad scrolling from otherwise fixed headers. */
-export function bindSheetGestures({panel,handle,body,header,scope}) {
+export function bindSheetGestures({panel,handle,body,header,scope,expandOnScroll}) {
  let drag=null,suppressClick=false;
  /** Size the initial preview to include its summary even on a short phone. */
  function fitPreview(){
@@ -15,8 +15,12 @@ export function bindSheetGestures({panel,handle,body,header,scope}) {
  }
  window.addEventListener('resize',fitPreview,{signal:scope.signal});
  function setExpanded(value){
+  if(!value&&expandOnScroll?.())body.scrollTop=0;
   fitPreview();
+  const restoreFocus=value&&expandOnScroll?.()&&header?.contains(document.activeElement)&&
+   document.activeElement.closest('.service-quick-actions');
   panel.classList.toggle('detail-expanded',value);handle.setAttribute('aria-expanded',String(value));
+  if(restoreFocus)handle.focus({preventScroll:true});
  }
  handle.addEventListener('click',event=>{
   if(suppressClick){event.preventDefault();return;}
@@ -53,8 +57,34 @@ export function bindSheetGestures({panel,handle,body,header,scope}) {
  }
  handle.addEventListener('pointerup',finish,{signal:scope.signal});
  handle.addEventListener('pointercancel',finish,{signal:scope.signal});
+ /** Expand a narrow service sheet before handing scrolling to its body. */
+ function canExpand(target){
+  return expandOnScroll?.()&&!panel.classList.contains('detail-expanded')&&
+   !target.closest?.('button,a,input,select,textarea,summary,[contenteditable]');
+ }
+ if(expandOnScroll){
+  let start=null;
+  panel.addEventListener('touchstart',event=>{
+   const touch=event.touches[0];
+   start=event.touches.length===1&&canExpand(event.target)?{x:touch.clientX,y:touch.clientY}:null;
+  },{passive:true,signal:scope.signal});
+  panel.addEventListener('touchmove',event=>{
+   if(!start||event.touches.length!==1||!canExpand(event.target))return;
+   const touch=event.touches[0], dx=touch.clientX-start.x, dy=start.y-touch.clientY;
+   if(dy<=6||dy<=Math.abs(dx)||!event.cancelable)return;
+   event.preventDefault();
+   start=null;
+   setExpanded(true);
+  },{passive:false,signal:scope.signal});
+ }
  panel.addEventListener('wheel',event=>{
-  if(!event.deltaY||Math.abs(event.deltaX)>Math.abs(event.deltaY)||body.contains(event.target))return;
+  if(!event.deltaY||Math.abs(event.deltaX)>=Math.abs(event.deltaY)||event.ctrlKey)return;
+  if(event.deltaY>0&&canExpand(event.target)){
+   event.preventDefault();
+   setExpanded(true);
+   return;
+  }
+  if(body.contains(event.target))return;
   let delta=event.deltaY*(event.deltaMode===1?20:event.deltaMode===2?body.clientHeight:1);
   const scrollHeader=header?.contains(event.target)&&header.scrollHeight>header.clientHeight;
   if(!scrollHeader&&body.scrollHeight<=body.clientHeight)return;

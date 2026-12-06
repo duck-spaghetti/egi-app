@@ -29,6 +29,7 @@
     "open_map": "Apri la mappa"
   },
   "map": {
+    "remote_services": "Servizi a distanza",
     "title": "Mappa",
     "nearby_places": "Servizi",
     "results_count": "{count} risultati",
@@ -185,6 +186,12 @@
     "clear_reference": "Rimuovi riferimento",
     "transit_resize": "Espandi o riduci la scheda trasporti",
     "card": {
+      "hours_today": "Oggi",
+      "hours_all": "Tutti gli orari",
+      "hours_closed": "Chiuso",
+      "hours_unknown": "Orari da verificare",
+      "services_at_point": "Servizi in questo punto",
+      "services_count": "{count} servizi",
       "phone": "Chiama",
       "email": "Mail",
       "website": "Sito web",
@@ -384,7 +391,7 @@
     "onDevice": "Servizi salvati sul dispositivo"
   },
   "accessibility": {
-    "title": "Accessibilità",
+    "title": "Zoom del testo",
     "textZoom": "Regola lo zoom del testo",
     "reset": "Ripristina",
     "decrease": "Riduci lo zoom del testo",

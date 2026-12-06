@@ -41,8 +41,13 @@ a fix: error handling does not establish a working physical location provider.
 
 Place discs and glyphs are 50% larger (30/18px compact, 66/42px selected), retaining
 source anchors and at least 44px targets. A single activation opens the existing
-service card or multi-service chooser: half height on mobile, expanded at the side
-on desktop. The selected circular head
+service card or multi-service chooser. On narrow screens a service starts at half
+height, then the first scroll into its content expands it before the body scrolls.
+The handle can collapse it again. The expanded reading state uses a larger title
+and keeps directions and calls available in the content. The chooser opens
+expanded, shows the shared place name and address where available, and fits service
+choices into one or two columns according to width and text size. On desktop the
+sheet opens expanded at the side. The selected circular head
 rises above a stem ending on the exact original ground foot; its name sits below
 the point. The former floating pill/card is removed. Focus alone does not open a
 preview; Enter activates and Escape dismisses it. Both engines centre the point
@@ -51,6 +56,17 @@ The preview is nonmodal and leaves the map interactive; closing clears selection
 and restores the underlying search/list state. The logo is 70% of its former size at 75% opacity. Detailed road paint, edges
 and STOP words fade continuously between zoom 16 and 18; source geometry is unchanged.
 New interface messages are provided in Italian, English, French, Arabic and Catalan.
+
+Structured hours show the territory-local day and all its intervals. The full week
+is available through a keyboard-operable disclosure. Course schedules and
+unstructured source hours retain their original presentation. Canonical cards
+keep their existing verification and exception caveats.
+
+The menu uses the same row style for emergency numbers and remote services.
+Text zoom keeps its existing controls and preference. The GitHub row links to the
+app repository. On the canonical map, Menu → Preferiti opens Favorites and named
+lists from the existing local store. The historical-source preview does not offer
+the save controls because it does not serve canonical service identities.
 
 ## Local operation
 

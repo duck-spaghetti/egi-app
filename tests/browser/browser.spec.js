@@ -292,16 +292,62 @@ test('list back steps down one height and X collapses it without clearing search
  await page.locator('#drawer-close').click();await expect(drawer).toHaveAttribute('data-snap','compact');await expect(query).toHaveValue('orientamento');
 });
 
+test('first wheel expands the service sheet before reading and keeps actions reachable',async({page})=>{
+ await page.setViewportSize({width:675,height:662});
+ await page.route(/\/api\/public\/services\?/,async route=>{
+  const response=await route.fetch(),rows=await response.json();
+  rows[0].hours_display.days=rows[0].hours_display.days.map(day=>({...day,intervals:[
+   {opens_raw:'09:00',closes_raw:'12:00',label:'09:00–12:00'},
+   {opens_raw:'14:00',closes_raw:'18:00',label:'14:00–18:00'}
+  ]}));
+  await route.fulfill({response,json:rows});
+ });
+ await openMap(page);
+ await page.locator('#poi-list [data-id="'+SERVICE+'"] .poi-item').click();
+ const panel=page.locator('#sheet-detail'),header=panel.locator('.service-head');
+ const title=header.locator('.service-title');
+ const initialSize=await title.evaluate(el=>parseFloat(window.getComputedStyle(el).fontSize));
+ await expect(panel).not.toHaveClass(/detail-expanded/);
+ const surface=header.locator('.service-where');
+ await surface.hover();
+ await page.mouse.wheel(0,120);
+ await expect(panel).toHaveClass(/detail-expanded/);
+ await expect(panel.locator('#detail-toggle')).toHaveAttribute('aria-expanded','true');
+ await expect(header.locator('.service-quick-actions')).toBeHidden();
+ expect(await title.evaluate(el=>parseFloat(window.getComputedStyle(el).fontSize))).toBeGreaterThan(initialSize);
+ expect(await panel.locator('#detail-body').evaluate(el=>el.scrollTop)).toBe(0);
+ await surface.hover();
+ await page.mouse.wheel(0,160);
+ await expect.poll(()=>panel.locator('#detail-body').evaluate(el=>el.scrollTop)).toBeGreaterThan(0);
+ await panel.locator('[data-jump="orari"]').click();
+ const week=panel.locator('.hours-week');
+ await expect(week).not.toHaveAttribute('open','');
+ await week.locator('summary').press('Enter');
+ await expect(week).toHaveAttribute('open','');
+ await panel.locator('[data-jump="arrivare"]').click();
+ await expect(panel.locator('#sec-arrivare .service-directions > summary')).toBeVisible();
+});
+
 test('service back restores the previous service and place chooser; X dismisses',async({page})=>{
  const second='00000000-0000-0000-0000-000000000009';
  await page.route(/\/api\/public\/services\?/,async route=>{
   const response=await route.fetch(),rows=await response.json(),extra=structuredClone(rows[0]);
+  rows[0].place.name='Sede di esempio';
+  extra.place.name='Sede di esempio';
   Object.assign(extra,{id:second,name:'Secondo sportello',service_title:'Secondo sportello'});
   await route.fulfill({response,json:[...rows,extra]});
  });
+ await page.setViewportSize({width:675,height:662});
  await page.route('https://**/*',route=>route.abort());await page.goto('/map?vista=2d&lang=it');
  await page.locator('.place-target').first().click();
- await expect(page.locator('#sheet-detail')).toHaveClass(/shown/);await expect(page.locator('#detail-body [data-service-id]')).toHaveCount(2);
+ const chooser=page.locator('#sheet-detail');
+ await expect(chooser).toHaveClass(/detail-expanded/);
+ await expect(chooser.locator('.sheet-head h2')).toHaveText('Sede di esempio');
+ await expect(chooser.locator('.place-service-count')).toHaveText('2 servizi');
+ await expect(chooser.locator('.place-service-grid [data-service-id]')).toHaveCount(2);
+ expect((await chooser.locator('.place-service-grid').evaluate(el=>window.getComputedStyle(el).gridTemplateColumns)).split(' ')).toHaveLength(2);
+ await page.setViewportSize({width:390,height:844});
+ expect((await chooser.locator('.place-service-grid').evaluate(el=>window.getComputedStyle(el).gridTemplateColumns)).split(' ')).toHaveLength(1);
  await page.locator('#detail-body [data-service-id="'+SERVICE+'"]').click();
  await expect(page.locator('#detail-top .service-title')).toContainText('Sportello orientamento');
  await page.locator('#detail-body [data-service-id="'+second+'"]').click();

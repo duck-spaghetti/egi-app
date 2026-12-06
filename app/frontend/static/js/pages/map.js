@@ -226,6 +226,7 @@ export function createMapPage(context, dependencies={}) {
     shell.toast(text);break;}
    case 'detailReady':detailReady(payload.poi);break;
    case 'openSheet':shell.open(payload.id);break;
+   case 'expandService':shell.expandDetail();break;
    case 'closeService':state.selectedId=null;serviceHistory.length=0;map.clearSelection?.();shell.close();refresh();break;
    case 'dismissPlace':if(document.getElementById('sheet-detail').classList.contains('shown')){state.selectedId=null;serviceHistory.length=0;shell.close();refresh();}break;
    case 'closeSheets':cancelReference();shell.close();break;

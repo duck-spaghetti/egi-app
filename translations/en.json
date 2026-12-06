@@ -29,6 +29,7 @@
     "open_map": "Open the map"
   },
   "map": {
+    "remote_services": "Remote services",
     "title": "Map",
     "nearby_places": "Services",
     "results_count": "{count} results",
@@ -184,6 +185,12 @@
     "clear_reference": "Remove reference",
     "transit_resize": "Expand or collapse the transport card",
     "card": {
+      "hours_today": "Today",
+      "hours_all": "All opening hours",
+      "hours_closed": "Closed",
+      "hours_unknown": "Hours to be confirmed",
+      "services_at_point": "Services at this point",
+      "services_count": "{count} services",
       "phone": "Call",
       "email": "Email",
       "website": "Website",
@@ -334,7 +341,7 @@
     "onDevice": "Services saved on this device"
   },
   "accessibility": {
-    "title": "Accessibility",
+    "title": "Text zoom",
     "textZoom": "Adjust text zoom",
     "reset": "Reset",
     "decrease": "Decrease text zoom",

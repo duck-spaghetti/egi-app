@@ -10,7 +10,7 @@ import {createPresentation} from "./presentation.js";
 export function createServices({context,scope,loader,sites,transit,translate,emit}) {
 let state={pois:[],categories:[],languages:[],categoryTranslations:[],taxonomy:{course_levels:[]},filters:{cats:new Set(),offersOff:new Set()},lang:context.languageCode||'it',matchedIds:new Set()};
 const model=createPresentation({snapshot:()=>state,context,translate});
-const {normalizePublicService,normalizeArea,normalizeCategory,mergeServiceCategories,applyCategoryLabels,categoryBadge,formatDistance,sourceOpeningStatus,renderServiceHeader,renderInfoSection,renderServiceEnd,renderHoursSection,renderContactsSection,renderSourcesSection,renderServiceBar,serviceButton,serviceTitle,SERVICE_SECTIONS,escapeHtml,t}=model;
+const {normalizePublicService,normalizeArea,normalizeCategory,mergeServiceCategories,applyCategoryLabels,categoryBadge,formatDistance,sourceOpeningStatus,renderServiceHeader,renderInfoSection,renderServiceEnd,renderHoursSection,renderDirections,renderContactsSection,renderSourcesSection,renderServiceBar,serviceButton,serviceTitle,SERVICE_SECTIONS,escapeHtml,t}=model;
 let descriptions=new Map(),refreshTime=null;
 /** Memoization belongs to one coherent refresh, including its clock/reference/language context. */
 function beginRefresh(snapshot,now=new Date()){state=snapshot;refreshTime=now;descriptions=new Map();}
@@ -122,7 +122,7 @@ async function openDetail(id) {
   document.getElementById("detail-content").innerHTML=[
     renderInfoSection(poi), renderHoursSection(poi), renderContactsSection(poi),
     renderArriveSection(poi), renderOtherServices(poi), renderSourcesSection(poi), renderServiceEnd(poi)].join("");
-  document.getElementById("detail-bar").innerHTML=renderServiceBar(poi,{favorite:favoriteControls?.button(poi.id,serviceTitle(poi),'detail') || ''});
+  document.getElementById("detail-bar").innerHTML=renderServiceBar(poi,{favorite:favoriteControls?.button(poi.id,serviceTitle(poi),'detail') || '',canSave:Boolean(chooseSavedList)});
   favoriteControls?.sync();
   document.querySelector('[data-share-service]')?.addEventListener('click',event=>void shareService(poi,event.currentTarget),{signal:scope.signal});
   document.querySelector('[data-add-to-list]')?.addEventListener('click',event=>chooseSavedList?.(event.currentTarget,String(poi.id),state.lang,[...favoriteControls.entries(),...[...collectionEntries.values()].flat()].find(entry=>entry.id===String(poi.id) && entry.status==='saved')),{signal:scope.signal});
@@ -144,6 +144,7 @@ function renderArriveSection(poi) {
   return `<section class="detail-section service-section" id="sec-arrivare"><h3>Come arrivare</h3>
     <p>${facility ? `<strong>${escapeHtml(facility)}</strong><br>` : ""}${escapeHtml(poi.address || "Indirizzo non indicato")}</p>
     ${where ? `<p class="service-note">${escapeHtml(where)}</p>` : ""}
+    <div class="detail-directions">${renderDirections(poi)}</div>
     ${transit.shell(poi)}
   </section>`;
 }
@@ -168,8 +169,9 @@ function bindServiceSheet(poi) {
     if (target.tagName==="DETAILS") target.open=true;
     if (SERVICE_SECTIONS.some(([key])=>key===id)) mark(id);
     jumpedAt=Date.now();
+    emit("expandService");
     top.classList.add("compact");
-    body.scrollTo({top:body.scrollTop+target.getBoundingClientRect().top-body.getBoundingClientRect().top-top.offsetHeight-4,behavior:"smooth"});
+    body.scrollTo({top:body.scrollTop+target.getBoundingClientRect().top-body.getBoundingClientRect().top-top.offsetHeight-4,behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth"});
   };
   top.querySelectorAll("[data-jump]").forEach(b=>b.addEventListener("click",()=>jump(b.dataset.jump), {signal: scope.signal}));
   body.onscroll=()=>{
@@ -191,10 +193,21 @@ function bindServiceButtons() {
 function openServiceChooser(items, matched = new Set(items.map(p=>p.id))) {
   if (items.length === 1) return emit("select",{id:items[0].id});
   document.getElementById("sheet-detail").classList.remove("service-mode");
+  document.getElementById("detail-body").onscroll=null;
   document.getElementById("detail-top").innerHTML = "";
   document.getElementById("detail-bar").innerHTML = "";
-  document.querySelector("#sheet-detail .sheet-head h2").textContent = "Scegli il servizio";
-  document.getElementById("detail-content").innerHTML = `<h2>${escapeHtml(items[0].raw?.facility_name || "Servizi in questo punto")}</h2><p>${items.length} servizi con questa posizione. Scegli una scheda.</p>${items.map(p=>serviceButton(p,matched.has(p.id))).join("")}<p class="source-note">Servizi nella stessa posizione secondo le fonti; ogni servizio mantiene le proprie caratteristiche.</p>`;
+  const names=items.map(p=>(p.raw?.facility_name || p.raw?.place?.name || '').trim());
+  const addresses=items.map(p=>(p.address || p.raw?.place?.address || '').trim());
+  const commonName=names.every(name=>name===names[0]) ? names[0] : '';
+  const commonAddress=addresses.every(address=>address===addresses[0]) ? addresses[0] : '';
+  document.querySelector("#sheet-detail .sheet-head h2").textContent =
+    commonName || t('map.card.services_at_point',{},'Servizi in questo punto');
+  const count=t('map.card.services_count',{count:items.length},`${items.length} servizi`);
+  document.getElementById("detail-content").innerHTML =
+    `<p class="place-service-count">${escapeHtml(count)}</p>
+     ${commonAddress?`<p class="place-service-address">${escapeHtml(commonAddress)}</p>`:''}
+     <div class="place-service-grid">${items.map(p=>serviceButton(p,matched.has(p.id),!commonAddress)).join("")}</div>
+     <p class="source-note">Servizi nella stessa posizione secondo le fonti; ogni servizio mantiene le proprie caratteristiche.</p>`;
   bindServiceButtons();
   document.querySelector("#sheet-detail .sheet-body").scrollTop=0;
   emit("openSheet",{id:"sheet-detail"});

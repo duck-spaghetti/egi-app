@@ -1,5 +1,8 @@
 {
+  "accessibility": {"title": "Zoom del text"},
   "map": {
+    "emergency_numbers": "Telèfons d’emergència",
+    "remote_services": "Serveis a distància",
     "places": {
       "several": "Diversos serveis",
       "accessible": "{name}: {count} serveis · {categories}",
@@ -44,6 +47,12 @@
     "clear_reference": "Elimina la referència",
     "transit_resize": "Amplia o redueix la fitxa de transports",
     "card": {
+      "hours_today": "Avui",
+      "hours_all": "Tots els horaris",
+      "hours_closed": "Tancat",
+      "hours_unknown": "Horaris per verificar",
+      "services_at_point": "Serveis en aquest punt",
+      "services_count": "{count} serveis",
       "phone": "Truca",
       "email": "Correu",
       "website": "Lloc web",

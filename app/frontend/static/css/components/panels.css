@@ -107,6 +107,15 @@ html[dir="rtl"] .sheet-back-head .arrow,
   text-decoration: none;
 }
 
+.settings-list button.row {
+  width:100%;
+  border:0;
+  border-bottom:1px solid var(--line);
+  background:transparent;
+  font:inherit;
+  text-align:start;
+}
+
 .settings-list .row:last-child { border-bottom: none; }
 
 .settings-list .row .left { display: flex; align-items: center; gap: 14px; min-width: 0; }

@@ -24,7 +24,8 @@ const drawer=createServiceDrawer({scope,translate:t,onChange(open){
   emit('refresh');
 }});
 
-const detailGestures=bindSheetGestures({scope,panel:document.getElementById('sheet-detail'),handle:document.getElementById('detail-toggle'),body:document.getElementById('detail-body'),header:document.getElementById('detail-top')});
+const detailGestures=bindSheetGestures({scope,panel:document.getElementById('sheet-detail'),handle:document.getElementById('detail-toggle'),body:document.getElementById('detail-body'),header:document.getElementById('detail-top'),
+ expandOnScroll:()=>window.innerWidth<960&&document.getElementById('sheet-detail').classList.contains('service-mode')});
 const transportSheet=createTransportSheet({scope,show:()=>openSheet('sheet-transit'),hide:()=>{if(activeSheet==='sheet-transit')closeSheets();}});
 
 function bindUi() {
@@ -130,7 +131,7 @@ function openSheet(id,remember=true) {
   }
   document.getElementById('stage').classList.toggle('detail-preview',['sheet-detail','sheet-transit'].includes(id));
   document.getElementById('service-drawer').inert=['sheet-detail','sheet-transit'].includes(id);
-  if(id==='sheet-detail')detailGestures.setExpanded(window.innerWidth>=960);
+  if(id==='sheet-detail')detailGestures.setExpanded(window.innerWidth>=960||!sheet.classList.contains('service-mode'));
   backdrop.classList.toggle("shown",!['sheet-detail','sheet-transit'].includes(id));
   document.querySelectorAll(".nav-btn").forEach((button) => button.classList.remove("active"));
   if (id === "sheet-filters") document.querySelector('[data-sheet="filters"]').classList.add("active");
@@ -270,5 +271,5 @@ function showToast(message) {
   }, 1800);
 }
 
-return {info:transportSheet.open,bind:bindUi,open:openSheet,close:closeSheets,toggle:toggleView,layout:syncFilterLayout,update:renderSettings,translate:applyShellTranslations,languages:renderLanguageList,cities:renderCityList,toast:showToast};
+return {info:transportSheet.open,expandDetail:()=>detailGestures.setExpanded(true),bind:bindUi,open:openSheet,close:closeSheets,toggle:toggleView,layout:syncFilterLayout,update:renderSettings,translate:applyShellTranslations,languages:renderLanguageList,cities:renderCityList,toast:showToast};
 }
