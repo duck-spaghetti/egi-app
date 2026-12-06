@@ -49,7 +49,8 @@
 .settings-list .walking-pace-badge { flex-direction:column;justify-content:center;gap:0;line-height:1; }
 .walking-pace-badge strong { font-size:1.04rem; }
 .walking-pace-badge small { font-size:.47rem; }
-.walking-pace-control svg { display:block;width:19px;height:19px;fill:none;stroke:#4b4d50;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round; }
+.walking-pace-control svg { display:block;width:19px;height:19px;fill:#4b4d50; }
+.walking-pace-row .desc { display:block; }
 @media (prefers-reduced-transparency:reduce) {
   .map-topbar-pill { background:var(--paper);backdrop-filter:none;-webkit-backdrop-filter:none; }
 }

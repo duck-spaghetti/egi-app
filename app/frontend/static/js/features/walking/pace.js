@@ -1,6 +1,6 @@
 /** Device-local walking preference and distance-to-time conversion. */
 export const DEFAULT_PACE=4;
-export const WALKING_PACES=Object.freeze([2,3,4,6,8]);
+export const WALKING_PACES=Object.freeze([2,3,4,5,6]);
 const KEY='egi-walking-pace';
 
 export function normalizePace(value) {

@@ -120,6 +120,7 @@
     },
     "walk": {
       "pace": "Walking speed",
+      "pace_description": "Used to calculate walking times",
       "action": "Walk there",
       "reference": "Choose a reference point first.",
       "loading": "Finding an indicative route…",

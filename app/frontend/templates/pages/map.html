@@ -193,12 +193,15 @@
         <div class="row walking-pace-row">
           <span class="left">
             <span class="icon walking-pace-badge" aria-hidden="true"><strong id="walking-pace-value">4</strong><small>km/h</small></span>
-            <label for="walking-pace" class="name" data-i18n="map.walk.pace">Velocità di camminata</label>
+            <span class="text">
+              <label for="walking-pace" class="name" data-i18n="map.walk.pace">Velocità di camminata</label>
+              <span class="desc" id="walking-pace-description" data-i18n="map.walk.pace_description">Usata per calcolare i tempi di percorrenza</span>
+            </span>
           </span>
           <div class="walking-pace-control">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 15c0-4 3-7 7-7s7 3 7 7H3Zm3 0-1 3m9-3 1 3m2-4 2-3c1-1 3 0 3 1s-1 2-3 2h-2ZM3 14l-2-1M7 10l1 5m5-5-1 5"/></svg>
-            <input id="walking-pace" type="range" min="0" max="4" step="1" value="2" aria-valuetext="4 km/h">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 16a5 5 0 0 1 4-5c2-1 4 0 5 1l2-3c-1-2-2-6-1-7 2 0 3 3 4 6 1-3 2-5 3-4s0 4-1 6c2 1 3 2 2 4l-3 1-2 4H5v-2l-2-1 1-2m4 5 3-3 4 1"/></svg>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M1 12.5 4 14c.5-4 3.4-7 7-7 3.3 0 6 2.4 6.8 5.6l1-2.1a2.3 2.3 0 1 1 2.1 3.4H19a3.7 3.7 0 0 1-2 2.4l1.2 1.8a1 1 0 0 1-.8 1.5h-2.1l-1.6-2.7H9.2l-1.5 2.7H5.4a1 1 0 0 1-.8-1.5l1-1.6c-2.3-.6-4-1.8-4.6-4Z"/></svg>
+            <input id="walking-pace" type="range" min="0" max="4" step="1" value="2" aria-valuetext="4 km/h" aria-describedby="walking-pace-description">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.6 14.7a2 2 0 1 0-.2 3.8 3 3 0 0 0 2.5 1.4H17a1.2 1.2 0 0 0 .4-2.3l-1.1-.4 2.1-2.8 2.7-.5c2.1-.4 1.8-2.4.5-3.6l-2.2-1.7c.8-2.4 1-5.8-.2-6.1-1.2-.3-2.5 2.4-3 5-.9-2.3-2.7-4.3-3.7-3.7-1 .6-.2 3.7 1.1 5.8l-1.8 2.6c-1.6-1-3.2-.8-4.7.1a6.4 6.4 0 0 0-2.5 2.4Z"/></svg>
           </div>
         </div>
         <div class="row" data-sub="city">

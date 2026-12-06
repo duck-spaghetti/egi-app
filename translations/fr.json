@@ -120,6 +120,7 @@
     },
     "walk": {
       "pace": "Vitesse de marche",
+      "pace_description": "Utilisée pour calculer les temps de trajet à pied",
       "action": "Y aller à pied",
       "reference": "Choisissez d’abord un point de référence.",
       "loading": "Calcul du parcours indicatif…",

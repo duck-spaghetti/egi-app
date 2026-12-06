@@ -120,6 +120,7 @@
     },
     "walk": {
       "pace": "Velocità di camminata",
+      "pace_description": "Usata per calcolare i tempi di percorrenza",
       "action": "Vai a piedi",
       "reference": "Scegli prima un punto di riferimento.",
       "loading": "Calcolo il percorso indicativo…",

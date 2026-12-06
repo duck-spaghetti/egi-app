@@ -1,7 +1,7 @@
 {
   "accessibility": {"title": "Zoom del text"},
   "map": {
-    "walk": {"pace": "Velocitat de caminada"},
+    "walk": {"pace": "Velocitat de caminada", "pace_description": "S’utilitza per calcular els temps de trajecte a peu"},
     "emergency_numbers": "Telèfons d’emergència",
     "remote_services": "Serveis a distància",
     "places": {
