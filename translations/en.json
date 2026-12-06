@@ -119,6 +119,7 @@
       "category_outside": "{category} · outside filters"
     },
     "walk": {
+      "pace": "Walking speed",
       "action": "Walk there",
       "reference": "Choose a reference point first.",
       "loading": "Finding an indicative route…",
@@ -169,7 +170,9 @@
       "outside": "Your detected location is outside the map area. Choose a reference point in Rome and its surroundings."
     },
     "credits": {
-      "title": "Data and licences",
+      "title": "Licences and data",
+      "catalogue_status": "Local canonical catalogue. Contact services to confirm.",
+      "preview_status": "Local preview. Source data has not been reviewed and may be out of date.",
       "active": "Active map attribution",
       "map": "Maps and geometry",
       "buildings": "Buildings use rounded geometry and schematic volumes, not a survey of current conditions.",
@@ -186,6 +189,7 @@
     "transit_resize": "Expand or collapse the transport card",
     "card": {
       "hours_today": "Today",
+      "hours_today_weekday": "Today, {day}:",
       "hours_all": "All opening hours",
       "hours_closed": "Closed",
       "hours_unknown": "Hours to be confirmed",

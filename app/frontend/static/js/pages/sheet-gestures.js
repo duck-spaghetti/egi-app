@@ -42,7 +42,7 @@ export function bindSheetGestures({panel,handle,body,header,scope,expandOnScroll
   if(Math.abs(delta)>4)drag.moved=true;
   if(!drag.moved)return;
   panel.classList.add('resizing');
-  const full=window.innerHeight*.85;
+  const full=expandOnScroll?.() ? parseFloat(window.getComputedStyle(panel).maxHeight) : window.innerHeight*.85;
   panel.style.height=`${Math.max(window.innerHeight*.5,Math.min(full,drag.height+delta))}px`;
  },{signal:scope.signal});
  function finish(event){

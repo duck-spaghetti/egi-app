@@ -29,6 +29,18 @@ const detailGestures=bindSheetGestures({scope,panel:document.getElementById('she
 const transportSheet=createTransportSheet({scope,show:()=>openSheet('sheet-transit'),hide:()=>{if(activeSheet==='sheet-transit')closeSheets();}});
 
 function bindUi() {
+  const pace=document.getElementById('walking-pace');
+  const cityPicker=document.getElementById('map-city-picker');
+  if(pace){
+    pace.value=String(state.walkingPace);
+    const showPace=()=>{const text=`${pace.value} km/h`;pace.setAttribute('aria-valuetext',text);document.getElementById('walking-pace-value').textContent=text;};
+    showPace();
+    pace.addEventListener('input',()=>{showPace();emit('walkingPace',{value:pace.value});},{signal:scope.signal});
+  }
+  document.addEventListener('click',event=>{if(cityPicker?.open&&!cityPicker.contains(event.target))cityPicker.open=false;},{signal:scope.signal});
+  cityPicker?.addEventListener('keydown',event=>{
+    if(event.key==='Escape'&&cityPicker.open){event.stopPropagation();cityPicker.open=false;cityPicker.querySelector('summary').focus();}
+  },{signal:scope.signal});
   document.getElementById('open-favorites')?.addEventListener('click',()=>emit('showFavorites'),{signal:scope.signal});
   document.getElementById('saved-map-back')?.addEventListener('click',()=>emit('showFavorites'),{signal:scope.signal});
   document.getElementById('saved-list-back')?.addEventListener('click',()=>emit('showFavorites'),{signal:scope.signal});
@@ -93,7 +105,7 @@ function bindUi() {
   });
   backdrop.addEventListener("click", dismissSheets, {signal: scope.signal});
 
-  scope.later(()=>{document.getElementById('map').classList.add('credits-collapsed');document.getElementById('map-credits').hidden=false;},5000);
+  scope.later(()=>document.getElementById('map').classList.add('credits-collapsed'),5000);
   updateViewToggle();
   document.getElementById("reset-filters").addEventListener("click", resetFilters, {signal: scope.signal});
   document.getElementById("filters-search").addEventListener("click", () => {
@@ -220,6 +232,8 @@ function renderCityList() {
     `;
     wrap.append(row);
   });
+  const dropdown=document.getElementById("map-city-options");
+  if(dropdown)dropdown.replaceChildren(...Array.from(wrap.children,row=>row.cloneNode(true)));
 }
 
 function renderSettings() {

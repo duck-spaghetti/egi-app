@@ -675,8 +675,12 @@ function dailyHours(display, week, now) {
   const summary=intervals.length ? intervals.map(interval=>
     `<span>${escapeHtml(interval.label)}${interval.review_note ? ` <small>${escapeHtml(interval.review_note)}</small>` : ''}</span>`).join('')
     : escapeHtml(closed ? t('map.card.hours_closed',{},'Chiuso') : t('map.card.hours_unknown',{},'Orari da verificare'));
-  return `<div class="hours-today"><strong>${escapeHtml(t('map.card.hours_today',{},'Oggi'))}</strong><div>${summary}</div></div>
-    <details class="hours-week"><summary>${escapeHtml(t('map.card.hours_all',{},'Tutti gli orari'))}</summary>${week}</details>`;
+  const language=snapshot().lang || context.languageCode || 'it';
+  const dayName=new Intl.DateTimeFormat(language,{timeZone:context.profile?.timezone||'UTC',weekday:'long'}).format(now);
+  const dayLabel=dayName.charAt(0).toLocaleUpperCase(language)+dayName.slice(1);
+  const title=t('map.card.hours_today_weekday',{day:dayLabel},`Oggi, ${dayLabel}:`);
+  return `<details class="hours-week"><summary>${escapeHtml(t('map.card.hours_all',{},'Tutti gli orari'))}</summary>${week}</details>
+    <div class="hours-today"><strong>${escapeHtml(title)}</strong><div>${summary}</div></div>`;
 }
 
 function renderHoursSection(poi, now=new Date()) {

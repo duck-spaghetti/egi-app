@@ -119,6 +119,7 @@
       "category_outside": "{category} · hors des filtres"
     },
     "walk": {
+      "pace": "Vitesse de marche",
       "action": "Y aller à pied",
       "reference": "Choisissez d’abord un point de référence.",
       "loading": "Calcul du parcours indicatif…",
@@ -169,7 +170,9 @@
       "outside": "Votre position est en dehors de la carte. Choisissez un point de référence dans Rome et ses environs."
     },
     "credits": {
-      "title": "Données et licences",
+      "title": "Licences et données",
+      "catalogue_status": "Catalogue canonique local. Contactez les services pour confirmer.",
+      "preview_status": "Aperçu local. Les données sources n’ont pas été vérifiées et peuvent être obsolètes.",
       "active": "Attribution de la carte active",
       "map": "Cartographie et géométries",
       "buildings": "Les bâtiments utilisent des contours arrondis et des volumes schématiques, pas un relevé de leur état actuel.",
@@ -186,6 +189,7 @@
     "transit_resize": "Agrandir ou réduire la fiche des transports",
     "card": {
       "hours_today": "Aujourd’hui",
+      "hours_today_weekday": "Aujourd’hui, {day} :",
       "hours_all": "Tous les horaires",
       "hours_closed": "Fermé",
       "hours_unknown": "Horaires à vérifier",

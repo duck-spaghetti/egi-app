@@ -119,6 +119,7 @@
       "category_outside": "{category} · fuori dai filtri"
     },
     "walk": {
+      "pace": "Velocità di camminata",
       "action": "Vai a piedi",
       "reference": "Scegli prima un punto di riferimento.",
       "loading": "Calcolo il percorso indicativo…",
@@ -170,7 +171,9 @@
       "outside": "La posizione rilevata è fuori dall’area della mappa. Scegli un riferimento nell’area di Roma e dintorni."
     },
     "credits": {
-      "title": "Dati e licenze",
+      "title": "Licenze e dati",
+      "catalogue_status": "Catalogo canonico locale. Contatta i servizi per conferma.",
+      "preview_status": "Preview locale. I dati delle fonti non sono revisionati e potrebbero non essere aggiornati.",
       "active": "Attribuzioni della mappa attiva",
       "map": "Cartografia e geometrie",
       "buildings": "Edifici con geometrie arrotondate e volumi schematici, non un rilievo dello stato attuale.",
@@ -187,6 +190,7 @@
     "transit_resize": "Espandi o riduci la scheda trasporti",
     "card": {
       "hours_today": "Oggi",
+      "hours_today_weekday": "Oggi, {day}:",
       "hours_all": "Tutti gli orari",
       "hours_closed": "Chiuso",
       "hours_unknown": "Orari da verificare",

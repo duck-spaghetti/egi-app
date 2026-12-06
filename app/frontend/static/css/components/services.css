@@ -826,7 +826,7 @@ table.hours-table th[aria-current="date"] { font-weight:700; }
 #detail-top.compact .service-head { padding-inline:18px; }
 .hours-today { display:flex;flex-wrap:wrap;gap:4px 14px;align-items:baseline; }
 .hours-today > div > span { display:block; }
-.hours-week { margin-block-start:8px; }
+.hours-week { margin-block-end:8px; }
 .hours-week > summary { cursor:pointer;min-height:44px;padding-block:10px;box-sizing:border-box; }
 .detail-directions:not(:empty) { margin-block:8px; }
 .detail-directions .service-bar-btn { width:fit-content;max-width:100%; }

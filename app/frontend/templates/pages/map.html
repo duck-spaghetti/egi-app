@@ -10,6 +10,21 @@
 <link rel="stylesheet" href="/static/css/pages/map.css" />
 {% endblock %}
 
+{% block data_status %}
+<header class="preview-banner map-topbar">
+  <span class="map-wordmark"><strong>egi</strong><small>v0.2.0</small></span>
+  <div class="map-topbar-controls">
+    <details id="map-city-picker">
+      <summary><span id="city-label">{{ city.name if city else "Territorio" }}</span><span class="map-city-chevron" aria-hidden="true"></span></summary>
+      <div class="settings-list map-city-options" id="map-city-options"></div>
+    </details>
+    <button class="map-credits-button" id="map-credits" type="button" data-sheet-open="credits">
+      <span data-i18n="map.credits.title">Licenze e dati</span> <span aria-hidden="true">ⓘ</span>
+    </button>
+  </div>
+</header>
+{% endblock %}
+
 {% block body %}
 <div id="app">
   <div class="stage" id="stage">
@@ -45,9 +60,6 @@
 
     </section>
 
-    <div class="map-brand" aria-label="EGI">
-      <img src="/static/assets/icons/egi-logo.svg" alt="EGI" class="brand-logo" />
-    </div>
     <div class="map-side-tools map-side-left" aria-label="Vista e filtri">
     <button type="button" class="nav-btn view3d-trigger" id="view3d-toggle" aria-pressed="false"><span class="control-icon view3d-icon" aria-hidden="true"><span class="view3d-to-3d">3D</span><span class="view3d-to-2d">2D</span></span><span class="control-label view3d-to-3d" data-i18n="map.map3d.label_3d">vista 3D</span><span class="control-label view3d-to-2d" data-i18n="map.map3d.label_2d">mappa piana</span></button>
       <button type="button" class="nav-btn" data-sheet="filters" aria-label="Filtri" data-i18n-aria-label="map.filters"><span class="control-icon"><img src="/static/assets/icons/ui/filters.svg" alt="" aria-hidden="true"></span></button>
@@ -59,7 +71,6 @@
     </div>
     <div id="saved-map-nav" class="saved-map-nav" hidden><strong id="saved-map-name"></strong><div><button type="button" id="saved-map-back" data-i18n="lists.back">Torna alle liste</button><button type="button" id="saved-map-exit" hidden data-i18n="favorites.showAll">Tutti i servizi</button></div></div>
 
-    <div class="map-city-tag"><span id="city-label">{{ city.name if city else "Territorio" }}</span><button type="button" class="map-credits-button" id="map-credits" data-sheet-open="credits" hidden aria-label="Dati e licenze" data-i18n-aria-label="map.credits.title">ⓘ</button></div>
 
 
   </div>
@@ -179,6 +190,15 @@
         </button>
         <button type="button" class="row favorites-menu" id="favorites-menu-all" hidden data-i18n="favorites.showAll">Tutti i servizi</button>
         {% include 'components/text_zoom.html' %}
+        <div class="row walking-pace-row">
+          <label for="walking-pace" class="name" data-i18n="map.walk.pace">Velocità di camminata</label>
+          <div class="walking-pace-control">
+            <span aria-hidden="true">🐢</span>
+            <input id="walking-pace" type="range" min="3" max="5" step="1" value="4" aria-valuetext="4 km/h">
+            <span aria-hidden="true">🐇</span>
+            <output id="walking-pace-value" for="walking-pace">4 km/h</output>
+          </div>
+        </div>
         <div class="row" data-sub="city">
           <div class="left">
             <div class="icon"><img src="/static/assets/icons/default/building.svg" alt="" aria-hidden="true" /></div>
@@ -288,6 +308,8 @@
  <div class="sheet-nav-row"><span aria-hidden="true"></span><div class="grabber" aria-hidden="true"></div>{% include 'components/sheet_actions.html' %}</div>
   <div class="sheet-head"><h2 id="credits-title" data-i18n="map.credits.title">Dati e licenze</h2></div>
  <div class="sheet-body">
+  {% if canonical %}<p class="source-note" data-i18n="map.credits.catalogue_status">Catalogo canonico locale. Contatta i servizi per conferma.</p>
+  {% else %}<p class="source-note" data-i18n="map.credits.preview_status">Preview locale. I dati delle fonti non sono revisionati e potrebbero non essere aggiornati.</p>{% endif %}
   <h3 data-i18n="map.credits.active">Attribuzioni della mappa attiva</h3><div id="credits-active"></div>
   <h3 data-i18n="map.credits.map">Cartografia e geometrie</h3>
   <ul><li>© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> · <a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL 1.0</a></li>

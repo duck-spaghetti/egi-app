@@ -70,6 +70,16 @@ lists from the existing local store. Historical-source copies are saved from the
 loaded catalogue, use independent keys and are available in the map interface.
 The canonical offline shell and its refresh contract still use canonical copies.
 
+The map header shows the preview UI version, city selector, and licences and data
+entry. The data status remains visible in that panel. Narrow detail sheets can
+expand immediately below the header. Structured opening hours show the weekday
+in the territory's timezone and put the weekly disclosure above today's hours.
+
+Preferences store the walking pace on this device at 3, 4 (default), or 5 km/h.
+The in-app route uses its calculated length. Nearby stops still estimate a
+walking distance at 1.3 times the straight-line distance. The setting updates
+the displayed durations without rebuilding the route or requesting new data.
+
 ## Local operation
 
 Worktree `.scratch/worktrees/egi_app-bottom-sheet`, branch `ms/map-bottom-sheet`.

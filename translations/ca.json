@@ -1,6 +1,7 @@
 {
   "accessibility": {"title": "Zoom del text"},
   "map": {
+    "walk": {"pace": "Velocitat de caminada"},
     "emergency_numbers": "Telèfons d’emergència",
     "remote_services": "Serveis a distància",
     "places": {
@@ -31,7 +32,9 @@
       "outside": "La teva ubicació és fora del mapa. Tria un punt de referència a Roma i els seus voltants."
     },
     "credits": {
-      "title": "Dades i llicències",
+      "title": "Llicències i dades",
+      "catalogue_status": "Catàleg canònic local. Contacteu amb els serveis per confirmar-ho.",
+      "preview_status": "Previsualització local. Les dades de les fonts no estan revisades i poden estar desactualitzades.",
       "active": "Atribució del mapa actiu",
       "map": "Cartografia i geometries",
       "buildings": "Els edificis fan servir geometries arrodonides i volums esquemàtics, no un aixecament de l’estat actual.",
@@ -48,6 +51,7 @@
     "transit_resize": "Amplia o redueix la fitxa de transports",
     "card": {
       "hours_today": "Avui",
+      "hours_today_weekday": "Avui, {day}:",
       "hours_all": "Tots els horaris",
       "hours_closed": "Tancat",
       "hours_unknown": "Horaris per verificar",

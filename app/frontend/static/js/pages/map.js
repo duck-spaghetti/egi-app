@@ -12,6 +12,7 @@ import {createOrigin} from '../features/origin/index.js';
 import {createTransport} from '../features/transport/index.js';
 import {createCycleways} from '../features/cycleways/index.js';
 import {createShell} from './shell.js';
+import {normalizePace,readPace,writePace} from '../features/walking/pace.js';
 import {saveHandoff,takeHandoff,applyHandoff,switchUrl} from '../features/map/view.js';
 
 export function createMapPage(context, dependencies={}) {
@@ -42,14 +43,16 @@ export function createMapPage(context, dependencies={}) {
  const sites=createSites({context,snapshot:()=>state});
  const factories={map:createMap,services:createServices,search:createSearch,origin:createOrigin,transport:createTransport,cycleways:createCycleways,shell:createShell,...dependencies.factories};
  const loader=createLoader({context,http,scope,debug});
- const transit=factories.transport({scope,http,sites,emit});
+ const browser=dependencies.browser||{location:globalThis.location,local:storage('localStorage'),session:storage('sessionStorage')};
+ state.walkingPace=readPace(browser.local);
+ const getWalkingPace=()=>state.walkingPace;
+ const transit=factories.transport({scope,http,sites,emit,getWalkingPace});
  const services=factories.services({context,scope,loader,sites,transit,translate:i18n.t,emit});
  const map=factories.map({context,sites,describe:services.describe,emit,leaflet:dependencies.leaflet||globalThis.L,translate:i18n.t});
- const browser=dependencies.browser||{location:globalThis.location,local:storage('localStorage'),session:storage('sessionStorage')};
  const search=factories.search({scope,describe:services.describe,emit,debug,translate:i18n.t});
  const origin=factories.origin({context,scope,http,contains:map.contains,translate:i18n.t,emit});
  const cycle=factories.cycleways();
- const walking=context.view?.mode==='3d'&&factories.walking?factories.walking({context,scope,translate:i18n.t}):null;
+ const walking=context.view?.mode==='3d'&&factories.walking?factories.walking({context,scope,translate:i18n.t,getWalkingPace}):null;
  const buses=context.view?.mode==='3d'&&context.localLayers!==false&&factories.buses?factories.buses({scope,http,translate:i18n.t,container:document.getElementById("live-buses-controls")}):null;
  let mounted=false, loading=null, languageGeneration=0, rendering=false, refreshAgain=false;
  let serviceChooser=null;const serviceHistory=[];
@@ -179,6 +182,10 @@ export function createMapPage(context, dependencies={}) {
  function emit(type,payload={}){
   if(scope.signal.aborted)return;
   switch(type){
+   case 'walkingPace':
+    state.walkingPace=normalizePace(payload.value);
+    writePace(browser.local,state.walkingPace);
+    walking?.refreshPace?.();transit.refreshPace?.();refresh();break;
    case 'favoritesChanged':{
     const unavailable=new Set(payload.unavailable || []);
     const closeSelected=unavailable.has(String(state.selectedId));

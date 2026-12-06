@@ -7,8 +7,8 @@ const assert=require('node:assert/strict');const {environment}=require('./module
  const poi={id:'test',latitude:41.9,longitude:12.5,contacts:[],raw:{data_status:'approved_canonical_local',hours_display:{days}}};
  const model=createPresentation({snapshot:()=>({categories:[]}),context:{view:{mode:'3d',available:true},profile:{timezone:'Europe/Rome'}},translate:(k,p,f)=>f||k});
  const html=model.renderHoursSection(poi);assert.equal((html.match(/aria-current="date"/g)||[]).length,1);assert(html.includes('<th scope="row" data-calendar-day="ven" aria-current="date">ven</th>'),'Rome Friday highlighted while UTC is still Thursday');
- const today=markup=>markup.split('<details class="hours-week">')[0];
- assert.match(today(html),/Oggi.*Chiuso/s);
+ const today=markup=>markup.split('<div class="hours-today">')[1].split('</section>')[0];
+ assert.match(today(html),/Oggi, Venerdì:.*Chiuso/s);
  const friday=days.find(day=>day.day==='ven');
  friday.state='unknown';
  assert.match(today(model.renderHoursSection(poi)),/Orari da verificare/);

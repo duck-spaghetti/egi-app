@@ -12,7 +12,7 @@
     {% block head %}{% endblock %}
   </head>
   <body>
-    {% include 'components/data_status.html' %}
+    {% block data_status %}{% include 'components/data_status.html' %}{% endblock %}
     <script>window.EGI_API_BASE = {{ (api_base or '/api/preview')|tojson }};</script>
     <link rel="stylesheet" href="/static/css/components/data-status.css" />
     {% block body %}{% endblock %}

@@ -512,7 +512,7 @@ test('credits sit beside the city name and mobile position tools share one surfa
  await expect(page.locator('#map-credits')).toBeVisible({timeout:7000});
  for(const width of [390,816,996]){
   await page.setViewportSize({width,height:741});
-  const city=await page.locator('.map-city-tag').evaluate(el=>{
+  const city=await page.locator('.map-topbar').evaluate(el=>{
    const box=n=>{const b=n.getBoundingClientRect();return {x:b.x,y:b.y,width:b.width,height:b.height};};
    return {frame:box(el),name:box(el.querySelector('#city-label')),info:box(el.querySelector('#map-credits'))};
   });
@@ -521,6 +521,10 @@ test('credits sit beside the city name and mobile position tools share one surfa
   const group=await page.locator('.map-side-right').evaluate(el=>({background:window.getComputedStyle(el).backgroundColor,children:[...el.querySelectorAll('.control-icon,.recenter-btn')].map(n=>window.getComputedStyle(n).backgroundColor)}));
   expect(group.background).not.toBe('rgba(0, 0, 0, 0)');expect(group.children.every(c=>c==='rgba(0, 0, 0, 0)')).toBe(true);
  }
+ await page.locator('#map-city-picker summary').click();
+ await expect(page.locator('#map-city-options .row').first()).toBeVisible();
+ await page.locator('#map-city-picker summary').press('Escape');
+ await expect(page.locator('#map-city-picker')).not.toHaveAttribute('open','');
  await page.locator('#map-credits').click();await expect(page.locator('#sheet-credits')).toHaveClass(/shown/);
 });
 
