@@ -73,3 +73,17 @@ are recorded in [the performance report](address-catalogue-performance.md).
 Independent Standards and Spec reviews have no unresolved blocking findings.
 One nonblocking opportunity remains to share benchmark subprocess lifecycle helpers.
 Delivery is local commits and this local rollout only; no push, PR or merge.
+
+## Browser correction follow-up (EGI-231–236, 6 December 2026)
+
+The retained profile now uses Piazza Venezia (longitude 12.4823, latitude 41.8955),
+zoom 13 when there is no reference or selected service. The previous profile is
+retained in workspace `.local/map-browser-corrections/profile-before.yaml`.
+The reopening command and independent reader configurations are unchanged.
+Location controls stay below the page header and above an on-screen keyboard;
+suggestions occupy sheet space, with up to 5 choices and scrollable manual actions.
+The grouping change is visual only: no service/place IDs or database rows changed.
+
+Final follow-up evidence is retained under `.local/map-browser-corrections/`,
+including Complete/Integration reports, owned restart/status, actual 470×663 browser
+observations, public-service payload comparison and changed-path benchmarks.

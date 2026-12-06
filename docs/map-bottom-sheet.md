@@ -349,7 +349,7 @@ occupies space in the scrollable body and shows at most five suggestions; manual
 reference actions follow the results and are never covered. The API still returns
 at most ten candidates. Visual-viewport resizing keeps the sheet above a keyboard.
 
-An unpositioned map opens over Piazza Venezia at zoom13 in both renderers. Explicit
+An unpositioned map opens over Piazza Venezia at zoom 13 in both renderers. Explicit
 reference points, service links and the one-use view handoff retain precedence.
 Back reduces an expanded standalone service to its preview; a service opened from
 a list/site chooser returns to that recorded origin. Close dismisses the sheet.
@@ -360,10 +360,19 @@ site/name, address and exact coordinates agree. Missing/protected evidence and
 itinerant services do not use that fallback. IDs and database records are unchanged;
 separate sites continue to use separate fan targets in both map renderers.
 
-Nearby metro stations within300m take priority. Otherwise mode preference applies
-within130% of the nearest remaining distance: metro, rail, tram, bus; distance and
+Nearby metro stations within 300 m take priority. Otherwise mode preference applies
+within 130% of the nearest remaining distance: metro, rail, tram, bus; distance and
 stable name/ID ties apply within each mode. Repeated selection gives a deterministic
 order. Origin connections annotate that selection rather than overriding it. Existing
 stop eligibility radii, walking estimates and untimed-source limits remain unchanged.
 Transport sheets center compact mode/line information above the stop name and omit
 the duplicate body header, including after departure refresh.
+
+Changed-path measurements on the retained 594-service catalogue (Apple M4, local,
+100 warmup +1,000 measured iterations, no concurrent suite) compare accepted
+app d227db5 with 19e4e31. Shared site reset+grouping p95 changed from 0.504 ms to 1.467 ms
+(578 authoritative groups → 418 conservative visual groups). Grouping/ranking the
+25 line rows near Vittorio changed p95 from 0.030 ms to 0.039 ms and correctly selected
+metro at 74 m ahead of bus at 19 m. These are pure-module timings, not browser frame-rate or
+end-to-end HTTP measurements. Retained raw samples/reports live outside Git under
+`.local/map-browser-corrections/` in the workspace.
