@@ -1,0 +1,75 @@
+# Persistent canonical ANNCSU runtime
+
+The approved local rollout (EGI-224–230, 2026-12-06) keeps `egi_anncsu`
+separate from the service database in the existing local PostgreSQL cluster.
+The canonical origin remains http://127.0.0.1:4348/map?lang=it&vista=3d.
+The independent prototype on port 64349 is preserved.
+
+From the workspace root:
+
+```sh
+python3 .local/map-preview-db/resume.py start
+python3 .local/map-preview-db/resume.py status
+python3 .local/map-preview-db/resume.py restart
+```
+
+The runtime checkout is `.scratch/worktrees/egi_app-anncsu-canonical-integration`,
+branch `ms/anncsu-canonical-integration`. Start reuses the owned web process or
+starts it, and resumes only the recorded cluster if stopped. Restart restarts only
+the owned web preview. Status never starts the cluster or web process. Success
+requires both the service reader and ANNCSU reader to answer; unavailable readers
+produce exit 2. Start/restart retry health probes within a 15-second window, with
+up to 5 seconds for an in-flight request. No OS login service was installed.
+Reopening never fetches code, migrates schemas, creates roles or reloads data.
+
+`web-environment.json` in `.local/map-preview-db/` retains independent service and
+catalogue connection settings; treat it as private. ANNCSU uses the dedicated
+`egi_anncsu_reader_login` in `egi_catalog_reader`, read-only by default, with no
+direct table access. The loader uses `egi_anncsu_writer_login` separately. Normal
+application startup cannot provision either role. No service data was replaced.
+
+## Retained catalogue and recovery
+
+The active release is 2026-12-01: 16,216 streets and 516,536 accesses. Original
+coordinates remain EPSG:6706; calculations use EPSG:7792 and the map receives a
+separate EPSG:4326 projection. Labels use mapping `anncsu/2`, normalization
+`italian/1`. A representative street point is indicative, not an entrance promise.
+
+The workspace retains the following private operational evidence outside Git:
+
+- `.local/anncsu-integration/retained-receipt.json`: active snapshot/build identity,
+  raw and prepared hashes, package path, exact schema revision and cluster identity.
+- `.local/anncsu-integration/egi_anncsu.dump`: custom-format database backup.
+- `.local/anncsu-integration/checkpoint-before-rollout/`: previous service dump and
+  runtime configuration, retained without overwriting the service database.
+- `.local/anncsu-integration/restore-verification.json`: successful restoration to
+  an owned disposable cluster, matching active identity, suggestions and projection,
+  read-only access and direct-table denial; live data remained unchanged.
+- `.local/anncsu-integration/stopped-status-verification.json`: status while the
+  recorded cluster was stopped, proving observation did not restart it.
+- `.local/anncsu-integration/live-verification.json` and
+  `live-browser-verification.json`: both readers after a real cluster restart,
+  unchanged non-temporal service payload and browser reference across 2D/3D.
+
+Restoration and refresh are explicit operator actions, outside normal reopening.
+For recovery, first verify backup, target cluster/database identity and the retained
+receipt; restore to an isolated target and compare its identity and reader probes
+before selecting it. Do not overwrite the service database. For an approved refresh,
+prepare the retained source with the importer, verify its manifest/build identity,
+load through the writer and validate the activation receipt before updating backups.
+The importer supports deterministic no-op retries; failed builds do not replace the
+active build. See the database and importer catalogue operator guides for commands.
+
+The selected reference uses the product's existing one-use same-tab 2D/3D handoff;
+it is not a permanent saved address. Typed suggestions are not persisted. Manual
+reference and device geolocation remain available without an external geocoder.
+
+## Verification
+
+Database Complete: 5 checks; importer: 19 tests including full-Rome installed CLI;
+app Complete: 204 checks; composed Integration: 205 checks, all passing without
+failures, blocked checks or skips. The full-Rome installed benchmark and its limits
+are recorded in [the performance report](address-catalogue-performance.md).
+Independent Standards and Spec reviews have no unresolved blocking findings.
+One nonblocking opportunity remains to share benchmark subprocess lifecycle helpers.
+Delivery is local commits and this local rollout only; no push, PR or merge.

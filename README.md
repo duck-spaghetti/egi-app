@@ -1384,7 +1384,9 @@ accept that gap before handing the revision over.
 ## Rome ANNCSU catalogue
 
 The separate anonymous local address API and dedicated reader configuration are
- documented in [the catalogue guide](docs/community/address-catalogue.md).
+documented in [the catalogue guide](docs/community/address-catalogue.md).
+The [persistent canonical runtime guide](docs/community/canonical-anncsu-runtime.md)
+records reopening, independent database access, retained backups and verification.
 
 
 ### Composed CI provider setup
