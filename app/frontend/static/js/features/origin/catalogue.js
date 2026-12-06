@@ -26,7 +26,7 @@ export function exactSuggestion(row, typed){
 }
 
 /** Own the menu, request cancellation and lifecycle; selection uses existing origin behavior. */
-export function createAddressCatalogue({scope,http,translate:t,select}){
+export function createAddressCatalogue({scope,http,translate:t,select,onSelectIntent}){
   const input=document.getElementById('addr-input'),status=document.getElementById('address-search-status');
   const menu=document.getElementById('address-results'),anchor=document.getElementById('address-input-anchor');
   const menuHome=menu.parentNode,menuNext=menu.nextSibling;
@@ -89,6 +89,7 @@ export function createAddressCatalogue({scope,http,translate:t,select}){
 
   /** Resolve one explicit identity; failures never replace the previous map reference. */
   async function resolve(row,civic=address(row)?.civic??null){
+    onSelectIntent();
     const current=begin();status.textContent=t('map.catalogue.searching');
     try{
       const response=await http.request('/api/address-catalog/v1/map-point',{method:'POST',headers:{'Content-Type':'application/json'},
@@ -133,6 +134,7 @@ export function createAddressCatalogue({scope,http,translate:t,select}){
 
   /** Search or explicitly submit; obsolete replies cannot move the map or repopulate the menu. */
   async function search(value,submit=true){
+    if(submit)onSelectIntent();
     const current=begin(),query=value.trim();
     if(selected){
       const rest=fold(query).startsWith(fold(selected.prefix))?query.slice(selected.prefix.length):null;

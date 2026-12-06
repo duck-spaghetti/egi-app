@@ -6,11 +6,16 @@ let state={};const runtime={addressRequest:null};const locStatus=document.getEle
 let detected=null, locating=false, generation=0, centered=false;
 const navigation=document.getElementById('recenter-map');
 const geoButton=document.getElementById('geo-btn');
-const catalogue=context.canonical?createAddressCatalogue({scope,http,translate,select:setUserLocation}):null;
+const catalogue=context.canonical?createAddressCatalogue({scope,http,translate,select:setUserLocation,onSelectIntent:cancelDevice}):null;
+
+/** Invalidate a device callback as soon as a newer explicit reference intent starts. */
+function cancelDevice(){
+  generation++;locating=false;geoButton.disabled=false;geoButton.removeAttribute('aria-busy');
+}
 
 /** A newer reference intent invalidates both catalogue replies and device-fix callbacks. */
 function cancelPending(){
-  generation++;locating=false;geoButton.disabled=false;geoButton.removeAttribute('aria-busy');catalogue?.cancel();
+  cancelDevice();catalogue?.cancel();
 }
 
 /** Reflect an actual detected position, independently of a manually chosen reference. */
