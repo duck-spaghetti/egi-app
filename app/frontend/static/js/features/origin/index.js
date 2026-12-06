@@ -8,6 +8,11 @@ const navigation=document.getElementById('recenter-map');
 const geoButton=document.getElementById('geo-btn');
 const catalogue=context.canonical?createAddressCatalogue({scope,http,translate,select:setUserLocation}):null;
 
+/** A newer reference intent invalidates both catalogue replies and device-fix callbacks. */
+function cancelPending(){
+  generation++;locating=false;geoButton.disabled=false;geoButton.removeAttribute('aria-busy');catalogue?.cancel();
+}
+
 /** Reflect an actual detected position, independently of a manually chosen reference. */
 function navigationState(){
   if(!navigation)return;
@@ -27,7 +32,7 @@ function locationError(key){
 /** Request only after a user action; retry a failed precise fix once with coarse accuracy. */
 function locateUser() {
   if(locating)return;
-  catalogue?.cancel();
+  cancelPending();
   if(!navigator.geolocation){locationError('map.geo.unsupported');return;}
   if(globalThis.isSecureContext===false){locationError('map.geo.insecure');return;}
   const request=++generation;
@@ -69,7 +74,7 @@ function camera({lat,lng}){
 }
 
 function setUserLocation(lat,lng,label) {
-  catalogue?.cancel();
+  cancelPending();
   if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat)>90 || Math.abs(lng)>180) return toast("Coordinate non valide");
   if (!isWithinCityBounds(lat,lng)) return toast(`Scegli un punto nell’area di ${context.cityName}`);
   emit("reference",{lat,lng,label});
@@ -109,7 +114,7 @@ async function geocodeAddress(address) {
 }
 
 function chooseReferencePoint() {
-  catalogue?.cancel();
+  cancelPending();
   emit("chooseReference");
   document.getElementById("reference-status").textContent = "Tocca un punto sulla mappa come riferimento";
   toast("Tocca la mappa per scegliere il riferimento");
@@ -125,5 +130,5 @@ function update(snapshot){
 }
 function dispose(){generation++;runtime.addressRequest?.abort();catalogue?.dispose();}
 
-return {update,recenter,camera,locate:locateUser,search:geocodeAddress,choose:chooseReferencePoint,set:setUserLocation,cancel:()=>catalogue?.cancel(),dispose};
+return {update,recenter,camera,locate:locateUser,search:geocodeAddress,choose:chooseReferencePoint,set:setUserLocation,cancel:cancelPending,dispose};
 }
