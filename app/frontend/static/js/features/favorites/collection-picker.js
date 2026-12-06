@@ -4,8 +4,7 @@ import {prepareOffline} from './offline.js';
 import {escapeHtml} from '../../format.js';
 
 /** A dialog owns collection choice; the bookmark remains an independent quick save. */
-export function createCollectionPicker({territory,scope,translate,notify,root=document,collectionFactory=createCollections,favorites=createFavorites({territory,prepare:prepareOffline}),changed=()=>{}}) {
-  const collections = collectionFactory({territory,prepare:prepareOffline});
+export function createCollectionPicker({territory,scope,translate,notify,root=document,collectionFactory=createCollections,collections=collectionFactory({territory,prepare:prepareOffline}),favorites=createFavorites({territory,prepare:prepareOffline}),changed=()=>{}}) {
   const t = key => translate(`lists.${key}`);
   let dialog, opener, busy = false;
   scope.signal.addEventListener('abort',()=>dialog?.remove(),{once:true});

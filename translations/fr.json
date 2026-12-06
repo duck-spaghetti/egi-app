@@ -314,6 +314,8 @@
     }
   },
   "favorites": {
+    "menuDescription": "Listes et favoris",
+    "previewSaved": "Enregistré sur cet appareil.",
     "title": "Favoris",
     "device": "Enregistrés sur votre appareil",
     "back": "Retour à la carte",

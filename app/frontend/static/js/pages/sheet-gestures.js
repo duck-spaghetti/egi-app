@@ -57,21 +57,24 @@ export function bindSheetGestures({panel,handle,body,header,scope,expandOnScroll
  }
  handle.addEventListener('pointerup',finish,{signal:scope.signal});
  handle.addEventListener('pointercancel',finish,{signal:scope.signal});
- /** Expand a narrow service sheet before handing scrolling to its body. */
- function canExpand(target){
-  return expandOnScroll?.()&&!panel.classList.contains('detail-expanded')&&
-   !target.closest?.('button,a,input,select,textarea,summary,[contenteditable]');
+ function scrollSurface(target){
+  return expandOnScroll?.()&&!target.closest?.('button,a,input,select,textarea,summary,[contenteditable]');
+ }
+ function restoreTopActions(){
+  if(body.scrollTop<=1&&panel.classList.contains('detail-expanded'))header?.classList.add('service-actions-restored');
  }
  if(expandOnScroll){
   let start=null;
   panel.addEventListener('touchstart',event=>{
    const touch=event.touches[0];
-   start=event.touches.length===1&&canExpand(event.target)?{x:touch.clientX,y:touch.clientY}:null;
+   start=event.touches.length===1&&scrollSurface(event.target)?{x:touch.clientX,y:touch.clientY}:null;
   },{passive:true,signal:scope.signal});
   panel.addEventListener('touchmove',event=>{
-   if(!start||event.touches.length!==1||!canExpand(event.target))return;
+   if(!start||event.touches.length!==1||!scrollSurface(event.target))return;
    const touch=event.touches[0], dx=touch.clientX-start.x, dy=start.y-touch.clientY;
-   if(dy<=6||dy<=Math.abs(dx)||!event.cancelable)return;
+   if(Math.abs(dy)<=6||Math.abs(dy)<=Math.abs(dx))return;
+   if(dy<0){restoreTopActions();start=null;return;}
+   if(panel.classList.contains('detail-expanded')||!event.cancelable)return;
    event.preventDefault();
    start=null;
    setExpanded(true);
@@ -79,7 +82,8 @@ export function bindSheetGestures({panel,handle,body,header,scope,expandOnScroll
  }
  panel.addEventListener('wheel',event=>{
   if(!event.deltaY||Math.abs(event.deltaX)>=Math.abs(event.deltaY)||event.ctrlKey)return;
-  if(event.deltaY>0&&canExpand(event.target)){
+  if(event.deltaY<0&&scrollSurface(event.target))restoreTopActions();
+  if(event.deltaY>0&&scrollSurface(event.target)&&!panel.classList.contains('detail-expanded')){
    event.preventDefault();
    setExpanded(true);
    return;

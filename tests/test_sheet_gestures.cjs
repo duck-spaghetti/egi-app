@@ -26,6 +26,8 @@ const {environment,element}=require('./module_fixture.cjs');
  assert.equal(handle.getAttribute('aria-expanded'),'true');
  assert.equal(body.scrollTop,0);
  assert(!wheel(0,50),'subsequent vertical scroll is native');
+ assert(!wheel(0,-50),'reverse wheel retains native behavior');
+ assert(header.classList.contains('service-actions-restored'),'reverse at top restores the actions');
  body.scrollTop=80;
  handle.dispatch('keydown',{key:'Home',preventDefault(){}});
  assert(!expanded());

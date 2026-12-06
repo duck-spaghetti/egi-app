@@ -817,12 +817,13 @@ table.hours-table th[aria-current="date"] { font-weight:700; }
 #sheet-detail:not(.service-mode) #detail-body .detail-content { padding-top:8px; }
 .place-service-count { margin:0 0 4px; }
 .place-service-address { margin:0 0 8px;overflow-wrap:anywhere; }
-.place-service-grid {
- display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr));
- gap:10px;margin:10px 0;
-}
-.place-service-grid .related-service { margin:0;min-width:0;text-align:start;overflow-wrap:anywhere; }
-.place-service-grid .category-badge { max-width:100%;white-space:normal; }
+.place-service-list { display:grid;list-style:none;padding:0;gap:10px;margin:10px 0; }
+.place-service-list .related-service { margin:0;min-width:0;text-align:start;overflow-wrap:anywhere; }
+.place-service-list .category-badge { max-width:100%;white-space:normal; }
+#detail-top .service-head { text-align:center; }
+#detail-top .service-identity { justify-content:center; }
+#detail-top .service-sources { justify-content:center; }
+#detail-top.compact .service-head { padding-inline:18px; }
 .hours-today { display:flex;flex-wrap:wrap;gap:4px 14px;align-items:baseline; }
 .hours-today > div > span { display:block; }
 .hours-week { margin-block-start:8px; }
@@ -833,7 +834,8 @@ table.hours-table th[aria-current="date"] { font-weight:700; }
 
 @media (max-width:959px) {
  #sheet-detail:not(.detail-expanded) .service-head:has(.service-quick-actions > *) .service-title { font-size:1.125rem; }
- #sheet-detail.detail-expanded .service-quick-actions { display:none; }
+ #sheet-detail.detail-expanded .service-top:not(.service-actions-restored) .service-quick-actions { display:none; }
+ #sheet-detail.detail-expanded .service-actions-restored .service-head:has(.service-quick-actions > *) .service-title { font-size:1.125rem; }
  #sheet-detail.detail-expanded .service-top.compact .service-title {
   font-size:1.5rem;white-space:normal;overflow:visible;
  }

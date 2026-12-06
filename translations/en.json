@@ -314,6 +314,8 @@
     }
   },
   "favorites": {
+    "menuDescription": "Lists and favorites",
+    "previewSaved": "Saved on this device.",
     "title": "Favorites",
     "device": "Saved on your device",
     "back": "Back to map",

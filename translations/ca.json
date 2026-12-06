@@ -72,6 +72,8 @@
     }
   },
   "favorites": {
+    "menuDescription": "Llistes i preferits",
+    "previewSaved": "Desat en aquest dispositiu.",
     "title": "Preferits",
     "device": "Desats al teu dispositiu",
     "back": "Torna al mapa",

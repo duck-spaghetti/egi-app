@@ -43,10 +43,11 @@ Place discs and glyphs are 50% larger (30/18px compact, 66/42px selected), retai
 source anchors and at least 44px targets. A single activation opens the existing
 service card or multi-service chooser. On narrow screens a service starts at half
 height, then the first scroll into its content expands it before the body scrolls.
-The handle can collapse it again. The expanded reading state uses a larger title
-and keeps directions and calls available in the content. The chooser opens
+The handle can collapse it again. The reading state uses a larger title
+and keeps directions and calls available in the content. Scrolling back to the top
+restores the quick actions without collapsing the sheet. The chooser opens
 expanded, shows the shared place name and address where available, and fits service
-choices into one or two columns according to width and text size. On desktop the
+choices into a single vertical list. On desktop the
 sheet opens expanded at the side. The selected circular head
 rises above a stem ending on the exact original ground foot; its name sits below
 the point. The former floating pill/card is removed. Focus alone does not open a
@@ -64,9 +65,10 @@ keep their existing verification and exception caveats.
 
 The menu uses the same row style for emergency numbers and remote services.
 Text zoom keeps its existing controls and preference. The GitHub row links to the
-app repository. On the canonical map, Menu → Preferiti opens Favorites and named
-lists from the existing local store. The historical-source preview does not offer
-the save controls because it does not serve canonical service identities.
+app repository. On both map modes, Menu → Preferiti opens Favorites and named
+lists from the existing local store. Historical-source copies are saved from the
+loaded catalogue, use independent keys and are available in the map interface.
+The canonical offline shell and its refresh contract still use canonical copies.
 
 ## Local operation
 

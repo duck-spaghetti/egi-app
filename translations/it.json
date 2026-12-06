@@ -364,6 +364,8 @@
     }
   },
   "favorites": {
+    "menuDescription": "Liste e preferiti",
+    "previewSaved": "Salvato su questo dispositivo.",
     "title": "Preferiti",
     "device": "Salvati sul tuo dispositivo",
     "back": "Torna alla mappa",

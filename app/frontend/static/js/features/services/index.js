@@ -29,14 +29,18 @@ document.addEventListener('keydown',event=>{
  if(menu){event.preventDefault();event.stopPropagation();menu.open=false;menu.querySelector('summary')?.focus();}
 },{signal:scope.signal,capture:true});
 
-const favorites=context.canonical ? createFavorites({territory:context.profile?.territory_code || 'roma',prepare:prepareOffline}) : null;
-const collections=context.canonical?createCollections({territory:context.profile?.territory_code || 'roma',prepare:prepareOffline}):null;
+const territory=context.profile?.territory_code || 'roma';
+const savedOptions=context.canonical ? {territory,prepare:prepareOffline} : {territory,
+  lookupPreview:id=>(state.catalogPois || state.pois).find(poi=>String(poi.id)===id)?.raw};
+const favorites=typeof context.canonical==='boolean' ? createFavorites(savedOptions) : null;
+const collections=favorites ? createCollections(savedOptions) : null;
 let collectionEntries=new Map();
-const chooseSavedList=favorites?createCollectionPicker({favorites,changed:()=>{void refreshSavedPanel();},territory:context.profile?.territory_code || 'roma',scope,translate,notify:message=>emit('toast',{message})}):null;
+const chooseSavedList=favorites?createCollectionPicker({favorites,collections,changed:()=>{void refreshSavedPanel();},territory,
+  scope,translate,notify:message=>emit('toast',{message:!context.canonical&&message===t('lists.saved')?t('favorites.previewSaved'):message})}):null;
 const favoriteControls=favorites ? createFavoriteControls({favorites,scope,translate,
   listSaved:async()=>{const lists=await collections.list();collectionEntries=new Map(lists.map(list=>[list.id,list.entries]));return lists.flatMap(list=>list.entries.map(entry=>entry.id));},
   chooseList:(control,id,language,copy)=>chooseSavedList(control,id,language,copy || [...collectionEntries.values()].flat().find(entry=>entry.id===id && entry.status==='saved')),
-  notify:message=>emit('toast',{message}),changed:()=>emit('favoritesChanged',{
+  notify:message=>emit('toast',{message:!context.canonical&&message===t('favorites.saved')?t('favorites.previewSaved'):message}),changed:()=>emit('favoritesChanged',{
     unavailable:favoriteControls.entries().filter(entry=>entry.status==='unavailable').map(entry=>entry.id)})}) : null;
 
 const savedPanel=favorites && document.getElementById('sheet-saved')?.hasAttribute?.('aria-modal') ? createSavedPanel({favorites,collections,scope,translate,emit,changed:()=>favoriteControls.load(true),renderEntry:(entry,group)=>renderListItem(projectSavedEntry(entry,state.catalogPois || state.pois),{position:`saved-${group}`,selectAttribute:'data-saved-select'})}) : null;
@@ -126,7 +130,7 @@ async function openDetail(id) {
   favoriteControls?.sync();
   document.querySelector('[data-share-service]')?.addEventListener('click',event=>void shareService(poi,event.currentTarget),{signal:scope.signal});
   document.querySelector('[data-add-to-list]')?.addEventListener('click',event=>chooseSavedList?.(event.currentTarget,String(poi.id),state.lang,[...favoriteControls.entries(),...[...collectionEntries.values()].flat()].find(entry=>entry.id===String(poi.id) && entry.status==='saved')),{signal:scope.signal});
-  document.getElementById("detail-top").classList.remove("compact");
+  document.getElementById("detail-top").classList.remove("compact","service-actions-restored");
   bindServiceButtons();
   bindServiceSheet(poi);
   emit("detailReady",{poi});
@@ -176,6 +180,7 @@ function bindServiceSheet(poi) {
   top.querySelectorAll("[data-jump]").forEach(b=>b.addEventListener("click",()=>jump(b.dataset.jump), {signal: scope.signal}));
   body.onscroll=()=>{
     top.classList.toggle("compact", body.scrollTop>24);
+    top.classList.toggle("service-actions-restored",body.scrollTop<=1);
     // Keep the requested section while the jump scrolls, and at the end, where a short last
     // section cannot reach the top.
     if (Date.now()-jumpedAt<1000) return;
@@ -206,7 +211,7 @@ function openServiceChooser(items, matched = new Set(items.map(p=>p.id))) {
   document.getElementById("detail-content").innerHTML =
     `<p class="place-service-count">${escapeHtml(count)}</p>
      ${commonAddress?`<p class="place-service-address">${escapeHtml(commonAddress)}</p>`:''}
-     <div class="place-service-grid">${items.map(p=>serviceButton(p,matched.has(p.id),!commonAddress)).join("")}</div>
+     <ul class="place-service-list">${items.map(p=>`<li>${serviceButton(p,matched.has(p.id),!commonAddress)}</li>`).join("")}</ul>
      <p class="source-note">Servizi nella stessa posizione secondo le fonti; ogni servizio mantiene le proprie caratteristiche.</p>`;
   bindServiceButtons();
   document.querySelector("#sheet-detail .sheet-body").scrollTop=0;

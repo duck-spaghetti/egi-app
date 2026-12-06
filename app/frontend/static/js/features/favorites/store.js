@@ -12,6 +12,17 @@ export function publicCard(value, identifier = value?.id) {
       value.data_status !== 'approved_canonical_local' || typeof value.name !== 'string') {
     throw Error('invalid-card');
   }
+  return snapshotFields(value);
+}
+
+/** Keep source-preview copies separate and do not persist original source payloads. */
+function previewCard(value, identifier) {
+  if (!value || String(value.id)!==identifier || value.data_status!=='unreviewed_source_preview' ||
+      typeof value.name!=='string') throw Error('invalid-preview-card');
+  return {...snapshotFields(value),id:identifier,...pick(value,['facility_name'])};
+}
+
+function snapshotFields(value) {
   const card = pick(value, ['id', 'revision_id', 'data_status', 'name', 'service_title',
     'description', 'needs', 'course_levels', 'cost_tag', 'cost_note', 'delivery_mode',
     'operational_status', 'place_id', 'valid_from', 'valid_until', 'source_code', 'observed_at']);
@@ -89,25 +100,32 @@ export function createStore(factory = globalThis.indexedDB) {
 
 /** Own favorites for one territory and mode, with bounded, coalesced public refresh. */
 export function createFavorites({territory, store = createStore(), request = globalThis.fetch,
-  prepare = async () => {}, now = () => new Date().toISOString(), token = () => crypto.randomUUID()} = {}) {
+  prepare = async () => {}, now = () => new Date().toISOString(), token = () => crypto.randomUUID(),
+  lookupPreview} = {}) {
   if (typeof territory !== 'string' || !territory) throw Error('invalid-territory');
-  const prefix = JSON.stringify([territory, 'canonical']);
+  const prefix = JSON.stringify([territory, lookupPreview ? 'preview' : 'canonical']);
+  const validateCard=lookupPreview ? previewCard : publicCard;
+  const validId=id=>lookupPreview ? typeof id==='string'&&id.length>0&&id.length<=200 : UUID.test(String(id));
   const keyFor = id => {
-    if (!UUID.test(String(id))) throw Error('invalid-identifier');
+    if (!validId(id)) throw Error('invalid-identifier');
     return `${prefix}:${id}`;
   };
   let refreshing;
   async function list() {
     const entries = (await store.all()).filter(row => row.key?.startsWith(`${prefix}:`));
     for (const row of entries) {
-      if (row.schema !== VERSION || !UUID.test(String(row.id)) || row.key !== keyFor(row.id) ||
+      if (row.schema !== VERSION || !validId(row.id) || row.key !== keyFor(row.id) ||
           typeof row.language !== 'string' || !row.savedAt || !row.token ||
           !['saved', 'unavailable'].includes(row.status)) throw Error('storage-corrupt');
-      if (row.status === 'saved') row.card = publicCard(row.card, row.id);
+      if (row.status === 'saved') row.card = validateCard(row.card, row.id);
     }
     return entries.sort((a, b) => b.savedAt.localeCompare(a.savedAt));
   }
   async function read(id, language) {
+    if (lookupPreview) {
+      const card=lookupPreview(id);
+      return card ? previewCard(card,id) : null;
+    }
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 12000);
     try {
@@ -133,13 +151,14 @@ export function createFavorites({territory, store = createStore(), request = glo
   }
   async function saveCopy(entry) {
     if (entry?.status !== 'saved' || !entry.updatedAt || !entry.savedAt || typeof entry.language !== 'string') throw Error('invalid-copy');
-    const card = publicCard(entry.card, entry.id), key = keyFor(entry.id);
+    const card = validateCard(entry.card, entry.id), key = keyFor(entry.id);
     await prepare();
     return store.mutate(key, old => old ? undefined : ({schema:VERSION,key,id:entry.id,language:entry.language,
       card,status:'saved',savedAt:now(),updatedAt:entry.updatedAt,token:token()}));
   }
   function remove(id) { return store.mutate(keyFor(id), () => null); }
   async function refresh() {
+    if (lookupPreview) return {failures:0};
     if (refreshing) return refreshing;
     refreshing = (async () => {
       const queue = await list();

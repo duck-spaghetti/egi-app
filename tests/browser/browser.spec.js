@@ -307,6 +307,7 @@ test('first wheel expands the service sheet before reading and keeps actions rea
  const panel=page.locator('#sheet-detail'),header=panel.locator('.service-head');
  const title=header.locator('.service-title');
  const initialSize=await title.evaluate(el=>parseFloat(window.getComputedStyle(el).fontSize));
+ await expect(title).toHaveCSS('text-align','center');
  await expect(panel).not.toHaveClass(/detail-expanded/);
  const surface=header.locator('.service-where');
  await surface.hover();
@@ -319,6 +320,11 @@ test('first wheel expands the service sheet before reading and keeps actions rea
  await surface.hover();
  await page.mouse.wheel(0,160);
  await expect.poll(()=>panel.locator('#detail-body').evaluate(el=>el.scrollTop)).toBeGreaterThan(0);
+ await surface.hover();
+ await page.mouse.wheel(0,-1200);
+ await expect(header.locator('.service-quick-actions')).toBeVisible();
+ await expect(title).toHaveCSS('text-align','center');
+ await expect(panel).toHaveClass(/detail-expanded/);
  await panel.locator('[data-jump="orari"]').click();
  const week=panel.locator('.hours-week');
  await expect(week).not.toHaveAttribute('open','');
@@ -344,10 +350,9 @@ test('service back restores the previous service and place chooser; X dismisses'
  await expect(chooser).toHaveClass(/detail-expanded/);
  await expect(chooser.locator('.sheet-head h2')).toHaveText('Sede di esempio');
  await expect(chooser.locator('.place-service-count')).toHaveText('2 servizi');
- await expect(chooser.locator('.place-service-grid [data-service-id]')).toHaveCount(2);
- expect((await chooser.locator('.place-service-grid').evaluate(el=>window.getComputedStyle(el).gridTemplateColumns)).split(' ')).toHaveLength(2);
- await page.setViewportSize({width:390,height:844});
- expect((await chooser.locator('.place-service-grid').evaluate(el=>window.getComputedStyle(el).gridTemplateColumns)).split(' ')).toHaveLength(1);
+ const choices=chooser.locator('.place-service-list [data-service-id]');
+ await expect(choices).toHaveCount(2);
+ expect((await choices.nth(1).boundingBox()).y).toBeGreaterThan((await choices.first().boundingBox()).y);
  await page.locator('#detail-body [data-service-id="'+SERVICE+'"]').click();
  await expect(page.locator('#detail-top .service-title')).toContainText('Sportello orientamento');
  await page.locator('#detail-body [data-service-id="'+second+'"]').click();
