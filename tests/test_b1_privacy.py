@@ -4,6 +4,7 @@ import logging
 import os
 from pathlib import Path
 import tempfile
+from datetime import datetime
 import time
 import unittest
 from unittest.mock import patch
@@ -32,7 +33,16 @@ class PrivacyTests(unittest.TestCase):
                 with patch.object(local_routes.Transport,'nearby_transit',side_effect=RuntimeError('SECRET_QUERY_123 127.0.0.1 password')):
                     failed=client.post('/api/preview/transit/origin',json={'lat':41.9,'lon':12.5})
                 self.assertEqual(failed.status_code,500)
-                content=failed.text+''.join(path.read_text() for path in Path(temp).glob('*.json'))
+                events=[]
+                for path in Path(temp).glob('*.json'):
+                    event=json.loads(path.read_text())
+                    # Validate generated metadata separately: seconds such as 41.923
+                    # can contain the coordinate substring 41.9 without leaking input.
+                    self.assertRegex(event.pop('id'),r'^[0-9a-f]{32}$')
+                    at=datetime.fromisoformat(event.pop('at')).timestamp()
+                    self.assertAlmostEqual(event.pop('expires_at'),at+RETENTION,places=5)
+                    events.append(event)
+                content=failed.text+json.dumps(events)
                 for value in ['SECRET_QUERY_123','127.0.0.1','password','41.9','12.5']:
                     self.assertNotIn(value,content)
                 self.assertTrue(logging.getLogger('uvicorn.access').disabled)

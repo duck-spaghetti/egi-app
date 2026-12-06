@@ -77,6 +77,12 @@ def identity(path):
 
 def baseline_measure(args, environment, corpus, output):
     """Measure the unchanged provider/importer/API stack on the same source release and corpus."""
+    manifests = [json.loads((package / 'run.json').read_text()) for package in (args.package, args.baseline_package)]
+    source_identities = [{'release_date': value['release_date'],
+                         'source_hashes': {kind: value['receipts'][kind]['sha256'] for kind in ('streets', 'accesses')}}
+                         for value in manifests]
+    if source_identities[0] != source_identities[1]:
+        raise ValueError('Baseline and candidate source releases differ')
     if identity(args.baseline_database_repo) != '31e60f1d0c266d43b8ebc3245cccc1cca473e627':
         raise ValueError('Baseline database identity mismatch')
     baseline_importer = ROOT.parent / 'egi-importer-rome-anncsu-autocomplete'
@@ -136,8 +142,10 @@ def baseline_measure(args, environment, corpus, output):
                         except httpx.HTTPError:
                             pass
                         time.sleep(.05)
-                return {name: asyncio.run(measure(url, [row for row in corpus if row[1] == name], args.requests))
-                        for name in ('suggest', 'address')}
+                measured = {name: asyncio.run(measure(url, [row for row in corpus if row[1] == name], args.requests))
+                            for name in ('suggest', 'address')}
+                return {**measured, 'identity': {**source_identities[0], 'app_revision': args.baseline_revision,
+                        'database_revision': identity(args.baseline_database_repo), 'importer_revision': identity(baseline_importer)}}
             finally:
                 if server.poll() is None:
                     server.terminate()
