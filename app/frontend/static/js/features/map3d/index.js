@@ -197,7 +197,7 @@ export function createMap3d({context,sites,describe,emit,maplibre,pmtiles,transl
    }
   }
   for(const [key,entry] of runtime.markers)if(!next.has(key))entry.marker.remove();
-  runtime.markers=next;layoutNames();
+  runtime.markers=next;fan.reconcile();layoutNames();
   runtime.user?.remove();runtime.user=null;
   if(state.userLoc){
    const dot=document.createElement('div');dot.innerHTML=USER_DOT_HTML;dot.setAttribute('role','img');dot.setAttribute('aria-label',USER_DOT_LABEL);
@@ -210,7 +210,6 @@ export function createMap3d({context,sites,describe,emit,maplibre,pmtiles,transl
   return lat>=s&&lat<=n&&lng>=w&&lng<=e;
  }
  function update(snapshot,rows){
-  fan.close(true);
   state=snapshot;
   entries=siteMarkers(rows,{sites,describe,translate,selectedId:state.selectedId}).map(site=>({...site,key:site.serviceIds.slice().sort().join(',')}));
   if(state.selectedId!==previousSelected){

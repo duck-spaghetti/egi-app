@@ -1,3 +1,4 @@
+import {placeTitle} from "../map/sites.js";
 import {reconcileMarkup,reconcileRows,forgetMarkup} from '../../reconcile.js';
 import {createCollections} from '../favorites/collections.js';
 import {createSavedPanel} from '../favorites/panel.js';
@@ -196,9 +197,8 @@ function openServiceChooser(items, matched = new Set(items.map(p=>p.id))) {
   document.getElementById("detail-body").onscroll=null;
   document.getElementById("detail-top").innerHTML = "";
   document.getElementById("detail-bar").innerHTML = "";
-  const names=items.map(p=>(p.raw?.facility_name || p.raw?.place?.name || '').trim());
   const addresses=items.map(p=>(p.address || p.raw?.place?.address || '').trim());
-  const commonName=names.every(name=>name===names[0]) ? names[0] : '';
+  const commonName=placeTitle(items);
   const commonAddress=addresses.every(address=>address===addresses[0]) ? addresses[0] : '';
   document.querySelector("#sheet-detail .sheet-head h2").textContent =
     commonName || t('map.card.services_at_point',{},'Servizi in questo punto');

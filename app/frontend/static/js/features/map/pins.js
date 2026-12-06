@@ -1,3 +1,4 @@
+import {placeTitle} from "./sites.js";
 import {escapeHtml,categoryCaption} from "../../format.js";
 /** Site pin markup shared by the map modules (Leaflet and 3D).
  *
@@ -42,7 +43,7 @@ export function siteMarkers(list,{sites,describe,selectedId,translate=(key,param
   return sites.groups(list).map(items => {
     const categories = [...new Map(items.map(p => {const c=presentation(p).category; return [c?.slug,c];})).values()].filter(Boolean);
     const poi = {...items[0], group_count:items.length, site_categories:categories, site_weights:categories.map(c=>items.filter(item=>presentation(item).category?.slug===c.slug).length)};
-    const placeName=items.map(p=>p.raw?.facility_name||p.raw?.place?.name).find(name=>typeof name==='string'&&name.trim());
+    const placeName=placeTitle(items);
     const categoryNames=categories.map(c=>categoryCaption(c.label||c.slug));
     const extra=Math.max(0,categoryNames.length-2);
     const categoryName=categoryNames.slice(0,2).join(' · ')+(extra?` +${extra}`:'');

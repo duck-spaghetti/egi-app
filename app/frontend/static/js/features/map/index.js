@@ -58,7 +58,6 @@ function initMap() {
 }
 
 function renderMarkers(list) {
-  fan.close(true);
   runtime.markersLayer.clearLayers();
   if (!runtime.map.hasLayer(runtime.markersLayer)) runtime.markersLayer.addTo(runtime.map);
   const next=new Map();
@@ -73,7 +72,7 @@ function renderMarkers(list) {
     if(entry.site.lat!==site.lat||entry.site.lng!==site.lng)entry.marker.setLatLng([site.lat,site.lng]);
     entry.site=site;entry.view.update(site);next.set(key,entry);runtime.markersLayer.addLayer(entry.marker);
   });
-  entries=next;
+  entries=next;fan.reconcile();
   if(state.selectedId!==previousSelected){
    previousSelected=state.selectedId;
    expandedKey=[...entries].find(([,entry])=>entry.site.serviceIds.includes(String(state.selectedId)))?.[0]||expandedKey;

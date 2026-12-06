@@ -14,7 +14,14 @@ const assert=require('node:assert/strict');const {environment}=require('./module
  state.pois.push({id:'c',place_id:'shared',latitude:41.9,longitude:12.5,raw:{}});sites.reset();assert.equal(sites.siblings(state.pois[0]).length,3,'same-array mutation invalidates via owning refresh');
  state.pois[2].place_id='different';sites.reset();assert.equal(sites.siblings(state.pois[0]).length,2,'equal coordinates do not merge distinct places');
  const sourceRows=[{id:1,latitude:1,longitude:1,raw:{source_group:{external_key:'g'}}},{id:2,latitude:2,longitude:2,raw:{source_group:{external_key:'g'}}}];
+ sourceRows.push(...[
+  {id:3,latitude:3,longitude:3,address:'Via Esempio 8',raw:{organization_raw:'Ente Alfa'}},
+  {id:4,latitude:3,longitude:3,address:'Via Esempio 8',raw:{organization_raw:'Ente Alfa'}},
+  {id:5,latitude:3,longitude:3,address:'Via Esempio 8',raw:{organization_raw:'Ente Beta'}},
+ ]);
  const other=createSites({context:{canonical:false},snapshot:()=>({pois:sourceRows})});
- assert.equal(other.siblings(sourceRows[0]).length,1,'separate source locations get separate sheets');other.dispose();sites.dispose();services.dispose();
+ assert.equal(other.siblings(sourceRows[0]).length,1,'separate source locations get separate sheets');
+ assert.deepEqual([...other.siblings(sourceRows[2])].map(p=>p.id),[3,4]);
+ assert.equal(other.siblings(sourceRows[4]).length,1);other.dispose();sites.dispose();services.dispose();
  console.log('PASS: refresh-local stable/ID-less identity, languages/reference/clock/data invalidation, exact source indexes and disposal');
 })().catch(e=>{console.error(e);process.exitCode=1});

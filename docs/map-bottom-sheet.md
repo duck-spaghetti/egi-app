@@ -84,7 +84,8 @@ the displayed durations without rebuilding the route or requesting new data.
 ### Overlapping place pins
 
 Canonical services share a marker and sheet when they have the same location ID.
-Source previews require the same source group and source position. When distinct
+Source previews use the source group and its position, or an exact match of the
+stated organisation, address and position for separately listed fixed services. When distinct
 individual place targets overlap, clicking a pin opens a fan around its screen
 position, with a connector to each original map anchor. Geographic clusters
 continue to zoom at wider scales. At close zoom, Leaflet and MapLibre use the

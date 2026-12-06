@@ -50,6 +50,11 @@ export function createPlaceFan({enabled,translate}){
   if(restoreFocus&&trigger.isConnected)trigger.focus({preventScroll:true});
  }
 
+ /** Keep an open fan through refreshes that retain the same marker views. */
+ function reconcile(){
+  if(active?.group.some(({button})=>!button.isConnected))close(true);
+ }
+
  function open(trigger){
   if(!enabled())return false;
   const map=trigger.closest?.('#map');
@@ -129,5 +134,5 @@ export function createPlaceFan({enabled,translate}){
   return true;
  }
 
- return {bind(button,target){targets.set(button,target);},open,close};
+ return {bind(button,target){targets.set(button,target);},open,close,reconcile};
 }
