@@ -26,7 +26,7 @@
 }
 .map-wordmark,.map-topbar-controls { display:flex;align-items:center;gap:8px; }
 .map-wordmark { flex:none; }
-.map-wordmark strong { font:900 1.5rem/1 "Fraunces",serif;opacity:.82; }
+.map-wordmark .brand-logo { height:40px;width:auto; }
 .map-wordmark small { font:.6875rem/1 "IBM Plex Mono",monospace;padding:6px 8px; }
 .map-topbar-controls { min-width:0;justify-content:flex-end;gap:0; }
 #map-city-picker { min-width:0; }

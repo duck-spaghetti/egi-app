@@ -72,7 +72,14 @@ lists from the existing local store. Historical-source copies are saved from the
 loaded catalogue, use independent keys and are available in the map interface.
 The canonical offline shell and its refresh contract still use canonical copies.
 
-The map overlays the preview version in a glass pill and groups the city selector
+The map overlays the preview version in a glass pill. The header's left wordmark and the menu footer use the
+approved outlined Fraunces `eg` plus original-cat/red-pin master at
+`/static/assets/icons/egi-wordmark.svg`. The SVG is retained byte-for-byte from the
+approved design; CSS sets only its height (40px header, existing 70px footer), with
+automatic width preserving the full logo proportions. Both images have `alt="EGI"`;
+the entry-page logo remains on its existing asset.
+
+The map groups the city selector
 with the licences and data entry in a second pill. The menu footer credits
 [duck-spaghetti](https://github.com/duck-spaghetti). The data status remains visible in that panel. Narrow detail sheets can
 expand immediately below the header. Structured opening hours show the weekday
