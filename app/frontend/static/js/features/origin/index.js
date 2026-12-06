@@ -27,6 +27,7 @@ function locationError(key){
 /** Request only after a user action; retry a failed precise fix once with coarse accuracy. */
 function locateUser() {
   if(locating)return;
+  catalogue?.cancel();
   if(!navigator.geolocation){locationError('map.geo.unsupported');return;}
   if(globalThis.isSecureContext===false){locationError('map.geo.insecure');return;}
   const request=++generation;
@@ -68,6 +69,7 @@ function camera({lat,lng}){
 }
 
 function setUserLocation(lat,lng,label) {
+  catalogue?.cancel();
   if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat)>90 || Math.abs(lng)>180) return toast("Coordinate non valide");
   if (!isWithinCityBounds(lat,lng)) return toast(`Scegli un punto nell’area di ${context.cityName}`);
   emit("reference",{lat,lng,label});
@@ -107,6 +109,7 @@ async function geocodeAddress(address) {
 }
 
 function chooseReferencePoint() {
+  catalogue?.cancel();
   emit("chooseReference");
   document.getElementById("reference-status").textContent = "Tocca un punto sulla mappa come riferimento";
   toast("Tocca la mappa per scegliere il riferimento");
@@ -122,5 +125,5 @@ function update(snapshot){
 }
 function dispose(){generation++;runtime.addressRequest?.abort();catalogue?.dispose();}
 
-return {update,recenter,camera,locate:locateUser,search:geocodeAddress,choose:chooseReferencePoint,set:setUserLocation,dispose};
+return {update,recenter,camera,locate:locateUser,search:geocodeAddress,choose:chooseReferencePoint,set:setUserLocation,cancel:()=>catalogue?.cancel(),dispose};
 }

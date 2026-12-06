@@ -247,7 +247,7 @@ export function createMapPage(context, dependencies={}) {
    case 'previewVisibility':map.servicesVisible(payload.visible);break;
    case 'reference':walking?.clear();state.choosingReference=false;state.userLoc=payload;state.filters.order='distance';refresh();transit.referenceChanged();map.center(payload.lat,payload.lng);{const poi=state.pendingWalkId&&state.pois.find(p=>String(p.id)===state.pendingWalkId);if(poi)walkTo(poi);}break;
    case 'chooseReference':state.choosingReference=true;refresh();shell.close();if(state.view!=='map')shell.toggle();break;
-   case 'referenceCleared':walking?.clear();cancelReference();refresh();break;
+   case 'referenceCleared':origin.cancel?.();walking?.clear();cancelReference();refresh();break;
    case 'originTransit':void transit.origin();break;
    case 'transit':state.transitByPlace=payload.places;state.transitAvailability=payload.availability;refresh();break;
    case 'focus':state.focusSiteKey=payload.key;refresh();break;

@@ -180,5 +180,5 @@ export function createAddressCatalogue({scope,http,translate:t,select}){
     menu.replaceChildren();if(menuHome)menuHome.insertBefore(menu,menuNext?.parentNode===menuHome?menuNext:null);
   }
   scope.signal.addEventListener('abort',dispose,{once:true});
-  return {search,dispose};
+  return {search,cancel:begin,dispose};
 }
