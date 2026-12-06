@@ -29,9 +29,10 @@ export function exactSuggestion(row, typed){
 export function createAddressCatalogue({scope,http,translate:t,select}){
   const input=document.getElementById('addr-input'),status=document.getElementById('address-search-status');
   const menu=document.getElementById('address-results'),anchor=document.getElementById('address-input-anchor');
+  const menuHome=menu.parentNode,menuNext=menu.nextSibling;
   const ghost=document.getElementById('address-completion'),prefix=ghost.querySelector('[data-prefix]'),suffix=ghost.querySelector('[data-suffix]');
   const sheet=document.getElementById('sheet-location');
-  let selected=null,rows=[],active=-1,timer,frame,controller,revision=0,composing=false,completion=null;
+  let selected=null,rows=[],active=-1,timer,frame,controller,revision=0,composing=false,completion=null,disposed=false;
   const fieldLabel=document.querySelector('label[for="addr-input"]');
   fieldLabel.dataset.i18n='map.catalogue.label';fieldLabel.textContent=t('map.catalogue.label');
   input.placeholder=t('map.catalogue.placeholder');input.dataset.i18nPlaceholder='map.catalogue.placeholder';
@@ -174,7 +175,10 @@ export function createAddressCatalogue({scope,http,translate:t,select}){
   input.addEventListener('blur',close,{signal:scope.signal});
   for(const event of ['keyup','click','scroll'])input.addEventListener(event,inline,{signal:scope.signal});
   document.addEventListener('pointerdown',event=>{if(!anchor.contains(event.target)&&!menu.contains(event.target))close();},{signal:scope.signal});
-  function dispose(){controller?.abort();clearTimeout(timer);close();menu.remove();}
+  function dispose(){
+    if(disposed)return;disposed=true;controller?.abort();clearTimeout(timer);close();
+    menu.replaceChildren();if(menuHome)menuHome.insertBefore(menu,menuNext?.parentNode===menuHome?menuNext:null);
+  }
   scope.signal.addEventListener('abort',dispose,{once:true});
   return {search,dispose};
 }

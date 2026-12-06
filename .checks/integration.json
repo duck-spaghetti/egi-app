@@ -4,15 +4,15 @@
   "native_schema": {
     "name": "Community schema",
     "environment": "EGI_DATABASE_SCHEMA",
-    "path": "../egi_database-rome-anncsu-autocomplete",
-    "revision": "31e60f1d0c266d43b8ebc3245cccc1cca473e627"
+    "path": "../egi_database-anncsu-canonical-integration",
+    "revision": "9b8a496347e3b45418cf40e9b67f1bda1e382ddb"
   },
   "providers": [
     {
       "name": "database",
       "environment": "EGI_DATABASE_PROVIDER",
-      "path": "../egi_database-rome-anncsu-autocomplete",
-      "revision": "31e60f1d0c266d43b8ebc3245cccc1cca473e627"
+      "path": "../egi_database-anncsu-canonical-integration",
+      "revision": "9b8a496347e3b45418cf40e9b67f1bda1e382ddb"
     },
     {
       "name": "reviewer",
@@ -40,7 +40,7 @@
   "importer_fixture": {
     "name": "importer transport fixture",
     "environment": "EGI_IMPORTER_REPO",
-    "path": "../egi-importer-rome-anncsu-autocomplete",
-    "revision": "50376f9cd9a758901f92673fa91624e25369337c"
+    "path": "../egi-importer-anncsu-canonical-integration",
+    "revision": "8a275ea695d141617b47d8d9e636e70303b24294"
   }
 }
