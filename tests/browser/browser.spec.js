@@ -870,7 +870,7 @@ for(const [mode,kind] of [['metro','Stazione metro'],['rail','Stazione ferroviar
   await expect(page.locator('#transit-body .tl-popup-kind,#transit-body .tl-popup-lines')).toHaveCount(0);
   await expect(page.locator('#sheet-transit')).toHaveCSS('transform','matrix(1, 0, 0, 1, 0, 0)');
   await expect.poll(()=>page.locator('#sheet-transit .sheet-head').evaluate(el=>{const meta=el.querySelector('.transit-heading-meta'),title=el.querySelector('#transit-title');return Boolean(meta&&meta.getBoundingClientRect().bottom<=title.getBoundingClientRect().top);})).toBe(true);
-  expect(await page.locator('#transit-body').evaluate(el=>getComputedStyle(el).textAlign)).toBe('center');
+  expect(await page.locator('#transit-body').evaluate(el=>window.getComputedStyle(el).textAlign)).toBe('center');
  });
 }
 
