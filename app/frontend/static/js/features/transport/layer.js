@@ -81,11 +81,11 @@ const TransportLayer = (() => {
   /** Shared mode/line badge for public cards, headings and departures. */
   function modeName(mode){return {metro:'Metro',rail:'Treno',tram:'Tram'}[mode]||'Autobus';}
   function lineChip(row){
-    const code=row.display_code||row.code,mode=row.mode;
+    const code=String(row.display_code||row.code||''),mode=row.mode;
     const color=mode==='metro'?metroColor(code,row.color):lineColor(mode,row.color);
     const short={metro:'M',rail:'Treno',tram:'T'}[mode]||'Bus';
-    const label=modeName(mode)+' '+code;
-    return `<span class="line-chip ${escapeHtml(mode)}" style="--line-color:${escapeHtml(color)}" title="${escapeHtml(label)}"><span class="line-mode" aria-hidden="true">${short}</span><span class="line-code" aria-hidden="true">${escapeHtml(code)}</span><span class="visually-hidden">${escapeHtml(label)}</span></span>`;
+    const label=modeName(mode)+(code?' '+code:'');
+    return `<span class="line-chip ${escapeHtml(mode)}" style="--line-color:${escapeHtml(color)}" title="${escapeHtml(label)}"><span class="line-mode" aria-hidden="true">${short}</span>${code?`<span class="line-code" aria-hidden="true">${escapeHtml(code)}</span>`:''}<span class="visually-hidden">${escapeHtml(label)}</span></span>`;
   }
   function lineChips(routes,withMode=false){
     return (routes||[]).map(route=>withMode?lineChip(route):`<span class="tl-chip" style="--line-color:${escapeHtml(route.mode==='metro'?metroColor(route.display_code||route.code,route.color):lineColor(route.mode,route.color))}">${escapeHtml(route.display_code||route.code)}</span>`).join('');

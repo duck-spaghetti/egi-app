@@ -53,5 +53,7 @@ const assert=require('node:assert/strict');const {environment}=require('./module
  assert(!status({status:'open'}).label.includes('chiude'),'24h without boundary has no invented closing');
  assert.equal(status({status:'closed',next_status:'open',next_transition_at:'2000-01-01T00:00:00Z'}).kind,'unknown');
  assert(!status({status:'closed',next_status:'open',next_transition_at:'2026-11-27T17:00:00Z'}).label.includes('da verificare'));
- console.log('PASS: local calendar day, integrated Google/in-app choice and unavailable route state');
+ const access=model.serviceAccess({raw:{conditions:[{text:'Su appuntamento',state:'unknown'}],access_tags:[{label:'Su appuntamento'},{label:'Accesso libero'}]}});
+ assert.deepEqual(Array.from(access),['Su appuntamento · da verificare','Accesso libero'],'duplicate tags do not remove explicit uncertainty');
+ console.log('PASS: local calendar day, integrated Google/in-app choice, unavailable route state and shared access facts');
 })().catch(e=>{console.error(e);process.exitCode=1;});

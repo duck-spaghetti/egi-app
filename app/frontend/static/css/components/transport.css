@@ -266,11 +266,11 @@
 .map-preview-controls .tl-focus-chip button {display:none}
 .map-preview-controls .preview-exit {flex:none;min-height:44px;padding:6px 10px;border:1px solid var(--line);border-radius:999px;background:var(--paper);color:var(--ink);font:inherit;cursor:pointer}
 
-/* Each direction has a centred, explicit list of departures. */
-#transit-body .tl-departures>li {text-align:center;display:block}
-#transit-body .tl-direction {display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:4px}
-#transit-body .tl-dep-times {text-align:center}
+/* Departure cards align to the reading edge; the station heading stays centred. */
+#transit-body .tl-departures>li {text-align:start;display:block}
+#transit-body .tl-direction {display:flex;align-items:center;justify-content:flex-start;flex-wrap:wrap;gap:4px}
+#transit-body .tl-dep-times {text-align:start}
 #transit-body .tl-departure-time {display:block;margin-block:4px}
 
-.tl-departure-list {list-style:none;padding:0;margin:6px 0;text-align:center}
+.tl-departure-list {list-style:none;padding:0;margin:6px 0;text-align:start}
 #transit-body .tl-departure-time {padding:0;border:0;background:transparent}

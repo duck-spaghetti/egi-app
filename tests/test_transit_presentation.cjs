@@ -6,6 +6,9 @@ const assert=require('node:assert/strict');const {environment}=require('./module
   const badge=T.lineChip({mode:'metro',code,color:'#ffffff'});assert(badge.includes(color));assert(badge.includes('>M</span>'));assert(badge.includes('>'+code+'</span>'));
   assert(T.departuresHtml({availability:'available',departures:[{mode:'metro',code,times:[{time:'20:10',in_min:1}]}]}).includes(badge));
  }
+ for(const [mode,label] of [['metro','Metro'],['rail','Treno'],['tram','Tram'],['bus','Autobus']]){
+  const badge=T.lineChip({mode});assert(badge.includes(`title="${label}"`));assert(!badge.includes('undefined'));assert(!badge.includes('class="line-code"'),'mode-only badges omit the route identifier');
+ }
  assert(T.popupHtml({kind:'stop',transport_type:'bus',name:'<b>x',routes:[]}).includes('&lt;b&gt;x'));
  assert(T.stopIconHtml({kind:'stop',transport_type:'tram',routes:[]}).includes('tl-tram'));
  assert(T.stopIconHtml({kind:'stop',transport_type:'bus',routes:[]}).includes('tl-bus'));

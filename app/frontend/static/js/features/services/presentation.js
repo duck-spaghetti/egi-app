@@ -595,10 +595,18 @@ function renderProvenance(poi) {
   return `<p>${escapeHtml(src.source_title || src.source_name || "Fonte")}${link}. ${kind.acquired} ${escapeHtml(raw.original_retrieved_at || "—")}.</p>${src.attribution?`<p class="source-note">${escapeHtml(src.attribution)}. Licenza di riuso non stabilita: solo preview locale.</p>`:""}`;
 }
 
+/** Compact access facts shared by related cards and site-list rows. */
+function serviceAccess(poi) {
+  const raw=poi.raw||{},conditions=(raw.conditions||[]).filter(row=>row.text);
+  const known=new Set(conditions.map(row=>row.text.trim().toLocaleLowerCase('it')));
+  return uniqueLabels([...conditions.map(row=>row.text+(row.state==='unknown'?' · da verificare':'')),
+    ...(raw.access_tags||[]).filter(row=>!known.has(String(row.label||'').trim().toLocaleLowerCase('it'))).map(row=>row.label)]).slice(0,3);
+}
+
 function serviceButton(poi, matches = true, showAddress = true) {
   const raw=poi.raw||{},status=sourceOpeningStatus(raw.hours_display);
   const offers=uniqueLabels([...(raw.offers||[]).map(row=>row.label),...(raw.native_classifications?.prestazioni||[]).map(row=>row.nome)]);
-  const access=uniqueLabels([...(raw.conditions||[]).filter(row=>row.text).map(row=>row.text+(row.state==='unknown'?' · da verificare':'')),...(raw.access_tags||[]).map(row=>row.label)]).slice(0,3);
+  const access=serviceAccess(poi);
   return `<button type="button" class="related-service${matches ? "" : " outside-search"}" data-service-id="${escapeHtml(poi.id)}">${categoryBadge(resolveCategory(poi))}<span class="related-service-title">${escapeHtml(poi.title)}</span>${offers.length?`<span class="related-service-offers">${offers.map(escapeHtml).join(' · ')}</span>`:''}<span class="service-status ${status.kind}">${escapeHtml(status.label)}</span>${access.length?`<span class="related-service-access">${access.map(escapeHtml).join(' · ')}</span>`:''}${showAddress&&(poi.address||raw.place?.address)?`<small>${escapeHtml(poi.address||raw.place.address)}</small>`:''}${matches?"":'<em>Altro servizio nel punto · fuori dai filtri attivi</em>'}</button>`;
 }
 
@@ -870,5 +878,5 @@ function describe(poi, now=new Date()) {
   status:sourceOpeningStatus(poi.raw?.hours_display,now),today:todayHours(poi.raw?.hours_display,now)};
 }
 
-return {localDayKey,displayCategory,describe,normalizePublicService,normalizeArea,normalizeCategory,mergeServiceCategories,applyCategoryLabels,normalizeCategoryIconPath,resolveCategory,categoryBadge,serviceTitle,serviceKind,serviceOrganiser,sourceNames,formatDistance,sourceOpeningStatus,todayHours,openingSummary,renderServiceEnd,renderServiceHeader,renderServiceAnchors,renderInfoSection,renderHoursSection,renderDirections,renderContactsSection,renderSourcesSection,renderServiceBar,serviceButton,SERVICE_SECTIONS,escapeHtml,t};
+return {localDayKey,displayCategory,describe,normalizePublicService,normalizeArea,normalizeCategory,mergeServiceCategories,applyCategoryLabels,normalizeCategoryIconPath,resolveCategory,categoryBadge,serviceTitle,serviceKind,serviceOrganiser,sourceNames,formatDistance,sourceOpeningStatus,todayHours,openingSummary,renderServiceEnd,renderServiceHeader,renderServiceAnchors,renderInfoSection,renderHoursSection,renderDirections,renderContactsSection,renderSourcesSection,renderServiceBar,serviceButton,serviceAccess,SERVICE_SECTIONS,escapeHtml,t};
 }

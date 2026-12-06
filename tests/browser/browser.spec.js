@@ -805,6 +805,9 @@ test('overlapping Leaflet pins keep the second service open after the fan closes
  const fan=page.locator('.place-fan');await expect(fan).toBeVisible();
  await expect(fan.locator('.place-fan-pin')).toHaveCount(2);
  await expect(fan.locator('.place-fan-caption').first()).toBeVisible();
+ const fanPin=fan.locator('.place-fan-pin').first();
+ await expect(fanPin).toHaveCSS('background-color','rgba(0, 0, 0, 0)');await expect(fanPin).toHaveCSS('box-shadow','none');
+ await expect(fanPin).toHaveCSS('width','44px');await expect(fanPin.locator('.place-dot')).toHaveCSS('width','30px');
  await expect(fan).not.toContainText('Sede distinta vicina');
  await fan.getByRole('button',{name:/Secondo sportello sovrapposto/}).click();
  await expect(fan).toHaveCount(0);
@@ -865,16 +868,31 @@ test('standalone expanded service goes back to preview while list selection retu
  await page.locator('.place-target').first().press('Enter');await expect(panel).toHaveClass(/shown/);await page.locator('#detail-toggle').press('End');await panel.locator('[data-back-service]').click();await expect(panel).toHaveClass(/shown/);await expect(panel).not.toHaveClass(/detail-expanded/);
 });
 
-test('different canonical IDs with identical fixed-site evidence open one site chooser',async({page})=>{
+test('different canonical IDs with identical fixed-site evidence reuse service list rows in the site chooser',async({page},info)=>{
  await page.route(/\/api\/public\/services\?/,async route=>{
   const response=await route.fetch(),rows=await response.json(),first=rows[0],extra=structuredClone(first);
-  first.delivery_mode='in_person';first.source_code='helpinet';first.name='Binario di esempio';first.place.name='Binario di esempio';first.offers=[{label:'Orientamento al lavoro'}];first.conditions=[{text:'Accesso libero',state:'known'}];
+  first.delivery_mode='in_person';first.source_code='helpinet';first.name='Binario di esempio';first.place.name='Binario di esempio';first.offers=[{label:'Orientamento al lavoro'}];first.conditions=[{text:'Accesso libero',state:'known'}];first.access_tags=[{label:'Accesso libero'}];
   Object.assign(extra,{id:'00000000-0000-0000-0000-000000000009',name:first.name,service_title:first.name,delivery_mode:'in_person',source_code:'helpinet',place_id:'different-site-id'});
   extra.place={...first.place,id:'different-site-id'};await route.fulfill({response,json:[first,extra]});
  });
  await page.route('https://**/*',route=>route.abort());await page.goto('/map?vista=2d&lang=it');
  await page.locator('.place-target').first().click();await expect(page.locator('.place-service-count')).toHaveText('2 servizi');
   await expect(page.locator('.place-service-list').first()).toContainText('Orientamento al lavoro');await expect(page.locator('.place-service-list').first()).toContainText('Accesso libero');await expect(page.locator('.place-service-list .service-status')).toHaveCount(2);
+ const choices=page.locator('.place-service-list');await expect(choices.locator('.poi-item')).toHaveCount(2);
+ await expect(choices.locator('.poi-item').first()).toHaveCSS('display','flex');await expect(choices.locator('.poi-item .info').first()).toHaveCSS('display','flex');
+ await expect(choices.locator('.marker-stripe').first()).not.toHaveCSS('background-color','rgba(0, 0, 0, 0)');
+ await expect(choices.locator('.related-service-title').first()).toHaveCSS('font-family','Fraunces, serif');
+ await expect(choices.locator('.related-service-access').first()).toHaveText('Accesso libero');
+ for(const width of [320,675,1024]){
+  await page.setViewportSize({width,height:662});
+  const header=await page.locator('#sheet-detail .place-heading').evaluate(el=>{
+   const title=el.querySelector('h2').getBoundingClientRect(),address=el.querySelector('.place-service-address').getBoundingClientRect(),count=el.querySelector('.place-service-count').getBoundingClientRect(),box=el.getBoundingClientRect();
+   return {addressBelowTitle:address.top>=title.bottom,countAfterTitle:count.left>=title.right,countInside:count.right<=box.right+1,overflow:el.scrollWidth>el.clientWidth};
+  });expect(header).toEqual({addressBelowTitle:true,countAfterTitle:true,countInside:true,overflow:false});
+ }
+ await page.screenshot({path:info.outputPath('site-chooser-list-rows.png')});
+ await choices.locator('[data-service-id="'+SERVICE+'"]').click();await expect(page.locator('#sheet-detail')).toHaveClass(/service-mode/);
+ await page.locator('#sheet-detail [data-back-service]').click();await expect(choices).toBeVisible();await expect(page.locator('.place-service-count')).toHaveText('2 servizi');
  await expect(page.locator('.place-fan')).toHaveCount(0);
 });
 
@@ -892,6 +910,10 @@ for(const [mode,kind] of [['metro','Stazione metro'],['rail','Stazione ferroviar
   await expect(page.locator('#sheet-transit')).toHaveCSS('transform','matrix(1, 0, 0, 1, 0, 0)');
   await expect.poll(()=>page.locator('#sheet-transit .sheet-head').evaluate(el=>{const meta=el.querySelector('.transit-heading-meta'),title=el.querySelector('#transit-title');return Boolean(meta&&meta.getBoundingClientRect().bottom<=title.getBoundingClientRect().top);})).toBe(true);
   expect(await page.locator('#transit-body').evaluate(el=>window.getComputedStyle(el).textAlign)).toBe('center');
+  await expect(page.locator('#sheet-transit .sheet-head')).toHaveCSS('text-align','center');
+  await expect(page.locator('#transit-body .tl-departures>li').first()).toHaveCSS('text-align','start');
+  await expect(page.locator('#transit-body .tl-direction').first()).toHaveCSS('justify-content',/^(flex-|flow-)?start$/);
+  await expect(page.locator('#transit-body .tl-departure-list').first()).toHaveCSS('text-align','start');
   await expect(page.locator('#transit-body .tl-departure-list li')).toHaveCount(3);
   const times=await page.locator('#transit-body .tl-departure-time').evaluateAll(els=>els.map(el=>el.getBoundingClientRect().top));expect(times[0]).toBeLessThan(times[1]);expect(times[1]).toBeLessThan(times[2]);
   await page.locator('#transit-body').hover();await page.mouse.wheel(0,100);await expect(page.locator('#sheet-transit')).toHaveClass(/detail-expanded/);
@@ -922,14 +944,17 @@ test('service summary reuses stops and organizer facts, removes redundant advice
  await page.route('**/api/preview/transport',route=>route.fulfill({json:{availability:'available',features:[],refresh:{}}}));
  await openMap(page);await page.locator('#poi-list [data-id="'+SERVICE+'"] .poi-item').click();
  const sheet=page.locator('#sheet-detail'),summary=sheet.locator('.service-summary');
- await expect(summary.locator('.summary-stop')).toHaveCount(2);await expect(summary).toContainText('Termini');await expect(summary).not.toContainText('Repubblica');await expect(summary).toContainText('BUS Ripetta/Ara Pacis');await expect(summary).not.toContainText('628');await expect(summary).not.toContainText('≈');await expect(summary.locator('[data-walk-distance]')).toHaveCount(0);
+ await expect(summary.locator('.summary-stop')).toHaveCount(2);await expect(summary).toContainText('Termini');await expect(summary).not.toContainText('Repubblica');await expect(summary).toContainText('Ripetta/Ara Pacis');await expect(summary).not.toContainText('628');await expect(summary).not.toContainText('≈');await expect(summary.locator('[data-walk-distance]')).toHaveCount(0);
  await expect(summary).toContainText('Organizzatore');await expect(summary).toContainText('Associazione città');expect(requests).toBe(1);
- await expect(summary.locator('.summary-mode')).toHaveText(['METRO','BUS']);
+ await expect(summary.locator('.line-chip')).toHaveCount(2);await expect(summary.locator('.line-chip.metro')).toHaveAttribute('title','Metro');await expect(summary.locator('.line-chip.bus')).toHaveAttribute('title','Autobus');await expect(summary.locator('.line-code')).toHaveCount(0);
+ await expect(summary.locator('.line-chip.metro .line-mode')).toHaveCSS('background-color','rgb(196, 22, 28)');await expect(summary.locator('.line-chip.metro .line-mode')).toHaveCSS('color','rgb(255, 255, 255)');
  await expect(sheet).not.toContainText('La pubblicazione locale conserva');await expect(sheet).not.toContainText('Calendario interpretato come completo');
  await expect(sheet.locator('.sheet-nav-row')).toHaveCSS('backdrop-filter','none');
  await expect(sheet.locator('.sheet-nav-row')).toHaveCSS('position','absolute');await expect(sheet.locator('#detail-bar')).toHaveCSS('position','absolute');
+ const paper=await sheet.evaluate(el=>window.getComputedStyle(el).backgroundColor);
+ await expect(sheet.locator('.sheet-nav-row')).toHaveCSS('background-color',paper);await expect(sheet.locator('#detail-bar')).toHaveCSS('background-color',paper);
  const extent=await sheet.locator('#detail-body').evaluate(el=>({body:el.getBoundingClientRect(),card:el.parentElement.getBoundingClientRect(),nav:document.querySelector('#sheet-detail .sheet-nav-row').getBoundingClientRect()}));expect(Math.abs(extent.body.top-extent.card.top)).toBeLessThan(2);expect(Math.abs(extent.body.bottom-extent.card.bottom)).toBeLessThan(2);
- await sheet.locator('#detail-toggle').press('End');await sheet.locator('[data-focus-route="MA"]').first().scrollIntoViewIfNeeded();await sheet.locator('[data-focus-route="MA"]').first().click();
+ await sheet.locator('#detail-toggle').press('End');await expect(sheet.locator('#detail-bar')).toHaveCSS('background-color','rgba(0, 0, 0, 0)');await expect(sheet.locator('.sheet-nav-row')).toHaveCSS('background-color',paper);await sheet.locator('[data-focus-route="MA"]').first().scrollIntoViewIfNeeded();await sheet.locator('[data-focus-route="MA"]').first().click();
  const exit=page.getByRole('button',{name:'Torna alla mappa',exact:true});await expect(exit).toBeVisible();
  const box=await exit.boundingBox(),header=await page.locator('.map-topbar').boundingBox();expect(box.y).toBeGreaterThanOrEqual(header.y+header.height);
  await page.screenshot({path:info.outputPath('preview-reachable-exit.png')});

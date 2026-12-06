@@ -168,7 +168,7 @@ Standards and Spec reviews, including the final dismissal delta, have 0 unresolv
 findings. Subsequent changes only record this evidence in documentation.
 
 
-## Corrections after user visual review
+## Earlier corrections after user visual review (r0.3)
 
 The correction baseline is 1317cb1. Regressions now require the original opaque sheet
 and footer, transparent control overlays above the opaque card, vertically aligned summary cells, at most
@@ -187,7 +187,7 @@ Ripetta/Ara Pacis / METRO Spagna rows. ANNCSU inspection measured the action row
 at y 583.8–630.7 inside the viewport, with results ending at 573.8 and no overlap.
 
 
-The latest user clarification removes the interim fade entirely: the whole card
+The r0.3 clarification removed the interim fade entirely: the whole card
 remains opaque, while the top navigation row and bottom toolbar container are
 transparent overlays. The scroll surface extends to the card edges, with measured
 padding at the initial/end positions so controls do not make text unreachable.
@@ -206,3 +206,43 @@ tests); composed Integration 210 passed in 206.942s. Both 0 failed/blocked/skipp
 Independent Standards and Spec reviews have 0 unresolved findings after stale
 completion and manual-tab-offset corrections. The final documentation-only commit
 records these results; user visual acceptance remains pending.
+
+## List and sheet review corrections (r0.4)
+
+The nine new annotations against a8ad7b8 supersede the earlier top/footer treatment
+and centred departure rows. The top navigation is solid paper. The footer container
+is solid in reduced mode (covering anchors) and transparent in expanded mode, while
+the inner toolbar stays unchanged. Transport headings stay centred; departure cards
+and individual arrival rows align to the reading edge, preserving separate live and
+scheduled lists. Nearby-stop summaries use the shared mode-only chips, retaining
+the two-mode cap without route codes or walking estimates.
+
+The site chooser reuses normal service-list rows, title typography and favorites,
+retaining access uncertainty. Its shared address is below the main title and its
+count sits beside the identity block. Browser checks cover320/675/1024px, return
+from a selected service, and actual flex layout rather than font assertions alone.
+The Leaflet fan regression also checks ordinary30px symbols within transparent44px
+click targets, with no added outer disk/shadow. Existing caption, selection and
+unrelated-marker checks remain in force.
+
+Checks and visual inspection for this correction are recorded separately under
+`.local/map-list-refinements/`; prior r0.3 results above are historical.
+
+Actual 4348 inspection at 675×662 checked Community Center IV Novembre: shared
+title/address/count heading, ordinary list rows with Fraunces titles and retained
+access facts, readable mode-only summary chips, solid top navigation while scrolled,
+and opaque reduced versus transparent expanded footer. A missing category stripe
+in map-derived site rows was corrected by resolving the embedded category color.
+
+The actual site-chooser module on the same two public cards was measured against
+a8ad7b8 (100 warmups and 1,000 iterations): mean 0.0960→0.1258ms,
+p95 0.1683→0.1408ms. Output increased from 1,518 to 2,280 characters as the shared
+row includes more detail. These are Node/HTML timings with a lightweight DOM
+fixture; they exclude browser layout, HTTP/DB and GPU, and assert no new threshold.
+
+
+Final r0.4 correction state after a8ad7b8: Complete 209 passed in 120.484s
+(all 54 browser tests); composed Integration 210 passed in 209.079s. Both have
+zero failed/blocked/skipped checks. Integration covers the pinned provider path;
+the browser/offline/PDF evidence comes from Complete. Independent Standards and
+Spec reviews report zero findings. User visual acceptance remains pending; no merge.

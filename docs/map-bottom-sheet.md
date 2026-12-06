@@ -377,24 +377,26 @@ end-to-end HTTP measurements. Retained raw samples/reports live outside Git unde
 ## Card and preview refinements (EGI-237–244, 6 December 2026)
 
 The summary replaces the repeated category with at most two nearby stops of different
-modes, retaining backend priority. Each row shows only mode and readable stop name;
+modes, retaining backend priority. Each row uses the shared mode-only transport chip and readable stop name;
 line codes and walk estimates remain in transport details. It reuses the detail request and
 ignores replies for detached service panels. A named public `organizer` relationship
 supplies the optional organizer cell; missing links produce no cell. Source details
 remain under Sources. The two generic publication/calendar advice paragraphs are
 removed without changing opening calculations or retained verification facts.
 
-The latest user clarification keeps the card opaque and removes glass entirely.
-The navigation row and lower toolbar container float transparently over the
-scrollable content; the inner toolbar retains its original surface. Content clips at the outer card
-edge, with initial/end padding to keep all text reachable. No glass or fade remains.
+The latest user clarification keeps the card and top navigation opaque paper.
+The lower toolbar container is opaque in reduced mode, masking the section anchors,
+and transparent in expanded mode; its inner toolbar retains the original surface.
+The scroll surface keeps initial/end padding so all text remains reachable. No glass or fade remains.
 Sticky tabs remain below the navigation controls. Summary cells align vertically.
 Map controls are hidden while a sheet is open and restored on close.
 
 Fan membership uses the collapsed 30px visible glyph at its original projected
 foot, independently of the 44px touch target and raised selected head. Captions are
 always visible; their measured size participates in collision/edge/control clearance
-and pagination. While a service detail is open, only siblings in its actual overlap
+and pagination. Fan pins have no extra outer disk or shadow: the ordinary30px symbol
+sits inside a transparent44px hit target. The pagination button keeps its readable surface.
+While a service detail is open, only siblings in its actual overlap
 group are hidden and made inert; unrelated nearby pins remain interactive. Closing
 or disposing the detail restores the original targets.
 
@@ -409,9 +411,13 @@ forced timeout occurs, and discovery/reference/list state remains owned by the p
 
 ## Visual review corrections (6 December 2026)
 
-Site choices show offering/title, opening state and up to three existing access
-conditions, retaining uncertainty labels. No source fact or organizer is inferred.
-Transport directions are centred and contain explicit departure lists, one time per
+Site choices reuse the normal service-list renderer (including Fraunces titles,
+opening state, transport badges and favorite control), adding up to three existing
+access conditions with uncertainty labels. The shared address sits below the main
+site title; the count is aligned at the reading end beside that identity block.
+Individual addresses remain on rows when the site has no common address.
+No source fact or organizer is inferred.
+Transport headings stay centred; directions and explicit departure lists align to the reading edge, one time per
 row, with real-time and scheduled lists kept distinct. Delay annotations stay with
 their arrival. The first upward touch/wheel gesture expands a transport sheet;
 subsequent gestures scroll its body like service details.

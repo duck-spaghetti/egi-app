@@ -203,19 +203,20 @@ function openServiceChooser(items, matched = new Set(items.map(p=>p.id))) {
   const addresses=items.map(p=>(p.address || p.raw?.place?.address || '').trim());
   const commonName=placeTitle(items);
   const commonAddress=addresses.every(address=>address===addresses[0]) ? addresses[0] : '';
-  document.querySelector("#sheet-detail .sheet-head h2").textContent =
-    commonName || t('map.card.services_at_point',{},'Servizi in questo punto');
   const count=t('map.card.services_count',{count:items.length},`${items.length} servizi`);
+  document.querySelector("#sheet-detail .sheet-head").innerHTML =
+    `<div class="place-heading"><div><h2>${escapeHtml(commonName || t('map.card.services_at_point',{},'Servizi in questo punto'))}</h2>
+     ${commonAddress?`<p class="place-service-address">${escapeHtml(commonAddress)}</p>`:''}</div>
+     <p class="place-service-count">${escapeHtml(count)}</p></div>`;
   document.getElementById("detail-content").innerHTML =
-    `<p class="place-service-count">${escapeHtml(count)}</p>
-     ${commonAddress?`<p class="place-service-address">${escapeHtml(commonAddress)}</p>`:''}
-     <ul class="place-service-list">${items.map(p=>`<li>${serviceButton(p,matched.has(p.id),!commonAddress)}</li>`).join("")}</ul>
+    `<ul class="place-service-list">${items.map(p=>`<li>${renderListItem(p,{position:'site',selectAttribute:'data-service-id',showAddress:!commonAddress,matches:matched.has(p.id)})}</li>`).join("")}</ul>
      <p class="source-note">Servizi nella stessa posizione secondo le fonti; ogni servizio mantiene le proprie caratteristiche.</p>`;
   bindServiceButtons();
+  favoriteControls?.sync();
   document.querySelector("#sheet-detail .sheet-body").scrollTop=0;
   emit("openSheet",{id:"sheet-detail"});
 }
-function renderListItem(poi,{position='list',selectAttribute='data-id'}={}) {
+function renderListItem(poi,{position='list',selectAttribute='data-id',showAddress=true,matches=true}={}) {
     const raw=poi.raw || {};
     const siblings=sites.siblings(poi).length;
     const distance=state.userLoc ? (poi._dist==null ? "Distanza non disponibile" : formatDistance(poi._dist)) : "";
@@ -223,15 +224,18 @@ function renderListItem(poi,{position='list',selectAttribute='data-id'}={}) {
     const display=describe(poi);
     const status=display.status,today=display.today;
     const who=[display.organiser,...display.sources].filter(Boolean);
-    return `<div class="service-list-item" data-id="${escapeHtml(poi.id)}"><button type="button" class="poi-item" ${selectAttribute}="${escapeHtml(poi.id)}"><span class="marker-stripe" style="background:${poi.category_color}"></span><span class="info">
+    const inSite=position==='site',access=inSite?model.serviceAccess(poi):[];
+    return `<div class="service-list-item" data-id="${escapeHtml(poi.id)}"><button type="button" class="poi-item${matches?'':' outside-search'}" ${selectAttribute}="${escapeHtml(poi.id)}"><span class="marker-stripe" style="background:${escapeHtml(poi.category_color || display.category?.color || '#555')}"></span><span class="info">
       <span class="meta">${display.categoryBadge}${distance?`<span class="dist">${escapeHtml(distance)}</span>`:""}${raw.itinerant_source?'<span class="dist">Itinerante</span>':""}</span>
-      <span class="service-list-title"><span class="name">${escapeHtml(display.title)}</span></span>
-      <span class="service-kind">${escapeHtml(display.kind)}${siblings>1?` <span class="service-key">· ${siblings} servizi qui</span>`:""}</span>
-      <span class="facility-name">${escapeHtml(poi.address || "")}</span>
+      <span class="service-list-title"><span class="name${inSite?' related-service-title':''}">${escapeHtml(display.title)}</span></span>
+      <span class="service-kind">${escapeHtml(display.kind)}${!inSite&&siblings>1?` <span class="service-key">· ${siblings} servizi qui</span>`:""}</span>
+      ${showAddress?`<span class="facility-name">${escapeHtml(poi.address || "")}</span>`:''}
       <span class="service-status ${status.kind}" data-opening-service="${escapeHtml(poi.id)}"><strong>${escapeHtml(status.label)}</strong>${today ? `<span class="service-today">${escapeHtml(today)}</span>` : ""}<small hidden></small></span>
       ${transit.badge(poi)}
+      ${access.length?`<span class="related-service-access">${access.map(escapeHtml).join(' · ')}</span>`:''}
       <span class="list-who">${escapeHtml(who.join(" · "))} · <span class="list-flag">da verificare</span></span>
       ${savedCopyNotice(poi)}
+      ${matches?'':'<em>Altro servizio nel punto · fuori dai filtri attivi</em>'}
     </span></button>${favoriteControls?.button(poi.id,display.title,position) || ''}</div>`;
 }
 function renderList(list) {

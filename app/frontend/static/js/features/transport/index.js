@@ -148,7 +148,7 @@ function summaryStops(stops){
   return shown.map(({stop,mode})=>{
     const name=stop.stop_name===stop.stop_name.toLocaleUpperCase('it')
       ?stop.stop_name.toLocaleLowerCase('it').replace(/(^|[\s/])\p{L}/gu,part=>part.toLocaleUpperCase('it')):stop.stop_name;
-    return `<span class="summary-stop"><span class="summary-mode">${escapeHtml(mode==='bus'?'BUS':modeName(mode).toLocaleUpperCase('it'))}</span> <span>${escapeHtml(name)}</span></span>`;
+    return `<span class="summary-stop">${lineChip({mode})} <span>${escapeHtml(name)}</span></span>`;
   }).join('');
 }
 

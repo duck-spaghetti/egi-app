@@ -22,6 +22,8 @@ const assert=require('node:assert/strict');const {environment}=require('./module
  assert.equal(module.describe(snapshot.pois[0]).status.label,'Chiuso');
  snapshot.pois[0].raw.hours_display.canonical_opening={status:'open',next_transition_at:'2000-01-01T00:00:00Z'};
  assert.equal(module.describe(snapshot.pois[0]).status.kind,'unknown','expired availability is not freshly open');
- await module.choose(sites.siblings(snapshot.pois[0]),new Set(['a']));assert(env.get('detail-content').innerHTML.includes('2 servizi'));assert(snapshot.filters.cats.has('igiene'));
+ await module.choose(sites.siblings(snapshot.pois[0]),new Set(['a']));
+ assert(env.get('#sheet-detail .sheet-head').innerHTML.includes('2 servizi'));assert(env.get('#sheet-detail .sheet-head').innerHTML.includes('Cagni 48'));
+ assert(env.get('detail-content').innerHTML.includes('approved condition'));assert(env.get('detail-content').innerHTML.includes('fuori dai filtri attivi'));assert(snapshot.filters.cats.has('igiene'));
  scope.dispose();console.log('PASS: canonical statuses, scoped verification, supplements rendering, shared place identity and out-of-filter siblings');
 })().catch(error=>{console.error(error);process.exitCode=1;});
