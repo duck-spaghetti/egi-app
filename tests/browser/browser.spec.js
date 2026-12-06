@@ -507,6 +507,25 @@ test('trackpad over a service header scrolls content and its handle supports dra
  await page.setViewportSize({width:390,height:844});await handle.press('End');await expect(panel).toHaveClass(/detail-expanded/);await handle.press('Home');await expect(panel).not.toHaveClass(/detail-expanded/);
 });
 
+test('scrolling over quick actions expands a narrow service sheet and keeps the larger title stable',async({page})=>{
+ await page.setViewportSize({width:675,height:662});await openMap(page);
+ await page.locator('#poi-list [data-id="'+SERVICE+'"] .poi-item').click();
+ const panel=page.locator('#sheet-detail'),body=panel.locator('#detail-body');
+ const title=panel.locator('.service-title'),directions=panel.locator('.service-quick-actions summary');
+ await expect(panel).not.toHaveClass(/detail-expanded/);
+ const previewSize=await title.evaluate(el=>parseFloat(window.getComputedStyle(el).fontSize));
+ await directions.hover();await page.mouse.wheel(0,120);
+ await expect(panel).toHaveClass(/detail-expanded/);
+ const expandedSize=await title.evaluate(el=>parseFloat(window.getComputedStyle(el).fontSize));
+ expect(expandedSize).toBeGreaterThan(previewSize);
+ await expect(directions).toBeInViewport();
+ expect(await body.evaluate(el=>el.scrollTop)).toBe(0);
+ await title.hover();await page.mouse.wheel(0,220);
+ await expect.poll(()=>body.evaluate(el=>el.scrollTop)).toBeGreaterThan(24);
+ expect(await title.evaluate(el=>parseFloat(window.getComputedStyle(el).fontSize))).toBe(expandedSize);
+ await expect(directions).toBeVisible();
+});
+
 test('credits sit beside the city name and mobile position tools share one surface',async({page})=>{
  await page.route('https://**/*',route=>route.abort());await page.goto('/map?vista=2d&lang=it');
  await expect(page.locator('#map-credits')).toBeVisible({timeout:7000});
@@ -526,6 +545,9 @@ test('credits sit beside the city name and mobile position tools share one surfa
  await page.locator('#map-city-picker summary').press('Escape');
  await expect(page.locator('#map-city-picker')).not.toHaveAttribute('open','');
  await page.locator('#map-credits').click();await expect(page.locator('#sheet-credits')).toHaveClass(/shown/);
+ await page.locator('#sheet-credits [data-close]').click();
+ await page.locator('[data-sheet="settings"]').click();
+ await expect(page.getByRole('link',{name:'duck-spaghetti'})).toHaveAttribute('href','https://github.com/duck-spaghetti');
 });
 
 test('sheet grips match the service list while navigation stays usable and desktop detail opens at the side',async({page},info)=>{

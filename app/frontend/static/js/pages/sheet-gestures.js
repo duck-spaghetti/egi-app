@@ -5,7 +5,7 @@ export function bindSheetGestures({panel,handle,body,header,scope,expandOnScroll
  function fitPreview(){
   const summary=header?.querySelector('.service-summary');
   if(!summary){panel.style.removeProperty('--detail-preview-height');return;}
-  if(!summary.offsetHeight || header.classList.contains('compact'))return;
+  if(!summary.offsetHeight)return;
   const content=summary.getBoundingClientRect().bottom-body.getBoundingClientRect().top+body.scrollTop;
   const required=(panel.querySelector('.sheet-nav-row')?.offsetHeight || 0)+content+(panel.querySelector('.service-bar')?.offsetHeight || 0)+12;
   panel.style.setProperty('--detail-preview-height',`${Math.ceil(Math.min(window.innerHeight*.85,required))}px`);
@@ -17,10 +17,7 @@ export function bindSheetGestures({panel,handle,body,header,scope,expandOnScroll
  function setExpanded(value){
   if(!value&&expandOnScroll?.())body.scrollTop=0;
   fitPreview();
-  const restoreFocus=value&&expandOnScroll?.()&&header?.contains(document.activeElement)&&
-   document.activeElement.closest('.service-quick-actions');
   panel.classList.toggle('detail-expanded',value);handle.setAttribute('aria-expanded',String(value));
-  if(restoreFocus)handle.focus({preventScroll:true});
  }
  handle.addEventListener('click',event=>{
   if(suppressClick){event.preventDefault();return;}
@@ -57,33 +54,26 @@ export function bindSheetGestures({panel,handle,body,header,scope,expandOnScroll
  }
  handle.addEventListener('pointerup',finish,{signal:scope.signal});
  handle.addEventListener('pointercancel',finish,{signal:scope.signal});
- function scrollSurface(target){
-  return expandOnScroll?.()&&!target.closest?.('button,a,input,select,textarea,summary,[contenteditable]');
- }
- function restoreTopActions(){
-  if(body.scrollTop<=1&&panel.classList.contains('detail-expanded'))header?.classList.add('service-actions-restored');
- }
  if(expandOnScroll){
   let start=null;
   panel.addEventListener('touchstart',event=>{
    const touch=event.touches[0];
-   start=event.touches.length===1&&scrollSurface(event.target)?{x:touch.clientX,y:touch.clientY}:null;
+   start=!handle.contains(event.target)&&expandOnScroll()&&!panel.classList.contains('detail-expanded')&&event.touches.length===1
+    ?{x:touch.clientX,y:touch.clientY}:null;
   },{passive:true,signal:scope.signal});
   panel.addEventListener('touchmove',event=>{
-   if(!start||event.touches.length!==1||!scrollSurface(event.target))return;
+   if(!start||event.touches.length!==1)return;
    const touch=event.touches[0], dx=touch.clientX-start.x, dy=start.y-touch.clientY;
-   if(Math.abs(dy)<=6||Math.abs(dy)<=Math.abs(dx))return;
-   if(dy<0){restoreTopActions();start=null;return;}
-   if(panel.classList.contains('detail-expanded')||!event.cancelable)return;
-   event.preventDefault();
+   if(Math.max(Math.abs(dx),Math.abs(dy))<=6)return;
    start=null;
+   if(dy<=Math.abs(dx)||panel.classList.contains('detail-expanded'))return;
+   if(event.cancelable)event.preventDefault();
    setExpanded(true);
   },{passive:false,signal:scope.signal});
  }
  panel.addEventListener('wheel',event=>{
   if(!event.deltaY||Math.abs(event.deltaX)>=Math.abs(event.deltaY)||event.ctrlKey)return;
-  if(event.deltaY<0&&scrollSurface(event.target))restoreTopActions();
-  if(event.deltaY>0&&scrollSurface(event.target)&&!panel.classList.contains('detail-expanded')){
+  if(event.deltaY>0&&expandOnScroll?.()&&!panel.classList.contains('detail-expanded')){
    event.preventDefault();
    setExpanded(true);
    return;

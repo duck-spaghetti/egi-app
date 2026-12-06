@@ -476,7 +476,7 @@
 .service-chip.interpreted { background:transparent;border:1px dashed #b9ae95; }
 
 
-/* Service sheet layout r3 (2026-11-15): fixed header + anchors, one scrolling page, fixed action bar. */
+/* Service sheet layout r3 (2026-11-15): scrolling header, anchors and content with a fixed action bar. */
 
 
 #sheet-detail.service-mode > .sheet-head { display:none; }
@@ -538,21 +538,13 @@
 .service-report:hover, .service-report:focus-visible { background:#f5ddd8; }
 .service-still-valid { margin-left:.5rem;font-size:.8rem;color:var(--ink-soft,#4a4a4a);text-decoration:underline; }
 
-.service-top.compact .service-extra,.service-top.compact .service-today,.service-top.compact .flag-hours { display:none; }
 
-.service-top.compact .service-title { font-size: 1.0625rem;margin:0; }
 
-.service-top.compact .service-head { padding-bottom:4px; }
 
-.service-top.compact .service-head-row { position:static; }
 
-.service-top.compact .service-status { margin:2px 0 0;font-size: 0.8125rem;flex-wrap:nowrap;white-space:nowrap;overflow:hidden; }
 
-.service-top.compact .service-status strong { overflow:hidden;text-overflow:ellipsis; }
 
-.service-top.compact .service-head { padding-inline-end:18px; }
 
-.service-top.compact .service-where,.service-top.compact .service-title { white-space:nowrap;overflow:hidden;text-overflow:ellipsis; }
 
 
 
@@ -616,7 +608,6 @@
 
 .service-chip.from-source { background:transparent;border:1px solid var(--line);color:var(--ink-soft); }
 
-.service-top.compact .service-kind { display:none; }
 
 
 /* r2 (2026-11-16): lesson week table, level labels, contact rows */
@@ -661,7 +652,6 @@
 .favorites-menu.selected .bookmark-icon{color:var(--accent);fill:currentColor}
 .favorites-show-all{font: inherit;background:transparent;color:var(--accent);border:0;padding:8px 0;min-height:44px;cursor:pointer}
 .favorite-snapshot{display:block;color:var(--ink-soft);font: 0.75rem/1.5 system-ui,sans-serif;margin:8px 0;max-width:65ch}
-.service-top.compact .favorite-snapshot{display:none}
 
 .favorites-menu[hidden]{display:none}
 
@@ -726,7 +716,6 @@ table.hours-table th[aria-current="date"] { font-weight:700; }
 .service-quick-actions .service-bar-btn { min-height:48px;box-sizing:border-box;font-size:.8125rem;padding:10px 6px;flex-direction:column;text-align:center;border-color:var(--line);background:#ede7d9; }
 .service-quick-actions .service-directions-options { position:static;min-width:0;margin-top:6px;box-shadow:none;padding:2px; }
 .service-quick-actions .service-directions-options :is(a,button) { font-size:.75rem;padding:8px 4px;overflow-wrap:anywhere; }
-.service-top.compact .service-quick-actions { display:none; }
 .service-bar { position:relative;align-items:center;justify-content:center;gap:12px; }
 .service-list-add { display:flex;align-items:center;gap:6px;min-height:44px;min-width:44px;width:44px;justify-content:center;padding:8px;border:0;border-radius:0;background:transparent;color:var(--ink);font:500 .8125rem/1.2 system-ui;cursor:pointer; }
 .service-list-add > span:first-child { font-size:26px;line-height:1; }
@@ -753,7 +742,6 @@ table.hours-table th[aria-current="date"] { font-weight:700; }
 .service-summary .category-badge { padding:0;border:0;border-radius:0;background:transparent;color:var(--ink);font:inherit;white-space:normal; }
 .service-summary .category-badge img { display:none; }
 .service-summary .service-distance { margin:0;font:inherit;color:var(--ink);text-align:center; }
-.service-top.compact .service-summary { margin:8px 0; }
 .service-end-actions { margin-top:24px;padding-top:18px;border-top:1px solid var(--line); }
 .service-end-actions .service-bar-btn { width:100%;box-sizing:border-box;min-height:48px;border-color:var(--line);border-radius:24px; }
 @media (max-width:360px) {
@@ -763,8 +751,6 @@ table.hours-table th[aria-current="date"] { font-weight:700; }
 
 .service-identity { display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 10px; }
 .service-subtitle { margin:0;font-size:.875rem;font-weight:400;color:var(--ink-soft); }
-.service-top.compact .service-identity { margin-bottom:4px; }
-.service-top.compact .service-subtitle { display:inline;margin:0; }
 .service-quick-actions > .service-directions > summary { background:var(--ink);color:var(--paper);border-color:var(--ink); }
 .service-quick-actions > .service-directions .contact-action-icon img { filter:invert(1); }
 .service-quick-actions > a.service-bar-btn { background:transparent;color:var(--ink);border-color:var(--ink); }
@@ -807,7 +793,6 @@ table.hours-table th[aria-current="date"] { font-weight:700; }
 .service-toolbar .service-list-add > span { font-size:22px; }
 .service-toolbar .service-more > summary { font-size:16px; }
 
-.service-top.compact .service-summary .service-status { white-space:normal;overflow:visible; }
 
 .taxonomy-separator { margin-inline-end:4px;color:var(--ink-faint); }
 .service-identity .service-subtitle { font-weight:400; }
@@ -822,16 +807,12 @@ table.hours-table th[aria-current="date"] { font-weight:700; }
 #detail-top .service-head { text-align:center; }
 #detail-top .service-identity { justify-content:center; }
 #detail-top .service-sources { justify-content:center; }
-#detail-top.compact .service-head { padding-inline:18px; }
 .hours-today { display:flex;flex-wrap:wrap;gap:4px 14px;align-items:baseline; }
 .hours-today > div > span { display:block; }
 .hours-week { margin-block-end:8px; }
 .hours-week > summary { cursor:pointer;min-height:44px;padding-block:10px;box-sizing:border-box; }
 @media (max-width:959px) {
- #sheet-detail:not(.detail-expanded) .service-head:has(.service-quick-actions > *) .service-title { font-size:1.125rem; }
- #sheet-detail.detail-expanded .service-top:not(.service-actions-restored) .service-quick-actions { display:none; }
- #sheet-detail.detail-expanded .service-actions-restored .service-head:has(.service-quick-actions > *) .service-title { font-size:1.125rem; }
- #sheet-detail.detail-expanded .service-top.compact .service-title {
-  font-size:1.5rem;white-space:normal;overflow:visible;
- }
+ #sheet-detail.service-mode:not(.detail-expanded) .sheet-nav-row,
+ #sheet-detail.service-mode:not(.detail-expanded) #detail-body { touch-action:pan-x pinch-zoom; }
+ #sheet-detail.service-mode:not(.detail-expanded) .service-title { font-size:1.125rem; }
 }

@@ -12,8 +12,8 @@
 
 {% block data_status %}
 <header class="preview-banner map-topbar">
-  <span class="map-wordmark"><strong>egi</strong><small>v0.2.0</small></span>
-  <div class="map-topbar-controls">
+  <span class="map-wordmark"><strong>egi</strong><small class="map-topbar-pill">v0.2.0</small></span>
+  <div class="map-topbar-controls map-topbar-pill">
     <details id="map-city-picker">
       <summary><span id="city-label">{{ city.name if city else "Territorio" }}</span><span class="map-city-chevron" aria-hidden="true"></span></summary>
       <div class="settings-list map-city-options" id="map-city-options"></div>
@@ -260,6 +260,7 @@
         <div class="logo">
           <img src="/static/assets/icons/egi-logo.svg" alt="EGI" class="brand-logo" />
         </div>
+        <p class="app-credit">made with love by <a href="https://github.com/duck-spaghetti" target="_blank" rel="noopener noreferrer">duck-spaghetti</a></p>
         <div class="v">v0.2 preview — {{ city.name if city else "Territorio" }}</div>
         <div style="margin-top:6px">Open source · AGPL-3.0</div>
       </div>

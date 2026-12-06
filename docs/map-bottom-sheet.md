@@ -43,9 +43,9 @@ Place discs and glyphs are 50% larger (30/18px compact, 66/42px selected), retai
 source anchors and at least 44px targets. A single activation opens the existing
 service card or multi-service chooser. On narrow screens a service starts at half
 height, then the first scroll into its content expands it before the body scrolls.
-The handle can collapse it again. The reading state uses a larger title
-and keeps directions and calls available in the content. Scrolling back to the top
-restores the quick actions without collapsing the sheet. The chooser opens
+The handle can collapse it again. Scroll gestures can start over the quick
+actions. The expanded sheet uses a larger title from the start. The title and
+quick actions stay together and scroll with the content. The chooser opens
 expanded, shows the shared place name and address where available, and fits service
 choices into a single vertical list. On desktop the
 sheet opens expanded at the side. The selected circular head
@@ -70,8 +70,9 @@ lists from the existing local store. Historical-source copies are saved from the
 loaded catalogue, use independent keys and are available in the map interface.
 The canonical offline shell and its refresh contract still use canonical copies.
 
-The map header shows the preview UI version, city selector, and licences and data
-entry. The data status remains visible in that panel. Narrow detail sheets can
+The map overlays the preview version in a glass pill and groups the city selector
+with the licences and data entry in a second pill. The menu footer credits
+[duck-spaghetti](https://github.com/duck-spaghetti). The data status remains visible in that panel. Narrow detail sheets can
 expand immediately below the header. Structured opening hours show the weekday
 in the territory's timezone and put the weekly disclosure above today's hours.
 

@@ -130,9 +130,8 @@ async function openDetail(id) {
   favoriteControls?.sync();
   document.querySelector('[data-share-service]')?.addEventListener('click',event=>void shareService(poi,event.currentTarget),{signal:scope.signal});
   document.querySelector('[data-add-to-list]')?.addEventListener('click',event=>chooseSavedList?.(event.currentTarget,String(poi.id),state.lang,[...favoriteControls.entries(),...[...collectionEntries.values()].flat()].find(entry=>entry.id===String(poi.id) && entry.status==='saved')),{signal:scope.signal});
-  document.getElementById("detail-top").classList.remove("compact","service-actions-restored");
   bindServiceButtons();
-  bindServiceSheet(poi);
+  bindServiceSheet();
   emit("detailReady",{poi});
   document.querySelector("#sheet-detail .sheet-body").scrollTop=0;
   emit("openSheet",{id:"sheet-detail"});
@@ -161,7 +160,7 @@ function renderOtherServices(poi) {
 
 /** The only place that details how reliable the card is (one flag in the header). */
 
-function bindServiceSheet(poi) {
+function bindServiceSheet() {
   const top=document.getElementById("detail-top");
   const body=document.getElementById("detail-body");
   const mark=id=>top.querySelectorAll(".service-anchors [data-jump]").forEach(b=>b.classList.toggle("on",b.dataset.jump===id));
@@ -173,13 +172,10 @@ function bindServiceSheet(poi) {
     if (SERVICE_SECTIONS.some(([key])=>key===id)) mark(id);
     jumpedAt=Date.now();
     emit("expandService");
-    top.classList.add("compact");
     body.scrollTo({top:body.scrollTop+target.getBoundingClientRect().top-body.getBoundingClientRect().top-8,behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth"});
   };
   top.querySelectorAll("[data-jump]").forEach(b=>b.addEventListener("click",()=>jump(b.dataset.jump), {signal: scope.signal}));
   body.onscroll=()=>{
-    top.classList.toggle("compact", body.scrollTop>24);
-    top.classList.toggle("service-actions-restored",body.scrollTop<=1);
     // Keep the requested section while the jump scrolls, and at the end, where a short last
     // section cannot reach the top.
     if (Date.now()-jumpedAt<1000) return;
