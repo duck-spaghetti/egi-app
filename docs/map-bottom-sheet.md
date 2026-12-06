@@ -493,3 +493,14 @@ stop per mode, at most two, including both modes of a mixed interchange before a
 farther duplicate. Bus/tram remain in full access details and other complete lists.
 The empty summary has an accurate metro/rail-specific message in all five locales;
 it does not claim that surface transport is absent. Native3D physical signs remain.
+
+
+### Useful scroll expansion (r0.9)
+
+Transport cards expand on upward content gestures only when the body or heading
+has content remaining below its current position (one pixel of geometry tolerance).
+Overflow is read on each gesture, so async arrivals and opened alert/line disclosures
+are considered. Fitting/empty cards retain native wheel/touch behavior. Explicit
+handle, keyboard and drag controls remain available; their sizing/reset logic and
+other sheet variants retain the existing capability flag. The optional content
+predicate belongs to the transport sheet and is applied only to automatic gestures.

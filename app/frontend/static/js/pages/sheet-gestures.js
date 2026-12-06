@@ -1,6 +1,8 @@
 /** Shared half/full sheet sizing and trackpad scrolling from otherwise fixed headers. */
-export function bindSheetGestures({panel,handle,body,header,scope,expandOnScroll}) {
+export function bindSheetGestures({panel,handle,body,header,scope,expandOnScroll,hasMoreContent}) {
  let drag=null,suppressClick=false;
+ // Keep optional content gating separate from handle sizing and explicit expansion.
+ const canScrollExpand=()=>expandOnScroll?.()&&(hasMoreContent?.()??true);
  /** Size the initial preview to include its summary even on a short phone. */
  function fitPreview(){
   const summary=header?.querySelector('.service-summary');
@@ -68,14 +70,14 @@ export function bindSheetGestures({panel,handle,body,header,scope,expandOnScroll
    const touch=event.touches[0], dx=touch.clientX-start.x, dy=start.y-touch.clientY;
    if(Math.max(Math.abs(dx),Math.abs(dy))<=6)return;
    start=null;
-   if(dy<=Math.abs(dx)||panel.classList.contains('detail-expanded'))return;
+   if(dy<=Math.abs(dx)||panel.classList.contains('detail-expanded')||!canScrollExpand())return;
    if(event.cancelable)event.preventDefault();
    setExpanded(true);
   },{passive:false,signal:scope.signal});
  }
  panel.addEventListener('wheel',event=>{
   if(!event.deltaY||Math.abs(event.deltaX)>=Math.abs(event.deltaY)||event.ctrlKey)return;
-  if(event.deltaY>0&&expandOnScroll?.()&&!panel.classList.contains('detail-expanded')){
+  if(event.deltaY>0&&canScrollExpand()&&!panel.classList.contains('detail-expanded')){
    event.preventDefault();
    setExpanded(true);
    return;

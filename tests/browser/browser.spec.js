@@ -1065,3 +1065,19 @@ test('live arrivals have inline dots and scheduled arrivals keep equal readable 
  await expect(live).toHaveCSS('font-size','16px');await expect(scheduled).toHaveCSS('font-size','16px');await expect(live).toContainText('00:48 (tra 34 min · +14′)');await expect(scheduled).toContainText('00:14 (in partenza)');
  const adjacent=await live.locator('.tl-departure-time').evaluateAll(rows=>rows.every(row=>{const dot=row.querySelector('.tl-live-dot').getBoundingClientRect(),value=row.querySelector('span:last-child').getBoundingClientRect();return Math.abs(dot.y+dot.height/2-value.y-value.height/2)<2&&dot.right<value.left;}));expect(adjacent).toBe(true);
 });
+
+
+test('short transport cards ignore scroll expansion until disclosure content needs space',async({page})=>{
+ await page.setViewportSize({width:675,height:662});
+ await page.route(/\/map\?/,async route=>{const response=await route.fetch();await route.fulfill({response,body:(await response.text()).replace('localLayers: false','localLayers: true')});});
+ const station={type:'Feature',geometry:{type:'Point',coordinates:[12.54,41.92]},properties:{kind:'stop',transport_type:'bus',name:'STAZIONE S. PIETRO (FL)',code:'30836',stop_ids:['short-stop'],routes:[{route_id:'62',mode:'bus',code:'62'}]}};
+ await page.route('**/api/preview/transport',route=>route.fulfill({json:{availability:'available',features:[station],refresh:{}}}));
+ await page.route('**/api/preview/transit/departures?**',route=>route.fulfill({json:{availability:'available',departures:[],alerts:[{header:'Avviso di verifica',description:Array(60).fill('Dettaglio utile della deviazione.').join('\n')}],now:'00:14'}}));
+ await openMap(page);await page.locator('#drawer-close').click();await page.getByRole('button',{name:'Livelli della mappa',exact:true}).click();await page.locator('#transport-toggle').click();await page.locator('#sheet-layers [data-close]').click();await page.locator('.tl-icon').first().click();
+ const sheet=page.locator('#sheet-transit'),body=page.locator('#transit-body'),handle=page.locator('#transit-toggle');await expect(body).toContainText('Nessuna corsa programmata qui.');
+ await expect.poll(()=>body.evaluate(el=>el.scrollHeight-el.clientHeight)).toBeLessThanOrEqual(1);
+ await body.hover();await page.mouse.wheel(0,100);await expect(sheet).not.toHaveClass(/detail-expanded/);await expect(handle).toHaveAttribute('aria-expanded','false');
+ await handle.press('End');await expect(sheet).toHaveClass(/detail-expanded/);await handle.press('Home');await expect(sheet).not.toHaveClass(/detail-expanded/);
+ await body.locator('.tl-alerts summary').click();await expect.poll(()=>body.evaluate(el=>el.scrollHeight-el.clientHeight)).toBeGreaterThan(1);
+ await body.hover();await page.mouse.wheel(0,100);await expect(sheet).toHaveClass(/detail-expanded/);
+});

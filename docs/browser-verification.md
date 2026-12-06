@@ -324,3 +324,29 @@ mean0.0027→0.0027ms,p95 0.0035→0.0030ms. HTML sizes2929→4892 and887→1035
 include vector icons/expanded names and per-arrival markup. These are HTML-only
 Node timings, excluding DOM/layout/GPU/HTTP, with no improvement claim or threshold.
 Delivery is local4348/localcommit only; no push, PR update or merge.
+
+
+## Useful transport scrolling (r0.9)
+
+Reduced transport cards ignore automatic wheel/swipe expansion when no content
+remains below the current position. Header/body geometry is checked on the actual
+expansion decision with one-pixel tolerance and negative-overscroll clamping. Manual
+handle/keyboard/drag sizing and other sheet variants retain their prior behavior.
+A browser regression uses an empty-departure card that fits, verifies no wheel
+expansion and working explicit expansion, then opens a long alert and verifies that
+wheel expansion becomes available. The four existing mode-heading/long-card checks
+remain. Unit regressions cover touch content shrinking or growing between start and
+threshold; isolated old/fixed module probes reproduce both stale-gate failures and
+their corrections. No new observer, timer or request was added.
+
+Complete on the final product files: 210 passed,0 failed/blocked/skipped,129.932s, including all59 browser journeys, offline and generated-PDF checks.
+Independent Standards0/Spec0 unresolved; reviewed file hashes match. Evidence:
+.local/transport-standard/r09/, final review-final snapshot. This final evidence-only
+append is self-checked. Backend/provider/config are unchanged fromc4a5885; prior
+Integration evidence for that path is reused, not rerun for this frontend correction.
+
+Actual handlers measured againstc4a5885 in a lightweight DOM fixture, short-card
+wheel plus explicit Home reset,100 warmups/1000iterations: mean5.054→2.369us,
+p95 7.584→2.375us. This excludes real layout/native input/GPU/HTTP and is not an
+end-user performance claim. Local commit/4348 only, no push/PR update/merge; Linear
+reporting explicitly authorized. User visual acceptance remains pending.
