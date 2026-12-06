@@ -117,7 +117,7 @@ export function createPlaceFan({enabled,translate}){
     button.setAttribute('aria-label',site.label);
     const caption=document.createElement('span');caption.className='place-fan-caption';caption.textContent=site.name;
     caption.setAttribute('aria-hidden','true');button.append(caption);
-    button.addEventListener('click',()=>{close();entry.target.choose();},options);
+    button.addEventListener('click',event=>{event.stopPropagation();close();entry.target.choose();},options);
     put(button,point);
    });
    if(pageSize<group.length){
