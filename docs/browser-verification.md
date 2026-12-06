@@ -161,3 +161,8 @@ A read-only comparison on the same 594-service public snapshot verified all exis
 card fields identical to the base after removing only the approved additive
 `organizers` field. No current service has a published organizer link. The catalogue,
 source coordinates, opening/verification values and database/importer code are unchanged.
+
+Final product commit 13d3dee: Complete 209 passed in 116.546s (all 53 browser tests),
+composed Integration 210 passed in 205.558s; both 0 failed/blocked/skipped. Independent
+Standards and Spec reviews, including the final dismissal delta, have 0 unresolved
+findings. Subsequent changes only record this evidence in documentation.
