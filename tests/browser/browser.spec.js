@@ -55,6 +55,19 @@ test('ANNCSU stale catalogue requires renewed selection without external fallbac
  await expect(page.locator('#sheet-location')).toHaveClass(/shown/);expect(fallback).toBe(0);
 });
 
+for(const [language,caption] of [['en','Find an address in Rome'],['fr','Chercher une adresse à Rome'],['ca','Cerca una adreça a Roma']]){
+ test('ANNCSU translated search and keyboard street refinement '+language,async({page})=>{
+  const calls=await catalogueFixture(page);await openMap(page,language);
+  await page.locator('[data-sheet="location"]').click();
+  await expect(page.locator('label[for="addr-input"]')).toHaveText(caption);
+  const input=page.locator('#addr-input');await input.fill('Osti');
+  await expect(input).toHaveAttribute('aria-expanded','true');await input.press('ArrowDown');await input.press('Enter');
+  await expect(input).toHaveValue('Via Ostiense ');expect(calls).toHaveLength(0);
+  await input.press('Enter');await expect(page.locator('#sheet-location')).not.toHaveClass(/shown/);
+  expect(calls.at(-1)).toMatchObject({civic:null,allow_approximate_coordinates:true});
+ });
+}
+
 test('empty library stays in the shell with a visible operable exit',async({page})=>{
   await openMap(page);const original=page.url();
   await openSaved(page);expect(page.url()).toBe(original);
