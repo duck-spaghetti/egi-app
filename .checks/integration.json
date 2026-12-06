@@ -5,14 +5,14 @@
     "name": "Community schema",
     "environment": "EGI_DATABASE_SCHEMA",
     "path": "../egi_database-anncsu-canonical-integration",
-    "revision": "9b8a496347e3b45418cf40e9b67f1bda1e382ddb"
+    "revision": "d15af2522e0919e1aa789062a3c77a65ad4cb30d"
   },
   "providers": [
     {
       "name": "database",
       "environment": "EGI_DATABASE_PROVIDER",
       "path": "../egi_database-anncsu-canonical-integration",
-      "revision": "9b8a496347e3b45418cf40e9b67f1bda1e382ddb"
+      "revision": "d15af2522e0919e1aa789062a3c77a65ad4cb30d"
     },
     {
       "name": "reviewer",
@@ -41,6 +41,6 @@
     "name": "importer transport fixture",
     "environment": "EGI_IMPORTER_REPO",
     "path": "../egi-importer-anncsu-canonical-integration",
-    "revision": "8a275ea695d141617b47d8d9e636e70303b24294"
+    "revision": "45240a99ecfc78171dca37ea661ae69f47cbecd1"
   }
 }
