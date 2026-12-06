@@ -76,7 +76,38 @@ def identity(path):
 
 
 def baseline_measure(args, environment, corpus, output):
-    """Measure unchanged product search against the same catalogue and corpus, without parallel suites."""
+    """Measure the unchanged provider/importer/API stack on the same source release and corpus."""
+    if identity(args.baseline_database_repo) != '31e60f1d0c266d43b8ebc3245cccc1cca473e627':
+        raise ValueError('Baseline database identity mismatch')
+    baseline_importer = ROOT.parent / 'egi-importer-rome-anncsu-autocomplete'
+    if identity(baseline_importer) != '50376f9cd9a758901f92673fa91624e25369337c':
+        raise ValueError('Baseline importer source identity mismatch')
+    for path in baseline_importer.rglob('*.py'):
+        relative = path.relative_to(baseline_importer)
+        if relative.parts[0] in ('importers', 'sync') and (args.baseline_importer_installed / relative).read_bytes() != path.read_bytes():
+            raise ValueError('Baseline installed importer differs from source')
+    with psycopg.connect(host=environment['PGHOST'], port=environment['PGPORT'],
+                         dbname='egi_anncsu_http', user=getpass.getuser(), autocommit=True) as owner:
+        owner.execute('CREATE DATABASE egi_anncsu_baseline')
+    baseline_env = {**environment, 'PGDATABASE': 'egi_anncsu_baseline'}
+    with (output / 'baseline-deploy.log').open('w') as log:
+        subprocess.run([os.environ['EGI_SQITCH'], 'deploy', '--db-client',
+                        str(Path(os.environ.get('EGI_PG_BIN', '/Library/PostgreSQL/18/bin')) / 'psql'),
+                        'db:pg:egi_anncsu_baseline'], cwd=args.baseline_database_repo,
+                       env=baseline_env, stdout=log, stderr=subprocess.STDOUT, check=True, timeout=180)
+    loaded = subprocess.run([str(args.importer_python), '-m', 'sync.cli', 'catalogue',
+        '--package', str(args.baseline_package), '--root', str(output / 'baseline-loader-runtime'),
+        '--database', 'egi_anncsu_baseline', '--user', 'anncsu_loader'], cwd=output,
+        env={**baseline_env, 'PYTHONPATH': str(args.baseline_importer_installed)},
+        capture_output=True, text=True, check=True, timeout=300)
+    receipt = json.loads(loaded.stdout)
+    (output / 'baseline-loader.json').write_text(json.dumps(receipt, indent=2))
+    assert (receipt['active']['street_count'], receipt['active']['access_count']) == (16216, 516536)
+    corpus = [(category, endpoint, {**body, **({'snapshot_id': receipt['active']['snapshot_id']}
+               if 'snapshot_id' in body else {})}) for category, endpoint, body in corpus]
+    with psycopg.connect(host=environment['PGHOST'], port=environment['PGPORT'],
+                         dbname='egi_anncsu_baseline', user=getpass.getuser(), autocommit=True) as owner:
+        owner.execute('ANALYZE address_catalog.streets; ANALYZE address_catalog.accesses')
     source = subprocess.check_output(['git', '-C', str(ROOT), 'archive', args.baseline_revision,
                                       'app', 'translations'])
     baseline = output / 'baseline-source'
@@ -86,7 +117,9 @@ def baseline_measure(args, environment, corpus, output):
     with socket.socket() as listener:
         listener.bind(('127.0.0.1', 0)); listener.listen()
         url = 'http://127.0.0.1:' + str(listener.getsockname()[1])
-        env = {**environment, 'PYTHONPATH': str(baseline)}
+        env = {**baseline_env, 'PYTHONPATH': str(baseline),
+               'EGI_ADDRESS_CATALOG_DATABASE_URL': environment['EGI_ADDRESS_CATALOG_DATABASE_URL'].replace(
+                   'dbname=egi_anncsu_http', 'dbname=egi_anncsu_baseline')}
         with (output / 'baseline-server.log').open('w') as log:
             server = subprocess.Popen([sys.executable, '-m', 'uvicorn', 'app.backend.main:app',
                 '--fd', str(listener.fileno()), '--no-access-log'], cwd=output, env=env,
@@ -296,6 +329,9 @@ def main():
         parser.add_argument('--'+name,required=True)
     parser.add_argument('--requests',type=int,default=1100)
     parser.add_argument('--baseline-revision',default='d3f5be6446da9fdcdf20df1c84ee3d9ad02eadc0')
+    parser.add_argument('--baseline-database-repo',type=Path,default=ROOT.parent/'egi_database-rome-anncsu-autocomplete')
+    parser.add_argument('--baseline-importer-installed',type=Path,default=ROOT.parent/'egi-importer-rome-anncsu-autocomplete/.local/anncsu-installed-r2')
+    parser.add_argument('--baseline-package',type=Path,default=ROOT.parents[2]/'.scratch/datasets/anncsu-block2-runtime/catalogues/anncsu/104f0fd75db34fd7ad695430ca320a08')
     args=parser.parse_args()
     if args.requests<1000: parser.error('At least 1000 measured requests are required')
     return run(args)
