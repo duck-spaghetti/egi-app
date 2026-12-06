@@ -51,7 +51,7 @@ const {environment}=require('./module_fixture.cjs');
  snapshot.filters.openNow=true;assert.equal(ids(new Date('2026-11-09T09:00:00Z')),'hours');assert.equal(ids(new Date('2026-11-09T19:00:00Z')),'');snapshot.filters.openNow=false;
  await install([raw('contacts','<Unsafe>',[12.5,41.9],1,{contacts:[{type:'phone',value:'Tel. 06.88815720',dial:'0688815720'},{type:'phone',value:'06 123/4'},{type:'email',value:'a@b.it'},{type:'website',value:'https://www.example.org/path'}]})]);
  services.update(snapshot,search.select(snapshot));await services.show('contacts');
- const html=env.get('detail-body').innerHTML;assert(html.includes('tel:0688815720'));assert(!html.includes('tel:061234'));assert(html.includes('mailto:a@b.it'));assert(html.includes('example.org'));assert(!env.get('detail-top').innerHTML.includes('<Unsafe>'));
+ const html=env.get('detail-content').innerHTML;assert(html.includes('tel:0688815720'));assert(!html.includes('tel:061234'));assert(html.includes('mailto:a@b.it'));assert(html.includes('example.org'));assert(!env.get('detail-top').innerHTML.includes('<Unsafe>'));
  assert(emitted.some(e=>e[0]==='detailReady'));assert(emitted.some(e=>e[0]==='openSheet'));
  const lesson={kind:'lessons',days:['lun','mar','mer','gio','ven','sab','dom'].map(day=>({day,label:day,intervals:['mar','gio'].includes(day)?[{opens_raw:'18:00',closes_raw:'20:00',level:'A1'}]:[],issues:[]}))};
  bundle.categories.push({id:3,slug:'istruzione'});

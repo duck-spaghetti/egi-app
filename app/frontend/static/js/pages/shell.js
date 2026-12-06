@@ -1,11 +1,13 @@
+import {bindSheetGestures} from './sheet-gestures.js';
+import {createTransportSheet} from './transport-sheet.js';
+import {createServiceDrawer} from './service-drawer.js';
 import {normalizeLang} from "../format.js";
 import {escapeHtml} from "../format.js";
 /** createShell owns its behavior; dependencies and snapshots are explicit. */
 export function createShell({state,scope,i18n,actions,emit}) {
-let sheetReturnFocus=null;
+let sheetReturnFocus=null,activeSheet=null,settingsPage="main";
+const sheetHistory=[];
 const backdrop=document.getElementById("backdrop");
-const stage=document.getElementById("stage");
-const listView=document.getElementById("list-view");
 const viewToggle=document.getElementById("view-toggle");
 const viewToggleLabel=document.getElementById("view-toggle-label");
 const cityLabel=document.getElementById("city-label");
@@ -14,17 +16,29 @@ const langValue=document.getElementById("lang-value");
 const locStatus=document.getElementById("loc-status");
 const suggestions=document.getElementById("suggestions");
 const toast=document.getElementById("toast");
-const settingsBackHead=document.getElementById("settings-back-head");
 const t=i18n.t;
-const {refresh,renderFilters,renderSearchOptions,resetFilters,chooseReferencePoint,geocodeAddress,loadOriginTransit,locateUser}=actions;
+const {refresh,renderFilters,resetFilters,chooseReferencePoint,geocodeAddress,locateUser}=actions;
+const drawer=createServiceDrawer({scope,translate:t,onChange(open){
+  state.view=open?'list':'map';
+  viewToggleLabel.textContent=t(open?'map.map_view':'map.list');
+  emit('refresh');
+}});
+
+const detailGestures=bindSheetGestures({scope,panel:document.getElementById('sheet-detail'),handle:document.getElementById('detail-toggle'),body:document.getElementById('detail-body'),header:document.getElementById('detail-top')});
+const transportSheet=createTransportSheet({scope,show:()=>openSheet('sheet-transit'),hide:()=>{if(activeSheet==='sheet-transit')closeSheets();}});
 
 function bindUi() {
+  document.getElementById('open-favorites')?.addEventListener('click',()=>emit('showFavorites'),{signal:scope.signal});
+  document.getElementById('saved-map-back')?.addEventListener('click',()=>emit('showFavorites'),{signal:scope.signal});
+  document.getElementById('saved-list-back')?.addEventListener('click',()=>emit('showFavorites'),{signal:scope.signal});
+  document.getElementById('saved-map-exit')?.addEventListener('click',()=>emit('allServices'),{signal:scope.signal});
+  document.getElementById('favorites-menu-all')?.addEventListener('click',()=>emit('allServices'),{signal:scope.signal});
+  document.getElementById('favorites-show-all')?.addEventListener('click',()=>emit('allServices'),{signal:scope.signal});
   document.getElementById("open-now-filter").addEventListener("change",event=>{state.filters.openNow=event.target.checked; refresh();}, {signal: scope.signal});
   document.getElementById("service-query").addEventListener("input",event=>{state.filters.q=event.target.value; refresh();}, {signal: scope.signal});
   for (const [id,key] of [["source-filter","source"],["issue-filter","issue"],["access-filter","access"],["audience-filter","audience"],["section-filter","section"],["sort-services","order"]]) {
     document.getElementById(id).addEventListener("change",event=>{
       state.filters[key]=event.target.value;
-      if (key==="source") renderSearchOptions();
       if (key==="order" && event.target.value==="distance" && !state.userLoc) openSheet("sheet-location");
       refresh();
     }, {signal: scope.signal});
@@ -38,6 +52,7 @@ function bindUi() {
   document.getElementById("open-emergency").addEventListener("click", () => openSheet("sheet-sos"), {signal: scope.signal});
   document.getElementById("sos-directory")?.addEventListener("click", () => document.getElementById("open-directory").click(), {signal: scope.signal});
   document.getElementById("open-directory").addEventListener("click", () => {
+    state.filters.favoritesOnly=false;
     state.filters.section="directory";
     state.filters.q=""; state.filters.source=""; state.filters.issue=""; state.filters.access=""; state.filters.audience=""; state.filters.meal=""; state.filters.level="";
     state.filters.openNow=false; state.filters.cats=new Set(); state.filters.offersOff=new Set();
@@ -45,17 +60,14 @@ function bindUi() {
     document.getElementById("service-query").value="";
     document.getElementById("open-now-filter").checked=false;
     renderFilters(); closeSheets();
-    if (state.view!=="list") toggleView();
-    refresh();
-  }, {signal: scope.signal});
-  document.getElementById("origin-transit").addEventListener("toggle", event => {
-    if (event.target.open) void loadOriginTransit();
+    if (state.view!=="list") toggleView();else refresh();
   }, {signal: scope.signal});
   document.addEventListener("keydown", event => {
-    if (event.key==="Escape") closeSheets();
+    if(document.querySelector('dialog[open]'))return;
+    if (event.key==="Escape") {if(document.querySelector("#sheet-detail.shown"))emit("closeService");else if(document.querySelector(".sheet.shown"))dismissSheets();else if(state.view==='list'){drawer.set('compact');viewToggle.focus();}}
     if (event.key!=="Tab") return;
     const sheet=document.querySelector(".sheet.shown");
-    if (!sheet) return;
+    if (!sheet || ['sheet-detail','sheet-transit'].includes(sheet.id)) return;
     const controls=[...sheet.querySelectorAll('button,input,select,a[href],summary,[tabindex="0"]')].filter(el=>el.getClientRects().length && !el.disabled);
     const first=controls[0], last=controls.at(-1);
     if (event.shiftKey && (document.activeElement===first || !sheet.contains(document.activeElement))) {event.preventDefault();last?.focus();}
@@ -67,8 +79,6 @@ function bindUi() {
     document.getElementById("reference-status").textContent="Scegli una posizione per ordinare per distanza";
     emit("referenceCleared");
     locStatus.className="loc-status";locStatus.textContent="Nessun riferimento scelto";
-    document.getElementById("origin-transit-body").textContent="Scegli una posizione per vedere fermate e partenze vicine.";
-    emit("cancelOrigin");
     refresh();
   }, {signal: scope.signal});
   document.querySelectorAll(".nav-btn").forEach((button) => {
@@ -78,11 +88,11 @@ function bindUi() {
     button.addEventListener("click", () => openSheet(`sheet-${button.dataset.sheetOpen}`), {signal: scope.signal});
   });
   document.querySelectorAll("[data-close]").forEach((button) => {
-    button.addEventListener("click", closeSheets, {signal: scope.signal});
+    button.addEventListener("click",()=>button.closest('#sheet-detail')?emit('closeService'):dismissSheets(), {signal: scope.signal});
   });
-  backdrop.addEventListener("click", closeSheets, {signal: scope.signal});
+  backdrop.addEventListener("click", dismissSheets, {signal: scope.signal});
 
-  viewToggle.addEventListener("click", toggleView, {signal: scope.signal});
+  scope.later(()=>{document.getElementById('map').classList.add('credits-collapsed');document.getElementById('map-credits').hidden=false;},5000);
   updateViewToggle();
   document.getElementById("reset-filters").addEventListener("click", resetFilters, {signal: scope.signal});
   document.getElementById("filters-search").addEventListener("click", () => {
@@ -90,24 +100,38 @@ function bindUi() {
     if (state.view !== "map") toggleView();
   }, {signal: scope.signal});
   document.getElementById("geo-btn").addEventListener("click", locateUser, {signal: scope.signal});
+  document.getElementById("recenter-map").addEventListener("click", actions.recenter, {signal:scope.signal});
   document.querySelectorAll("[data-sub]").forEach((row) => {
     row.addEventListener("click", () => showSettingsPage(row.dataset.sub), {signal: scope.signal});
   });
   document.querySelectorAll("[data-back]").forEach((button) => {
     button.addEventListener("click", () => showSettingsPage("main"), {signal: scope.signal});
   });
-  settingsBackHead?.addEventListener("click", () => showSettingsPage("main"), {signal: scope.signal});
+  document.querySelectorAll("[data-detail-back]").forEach(button=>button.addEventListener("click",()=>emit("backService"),{signal:scope.signal}));
+  document.querySelectorAll("[data-panel-back]").forEach(button=>button.addEventListener("click",backPanel,{signal:scope.signal}));
 }
 
-function openSheet(id) {
-  sheetReturnFocus = document.activeElement;
-  document.querySelectorAll(".sheet").forEach((sheet) => sheet.classList.remove("shown"));
+function openSheet(id,remember=true) {
+  if(remember&&activeSheet&&activeSheet!==id&&document.getElementById(activeSheet)?.classList.contains('shown')){
+    sheetHistory.push({id:activeSheet,focus:document.activeElement,settings:settingsPage});
+    if(sheetHistory.length>12)sheetHistory.shift();
+  }
+  activeSheet=id;
+  if (!document.activeElement?.closest?.('.sheet')) sheetReturnFocus = document.activeElement;
+  document.querySelectorAll(".sheet").forEach((sheet) => {sheet.classList.remove("shown");if(sheet.id==='sheet-saved'){sheet.inert=true;sheet.setAttribute('aria-hidden','true');}});
   const sheet = document.getElementById(id);
   if (sheet) {
-    sheet.classList.add("shown");
+    sheet.classList.add("shown");if(id==='sheet-saved'){sheet.inert=false;sheet.setAttribute('aria-hidden','false');}
     sheet.querySelector("button,input,select")?.focus();
   }
-  backdrop.classList.add("shown");
+  if(id==='sheet-credits'){
+    const active=document.querySelector('.maplibregl-ctrl-attrib-inner')||document.querySelector('.leaflet-control-attribution');
+    const credit=document.getElementById('credits-active');if(active)credit.innerHTML=active.innerHTML;
+  }
+  document.getElementById('stage').classList.toggle('detail-preview',['sheet-detail','sheet-transit'].includes(id));
+  document.getElementById('service-drawer').inert=['sheet-detail','sheet-transit'].includes(id);
+  if(id==='sheet-detail')detailGestures.setExpanded(window.innerWidth>=960);
+  backdrop.classList.toggle("shown",!['sheet-detail','sheet-transit'].includes(id));
   document.querySelectorAll(".nav-btn").forEach((button) => button.classList.remove("active"));
   if (id === "sheet-filters") document.querySelector('[data-sheet="filters"]').classList.add("active");
   if (id === "sheet-sos") document.querySelector('[data-sheet="settings"]').classList.add("active");
@@ -115,8 +139,26 @@ function openSheet(id) {
   if (id === "sheet-settings") document.querySelector('[data-sheet="settings"]').classList.add("active");
 }
 
+/** Return through utility panels, then to the underlying map/list without losing filters. */
+function backPanel(){
+  if(activeSheet==='sheet-settings'&&settingsPage!=='main'){
+    const previous=settingsPage;showSettingsPage('main');
+    document.querySelector(`[data-sub="${previous}"]`)?.focus();return;
+  }
+  const previous=sheetHistory.pop();
+  if(!previous){dismissSheets();return;}
+  openSheet(previous.id,false);if(previous.id==='sheet-settings')showSettingsPage(previous.settings);
+  previous.focus?.focus?.();
+}
+
+/** User dismissal abandons reference selection; programmatic sheet changes keep it. */
+function dismissSheets() {emit('cancelReference');closeSheets();}
+
 function closeSheets() {
-  document.querySelectorAll(".sheet").forEach((sheet) => sheet.classList.remove("shown"));
+  transportSheet.dismiss(false);activeSheet=null;sheetHistory.length=0;
+  document.querySelectorAll(".sheet").forEach((sheet) => {sheet.classList.remove("shown");if(sheet.id==='sheet-saved'){sheet.inert=true;sheet.setAttribute('aria-hidden','true');}});
+  document.getElementById('stage').classList.remove('detail-preview');
+  document.getElementById('service-drawer').inert=false;
   backdrop.classList.remove("shown");
   document.querySelectorAll(".nav-btn").forEach((button) => button.classList.remove("active"));
   showSettingsPage("main");
@@ -124,13 +166,9 @@ function closeSheets() {
 }
 
 function toggleView() {
-  state.view = state.view === "map" ? "list" : "map";
-  listView.classList.toggle("shown", state.view === "list");
-  stage.classList.toggle("list-mode", state.view === "list");
-  updateViewToggle();
-  syncFilterLayout();
   closeSheets();
-  if (state.view === "map") requestAnimationFrame(() => emit("invalidateMap"));
+  drawer.set(state.view==='map'?'half':'compact');
+  updateViewToggle();
 }
 
 function syncFilterLayout() {
@@ -140,9 +178,6 @@ function syncFilterLayout() {
 
 function updateViewToggle() {
   const showMapAction = state.view === "list";
-  viewToggle.classList.toggle("is-map", state.view === "map");
-  viewToggle.classList.toggle("is-list", state.view === "list");
-  viewToggle.setAttribute("aria-pressed", String(state.view === "list"));
   viewToggleLabel.textContent = showMapAction ? t("map.map_view") : t("map.list");
 }
 
@@ -159,7 +194,6 @@ function renderLanguageList() {
     button.className = `pill${state.lang === code ? " active" : ""}`;
     button.textContent = code.toUpperCase();
     button.addEventListener("click", () => {
-      state.lang = code;
       emit("language",{language:code});
     }, {signal: scope.signal});
     wrap.append(button);
@@ -188,6 +222,20 @@ function renderCityList() {
 }
 
 function renderSettings() {
+  const title=document.getElementById('list-title');
+  if(title){title.textContent=state.filters.favoritesOnly ? state.savedListName || t('favorites.title') : t('map.nearby_places');
+    if(state.filters.savedCollection && state.filters.savedCollection!=='favorites')delete title.dataset.i18n;
+    else title.dataset.i18n=state.filters.favoritesOnly ? 'favorites.title' : 'map.nearby_places';}
+  const all=document.getElementById('favorites-show-all');if(all)all.hidden=!state.filters.favoritesOnly;
+  const mapNav=document.getElementById('saved-map-nav');if(mapNav)mapNav.hidden=!state.filters.favoritesOnly;
+  const mapName=document.getElementById('saved-map-name');if(mapName)mapName.textContent=state.savedListName || t('favorites.title');
+  const listBack=document.getElementById('saved-list-back');if(listBack)listBack.hidden=!state.filters.favoritesOnly;
+  const mapExit=document.getElementById('saved-map-exit');if(mapExit)mapExit.hidden=!state.filters.favoritesOnly;
+  const menuAll=document.getElementById('favorites-menu-all');if(menuAll)menuAll.hidden=!state.filters.favoritesOnly;
+  const menu=document.getElementById('open-favorites');if(menu){
+    menu.classList.toggle('selected',!!state.filters.favoritesOnly);
+    menu.setAttribute('aria-current',state.filters.favoritesOnly ? 'page' : 'false');}
+
   cityLabel.textContent = state.city;
   cityValue.textContent = state.city;
   langValue.textContent = state.lang.toUpperCase();
@@ -196,7 +244,7 @@ function renderSettings() {
 function applyShellTranslations() {
   i18n.translatePage();
   document.title = `EGI — ${state.city}`;
-  viewToggle.setAttribute("aria-label", t("map.change_view"));
+  drawer.translate();
   viewToggleLabel.textContent = state.view === "list" ? t("map.map_view") : t("map.list");
 
   if (!state.userLoc) {
@@ -206,10 +254,11 @@ function applyShellTranslations() {
 }
 
 function showSettingsPage(name) {
+  settingsPage=name;
   document.getElementById("settings-main").style.display = name === "main" ? "block" : "none";
   document.getElementById("sub-language").classList.toggle("shown", name === "language");
   document.getElementById("sub-city").classList.toggle("shown", name === "city");
-  settingsBackHead?.classList.toggle("hidden", name === "main");
+
 }
 
 function showToast(message) {
@@ -221,5 +270,5 @@ function showToast(message) {
   }, 1800);
 }
 
-return {bind:bindUi,open:openSheet,close:closeSheets,toggle:toggleView,layout:syncFilterLayout,update:renderSettings,translate:applyShellTranslations,languages:renderLanguageList,cities:renderCityList,toast:showToast};
+return {info:transportSheet.open,bind:bindUi,open:openSheet,close:closeSheets,toggle:toggleView,layout:syncFilterLayout,update:renderSettings,translate:applyShellTranslations,languages:renderLanguageList,cities:renderCityList,toast:showToast};
 }

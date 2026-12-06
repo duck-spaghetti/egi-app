@@ -1,14 +1,9 @@
 <div class="sheet" id="sheet-filters">
-  <div class="grabber"></div>
-  <div class="sheet-head">
-    <h2 data-i18n="map.filters">Filtri</h2>
-    <button class="sheet-close" data-close data-i18n="common.close">Chiudi</button>
-  </div>
+  <div class="sheet-nav-row"><span aria-hidden="true"></span><div class="grabber" aria-hidden="true"></div>{% include 'components/sheet_actions.html' %}</div>
+  <div class="sheet-head"><h2 data-i18n="map.filters">Filtri</h2></div>
   <div class="sheet-body" id="filter-sheet-host"><div id="filter-controls">
     <p class="filter-total" id="filter-total" role="status" aria-live="polite"></p>
     <div class="filter-group service-search">
-      <label for="service-query">Cerca servizio, struttura, prestazione o indirizzo</label>
-      <input id="service-query" type="search" placeholder="Es. doccia, italiano, appuntamento…" autocomplete="off">
       <label for="section-filter">Sezione</label>
       <select id="section-filter"><option value="all">Tutti i servizi</option><option value="services">Servizi territoriali e da verificare</option><option value="directory">Rubrica · servizi a distanza</option><option value="needs_position" class="debug-only">Posizione da completare (revisione)</option></select>
       <label for="source-filter">Fonte</label>

@@ -1,0 +1,618 @@
+/** Visible app journeys, controlled navigation faults and unchanged synthetic snapshots. */
+import {test,expect} from '@playwright/test';
+import {openMap,openSaved,saveTo,SERVICE} from './helpers.js';
+
+test('empty library stays in the shell with a visible operable exit',async({page})=>{
+  await openMap(page);const original=page.url();
+  await openSaved(page);expect(page.url()).toBe(original);
+  await expect(page.locator('#saved-groups')).toContainText('Non hai ancora salvato preferiti');
+  const exit=page.locator('#sheet-saved [data-close]');await expect(exit).toBeVisible();
+  await exit.click();await expect(page.locator('#sheet-saved')).not.toHaveClass(/shown/);
+  await expect(page.locator('[data-sheet="settings"]')).toBeFocused();
+});
+
+test('list/detail bookmarks, independent memberships and map/catalog round trip',async({page})=>{
+  const unsaved='00000000-0000-0000-0000-000000000009';
+  await page.route(/\/api\/public\/services\?/,async route=>{
+    const response=await route.fetch(),services=await response.json();
+    const extra=structuredClone(services[0]);
+    Object.assign(extra,{id:unsaved,name:'Zeta servizio non salvato',service_title:'Zeta servizio non salvato',place_id:'unsaved-place'});
+    extra.place={...extra.place,id:'unsaved-place',geometry:{type:'Point',coordinates:[12.51,41.91]}};
+    await route.fulfill({response,json:[...services,extra]});
+  });
+  await openMap(page);
+  await expect(page.locator('#poi-list [data-favorite-id]')).toHaveCount(2);
+  const listBookmark=page.locator('#poi-list [data-favorite-id]').first();
+  await listBookmark.click();await saveTo(page);
+  await expect(listBookmark).toHaveAttribute('aria-pressed','true');
+  await expect(page.locator('#sheet-detail')).not.toHaveClass(/shown/);
+  await page.locator('#poi-list .poi-item').first().click();
+  await expect(page.locator('#sheet-detail')).toHaveClass(/shown/);
+  await page.locator('#sheet-detail [data-add-to-list]').click();await saveTo(page,'new','Operatori');
+  await page.locator('#sheet-detail .service-close').click();
+  await openSaved(page);
+  await expect(page.locator('#saved-groups .service-list-item')).toHaveCount(2);
+  await expect(page.locator('#saved-groups')).toContainText('Via Esempio');
+  await expect(page.locator('#saved-groups')).toContainText('Associazione Alfa');
+  await page.locator('[data-saved-group="favorites"] [data-favorite-id]').click();
+  await page.locator('dialog[open] [data-remove]').click();
+  await expect(page.locator('dialog[open]')).toHaveCount(0);
+  await expect(page.locator('#saved-groups .service-list-item')).toHaveCount(1);
+  await page.locator('[data-saved-map]:not([disabled])').click();
+  await expect(page.locator('#saved-map-name')).toHaveText('Operatori');
+  await expect(page.locator('#saved-map-back')).toBeVisible();await page.locator('#saved-map-back').click();
+  await expect(page.locator('#sheet-saved')).toHaveClass(/shown/);
+  await page.locator('[data-saved-map]:not([disabled])').click();
+  await page.locator('#view-toggle').click();
+  const secondary=page.locator('#poi-list [data-favorite-id="'+unsaved+'"]');
+  await expect(page.locator('#poi-list [data-favorite-id]')).toHaveCount(1);
+  await expect(secondary).toHaveCount(0);
+  await page.locator('#favorites-show-all').click();
+  await expect(page.locator('#saved-map-nav')).not.toBeVisible();
+  await expect(page.locator('#poi-list [data-favorite-id]')).toHaveCount(2);
+  await expect(secondary).toBeVisible();
+  // An equivalent retained-filter result must fail this exact restoration assertion.
+  await secondary.evaluate(button=>{button.closest('.service-list-item').style.display='none';});
+  let rejected=false;try{await expect(secondary).toBeVisible({timeout:250});}catch{rejected=true;}
+  expect(rejected).toBe(true);
+  await secondary.evaluate(button=>{button.closest('.service-list-item').style.removeProperty('display');});
+  await expect(secondary).toBeVisible();
+});
+
+test('storage denial keeps navigation usable without a false saved state',async({page})=>{
+  await page.addInitScript(()=>{Object.defineProperty(indexedDB,'open',{value:()=>{throw new DOMException('Denied','SecurityError');}});});
+  await openMap(page);await expect(page.locator('#poi-list [data-favorite-id]')).toBeDisabled();
+  await openSaved(page);await expect(page.locator('#saved-status')).not.toBeEmpty();
+  await page.locator('#sheet-saved [data-close]').click();
+  await expect(page.locator('#view-toggle')).toBeVisible();
+});
+
+test('network failure reports failed save and leaves the dialog dismissible',async({page})=>{
+  await openMap(page);
+  await page.route('**/api/public/services/'+SERVICE+'?**',route=>route.abort());
+  await page.locator('#poi-list [data-favorite-id]').click();
+  const dialog=page.locator('dialog[open]');await dialog.locator('[type="submit"]').click();
+  await expect(dialog.locator('[role="status"]')).not.toBeEmpty();
+  await expect(page.locator('#poi-list [data-favorite-id]')).toHaveAttribute('aria-pressed','false');
+  await dialog.locator('[data-cancel]').click();await expect(dialog).not.toBeVisible();
+});
+
+test('visible-return assertion rejects an equivalent missing-control fault',async({page})=>{
+  await openMap(page);await openSaved(page);
+  const exit=page.locator('#sheet-saved [data-close]');
+  await exit.evaluate(node=>node.style.display='none');
+  let rejected=false;try{await expect(exit).toBeVisible({timeout:250});}catch{rejected=true;}
+  expect(rejected).toBe(true);
+  await exit.evaluate(node=>node.style.removeProperty('display'));
+  await exit.click();await expect(page.locator('#sheet-saved')).not.toHaveClass(/shown/);
+});
+
+test('authenticated Community views retain organizations, roles and selective submitted content',async({page,context},info)=>{
+  await context.addCookies([{name:'egi_fixture',value:'moderator',url:'http://127.0.0.1:4341'}]);
+  const fixture=await (await page.request.get('/__fixtures/preparation')).json();
+  let current=structuredClone(fixture.payload),version=fixture.version,submitted;
+  const workspace=()=>({id:fixture.id,title:'Preparazione sintetica',source_id:fixture.source,state:'active',permission:'owner',
+    owner_actor_id:'synthetic-author',current_input_id:fixture.input,input_metadata:{public_attestation:false},metadata_revision:1,
+    items:[{item_id:fixture.item,outcome:current.outcome,display_name:current.service.name},
+      {item_id:'private-sibling',outcome:'review',display_name:'NON_INVIATO_PRIVATO'}],grants:[]});
+  await page.route('**/moderazione/contribuisci/api/**',async route=>{
+    const request=route.request(),path=new URL(request.url()).pathname,body=request.postDataJSON();
+    let value;
+    if(path.endsWith('/persone'))value={items:[]};
+    else if(path.endsWith('/preparazioni'))value={items:[{id:fixture.id,title:'Preparazione sintetica'}]};
+    else if(path.endsWith('/input/'+fixture.input))return route.fulfill({contentType:'text/plain',body:fixture.original});
+    else if(path.endsWith('/cronologia'))value={versions:[],after:0,has_more:false};
+    else if(path.endsWith('/schede/'+fixture.item))value={version:{id:version,payload:current}};
+    else if(path.endsWith('/schede') && request.method()==='POST'){
+      current=structuredClone(body.changes[0].payload);version=String(Number(version.slice(-2)) + 1);
+      value={operation_id:'fixture-operation',items:[{item_id:fixture.item,after:version}]};
+    }else if(path.endsWith('/invii')){
+      expect(body.items).toEqual([{item_id:fixture.item,expected_version:version}]);
+      submitted=structuredClone(current);value={items:[{item_id:fixture.item,outcome:'submitted',receipt:{contribution_id:'fixture'}}]};
+    }else if(path.endsWith('/catalogo'))value={entries:[],has_more:false};
+    else if(path.endsWith('/preparazioni/'+fixture.id))value=workspace();
+    else return route.fulfill({status:404,json:{code:'unexpected-fixture-request'}});
+    await route.fulfill({json:value});
+  });
+  await page.goto('/moderazione/contribuisci?id='+fixture.id);
+  await page.locator('#card-list [data-item="'+fixture.item+'"]').click();
+  await expect(page.locator('#editable-fields')).toContainText('Associazione Alfa');
+  await expect(page.locator('#editable-fields')).toContainText('Comune Beta');
+  await expect(page.locator('#editable-fields')).toContainText('aiuto documenti');
+  await expect(page.locator('#editable-fields')).toContainText('Supporto sociale');
+  await expect(page.locator('#editable-fields')).toContainText('finanziatore');
+  const name=page.locator('[data-path="/service/name"]');await name.fill('Sportello corretto');
+  await page.locator('#view-fields').click();await expect(name).toHaveValue('Sportello corretto');
+  await expect(page.locator('#editable-fields')).toContainText('Comune Beta');
+  await page.locator('#view-card').click();await expect(name).toHaveValue('Sportello corretto');
+  for(const viewport of [{width:1440,height:1000},{width:390,height:844}]){
+    await page.setViewportSize(viewport);await page.screenshot({path:info.outputPath('preparation-'+viewport.width+'.png'),fullPage:true});
+  }
+  await page.setViewportSize({width:1440,height:1000});
+  await page.locator('#card-outcome').selectOption('confirmed');
+  await page.locator('#submit-card').click();await expect(page.locator('#submission-link')).toBeVisible();
+  expect(submitted.resolutions).toEqual(fixture.payload.resolutions);
+  expect(submitted.source_facts).toEqual(fixture.payload.source_facts);
+  await page.route('**/moderazione/contributo/fixture',async route=>{
+    const response=await route.fetch();let html=await response.text();
+    html=html.replace(/(<script id="community-review-context" type="application\/json">)(.*?)(<\/script>)/s,(_all,start,data,end)=>{
+      const context=JSON.parse(data);context.snapshot.values=submitted;context.snapshot.evidence=submitted.evidence;
+      return start+JSON.stringify(context).replaceAll('<','\\u003c')+end;
+    });
+    await route.fulfill({response,body:html});
+  });
+  await page.locator('#submission-link').click();
+  await expect(page.locator('#review-editor [data-path="/service/name"]')).toHaveValue('Sportello corretto');
+  await expect(page.locator('#review-editor')).toContainText('Associazione Alfa');
+  await expect(page.locator('#review-editor')).toContainText('Comune Beta');
+  await expect(page.locator('#review-editor')).toContainText('Supporto sociale');
+  await expect(page.locator('#review-editor')).toContainText('finanziatore');
+  await expect(page.locator('body')).not.toContainText('NON_INVIATO_PRIVATO');
+  await page.locator('#review-fields').click();
+  await expect(page.locator('#review-editor')).toContainText('aiuto documenti');
+  const copied=await page.locator('#community-review-context').textContent();
+  expect(JSON.parse(copied).snapshot.evidence).toEqual(submitted.evidence);
+  await page.screenshot({path:info.outputPath('moderation-1440.png'),fullPage:true});
+});
+
+test('one place activation raises its pin and opens a nonmodal half preview',async({page})=>{
+ await page.setViewportSize({width:725,height:741});await page.route('https://**/*',route=>route.abort());await page.goto('/map?lang=it&vista=2d');
+ const dot=page.locator('.place-target').first(),sheet=page.locator('#sheet-detail');await expect(dot).toBeVisible();
+ const bounds=await dot.boundingBox();expect(bounds.width).toBeGreaterThanOrEqual(44);expect(bounds.height).toBeGreaterThanOrEqual(44);
+ await dot.focus();await expect(sheet).not.toHaveClass(/shown/);await page.keyboard.press('Enter');
+ await expect(dot).toHaveAttribute('aria-expanded','true');await expect(sheet).toHaveClass(/shown/);await expect(page.locator('.place-card')).toHaveCount(0);
+ const half=await sheet.boundingBox();expect(half.height).toBeGreaterThan(330);expect(half.height).toBeLessThan(400);
+ await expect(page.locator('#backdrop')).not.toHaveClass(/shown/);await expect(page.locator('#map')).toBeVisible();
+ await page.locator('#detail-toggle').click();await expect(sheet).toHaveClass(/detail-expanded/);await expect.poll(async()=>(await sheet.boundingBox()).height).toBeGreaterThan(half.height+100);
+ await page.locator('#sheet-detail .service-close').click();await expect(dot).toHaveAttribute('aria-expanded','false');
+ await dot.focus();await page.keyboard.press('Enter');await expect(sheet).toHaveClass(/shown/);await page.keyboard.press('Escape');await expect(sheet).not.toHaveClass(/shown/);
+});
+
+test('selected pin and half preview retain Arabic and RTL',async({page})=>{
+ await page.route('https://**/*',route=>route.abort());await page.goto('/map?lang=ar&vista=2d');
+ const dot=page.locator('.place-target').first();await expect(dot).toBeVisible();await dot.click();
+ await expect(page.locator('#sheet-detail')).toHaveClass(/shown/);await expect(page.locator('html')).toHaveAttribute('dir','rtl');
+ await expect(dot).toHaveAttribute('aria-label',/خدمات/);await expect(page.locator('.place-ground:visible')).toHaveCount(1);
+ expect(await page.locator('.place-name:visible').first().evaluate(el=>window.getComputedStyle(el).direction)).toBe('rtl');
+});
+
+test('raised head and stem end on the original source anchor',async({page})=>{
+ await page.route('https://**/*',route=>route.abort());await page.goto('/map?lang=it&vista=2d');
+ const dot=page.locator('.place-target').first();await expect(dot).toBeVisible();await dot.click();
+ const root=dot.locator('..'),ground=root.locator('.place-ground'),stem=root.locator('.place-stem');await expect(ground).toBeVisible();
+ const {anchor,foot,head,shaft}=await root.evaluate(el=>{
+  const box=node=>{const b=node.getBoundingClientRect();return {x:b.x,y:b.y,width:b.width,height:b.height};};
+  return {anchor:box(el),foot:box(el.querySelector('.place-ground')),head:box(el.querySelector('.place-dot')),shaft:box(el.querySelector('.place-stem'))};
+ });
+ expect(Math.abs(anchor.x+22-foot.x-foot.width/2)).toBeLessThan(1);expect(Math.abs(anchor.y+22-foot.y-foot.height/2)).toBeLessThan(1);
+ expect(head.height).toBe(66);expect(head.y+head.height).toBeLessThan(foot.y);expect(Math.abs(shaft.x+shaft.width/2-foot.x-foot.width/2)).toBeLessThan(1);
+ expect(Math.abs(shaft.y+shaft.height-foot.y-foot.height/2)).toBeLessThan(1);
+});
+
+for(const dir of ['ltr','rtl'])test(`vehicle details stay inside a narrow viewport in ${dir}`,async({page})=>{
+ await page.setViewportSize({width:390,height:844});await page.route('https://**/*',route=>route.abort());await page.goto('/map?vista=2d');
+ await page.evaluate(async dir=>{
+  const {createBuses}=await import('/static/js/features/buses/index.js');document.documentElement.dir=dir;
+  const box=document.createElement('div');Object.assign(box.style,{position:'fixed',inset:'0',width:'390px',height:'844px',zIndex:'9999'});document.body.append(box);
+  const sources=new Map(),layers=new Map();
+  const map={on(){},off(){},getContainer:()=>box,getZoom:()=>17,isStyleLoaded:()=>true,
+   getBounds:()=>({getWest:()=>12.49,getEast:()=>12.52,getSouth:()=>41.89,getNorth:()=>41.92}),project:()=>({x:366,y:240}),
+   getSource:k=>sources.get(k),addSource:k=>sources.set(k,{setData(){}}),removeSource:k=>sources.delete(k),getLayer:k=>layers.get(k),addLayer:l=>layers.set(l.id,l),removeLayer:k=>layers.delete(k)};
+  class Marker{constructor(o){this.el=o.element;Object.assign(this.el.style,{position:'absolute',left:'344px',top:'218px'});}setLngLat(){return this;}addTo(){box.append(this.el);return this;}remove(){this.el.remove();}}
+  const now=Date.now()/1000;
+  const feature=createBuses({scope:{signal:new window.AbortController().signal},host:{hidden:false,addEventListener(){}},reduced:true,translate:(key,p)=>p?`64 · Destination`:key,
+   http:{request:async()=>({ok:true,json:async()=>({availability:'available',stale:false,now,feed_timestamp:now,vehicles:[{id:'edge',code:'64',lat:41.9,lon:12.5,age:1}]})})},delay:()=>0,undelay(){}});
+  feature.mount(fn=>fn(map,{maplibre:{Marker}}));feature.setVisible(true);await feature.reload();window.__vehicleFixture=feature;
+ },dir);
+ const target=page.locator('.vehicle-target');await target.focus();const detail=page.locator('.vehicle-detail');await expect(detail).toBeVisible();
+ const bounds=await detail.boundingBox();expect(bounds.x).toBeGreaterThanOrEqual(8);expect(bounds.x+bounds.width).toBeLessThanOrEqual(382);
+ await page.keyboard.press('Escape');await expect(detail).not.toBeVisible();await page.evaluate(()=>window.__vehicleFixture.dispose());
+});
+
+for(const width of [390,1440])test(`bottom service drawer searches and settles at three stops at width ${width}`,async({page},info)=>{
+ await page.setViewportSize({width,height:844});await page.route('https://**/*',route=>route.abort());await page.goto('/map?vista=2d&lang=it');
+ const drawer=page.locator('#service-drawer'),handle=page.locator('#view-toggle'),query=page.locator('#service-query');
+ await expect(drawer).toHaveAttribute('data-snap','compact');await expect(page.locator('#list-count')).not.toHaveText('0');
+ await expect(page.locator('#poi-list .poi-item')).toHaveCount(0);
+ const map=page.locator('#map'),before=await map.boundingBox();
+ await query.fill('orientamento');await expect(drawer).toHaveAttribute('data-snap','half');await expect(page.locator('#poi-list .poi-item')).toHaveCount(1);
+ await query.fill('nessun-risultato-xyz');await expect(page.locator('#list-count')).toHaveText('0');
+ await query.fill('orientamento');await query.press('Enter');await expect(drawer).toHaveAttribute('data-snap','full');
+ await expect(map).toBeVisible();expect(await map.boundingBox()).toEqual(before);
+ await handle.focus();await handle.press('Home');await expect(drawer).toHaveAttribute('data-snap','compact');await expect(query).toHaveValue('orientamento');
+ await handle.press('ArrowUp');await expect(drawer).toHaveAttribute('data-snap','half');
+ await handle.press('End');await expect(drawer).toHaveAttribute('data-snap','full');
+ await page.keyboard.press('Escape');await expect(drawer).toHaveAttribute('data-snap','compact');await expect(handle).toBeFocused();
+ await page.locator('.drawer-menu').click();await expect(page.locator('#sheet-settings')).toHaveClass(/shown/);
+ await page.locator('#sheet-settings [data-close]').click();await expect(page.locator('.drawer-menu')).toBeFocused();
+ await expect(query).toHaveValue('orientamento');
+ await page.screenshot({path:info.outputPath(`drawer-${width}-compact.png`)});
+ const box=await handle.boundingBox();await page.mouse.move(box.x+box.width/2,box.y+box.height/2);await page.mouse.down();await page.mouse.move(box.x+box.width/2,100,{steps:10});await page.mouse.up();
+ await expect(drawer).toHaveAttribute('data-snap','full');await page.screenshot({path:info.outputPath(`drawer-${width}-full.png`)});
+ await handle.click();await expect(drawer).toHaveAttribute('data-snap','compact');
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
+});
+
+test('device recenter fills the arrow, map movement empties it and clicking returns',async({page})=>{
+ await page.addInitScript(()=>{Object.defineProperty(window.navigator,'geolocation',{value:{getCurrentPosition(success){success({coords:{latitude:41.9,longitude:12.5,accuracy:20}});}}});});
+ await page.route('https://**/*',route=>route.abort());await page.goto('/map?vista=2d&lang=it');
+ const arrow=page.locator('#recenter-map');await arrow.click();await expect(arrow).toHaveAttribute('data-centered','true');
+ await page.mouse.move(700,200);await page.mouse.down();await page.mouse.move(800,260,{steps:10});await page.mouse.up();
+ await expect(arrow).toHaveAttribute('data-centered','false');await arrow.click();await expect(arrow).toHaveAttribute('data-centered','true');
+ await expect(page.locator('#loc-status')).toContainText('Posizione rilevata');
+});
+
+test('location denial gives a visible explanation and leaves retry available',async({page})=>{
+ await page.addInitScript(()=>{Object.defineProperty(window.navigator,'geolocation',{value:{getCurrentPosition(_success,fail){fail({code:1});}}});});
+ await page.route('https://**/*',route=>route.abort());await page.goto('/map?vista=2d&lang=it');
+ await page.locator('#recenter-map').click();await expect(page.locator('#sheet-location')).toHaveClass(/shown/);
+ await expect(page.locator('#loc-status')).toContainText('Consenti la posizione');await expect(page.locator('#geo-btn')).toBeEnabled();
+ await expect(page.locator('#recenter-map')).toHaveAttribute('data-centered','false');
+});
+
+test('bottom drawer adapts to 200% text and keeps Arabic controls usable',async({page})=>{
+ await page.setViewportSize({width:390,height:844});
+ await page.addInitScript(()=>window.localStorage.setItem('egi-text-zoom','200'));
+ await page.route('https://**/*',route=>route.abort());await page.goto('/map?vista=2d&lang=ar');
+ const query=page.locator('#service-query'),drawer=page.locator('#service-drawer'),menu=page.locator('.drawer-menu');
+ await expect(page.locator('html')).toHaveAttribute('dir','rtl');await expect(query).toHaveAttribute('placeholder','ابحث في الخدمات');
+ const box=await drawer.boundingBox(),input=await query.boundingBox(),button=await menu.boundingBox();
+ expect(input.x).toBeGreaterThanOrEqual(box.x);expect(input.y+input.height).toBeLessThan(box.y+box.height);
+ expect(button.x).toBeGreaterThanOrEqual(box.x);expect(button.x+button.width).toBeLessThanOrEqual(box.x+box.width);
+ await page.locator('#view-toggle').press('End');await expect(drawer).toHaveAttribute('data-snap','full');await expect(query).toBeVisible();
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
+ await menu.click();await expect(page.locator('#sheet-settings')).toHaveClass(/shown/);
+});
+
+test('minimal bar uses little space and desktop tools follow the landscape layout',async({page},info)=>{
+ await page.route('https://**/*',route=>route.abort());
+ for(const width of [390,725,1440]){
+  await page.setViewportSize({width,height:844});await page.goto('/map?vista=2d&lang=it');
+  const drawer=page.locator('#service-drawer');await expect(page.locator('#list-count')).not.toHaveText('0');
+  const bar=await drawer.boundingBox();expect(bar.height).toBeLessThanOrEqual(76);
+  expect(844-bar.y-bar.height).toBeLessThanOrEqual(width<=420?28:18);
+  await expect(page.locator('#drawer-navigation')).not.toBeVisible();
+  if(width===1440){
+   expect(bar.x).toBeLessThan(30);expect(bar.width).toBeLessThanOrEqual(422);
+   const filters=await page.locator('.map-side-left > [data-sheet="filters"]').boundingBox();
+   expect(filters.x).toBeGreaterThan(bar.x+bar.width);expect(Math.abs(filters.y+filters.height/2-bar.y-bar.height/2)).toBeLessThan(6);
+   const levels=await page.locator('[data-sheet="layers"]').boundingBox(),mode=await page.locator('#view3d-toggle').boundingBox();
+   expect(levels.x).toBeGreaterThan(1300);expect(mode.y).toBeGreaterThan(levels.y+levels.height);
+  }
+  await page.screenshot({path:info.outputPath(`minimal-bar-${width}.png`)});
+ }
+});
+
+test('list back steps down one height and X collapses it without clearing search',async({page})=>{
+ await openMap(page);const query=page.locator('#service-query'),drawer=page.locator('#service-drawer');
+ await query.fill('orientamento');await query.press('Enter');
+ await page.locator('#drawer-back').click();await expect(drawer).toHaveAttribute('data-snap','half');
+ await page.locator('#drawer-back').click();await expect(drawer).toHaveAttribute('data-snap','compact');await expect(page.locator('#view-toggle')).toBeFocused();
+ await query.focus();await expect(drawer).toHaveAttribute('data-snap','half');
+ await page.locator('#drawer-close').click();await expect(drawer).toHaveAttribute('data-snap','compact');await expect(query).toHaveValue('orientamento');
+});
+
+test('service back restores the previous service and place chooser; X dismisses',async({page})=>{
+ const second='00000000-0000-0000-0000-000000000009';
+ await page.route(/\/api\/public\/services\?/,async route=>{
+  const response=await route.fetch(),rows=await response.json(),extra=structuredClone(rows[0]);
+  Object.assign(extra,{id:second,name:'Secondo sportello',service_title:'Secondo sportello'});
+  await route.fulfill({response,json:[...rows,extra]});
+ });
+ await page.route('https://**/*',route=>route.abort());await page.goto('/map?vista=2d&lang=it');
+ await page.locator('.place-target').first().click();
+ await expect(page.locator('#sheet-detail')).toHaveClass(/shown/);await expect(page.locator('#detail-body [data-service-id]')).toHaveCount(2);
+ await page.locator('#detail-body [data-service-id="'+SERVICE+'"]').click();
+ await expect(page.locator('#detail-top .service-title')).toContainText('Sportello orientamento');
+ await page.locator('#detail-body [data-service-id="'+second+'"]').click();
+ await expect(page.locator('#detail-top .service-title')).toHaveText('Secondo sportello');
+ await page.locator('#sheet-detail [data-back-service]').click();await expect(page.locator('#detail-top .service-title')).toContainText('Sportello orientamento');
+ await page.locator('#sheet-detail [data-back-service]').click();await expect(page.locator('#detail-body [data-service-id]')).toHaveCount(2);await expect(page.locator('#sheet-detail')).not.toHaveClass(/service-mode/);
+ await page.locator('#sheet-detail > .sheet-nav-row [data-close]').click();await expect(page.locator('#sheet-detail')).not.toHaveClass(/shown/);
+ await page.locator('#view-toggle').click();await page.locator('#poi-list [data-id="'+SERVICE+'"] .poi-item').click();
+ await expect(page.locator('#sheet-detail [data-close-service] img')).toHaveAttribute('src',/close.svg$/);
+ await page.locator('#sheet-detail [data-back-service]').click();await expect(page.locator('#sheet-detail')).not.toHaveClass(/shown/);await expect(page.locator('#list-view')).toBeVisible();
+});
+
+test('open header keeps search and menu left of adjacent Back/X on one line',async({page})=>{
+ await page.route('https://**/*',route=>route.abort());
+ for(const width of [390,725,1440]){
+  await page.setViewportSize({width,height:844});await page.goto('/map?vista=2d&lang=it');await page.locator('#view-toggle').click();
+  const {query,menu,back,close}=await page.locator('.drawer-search-row').evaluate(row=>Object.fromEntries([['query','.drawer-search'],['menu','.drawer-menu'],['back','#drawer-back'],['close','#drawer-close']].map(([key,selector])=>{const b=row.querySelector(selector).getBoundingClientRect();return [key,{x:b.x,y:b.y,width:b.width,height:b.height}];})));
+  expect(query.x+query.width).toBeLessThanOrEqual(menu.x);expect(menu.x+menu.width).toBeLessThanOrEqual(back.x);expect(back.x+back.width).toBeLessThanOrEqual(close.x);
+  expect(Math.abs(query.y+query.height/2-close.y-close.height/2)).toBeLessThan(2);expect(Math.abs(back.y-close.y)).toBeLessThan(2);
+  await expect(page.locator('#drawer-navigation')).not.toContainText('Lista');
+ }
+});
+
+test('credits collapse after startup and stay accessible through info and menu',async({page})=>{
+ await page.route('https://**/*',route=>route.abort());await page.goto('/map?vista=2d&lang=it');
+ await expect(page.locator('.leaflet-control-attribution')).toBeVisible();await expect(page.locator('#map-credits')).toBeVisible({timeout:7000});
+ await expect(page.locator('.leaflet-control-attribution')).not.toBeVisible();
+ await page.locator('#map-credits').click();await expect(page.locator('#sheet-credits')).toHaveClass(/shown/);
+ await expect(page.locator('#credits-active')).toContainText('OpenStreetMap');await expect(page.locator('#sheet-credits')).toContainText('CTRN Regione Lazio');await expect(page.locator('#sheet-credits')).toContainText('CC BY 4.0');
+ await page.locator('#sheet-credits [data-close]').click();await page.locator('.drawer-menu').click();await page.locator('.credits-menu').click();await expect(page.locator('#sheet-credits')).toHaveClass(/shown/);
+});
+
+test('menu filters and layers use icon close controls; compact surface is translucent and round',async({page})=>{
+ await page.route('https://**/*',route=>route.abort());await page.goto('/map?vista=2d&lang=it');
+ const surface=await page.locator('#service-drawer').evaluate(el=>({background:window.getComputedStyle(el).backgroundColor,radius:window.getComputedStyle(el).borderRadius}));
+ expect(surface.background).toMatch(/0\.58/);expect(parseFloat(surface.radius)).toBe(35);
+ for(const name of ['settings','filters','layers']){
+  await page.locator('[data-sheet="'+name+'"]').click();const close=page.locator('#sheet-'+name+' .sheet-close');await expect(close.locator('img')).toHaveAttribute('src',/close.svg$/);await expect(close).toHaveText('');await close.click();
+ }
+});
+
+test('compact search is centered and utility panels share navigation and rounded frames',async({page})=>{
+ await page.route('https://**/*',route=>route.abort());
+ for(const width of [390,1046,1440]){
+  await page.setViewportSize({width,height:844});await page.goto('/map?vista=2d&lang=it');
+  await expect(page.locator('#list-count')).not.toHaveText('0');
+  const centers=await page.locator('#service-drawer').evaluate(el=>{
+   const center=n=>{const b=n.getBoundingClientRect();return b.y+b.height/2;};
+   return [center(el),center(el.querySelector('.drawer-search')),center(el.querySelector('.drawer-menu'))];
+  });
+  expect(Math.abs(centers[0]-centers[1])).toBeLessThan(1);expect(Math.abs(centers[1]-centers[2])).toBeLessThan(1);
+  for(const name of ['settings','filters','location','layers']){
+   await page.locator('[data-sheet="'+name+'"]').click();const panel=page.locator('#sheet-'+name);
+   const back=panel.locator('[data-panel-back]'),close=panel.locator('.sheet-close');
+   await expect(back).toBeVisible();await expect(panel).toHaveCSS('transform','matrix(1, 0, 0, 1, 0, 0)');const b=await back.boundingBox(),c=await close.boundingBox();
+   expect(Math.abs(b.y-c.y)).toBeLessThan(1);expect(b.x+b.width).toBeLessThanOrEqual(c.x);
+   const frame=await panel.evaluate(el=>({width:el.getBoundingClientRect().width,radius:window.getComputedStyle(el).borderBottomLeftRadius,overflow:window.getComputedStyle(el).overflow}));
+   expect(frame.radius).toBe('24px');expect(frame.overflow).toBe('hidden');if(width>=960)expect(frame.width).toBe(420);
+   if(name==='location'){
+    const status=await panel.locator('#loc-status').boundingBox(),geo=await panel.locator('#geo-btn').boundingBox();
+    expect(Math.abs(status.y-geo.y)).toBeLessThan(1);expect(status.x+status.width).toBeLessThan(geo.x);
+    expect((await panel.boundingBox()).height).toBeLessThan(450);
+    await expect(panel.locator('.source-note,#origin-transit')).toHaveCount(0);
+   }
+   await back.click();await expect(panel).not.toHaveClass(/shown/);
+  }
+ }
+});
+
+test('utility back restores menu and its language subpage before returning to the map',async({page})=>{
+ await page.route('https://**/*',route=>route.abort());await page.goto('/map?vista=2d&lang=it');
+ await page.locator('.drawer-menu').click();await page.locator('.credits-menu').click();
+ await page.locator('#sheet-credits [data-panel-back]').click();await expect(page.locator('#sheet-settings')).toHaveClass(/shown/);await expect(page.locator('.credits-menu')).toBeFocused();
+ await page.locator('[data-sub="language"]').click();await page.locator('#sheet-settings [data-panel-back]').click();
+ await expect(page.locator('[data-sub="language"]')).toBeVisible();
+ await page.locator('#sheet-settings [data-panel-back]').click();await expect(page.locator('#sheet-settings')).not.toHaveClass(/shown/);await expect(page.locator('.drawer-menu')).toBeFocused();
+});
+
+test('service headers and actions do not overlap through resize and compact scroll',async({page},info)=>{
+ await openMap(page);await page.locator('#poi-list [data-id="'+SERVICE+'"] .poi-item').click();
+ for(const width of [320,390,725,959,1046,1440]){
+  await page.setViewportSize({width,height:844});
+  await expect(page.locator('#sheet-detail')).toHaveCSS('transform','matrix(1, 0, 0, 1, 0, 0)');
+  for(const scroll of [0,150]){
+   await page.locator('#detail-body').evaluate((el,y)=>{el.scrollTop=y;el.dispatchEvent(new window.Event('scroll'));},scroll);
+   const geometry=await page.locator('#detail-top').evaluate(el=>{
+    const rect=n=>{const b=n.getBoundingClientRect();return {left:b.left,right:b.right,top:b.top,bottom:b.bottom};};
+    return {frame:rect(el),title:rect(el.querySelector('.service-title')),row:rect(el.querySelector('.service-quick-actions')),actions:[...el.querySelectorAll('.service-head-actions button')].map(rect)};
+   });
+   if(scroll===0)expect(geometry.row.top).toBeGreaterThanOrEqual(geometry.title.bottom-1);
+   for(let i=0;i<geometry.actions.length;i++){
+    const a=geometry.actions[i];expect(a.left).toBeGreaterThanOrEqual(geometry.frame.left);expect(a.right).toBeLessThanOrEqual(geometry.frame.right);
+    for(const b of geometry.actions.slice(i+1))expect(a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top).toBe(false);
+   }
+  }
+  await page.screenshot({path:info.outputPath(`service-header-${width}.png`)});
+ }
+ await page.locator('#sheet-detail [data-close-service]').click();
+ expect(await page.locator('.sheet:not(.shown)').evaluateAll(els=>els.every(el=>window.getComputedStyle(el).visibility==='hidden'))).toBe(true);
+ await expect(page.locator('#service-drawer')).toBeVisible();
+});
+
+test('a station opens departures in the shared half sheet and late replies cannot reopen it',async({page},info)=>{
+ await page.setViewportSize({width:390,height:844});
+ await page.route('https://**/*',route=>route.abort());
+ await page.route(/\/map\?/,async route=>{const response=await route.fetch();await route.fulfill({response,body:(await response.text()).replace('localLayers: false','localLayers: true')});});
+ const station={type:'Feature',geometry:{type:'Point',coordinates:[12.54,41.92]},properties:{kind:'station',transport_type:'metro',name:'Eur Magliana',stop_ids:['test-stop'],routes:[{route_id:'MB',code:'B',mode:'metro'}]}};
+ await page.route('**/api/preview/transport',route=>route.fulfill({json:{availability:'available',features:[station],service_date:'2026-12-02',refresh:{},manifest:{}}}));
+ let release;let delayed=false;
+ await page.route('**/api/preview/transit/departures?**',async route=>{
+  if(delayed)await new Promise(resolve=>{release=resolve;});
+  await route.fulfill({json:{availability:'available',departures:[{route_id:'MB',code:'B',mode:'metro',headsign:'Laurentina',times:[{time:'20:10',in_min:4}]}],alerts:[],now:'20:06'}});
+ });
+ await page.goto('/map?vista=2d&lang=it');await page.locator('[data-sheet="layers"]').click();await page.locator('#transport-toggle').click();await page.locator('#sheet-layers [data-close]').click();
+ const stop=page.locator('.tl-icon').filter({has:page.locator('.tl-station')}).first();await stop.click();
+ const panel=page.locator('#sheet-transit');await expect(panel).toHaveClass(/shown/);await expect(page.locator('#transit-toggle')).toHaveAttribute('aria-label','Espandi o riduci la scheda trasporti');await expect(page.locator('#transit-title')).toHaveText('Eur Magliana');await expect(page.locator('#transit-body')).toContainText('Laurentina');await expect(page.locator('#transit-body')).toContainText('20:10');
+ await expect(page.locator('.leaflet-popup')).toHaveCount(0);await expect(page.locator('#service-drawer')).not.toBeVisible();
+ await expect(page.locator('.leaflet-top.leaflet-left')).not.toBeVisible();
+ await page.locator('#transit-toggle').click();await expect(panel).toHaveClass(/detail-expanded/);await page.screenshot({path:info.outputPath('transport-sheet-mobile.png')});
+ await panel.locator('[data-panel-back]').click();await expect(panel).not.toHaveClass(/shown/);
+ delayed=true;await stop.click();await expect(page.locator('#transit-body')).toContainText('Carico');await panel.locator('[data-close]').click();
+ await expect.poll(()=>Boolean(release)).toBe(true);release();await expect(panel).not.toHaveClass(/shown/);await expect(page.locator('#service-drawer')).toBeVisible();
+});
+
+test('dragging a closed drawer reveals results immediately and settles on an open stop',async({page})=>{
+ await page.route('https://**/*',route=>route.abort());await page.goto('/map?vista=2d&lang=it');
+ await expect(page.locator('#list-count')).not.toHaveText('0');
+ const handle=await page.locator('#view-toggle').boundingBox();const x=handle.x+handle.width/2,y=handle.y+handle.height/2;
+ await page.mouse.move(x,y);await page.mouse.down();await page.mouse.move(x,y-100,{steps:10});
+ await expect(page.locator('#list-view')).toBeVisible();await expect(page.locator('#poi-list .poi-item').first()).toBeVisible();
+ expect(await page.locator('#service-drawer').evaluate(el=>parseFloat(window.getComputedStyle(el).borderTopLeftRadius))).toBeLessThan(40);
+ await page.mouse.up();await expect(page.locator('#service-drawer')).toHaveAttribute('data-snap','half');
+ await page.locator('#drawer-close').click();await expect(page.locator('#service-drawer')).toHaveAttribute('data-snap','compact');
+ await page.locator('#view-toggle').click();
+ const samples=await page.locator('#service-drawer').evaluate(async el=>{
+  const values=[];for(let i=0;i<20;i++){await new Promise(window.requestAnimationFrame);const b=el.getBoundingClientRect();const style=window.getComputedStyle(el);values.push({height:b.height,radius:parseFloat(style.borderTopLeftRadius)});}return values;
+ });
+ expect(samples.every(s=>s.radius<=s.height/2+1)).toBe(true);
+});
+
+test('trackpad over a service header scrolls content and its handle supports drag both ways',async({page})=>{
+ await page.setViewportSize({width:996,height:741});await openMap(page);await page.locator('#poi-list [data-id="'+SERVICE+'"] .poi-item').click();
+ const panel=page.locator('#sheet-detail'),body=page.locator('#detail-body'),handle=page.locator('#detail-toggle');
+ await expect(panel).toHaveCSS('transform','matrix(1, 0, 0, 1, 0, 0)');
+ await page.locator('.service-title').hover();await page.mouse.wheel(0,180);
+ await expect.poll(()=>body.evaluate(el=>el.scrollTop)).toBeGreaterThan(0);
+ const drag=async delta=>{const b=await handle.boundingBox();const x=b.x+b.width/2,y=b.y+b.height/2;await page.mouse.move(x,y);await page.mouse.down();await page.mouse.move(x,y+delta,{steps:12});await page.mouse.up();};
+ expect((await handle.boundingBox()).height).toBeGreaterThanOrEqual(44);
+ await drag(-100);await expect(panel).toHaveClass(/detail-expanded/);await expect(handle).toHaveAttribute('aria-expanded','true');
+ await expect.poll(async()=>(await panel.boundingBox()).height).toBeGreaterThan(620);
+ await drag(90);await expect(panel).not.toHaveClass(/detail-expanded/);await expect(handle).toHaveAttribute('aria-expanded','false');
+ await page.setViewportSize({width:390,height:844});await handle.press('End');await expect(panel).toHaveClass(/detail-expanded/);await handle.press('Home');await expect(panel).not.toHaveClass(/detail-expanded/);
+});
+
+test('credits sit beside the city name and mobile position tools share one surface',async({page})=>{
+ await page.route('https://**/*',route=>route.abort());await page.goto('/map?vista=2d&lang=it');
+ await expect(page.locator('#map-credits')).toBeVisible({timeout:7000});
+ for(const width of [390,816,996]){
+  await page.setViewportSize({width,height:741});
+  const city=await page.locator('.map-city-tag').evaluate(el=>{
+   const box=n=>{const b=n.getBoundingClientRect();return {x:b.x,y:b.y,width:b.width,height:b.height};};
+   return {frame:box(el),name:box(el.querySelector('#city-label')),info:box(el.querySelector('#map-credits'))};
+  });
+  expect(Math.abs(city.info.y+city.info.height/2-city.name.y-city.name.height/2)).toBeLessThan(1);
+  expect(city.info.x).toBeGreaterThanOrEqual(city.name.x+city.name.width);expect(city.info.y).toBeLessThan(150);
+  const group=await page.locator('.map-side-right').evaluate(el=>({background:window.getComputedStyle(el).backgroundColor,children:[...el.querySelectorAll('.control-icon,.recenter-btn')].map(n=>window.getComputedStyle(n).backgroundColor)}));
+  expect(group.background).not.toBe('rgba(0, 0, 0, 0)');expect(group.children.every(c=>c==='rgba(0, 0, 0, 0)')).toBe(true);
+ }
+ await page.locator('#map-credits').click();await expect(page.locator('#sheet-credits')).toHaveClass(/shown/);
+});
+
+test('sheet grips match the service list while navigation stays usable and desktop detail opens at the side',async({page},info)=>{
+ await page.setViewportSize({width:996,height:741});await openMap(page);await page.locator('#poi-list [data-id="'+SERVICE+'"] .poi-item').click();
+ const panel=page.locator('#sheet-detail');await expect(panel).toHaveClass(/detail-expanded/);
+ expect((await panel.boundingBox()).width).toBe(420);expect((await panel.boundingBox()).x).toBe(24);
+ await expect.poll(async()=>(await panel.boundingBox()).height).toBeGreaterThan(620);expect((await panel.boundingBox()).height).toBeLessThan(640);
+ for(const width of [320,390,725,996]){
+  await page.setViewportSize({width,height:844});
+  const layout=await panel.evaluate(el=>{
+   const box=n=>{const b=n.getBoundingClientRect();return {left:b.left,right:b.right,top:b.top,bottom:b.bottom,width:b.width,height:b.height,center:b.y+b.height/2};};
+   return {panel:box(el),row:box(el.querySelector('.sheet-nav-row')),grip:box(el.querySelector('#detail-toggle')),buttons:[...el.querySelectorAll('.sheet-nav-row .icon-action')].map(box),bookmark:box(el.querySelector('#detail-bar [data-favorite-id]')),category:box(el.querySelector('.category-badge'))};
+  });
+  for(const button of layout.buttons){expect(button.top-layout.panel.top).toBeGreaterThanOrEqual(8);expect(button.width).toBeGreaterThanOrEqual(44);expect(button.left).toBeGreaterThanOrEqual(layout.grip.right-1);}
+  expect(layout.bookmark.top).toBeGreaterThanOrEqual(layout.row.bottom);expect(layout.category.top).toBeGreaterThanOrEqual(layout.row.bottom);
+  expect(layout.grip.width).toBeGreaterThanOrEqual(44);expect(layout.grip.height).toBeGreaterThanOrEqual(44);
+  const grip=await panel.locator('.grabber').evaluate(el=>({width:el.offsetWidth,height:el.offsetHeight,top:el.getBoundingClientRect().top-el.closest('.sheet').getBoundingClientRect().top,color:window.getComputedStyle(el).backgroundColor}));
+  const reference=await page.locator('.drawer-grip').evaluate(el=>({width:el.offsetWidth,height:el.offsetHeight,color:window.getComputedStyle(el).backgroundColor}));
+  expect(grip).toEqual({...reference,top:8});await page.screenshot({path:info.outputPath(`navigation-grip-row-${width}.png`)});
+ }
+ await panel.locator('[data-close-service]').click();await page.locator('#drawer-close').click();
+ for(const name of ['filters','settings','location','layers']){
+  await page.locator('[data-sheet="'+name+'"]').click();const sheet=page.locator('#sheet-'+name);
+  await expect(sheet).toHaveCSS('transform','matrix(1, 0, 0, 1, 0, 0)');
+  const rows=await sheet.evaluate(el=>{
+   const grip=el.querySelector('.sheet-nav-row>.grabber').getBoundingClientRect(),back=el.querySelector('[data-panel-back]').getBoundingClientRect(),title=el.querySelector('.sheet-head h2').getBoundingClientRect();
+   const reference=document.querySelector('.drawer-grip'),style=window.getComputedStyle(el.querySelector('.grabber'));
+   return {matched:grip.width===reference.offsetWidth && grip.height===reference.offsetHeight && grip.top-el.getBoundingClientRect().top===8 && style.backgroundColor===window.getComputedStyle(reference).backgroundColor,titleBelow:title.y>=back.bottom};
+  });expect(rows.matched).toBe(true);expect(rows.titleBelow).toBe(true);await sheet.locator('[data-close]').click();
+ }
+ await page.setViewportSize({width:390,height:844});await page.locator('#view-toggle').click();await page.locator('#poi-list [data-id="'+SERVICE+'"] .poi-item').click();await expect(panel).not.toHaveClass(/detail-expanded/);
+});
+
+
+test('service preview prioritizes contacts and footer separates lists from quick favorites',async({page},info)=>{
+ await page.route(/\/api\/public\/services\?/,async route=>{
+  const response=await route.fetch(),rows=await response.json();
+  rows[0].contacts=[{type:'website',value:'https://example.org'},{type:'email',value:'help@example.org'},{type:'phone',value:'06123456'},{type:'phone',value:'06999999'}];
+  await route.fulfill({response,json:rows});
+ });
+ await page.setViewportSize({width:390,height:844});await openMap(page);
+ await page.locator('#poi-list [data-id="'+SERVICE+'"] .poi-item').click();
+ const panel=page.locator('#sheet-detail'),quick=panel.locator('.service-quick-actions');
+ await expect(quick.locator(':scope > *')).toHaveCount(2);
+ await expect(quick.locator(':scope > a')).toHaveText(['Chiama']);
+ await expect(quick.locator('.phone')).toHaveAttribute('href','tel:06123456');
+ await expect(quick.locator('.email')).toHaveCount(0);
+ const favorite=panel.locator('[data-favorite-quick]');await expect(favorite).toHaveAttribute('aria-pressed','false');
+ await favorite.click();await expect(favorite).toHaveAttribute('aria-pressed','true');await expect(page.locator('dialog[open]')).toHaveCount(0);
+ await panel.locator('[data-add-to-list]').click();await saveTo(page,'new','Solo lista');
+ await favorite.click();await expect(favorite).toHaveAttribute('aria-pressed','false');
+ await panel.locator('.service-more > summary').click();
+ const menu=panel.locator('.service-more-options');await expect(menu).toBeVisible();
+ await menu.locator('.service-directions > summary').click();
+ const popup=await menu.boundingBox(),frame=await panel.boundingBox();expect(popup.y).toBeGreaterThanOrEqual(frame.y);
+ await menu.locator('.service-directions > summary').click();
+ await expect(menu.locator('.website')).toHaveAttribute('href','https://example.org');
+ await expect(panel.locator('.service-end-actions .report-error')).toHaveAttribute('href',/issue=error/);
+ await expect(menu.getByRole('button',{name:'Gestisci questo servizio In arrivo'})).toBeDisabled();
+ await expect(panel.locator('.service-summary-label')).toHaveText(['Orario','Categoria','Fonte']);
+ await expect(menu.getByRole('button',{name:'Aggiungi foto In arrivo'})).toBeDisabled();
+ await page.screenshot({path:info.outputPath('service-options-mobile.png')});
+ await page.keyboard.press('Escape');await expect(menu).not.toBeVisible();await expect(panel).toHaveClass(/shown/);
+ await expect(panel.locator('.service-more > summary')).toBeFocused();
+ await page.screenshot({path:info.outputPath('service-preview-mobile.png')});
+ await page.setViewportSize({width:996,height:741});await page.screenshot({path:info.outputPath('service-preview-desktop.png')});
+});
+
+
+test('service hides missing actions and distance, shares a clean link and opens directions without reflow',async({page},info)=>{
+ await page.addInitScript(()=>{
+  Object.defineProperty(window.navigator,'share',{value:undefined,configurable:true});
+  Object.defineProperty(window.navigator,'clipboard',{value:{writeText:async text=>{window.sharedLink=text;}},configurable:true});
+ });
+ await page.route(/\/api\/public\/services\?/,async route=>{
+  const response=await route.fetch(),rows=await response.json();
+  rows[0].service_title='Scuola di italiano';rows[0].contacts=[{type:'phone',value:'06123456'}];
+  await route.fulfill({response,json:rows});
+ });
+ await page.setViewportSize({width:390,height:844});await openMap(page);
+ await page.locator('#poi-list [data-id="'+SERVICE+'"] .poi-item').click();
+ const panel=page.locator('#sheet-detail'),header=panel.locator('.service-head');
+ await expect(header.locator('.service-identity .category-badge img')).toBeVisible();
+ await expect(header.locator('.service-subtitle')).toContainText('Scuola di italiano');
+ await expect(panel.locator('.service-list-add')).toHaveText('＋');
+ const toolbar=panel.locator('.service-toolbar'),barBox=await toolbar.boundingBox(),sheetBox=await panel.boundingBox();
+ expect(barBox.width).toBeLessThan(sheetBox.width-32);expect(Math.abs(barBox.x+barBox.width/2-sheetBox.x-sheetBox.width/2)).toBeLessThan(1);
+ await expect(panel.locator('.service-list-add')).toHaveCSS('border-top-width','0px');
+ await expect(panel.locator('.service-summary-label')).toHaveText(['Orario','Categoria','Fonte']);
+ for(const width of [320,390,675,996]){
+  await page.setViewportSize({width,height:844});
+  await expect(panel).toHaveCSS('transform','matrix(1, 0, 0, 1, 0, 0)');
+  const summary=panel.locator('.service-summary'),before=await summary.evaluate(el=>el.offsetTop);
+  await header.locator('.service-directions > summary').click();
+  const after=await summary.evaluate(el=>el.offsetTop),popup=await header.locator('.service-directions-options').boundingBox(),frame=await panel.boundingBox();
+  expect(after).toBe(before);expect(popup.x).toBeGreaterThanOrEqual(frame.x);expect(popup.x+popup.width).toBeLessThanOrEqual(frame.x+frame.width);
+  await page.keyboard.press('Escape');
+ }
+ await panel.locator('[data-share-service]').click();
+ const shared=new URL(await page.evaluate(()=>window.sharedLink));
+ expect(shared.pathname).toBe('/map');expect(shared.searchParams.get('servizio')).toBe(SERVICE);expect([...shared.searchParams.keys()].sort()).toEqual(['lang','servizio']);
+ await panel.locator('.service-more > summary').click();
+ await expect(panel.locator('.service-more-options .phone')).toBeVisible();
+ await expect(panel.locator('.service-more-options')).not.toContainText('Mail');await expect(panel.locator('.service-more-options')).not.toContainText('Sito web');
+ await page.keyboard.press('Escape');
+ await page.setViewportSize({width:390,height:844});await page.screenshot({path:info.outputPath('service-identity-and-actions.png')});
+ await page.evaluate(()=>{Object.defineProperty(window.navigator,'clipboard',{value:{writeText:async()=>{throw new Error('denied');}},configurable:true});});
+ await panel.locator('[data-share-service]').click();await expect(page.locator('dialog[open] input')).toHaveValue(shared.href);
+ await page.locator('dialog[open] button').click();await expect(panel.locator('[data-share-service]')).toBeFocused();
+ await panel.locator('[data-add-to-list]').click();const picker=page.locator('dialog[open]');
+ await picker.locator('select').selectOption('new');await expect(picker.locator('input[name="name"]')).toBeVisible();
+ await page.screenshot({path:info.outputPath('list-picker-mobile.png')});
+ await page.setViewportSize({width:675,height:741});await page.screenshot({path:info.outputPath('list-picker-tablet.png')});
+ await picker.locator('[data-cancel]').click();await expect(panel.locator('[data-add-to-list]')).toBeFocused();
+});
+
+
+test('short mobile preview shows centered summary and expanded scroll retains service identity',async({page},info)=>{
+ await page.addInitScript(()=>{Object.defineProperty(window.navigator,'geolocation',{value:{getCurrentPosition(success){success({coords:{latitude:41.91,longitude:12.51,accuracy:20}});}}});});
+ await page.route(/\/api\/public\/services\?/,async route=>{
+  const response=await route.fetch(),rows=await response.json();rows[0].service_title='Scuola di italiano';await route.fulfill({response,json:rows});
+ });
+ for(const [width,height] of [[320,568],[390,667],[675,741]]){
+  await page.setViewportSize({width,height});await openMap(page);await page.locator('#poi-list [data-id="'+SERVICE+'"] .poi-item').click();
+  const panel=page.locator('#sheet-detail'),summary=panel.locator('.service-summary'),bar=panel.locator('#detail-bar');
+  await expect(panel).toHaveCSS('transform','matrix(1, 0, 0, 1, 0, 0)');
+  await expect.poll(async()=>{const a=await summary.boundingBox(),b=await bar.boundingBox();return a.y+a.height<=b.y;}).toBe(true);
+  expect(await summary.locator('.service-summary-cell').evaluateAll(cells=>cells.every(el=>window.getComputedStyle(el).textAlign==='center' && window.getComputedStyle(el).alignItems==='center'))).toBe(true);
+  if(width===320){const last=await summary.locator('.service-summary-cell').last().boundingBox(),frame=await summary.boundingBox();expect(Math.abs(last.x+last.width/2-frame.x-frame.width/2)).toBeLessThan(1);}
+  const address=await panel.locator('.service-head > .service-where').boundingBox(),actions=await panel.locator('.service-quick-actions').boundingBox();expect(address.y+address.height).toBeLessThanOrEqual(actions.y);
+  const toolbar=await panel.locator('.service-toolbar').boundingBox();expect(toolbar.width).toBeLessThan(190);expect(toolbar.height).toBeLessThan(48);
+  await page.screenshot({path:info.outputPath(`summary-initial-${width}.png`)});
+  await panel.locator('#detail-toggle').press('End');await expect(panel).toHaveClass(/detail-expanded/);
+  await panel.locator('#detail-body').evaluate(el=>{el.scrollTop=150;el.dispatchEvent(new window.Event('scroll'));});
+  await expect(panel.locator('#detail-top')).toHaveClass(/compact/);
+  await expect(panel.locator('.service-identity .category-badge span')).toBeVisible();await expect(panel.locator('.service-subtitle')).toBeVisible();await expect(summary).toBeVisible();
+  await page.screenshot({path:info.outputPath(`summary-scrolled-${width}.png`)});
+ }
+ await page.locator('#sheet-detail [data-close-service]').click();await page.locator('#recenter-map').click();
+ await expect(page.locator('#loc-status')).toContainText('Posizione rilevata');
+ await page.locator('#poi-list [data-id="'+SERVICE+'"] .poi-item').click();
+ await expect(page.locator('#sheet-detail')).toHaveCSS('transform','matrix(1, 0, 0, 1, 0, 0)');
+ const centered=await page.locator('#detail-top .service-distance').evaluate(el=>{const a=el.getBoundingClientRect(),b=el.parentElement.getBoundingClientRect();return Math.abs(a.x+a.width/2-b.x-b.width/2);});expect(centered).toBeLessThan(1);
+ await page.screenshot({path:info.outputPath('summary-with-distance.png')});
+});

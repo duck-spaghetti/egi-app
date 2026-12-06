@@ -1,0 +1,93 @@
+/* 3D mode: the switch control, HTML service markers and the MapLibre controls. */
+.view3d-trigger { position:absolute;right:var(--map-edge-x);top:calc(150px + var(--safe-top));z-index:620; }
+.stage.list-mode .view3d-trigger { display:none; }
+.view3d-icon { font:800 13px/1 system-ui;letter-spacing:0; }
+.view3d-trigger .view3d-to-2d,.view3d-trigger[data-view="3d"] .view3d-to-3d { display:none; }
+.view3d-trigger[data-view="3d"] .view3d-to-2d { display:inline; }
+.view3d-trigger[data-view="3d"] .control-label.view3d-to-2d { display:block; }
+.view3d-trigger[aria-disabled="true"] { opacity:.55;cursor:not-allowed; }
+
+/* MapLibre positions the wrapper; the button inside keeps its own box (no position reset). */
+.map3d-marker { line-height:0; }
+.map3d-cluster { margin:0;padding:0;border:0;background:none;font:inherit;color:inherit;cursor:pointer; }
+.map3d-cluster:focus-visible { outline:3px solid #0570b5;outline-offset:3px;border-radius:50%; }
+.map3d-cluster { box-sizing:border-box;padding:0;border:2px solid #fffe;border-radius:50%;display:grid;place-items:center;
+  font:700 14px/1 system-ui;box-shadow:0 2px 8px #0003; }
+.map3d-ctrl { font-size:18px;line-height:1; }
+.map3d-ctrl[aria-pressed="true"] { background:#e8eef6; }
+#map.maplibregl-map { font:inherit; }
+/* MapLibre controls sit under the layers and view controls, clear of the city tag. */
+#map .maplibregl-ctrl-top-right { top:calc(278px + var(--safe-top));right:calc(var(--map-edge-x) + 19px); }
+.stage.list-mode #map .maplibregl-ctrl-top-right { display:none; }
+/* Below the performance budget: a warning badge; the control stays usable. */
+.view3d-trigger[data-warning="true"] .control-icon { position:relative; }
+.view3d-trigger[data-warning="true"] .control-icon::after { content:"!";position:absolute;top:-4px;right:-4px;width:16px;height:16px;border-radius:50%;
+  background:#c43c1e;color:#fff;font:800 11px/16px system-ui;text-align:center; }
+/* Persistent, screen-reader-announced route summary, clear of map attribution. */
+.map3d-route-status { position:absolute;inset-inline:12px;bottom:calc(112px + var(--safe-bottom,0px));z-index:3;max-width:440px;margin-inline:auto;
+ background:var(--bg,#fff);color:var(--ink,#212121);padding:10px 14px;border-radius:12px;box-shadow:0 2px 12px #0003;font:600 14px/1.4 system-ui; }
+.map3d-route-status[hidden] { display:none; }
+.map3d-buses { position:absolute;inset-inline-start:12px;bottom:112px;z-index:3;max-width:min(280px,75%);padding:8px;
+ background:var(--bg,#fff);color:var(--ink,#212121);border-radius:12px;box-shadow:0 2px 12px #0003;font:12px/1.4 system-ui; }
+.map3d-buses label { display:block;margin-block:6px; }
+.map3d-buses label[hidden],.map3d-buses [hidden] { display:none; }
+.map3d-buses input { display:block;width:100%;box-sizing:border-box;min-height:36px; }
+
+/* Stack the bus panel above a visible route summary, clear of the Map/List switch. */
+.map3d-route-status:not([hidden]) ~ .map3d-buses { bottom:calc(174px + var(--safe-bottom,0px)); }
+
+/* One toolbar keeps view and layer buttons aligned in both writing directions. */
+.map-mode-tools { position:absolute;inset-inline-end:var(--map-edge-x);top:calc(82px + var(--safe-top));z-index:620;width:88px;display:flex;flex-direction:column;align-items:center;gap:16px; }
+.map-mode-tools .layers-trigger,.map-mode-tools .view3d-trigger { position:static; }
+.stage.list-mode .map-mode-tools { display:none; }
+html[dir="rtl"] #map .maplibregl-ctrl-top-right { right:auto;left:calc(var(--map-edge-x) + 19px); }
+.map3d-buses.in-layers { position:static;max-width:none;padding:12px 0;box-shadow:none;background:none; }
+/* Stack rotation/tilt controls vertically, sharing the zoom control rail. */
+#map .maplibregl-ctrl-top-right { width:90px;right:calc(var(--map-edge-x) - 1px);display:flex;flex-direction:column;align-items:center; }
+#map .maplibregl-ctrl-top-right .maplibregl-ctrl { margin:10px 0 0; }
+#map .map3d-controls { display:flex;flex-direction:column; }
+#map .map3d-controls button { border:0; }
+html[dir="rtl"] #map .maplibregl-ctrl-top-right { right:auto;left:calc(var(--map-edge-x) - 1px); }
+@media (max-height:700px) {
+ .map-mode-tools { top:calc(62px + var(--safe-top));gap:8px; }
+ #map .maplibregl-ctrl-top-right { top:calc(238px + var(--safe-top)); }
+}
+
+/* DOM stacking is explicit: transport < service heads < popups < navigation.
+   MapLibre creates a transform context for each marker, so priority belongs on the wrapper. */
+#map.maplibregl-map { --map-transit-z:10;--map-service-z:20;--map-popup-z:30;--map-controls-z:40; }
+#map .maplibregl-marker.tl-icon { z-index:var(--map-transit-z); }
+#map .map3d-marker { z-index:var(--map-service-z);pointer-events:none; }
+#map .map3d-cluster { pointer-events:auto; }
+#map .maplibregl-popup { z-index:var(--map-popup-z); }
+#map .map3d-route-status,#map .map3d-buses { z-index:var(--map-controls-z); }
+#map .maplibregl-ctrl-top-left,#map .maplibregl-ctrl-top-right,
+#map .maplibregl-ctrl-bottom-left,#map .maplibregl-ctrl-bottom-right { z-index:var(--map-controls-z); }
+
+/* Camera tools occupy the left rail; mode/layers and visitor actions stay right. */
+#map .maplibregl-ctrl-top-left { top:calc(112px + var(--safe-top,0px));left:var(--map-edge-x,16px);width:90px;display:flex;flex-direction:column;align-items:center; }
+#map .maplibregl-ctrl-top-left .maplibregl-ctrl { margin:10px 0 0; }
+.stage.list-mode #map .maplibregl-ctrl-top-left { display:none; }
+#map .maplibregl-popup-content { box-sizing:border-box;max-height:calc(100dvh - 180px);overflow-y:auto;overscroll-behavior:contain; }
+#map .tl-icon[data-collision-hidden="true"] { visibility:hidden;pointer-events:none; }
+
+@media (max-width:600px) {
+ /* Leave the camera/mode rails above the mobile timetable; the remaining content scrolls. */
+ #map .maplibregl-popup-content { max-height:max(48px,calc(100dvh - 510px)); }
+}
+
+/* Mirror the two distinct rails in RTL, preserving separation from mode/view controls. */
+html[dir="rtl"] #map .maplibregl-ctrl-top-left { left:auto;right:var(--map-edge-x,16px); }
+
+/* Vehicle controls have no filled label background. Details appear only on selection/focus. */
+.vehicle-target { position:relative;display:grid;place-items:center;box-sizing:border-box;width:44px;height:44px;border:0;padding:0;background:transparent;color:#1c3947;cursor:pointer; }
+.vehicle-outline { display:grid;place-items:center;width:28px;height:28px;border:1px solid #314b59;border-radius:8px;background:transparent;filter:drop-shadow(0 0 1px #fff) drop-shadow(0 0 1px #fff); }
+.vehicle-target[data-old="true"] .vehicle-outline { opacity:.55; }
+.vehicle-target[data-selected="true"] .vehicle-outline { outline:2px solid #0570b5;outline-offset:2px; }
+.vehicle-target:focus-visible { outline:3px solid #0570b5;border-radius:10px; }
+.vehicle-detail { position:absolute;left:44px;top:0;box-sizing:border-box;width:200px;min-height:44px;padding:8px;border:1px solid #314b59;border-radius:8px;background:#fffef9;color:#17252c;font:700 15px/22px system-ui;text-shadow:var(--map-label-halo);text-align:start; }
+.vehicle-target [hidden] { display:none; }
+html[dir="rtl"] .vehicle-detail { direction:rtl; }
+
+#map .vehicle-target { z-index:var(--map-transit-z,10); }
+#map .vehicle-target[data-selected="true"] { z-index:var(--map-popup-z,30); }

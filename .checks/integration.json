@@ -1,0 +1,46 @@
+{
+  "schema_version": 1,
+  "base": "a75bd0ec726df817ac082a6b032b608c1aa38616",
+  "native_schema": {
+    "name": "Community schema",
+    "environment": "EGI_DATABASE_SCHEMA",
+    "path": "../egi_database-rome-anncsu-autocomplete",
+    "revision": "31e60f1d0c266d43b8ebc3245cccc1cca473e627"
+  },
+  "providers": [
+    {
+      "name": "database",
+      "environment": "EGI_DATABASE_PROVIDER",
+      "path": "../egi_database-rome-anncsu-autocomplete",
+      "revision": "31e60f1d0c266d43b8ebc3245cccc1cca473e627"
+    },
+    {
+      "name": "reviewer",
+      "environment": "EGI_REVIEWER_PROVIDER",
+      "path": "../egi-reviewer-consolidation",
+      "revision": "929b4dd4e61df9d15d45e9cdd549f209bfb5135f",
+      "wheel_sha256": "4846451fd899b586882ec0a7ce6180a9e866531bc516b645b399a5f49a0302ee",
+      "python_environment": "EGI_REVIEWER_PYTHON",
+      "python": "../egi-reviewer-community-text/.venv/bin/python",
+      "devtools": {
+        "name": "reviewer accepted development tools",
+        "environment": "EGI_REVIEWER_DEVTOOLS_SOURCE",
+        "path": "../egi_app-consolidation",
+        "revision": "ca252dc020bdf4bf04a7d6558ee7a66c349359b2"
+      }
+    }
+  ],
+  "consumer_wheel": {
+    "path": "../egi-reviewer-consolidation/.local/artifacts/egi_reviewer-0.5.1-py3-none-any.whl",
+    "version": "0.5.1",
+    "source_revision": "929b4dd4e61df9d15d45e9cdd549f209bfb5135f",
+    "sha256": "4846451fd899b586882ec0a7ce6180a9e866531bc516b645b399a5f49a0302ee",
+    "source_date_epoch": "1795797011"
+  },
+  "importer_fixture": {
+    "name": "importer transport fixture",
+    "environment": "EGI_IMPORTER_REPO",
+    "path": "../egi-importer-rome-anncsu-autocomplete",
+    "revision": "50376f9cd9a758901f92673fa91624e25369337c"
+  }
+}
