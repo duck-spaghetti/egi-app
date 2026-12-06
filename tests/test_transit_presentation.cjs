@@ -38,8 +38,13 @@ const assert=require('node:assert/strict');const {environment}=require('./module
  const group={stop_name:'Piazza',modes:['bus'],walk_min:2,distance_m:80,wheelchair:'yes',stop_ids:['s1'],lines:[line]};
  let response={availability:'available',lines:[line],stops:[group],alerts:[],now:'07:50'};
  const http={request:async()=>({ok:true,json:async()=>response}),post:async()=>({ok:true,json:async()=>response})};
- const module=createTransport({scope,http,sites:{key:()=>''},emit(){}});const poi={id:'p',place_id:'place',latitude:41.9,longitude:12.5,raw:{}};
- module.update({transitByPlace:{},userLoc:null});env.get('[data-transit-place]').dataset.transitPlace='place';await module.detail(poi);
+ let pace=4;
+ const module=createTransport({scope,http,getWalkingPace:()=>pace,sites:{key:()=>''},emit(){}});const poi={id:'p',place_id:'place',latitude:41.9,longitude:12.5,raw:{}};
+ module.update({transitByPlace:{place:{surface:{...line,distance_m:250,walk_min:5},lines:1}},userLoc:null});
+ assert.match(module.badge(poi),/>5<\/span>′/);
+ pace=3;assert.match(module.badge(poi),/>7<\/span>′/);
+ pace=6;assert.match(module.badge(poi),/>4<\/span>′/);
+ pace=4;env.get('[data-transit-place]').dataset.transitPlace='place';await module.detail(poi);
  let html=env.get('[data-transit-place]').innerHTML;assert(html.includes('Piazza'));assert(html.includes('accessibile'));assert(!html.includes('08:00'),'destination has no origin countdown');
  module.update({transitByPlace:{},userLoc:{lat:41.9,lng:12.5,label:'Test'}});await module.origin();html=env.get('origin-transit-body').innerHTML;
  assert(html.includes('08:00 (tra 10 min)'));assert(html.includes('Test'));

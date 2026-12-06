@@ -40,5 +40,22 @@ const memory=()=>{const data=new Map();return {all:async()=>structuredClone([...
   await collections.remove(a);assert.equal((await collections.list()).length,1);
   await assert.rejects(collections.cards(a).save(id(1)),'deleted collection cannot be recreated by late save');
   assert.equal((await collections.cards(b).list()).length,1,'other collections survive deletion');
+  const lookupPreview=key=>key===id(1)?{id:key,name:'Source record',data_status:'unreviewed_source_preview',
+    place:{address:'Roma'},source_values:{private_note:'discard preview payload'}}:null;
+  const previewOptions={territory:'roma',store,lookupPreview,token:()=>id(serial++)};
+  const previewFavorites=createFavorites(previewOptions);
+  const previewCollections=createCollections(previewOptions);
+  await previewFavorites.save(id(1));
+  assert.equal((await favorites.list()).length,0,'preview quick saves cannot appear in the canonical library');
+  assert.equal((await previewCollections.list()).length,0,'canonical collections are not loaded in preview');
+  const previewList=await previewCollections.create('Lista prova');
+  const saved=(await previewFavorites.list())[0];
+  await previewCollections.cards(previewList).saveCopy(saved);
+  assert.equal((await previewCollections.cards(previewList).list())[0].card.name,'Source record');
+  assert(!JSON.stringify(await previewCollections.list()).includes('discard preview payload'));
+  assert.equal((await collections.list()).length,1,'preview lists cannot appear in canonical data');
+  assert.equal((await previewFavorites.refresh()).failures,0);
+  assert.equal((await previewFavorites.list())[0].status,'saved');
+  await assert.rejects(previewFavorites.save(id(2)),'only records in the preview catalogue may be saved');
   console.log('PASS: local collection CRUD, independent membership, deduplication, offline copy, withdrawal and refresh/delete races');
 })().catch(error=>{console.error(error);process.exitCode=1;});

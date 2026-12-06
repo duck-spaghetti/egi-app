@@ -1,3 +1,4 @@
+import {createPlaceFan} from "../map/place-fan.js";
 import {constrainCoverage} from './coverage.js';
 import {attachStreetNames} from './street-names.js';
 import {createBridgeScene} from './bridge-scene.js';
@@ -36,6 +37,7 @@ export function createMap3d({context,sites,describe,emit,maplibre,pmtiles,transl
  let expandedKey=null,previousSelected=null;
  let state={},entries=[],visible=true,disposed=false,namesDirty=false,transportScene=null,bridgeScene=null;
  const runtime={map:null,markers:new Map(),user:null,bounds:null,cleanups:[]};
+ const fan=createPlaceFan({enabled:()=>!state.choosingReference&&runtime.map?.getZoom()>=PLACE_CLUSTER_ZOOM,translate});
  const t=(key,fallback)=>translate(key,{},fallback);
  // Camera coverage is the intersection of the chosen territory and retained tiles.
  const bounds=()=>[[Math.max(Number(context.boundsWest),BASEMAP_BOUNDS[0][0]),Math.max(Number(context.boundsSouth),BASEMAP_BOUNDS[0][1])],
@@ -68,6 +70,8 @@ export function createMap3d({context,sites,describe,emit,maplibre,pmtiles,transl
    event.egiReferencePicked=true;
    emit("pickedReference",{lat:event.lngLat.lat,lng:event.lngLat.lng,label:"Punto scelto sulla mappa"});
   });
+  map.on("move",()=>fan.close());
+  map.on("resize",()=>fan.close());
   map.on("moveend",render);
   map.on('moveend',()=>{const point=map.getCenter();emit('cameraChanged',{lat:point.lat,lng:point.lng});});
   map.on("move",queueNameLayout);
@@ -172,7 +176,7 @@ export function createMap3d({context,sites,describe,emit,maplibre,pmtiles,transl
       el=document.createElement('button');el.type='button';el.className='map3d-cluster';
       el.addEventListener('click',event=>{event?.stopPropagation?.();move({center:entry.data.lngLat,zoom:Math.min(map.getZoom()+2,CLUSTER_MAX_ZOOM)});});
      }else{
-      entry.view=createPlaceMarker({translate,onExpand:value=>{expandedKey=value===false?null:entry.data.site.key;render();if(value===false)emit('dismissPlace');},onChoose:payload=>emit('choose',payload)});
+      entry.view=createPlaceMarker({fan,onExpand:value=>{expandedKey=value===false?null:entry.data.site.key;render();if(value===false)emit('dismissPlace');},onChoose:payload=>emit('choose',payload)});
       el=entry.view.el;
      }
      entry.el=el;
@@ -193,7 +197,7 @@ export function createMap3d({context,sites,describe,emit,maplibre,pmtiles,transl
    }
   }
   for(const [key,entry] of runtime.markers)if(!next.has(key))entry.marker.remove();
-  runtime.markers=next;layoutNames();
+  runtime.markers=next;fan.reconcile();layoutNames();
   runtime.user?.remove();runtime.user=null;
   if(state.userLoc){
    const dot=document.createElement('div');dot.innerHTML=USER_DOT_HTML;dot.setAttribute('role','img');dot.setAttribute('aria-label',USER_DOT_LABEL);
@@ -224,8 +228,9 @@ export function createMap3d({context,sites,describe,emit,maplibre,pmtiles,transl
   const box=runtime.map.getContainer?.();const width=box?.clientWidth||725,height=box?.clientHeight||741;
   move({center:[lng,lat],zoom:17.5,pitch:TILT,offset:width>=960?[Math.min(220,width*.18),0]:[0,-height*.25],duration:reduceMotion?0:650});
  }
- function servicesVisible(value){visible=Boolean(value);render();}
+ function servicesVisible(value){fan.close();visible=Boolean(value);render();}
  function dispose(){
+  fan.close();
   disposed=true;
   for(const clean of runtime.cleanups.splice(0))clean();
   for(const entry of runtime.markers.values())entry.marker.remove();

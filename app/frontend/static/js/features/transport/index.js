@@ -1,10 +1,11 @@
 import {TransportLayerGL} from "./layer-gl.js";
 import {TransportLayer} from "./layer.js";
 import {escapeHtml} from "../../format.js";
+import {DEFAULT_PACE,walkingMinutes} from "../walking/pace.js";
 /** createTransport owns its behavior; dependencies and snapshots are explicit. */
-export function createTransport({scope,http,sites,emit}) {
+export function createTransport({scope,http,sites,emit,getWalkingPace=()=>DEFAULT_PACE}) {
 let state={pois:[],transitByPlace:{}};const runtime={transport:null,originRequest:null};const managedFetch=http.request,post=http.post;
-const TRANSIT_NOTE = "Tempi a piedi stimati in linea d’aria (+30%, 4 km/h). Bus, metro e tram: Roma Servizi per la Mobilità; treni: Trenitalia (NeTEx, NAP nazionale); ferrovie senza orari: © OpenStreetMap contributors (ODbL 1.0), servizio odierno non verificato. Le corse soppresse non sono indicate. Accessibilità indicata solo dove la fonte la dichiara.";
+const TRANSIT_NOTE = "Tempi a piedi stimati in linea d’aria (+30%) alla velocità impostata. Bus, metro e tram: Roma Servizi per la Mobilità; treni: Trenitalia (NeTEx, NAP nazionale); ferrovie senza orari: © OpenStreetMap contributors (ODbL 1.0), servizio odierno non verificato. Le corse soppresse non sono indicate. Accessibilità indicata solo dove la fonte la dichiara.";
 
 async function loadTransitSummaries() {
   try {
@@ -30,12 +31,28 @@ function lineChip(row) {
   return `<span class="line-chip ${escapeHtml(row.mode)}" style="--line-color:${escapeHtml(color)}" title="${escapeHtml(label)}"><span class="line-mode" aria-hidden="true">${short}</span><span class="line-code">${escapeHtml(row.code)}</span><span class="visually-hidden">${escapeHtml(label)}</span></span>`;
 }
 
+function stopMinutes(distance, fallback) {
+  const pace=getWalkingPace();
+  return pace===DEFAULT_PACE||!Number.isFinite(distance) ? fallback : walkingMinutes(distance*1.3,pace,Math.ceil);
+}
+
+function stopTime(row) {
+  return `<span data-walk-distance="${escapeHtml(row.distance_m ?? '')}" data-default-walk="${escapeHtml(row.walk_min)}">${escapeHtml(stopMinutes(row.distance_m,row.walk_min))}</span>`;
+}
+
+function refreshPace() {
+  document.querySelectorAll('[data-walk-distance]').forEach(node=>{
+    const distance=node.dataset.walkDistance;
+    node.textContent=String(stopMinutes(distance===''?NaN:Number(distance),node.dataset.defaultWalk));
+  });
+}
+
 function transitBadge(poi) {
   if (!transitEligible(poi)) return "";
   const summary = state.transitByPlace[poi.place_id];
   if (!summary || (!summary.metro && !summary.rail && !summary.surface)) return "";
   const parts = [summary.metro, summary.rail, summary.surface].filter(Boolean).map(row =>
-    `<span class="transit-pair">${lineChip(row)}<span class="transit-walk">${row.mode === "metro" || row.mode === "rail" ? `${escapeHtml(row.stop_name)} ` : ""}${row.walk_min}′</span></span>`
+    `<span class="transit-pair">${lineChip(row)}<span class="transit-walk">${row.mode === "metro" || row.mode === "rail" ? `${escapeHtml(row.stop_name)} ` : ""}${stopTime(row)}′</span></span>`
   );
   const extra = summary.lines - parts.length;
   return `<span class="transit-badge" aria-label="Trasporti vicini, minuti a piedi stimati">${parts.join("")}${extra > 0 ? `<span class="transit-more">+${extra} linee</span>` : ""}</span>`;
@@ -84,7 +101,7 @@ function transitStopGroup(group, index, alerts = []) {
   const icon = metro ? '<span class="tl-roundel">M</span>' : rail ? `<span class="tl-roundel tl-train">${TransportLayer.TRAIN_GLYPH}</span>` : group.modes[0] === "tram" ? '<span class="tl-stop tl-tram">T</span>' : '<span class="tl-stop tl-bus">Bus</span>';
   const wheelchair = group.wheelchair === "yes" ? ` · <span class="wheelchair-tag">accessibile in sedia a rotelle</span>` : group.wheelchair === "no" ? " · non accessibile in sedia a rotelle" : "";
   const count = group.lines.length;
-  return `<li class="transit-stop-group"><div class="transit-stop-head"><span class="transit-stop-icon">${icon}</span><span class="transit-text"><span class="transit-stop">${place} ${escapeHtml(group.stop_name)}</span><span class="transit-meta">circa ${group.walk_min} min a piedi · ${group.distance_m} m in linea d’aria · ${count} ${count === 1 ? "linea" : "linee"}${wheelchair}</span></span><button type="button" class="transit-row-focus" data-focus-stop="${index}" aria-label="Mostra sulla mappa le linee di ${escapeHtml(group.stop_name)}">Mostra linee</button></div><details class="stop-lines"><summary>Linee e dettagli</summary>${TransportLayer.alertsHtml(stopAlerts(group, alerts), new Set(group.lines.map(line => line.route_id)))}<ul class="transit-lines">${group.lines.map(transitLine).join("")}</ul></details></li>`;
+  return `<li class="transit-stop-group"><div class="transit-stop-head"><span class="transit-stop-icon">${icon}</span><span class="transit-text"><span class="transit-stop">${place} ${escapeHtml(group.stop_name)}</span><span class="transit-meta">circa ${stopTime(group)} min a piedi · ${group.distance_m} m in linea d’aria · ${count} ${count === 1 ? "linea" : "linee"}${wheelchair}</span></span><button type="button" class="transit-row-focus" data-focus-stop="${index}" aria-label="Mostra sulla mappa le linee di ${escapeHtml(group.stop_name)}">Mostra linee</button></div><details class="stop-lines"><summary>Linee e dettagli</summary>${TransportLayer.alertsHtml(stopAlerts(group, alerts), new Set(group.lines.map(line => line.route_id)))}<ul class="transit-lines">${group.lines.map(transitLine).join("")}</ul></details></li>`;
 }
 
 /** The stop to name first: the nearest, or the nearest served by a line that also stops near the user. */
@@ -105,7 +122,7 @@ function nearestStopHtml(choice, index, alerts = []) {
   const link = choice.link;
   const mode = g.modes.includes("metro") ? "Stazione metro" : g.modes.includes("rail") ? "Stazione" : g.modes.length === 1 && g.modes[0] === "tram" ? "Fermata tram" : "Fermata";
   return `<div class="nearest-stop"><p class="service-key">${link ? "Fermata collegata a te" : "Fermata più vicina"}</p>
-    <p class="nearest-stop-name"><strong>${escapeHtml(mode)} ${escapeHtml(g.stop_name)}</strong> · circa ${g.walk_min} min a piedi${g.wheelchair === "yes" ? ' · <span class="wheelchair-tag">accessibile in sedia a rotelle</span>' : ""}</p>
+    <p class="nearest-stop-name"><strong>${escapeHtml(mode)} ${escapeHtml(g.stop_name)}</strong> · circa ${stopTime(g)} min a piedi${g.wheelchair === "yes" ? ' · <span class="wheelchair-tag">accessibile in sedia a rotelle</span>' : ""}</p>
     <div class="nearest-stop-lines">${g.lines.map(line => `<button type="button" class="line-chip-button" data-focus-route="${escapeHtml(line.route_id)}" aria-label="Mostra ${escapeHtml(modeName(line.mode))} ${escapeHtml(line.code)} sulla mappa">${lineChip(line)}</button>`).join("")}<button type="button" class="transit-row-focus" data-focus-stop="${index}">Mostra linee</button></div>
     ${TransportLayer.alertsHtml(stopAlerts(g, alerts), new Set(g.lines.map(line => line.route_id)))}
     ${link ? `<p class="nearest-stop-link">${escapeHtml(modeName(link.line.mode))} ${escapeHtml(link.line.code)} passa anche da ${escapeHtml(link.from.stop_name)}, vicino alla tua posizione.</p>` : ""}</div>`;
@@ -224,5 +241,5 @@ function referenceChanged(){
 }
 function dispose(){cancelOrigin();runtime.transport?.dispose();runtime.transport=null;}
 
-return {mount,update,summaries:loadTransitSummaries,detail:loadTransitDetail,origin:loadOriginTransit,badge:transitBadge,shell:transitSectionShell,referenceChanged,dispose};
+return {mount,update,refreshPace,summaries:loadTransitSummaries,detail:loadTransitDetail,origin:loadOriginTransit,badge:transitBadge,shell:transitSectionShell,referenceChanged,dispose};
 }

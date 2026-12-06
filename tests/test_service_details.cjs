@@ -7,6 +7,23 @@ const assert=require('node:assert/strict');const {environment}=require('./module
  const poi={id:'test',latitude:41.9,longitude:12.5,contacts:[],raw:{data_status:'approved_canonical_local',hours_display:{days}}};
  const model=createPresentation({snapshot:()=>({categories:[]}),context:{view:{mode:'3d',available:true},profile:{timezone:'Europe/Rome'}},translate:(k,p,f)=>f||k});
  const html=model.renderHoursSection(poi);assert.equal((html.match(/aria-current="date"/g)||[]).length,1);assert(html.includes('<th scope="row" data-calendar-day="ven" aria-current="date">ven</th>'),'Rome Friday highlighted while UTC is still Thursday');
+ const today=markup=>markup.split('<div class="hours-today">')[1].split('</section>')[0];
+ assert.match(today(html),/Oggi, Venerdì:.*Chiuso/s);
+ const friday=days.find(day=>day.day==='ven');
+ friday.state='unknown';
+ assert.match(today(model.renderHoursSection(poi)),/Orari da verificare/);
+ friday.intervals=[{opens_raw:'14:30',label:'14:30–17:00'},{opens_raw:'09:00',label:'09:00–12:30'}];
+ const split=model.renderHoursSection(poi);
+ assert.match(today(split),/09:00–12:30.*14:30–17:00/s);
+ assert.match(split,/<details class="hours-week"><summary>Tutti gli orari<\/summary>/);
+ const previewPoi={...poi,raw:{hours_display:{days:[
+  {day:'gio',label:'gio',issues:[],intervals:[{opens_raw:'22:00',closes_raw:'02:00',overnight:true,label:'22:00–02:00 (del giorno dopo)'}]},
+  {day:'ven',label:'ven',issues:[],intervals:[{opens_raw:'09:00',closes_raw:'17:00',label:'09:00–17:00'}]}
+ ]}}};
+ assert.match(today(model.renderHoursSection(previewPoi)),/00:00–02:00.*09:00–17:00/s);
+ const rawHours=model.renderHoursSection({...poi,raw:{hours_display:{raw_text:'Solo su appuntamento'}}});
+ assert.match(rawHours,/Solo su appuntamento/);
+ assert(!rawHours.includes('hours-week'));
  const bar=model.renderServiceBar(poi);assert(bar.includes('Indicazioni'));assert(bar.includes('Apri Google Maps'));assert(bar.includes('data-walk-in-app'));assert(bar.includes('target="_blank" rel="noopener noreferrer"'));assert(!bar.includes('data-walk-in-app disabled'));
  const addressOnly=model.renderServiceBar({...poi,address:'Via Roma 1',latitude:null,longitude:null});assert(addressOnly.includes('Apri Google Maps'));assert(addressOnly.includes('data-walk-in-app disabled'),'address-only Google fallback must not enable in-app routing');
  const unavailable=createPresentation({snapshot:()=>({categories:[]}),context:{view:{mode:'2d',available:false}},translate:(k,p,f)=>f||k});assert(unavailable.renderServiceBar(poi).includes('data-walk-in-app disabled'),'no dead route action without 3D');

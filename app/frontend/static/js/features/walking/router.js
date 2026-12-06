@@ -1,7 +1,7 @@
 /** Indicative pedestrian graph from simplified basemap roads; no server or visitor state.
  * Repairs tile seams within 4 m and free T-junction ends within 6 m. Main-network
  * snapping is capped at 100 m. This is not an accessibility or turn-by-turn router. */
-const Z = 15, WALK_KMH = 4.5, MAX_KM = 3;
+const Z = 15, MAX_KM = 3;
 const NO_WALK = new Set(['highway', 'motorway', 'motorway_link', 'trunk', 'trunk_link', 'rail', 'railway', 'ferry']);
 const R = 6371008.8;
 const rad = d => d * Math.PI / 180;

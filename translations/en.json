@@ -29,6 +29,7 @@
     "open_map": "Open the map"
   },
   "map": {
+    "remote_services": "Remote services",
     "title": "Map",
     "nearby_places": "Services",
     "results_count": "{count} results",
@@ -118,6 +119,8 @@
       "category_outside": "{category} · outside filters"
     },
     "walk": {
+      "pace": "Walking speed",
+      "pace_description": "Used to calculate walking times",
       "action": "Walk there",
       "reference": "Choose a reference point first.",
       "loading": "Finding an indicative route…",
@@ -146,11 +149,14 @@
       "in_app": "In-app directions · walking"
     },
     "places": {
+      "overlapping": "Overlapping places",
+      "next_overlapping": "Show more overlapping places",
       "several": "Several services",
       "accessible": "{name}: {count} services · {categories}",
       "open": "Open details: {name}"
     },
     "drawer": {
+      "clear_search": "Clear search",
       "region": "Service search and list",
       "open": "Open the service list",
       "resize": "Expand or collapse the service list",
@@ -168,7 +174,9 @@
       "outside": "Your detected location is outside the map area. Choose a reference point in Rome and its surroundings."
     },
     "credits": {
-      "title": "Data and licences",
+      "title": "Licences and data",
+      "catalogue_status": "Local canonical catalogue. Contact services to confirm.",
+      "preview_status": "Local preview. Source data has not been reviewed and may be out of date.",
       "active": "Active map attribution",
       "map": "Maps and geometry",
       "buildings": "Buildings use rounded geometry and schematic volumes, not a survey of current conditions.",
@@ -184,6 +192,13 @@
     "clear_reference": "Remove reference",
     "transit_resize": "Expand or collapse the transport card",
     "card": {
+      "hours_today": "Today",
+      "hours_today_weekday": "Today, {day}:",
+      "hours_all": "All opening hours",
+      "hours_closed": "Closed",
+      "hours_unknown": "Hours to be confirmed",
+      "services_at_point": "Services at this point",
+      "services_count": "{count} services",
       "phone": "Call",
       "email": "Email",
       "website": "Website",
@@ -307,6 +322,8 @@
     }
   },
   "favorites": {
+    "menuDescription": "Lists and favorites",
+    "previewSaved": "Saved on this device.",
     "title": "Favorites",
     "device": "Saved on your device",
     "back": "Back to map",
@@ -334,7 +351,7 @@
     "onDevice": "Services saved on this device"
   },
   "accessibility": {
-    "title": "Accessibility",
+    "title": "Text zoom",
     "textZoom": "Adjust text zoom",
     "reset": "Reset",
     "decrease": "Decrease text zoom",

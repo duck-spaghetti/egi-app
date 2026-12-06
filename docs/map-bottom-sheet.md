@@ -41,8 +41,16 @@ a fix: error handling does not establish a working physical location provider.
 
 Place discs and glyphs are 50% larger (30/18px compact, 66/42px selected), retaining
 source anchors and at least 44px targets. A single activation opens the existing
-service card or multi-service chooser: half height on mobile, expanded at the side
-on desktop. The selected circular head
+service card or multi-service chooser. On narrow screens a service starts at half
+height, then the first scroll into its content expands it before the body scrolls.
+The handle can collapse it again. Scroll gestures can start over the quick
+actions. The expanded sheet uses a larger title from the start. The title and
+quick actions stay together and scroll with the content. The section navigation
+sticks to the top of the scroll area once it reaches it. The search clear button
+works at every drawer stop. The chooser opens
+expanded, shows the shared place name and address where available, and fits service
+choices into a single vertical list. On desktop the
+sheet opens expanded at the side. The selected circular head
 rises above a stem ending on the exact original ground foot; its name sits below
 the point. The former floating pill/card is removed. Focus alone does not open a
 preview; Enter activates and Escape dismisses it. Both engines centre the point
@@ -51,6 +59,40 @@ The preview is nonmodal and leaves the map interactive; closing clears selection
 and restores the underlying search/list state. The logo is 70% of its former size at 75% opacity. Detailed road paint, edges
 and STOP words fade continuously between zoom 16 and 18; source geometry is unchanged.
 New interface messages are provided in Italian, English, French, Arabic and Catalan.
+
+Structured hours show the territory-local day and all its intervals. The full week
+is available through a keyboard-operable disclosure. Course schedules and
+unstructured source hours retain their original presentation. Canonical cards
+keep their existing verification and exception caveats.
+
+The menu uses the same row style for emergency numbers and remote services.
+Text zoom keeps its existing controls and preference. The GitHub row links to the
+app repository. On both map modes, Menu → Preferiti opens Favorites and named
+lists from the existing local store. Historical-source copies are saved from the
+loaded catalogue, use independent keys and are available in the map interface.
+The canonical offline shell and its refresh contract still use canonical copies.
+
+The map overlays the preview version in a glass pill and groups the city selector
+with the licences and data entry in a second pill. The menu footer credits
+[duck-spaghetti](https://github.com/duck-spaghetti). The data status remains visible in that panel. Narrow detail sheets can
+expand immediately below the header. Structured opening hours show the weekday
+in the territory's timezone and put the weekly disclosure above today's hours.
+
+Preferences store the walking pace on this device at 2, 3, 4 (default), 5, or 6 km/h.
+The in-app route uses its calculated length. Nearby stops still estimate a
+walking distance at 1.3 times the straight-line distance. The setting updates
+the displayed durations without rebuilding the route or requesting new data.
+
+### Overlapping place pins
+
+Canonical services share a marker and sheet when they have the same location ID.
+Source previews use the source group and its position, or an exact match of the
+stated organisation, address and position for separately listed fixed services. When distinct
+individual place targets overlap, clicking a pin opens a fan around its screen
+position, with a connector to each original map anchor. Geographic clusters
+continue to zoom at wider scales. At close zoom, Leaflet and MapLibre use the
+same pixel layout, with 44 px targets and room reserved for map controls. The fan
+closes on selection, outside tap, Escape or camera movement.
 
 ## Local operation
 

@@ -235,8 +235,11 @@ function renderServiceHeader(poi, {notice=""} = {}) {
       <div class="service-summary-cell service-sources"><span class="service-summary-label">${escapeHtml(t('map.card.source',{},'Fonte'))}</span><span class="service-summary-source">${escapeHtml(sourceNames(poi).join(', '))}</span></div>
     </div>
     ${notice}
-  </header>
-  <nav class="service-anchors" aria-label="Sezioni della scheda">${SERVICE_SECTIONS.map(([id,label],i)=>`<button type="button" data-jump="${id}" class="${i===0 ? "on" : ""}">${label}</button>`).join("")}</nav>`;
+  </header>`;
+}
+
+function renderServiceAnchors(){
+ return SERVICE_SECTIONS.map(([id,label],i)=>`<button type="button" data-jump="${id}" class="${i===0?"on":""}">${label}</button>`).join("");
 }
 
 function chipList(items, interpreted=new Set()) {
@@ -289,7 +292,7 @@ function renderInfoSection(poi) {
 /** Lesson times by level, enrolment, reception hours and summer closure of a course site. */
 
 function renderContactsSection(poi) {
-  const contacts=(poi.contacts || []).filter(c=>c?.is_active!==false);
+  const contacts=[...(poi.contacts || []),...(poi.place_contacts || [])].filter(c=>c?.is_active!==false);
   return `<section class="detail-section service-section" id="sec-contatti"><h3>Contatti</h3>
     ${contactActions(contacts).length ? renderContacts(contacts) : "<p>La fonte non indica contatti.</p>"}
   </section>`;
@@ -343,9 +346,9 @@ function renderQuickActions(poi) {
 }
 
 /** Collection choice, independent quick favorite and the complete action menu. */
-function renderServiceBar(poi, {favorite=''} = {}) {
+function renderServiceBar(poi, {favorite='',canSave=Boolean(favorite)} = {}) {
  const contacts=preferredContacts(poi);
- return `<div class="service-toolbar"><button type="button" class="service-list-add" data-add-to-list="${escapeHtml(poi.id)}" aria-label="${escapeHtml(t('lists.add',{},'Aggiungi a una lista'))}"><span aria-hidden="true">＋</span></button>${favorite}<button type="button" class="icon-action service-share" data-share-service aria-label="${escapeHtml(t('map.card.share',{},'Condividi la scheda'))}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M12 16V3m-4 4 4-4 4 4M6 10H4v11h16V10h-2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+ return `<div class="service-toolbar">${canSave?`<button type="button" class="service-list-add" data-add-to-list="${escapeHtml(poi.id)}" aria-label="${escapeHtml(t('lists.add',{},'Aggiungi a una lista'))}"><span aria-hidden="true">＋</span></button>`:''}${favorite}<button type="button" class="icon-action service-share" data-share-service aria-label="${escapeHtml(t('map.card.share',{},'Condividi la scheda'))}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M12 16V3m-4 4 4-4 4 4M6 10H4v11h16V10h-2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
  <details class="service-more"><summary class="icon-action" aria-label="${escapeHtml(t('map.card.options',{},'Opzioni della scheda'))}"><span aria-hidden="true">•••</span></summary><div class="service-more-options">
  ${renderDirections(poi)}${contacts.map(actionLink).join('')}
  <button type="button" disabled>${escapeHtml(t('map.card.claim',{},'Gestisci questo servizio'))}<small>${escapeHtml(t('map.card.coming',{},'In arrivo'))}</small></button><button type="button" disabled>${escapeHtml(t('map.card.photo',{},'Aggiungi foto'))}<small>${escapeHtml(t('map.card.coming',{},'In arrivo'))}</small></button>
@@ -592,8 +595,8 @@ function renderProvenance(poi) {
   return `<p>${escapeHtml(src.source_title || src.source_name || "Fonte")}${link}. ${kind.acquired} ${escapeHtml(raw.original_retrieved_at || "—")}.</p>${src.attribution?`<p class="source-note">${escapeHtml(src.attribution)}. Licenza di riuso non stabilita: solo preview locale.</p>`:""}`;
 }
 
-function serviceButton(poi, matches = true) {
-  return `<button type="button" class="related-service${matches ? "" : " outside-search"}" data-service-id="${escapeHtml(poi.id)}">${categoryBadge(resolveCategory(poi))}<span>${escapeHtml(poi.title)}</span><small>${escapeHtml(poi.raw?.place?.address || "")}</small>${matches?"":'<em>Altro servizio nel punto · fuori dai filtri attivi</em>'}<small>${escapeHtml((poi.raw?.native_classifications?.prestazioni || []).map(p=>p.nome).join(" · "))}</small></button>`;
+function serviceButton(poi, matches = true, showAddress = true) {
+  return `<button type="button" class="related-service${matches ? "" : " outside-search"}" data-service-id="${escapeHtml(poi.id)}">${categoryBadge(resolveCategory(poi))}<span>${escapeHtml(poi.title)}</span>${showAddress&&(poi.address||poi.raw?.place?.address)?`<small>${escapeHtml(poi.address||poi.raw.place.address)}</small>`:''}${matches?"":'<em>Altro servizio nel punto · fuori dai filtri attivi</em>'}<small>${escapeHtml((poi.raw?.native_classifications?.prestazioni || []).map(p=>p.nome).join(" · "))}</small></button>`;
 }
 
 function categoryBadge(category, plain=false) {
@@ -660,17 +663,43 @@ function renderCourseHours(raw) {
     <p class="service-advice">Contatta la sede prima di andare: iscrizioni, posti e date vanno verificati.</p>`;
 }
 
-function renderHoursSection(poi) {
-  if (poi.raw?.data_status === "approved_canonical_local") return renderCanonicalHours(poi);
+/** Summarize the territory's civil day and keep the weekly source order in a disclosure. */
+function dailyHours(display, week, now) {
+  const keys=['lun','mar','mer','gio','ven','sab','dom'];
+  const key=localDayKey(now);
+  const day=display.days.find(row=>row.day===key);
+  const previous=display.days.find(row=>row.day===keys[(keys.indexOf(key)+6)%7]);
+  const carry=(previous?.intervals || []).filter(interval=>interval.overnight&&interval.closes_raw!=='00:00')
+    .map(interval=>({opens_raw:'00:00',label:`00:00–${interval.closes_raw}`}));
+  const intervals=[...carry,...(day?.intervals || [])].sort((a,b)=>
+    (parseClockMinutes(a.opens_raw) ?? Infinity)-(parseClockMinutes(b.opens_raw) ?? Infinity));
+  const closed=day?.state==='closed'||(day&&day.state==='unknown'&&!day.issues?.length&&
+    !display.canonical_opening&&display.days.some(row=>row.intervals?.some(interval=>!interval.review_note)));
+  const summary=intervals.length ? intervals.map(interval=>
+    `<span>${escapeHtml(interval.label)}${interval.review_note ? ` <small>${escapeHtml(interval.review_note)}</small>` : ''}</span>`).join('')
+    : escapeHtml(closed ? t('map.card.hours_closed',{},'Chiuso') : t('map.card.hours_unknown',{},'Orari da verificare'));
+  const language=snapshot().lang || context.languageCode || 'it';
+  const dayName=new Intl.DateTimeFormat(language,{timeZone:context.profile?.timezone||'UTC',weekday:'long'}).format(now);
+  const dayLabel=dayName.charAt(0).toLocaleUpperCase(language)+dayName.slice(1);
+  const title=t('map.card.hours_today_weekday',{day:dayLabel},`Oggi, ${dayLabel}:`);
+  return `<details class="hours-week"><summary>${escapeHtml(t('map.card.hours_all',{},'Tutti gli orari'))}</summary>${week}</details>
+    <div class="hours-today"><strong>${escapeHtml(title)}</strong><div>${summary}</div></div>`;
+}
+
+function renderHoursSection(poi, now=new Date()) {
+  if (poi.raw?.data_status === "approved_canonical_local") return renderCanonicalHours(poi,now);
   const raw=poi.raw || {};
   const display=raw.hours_display;
   if (["lessons","office","none"].includes(display?.kind)) return `<section class="detail-section service-section" id="sec-orari"><h3>Orari</h3>${renderCourseHours(raw)}</section>`;
   const known=Boolean(display?.days?.some(d=>d.intervals?.length) || display?.raw_text || display?.scoped?.length);
   const meals=(raw.meal_times || []).map(m=>m.label);
   const status=sourceOpeningStatus(display);
-  const quiet=display ? {...display, note: ""} : display;
+  const quiet=display ? {...display, note: "", warnings:[]} : display;
+  const hasWeek=display?.days?.some(day=>day.intervals?.length)&&!("raw_text" in display);
+  const hours=known ? renderSourceHours(quiet) : "<p>La fonte non indica orari.</p>";
   return `<section class="detail-section service-section" id="sec-orari"><h3>Orari</h3>
-    ${known ? renderSourceHours(quiet) : "<p>La fonte non indica orari.</p>"}
+    ${hasWeek ? dailyHours(display,hours,now) : hours}
+    ${(display?.warnings || []).map(w=>`<p class="source-note">${escapeHtml(w)}</p>`).join("")}
     ${meals.length ? `<h4>Pasti</h4>${chipList(meals)}` : ""}
     ${!known || hoursNeedReview(display) || status.kind==="unknown" ? '<p class="service-advice">Chiama prima di andare: gli orari potrebbero non essere aggiornati.</p>' : ""}
   </section>`;
@@ -815,14 +844,17 @@ function canonicalOpeningStatus(display, now = new Date()) {
 
 /** Show selected canonical conditions and preserve each supplementary field's source. */
 
-function renderCanonicalHours(poi) {
-  const days=poi.raw.hours_display?.days || [];
+function renderCanonicalHours(poi, now) {
+  const display=poi.raw.hours_display || {};
+  const days=display.days || [];
   const rows=days.map(day=>{
     const intervals=(day.intervals || []).map(interval=>escapeHtml(interval.label)).join("<br>");
     const label=intervals || (day.state==="closed" ? `Chiuso${hoursVerification(poi.raw?.hours_display) ? "" : " · da verificare"}` : "Da verificare");
-    return `<tr><th scope="row" data-calendar-day="${escapeHtml(day.day)}"${day.day===localDayKey()?' aria-current="date"':''}>${escapeHtml(day.label)}</th><td>${label}</td></tr>`;
+    return `<tr><th scope="row" data-calendar-day="${escapeHtml(day.day)}"${day.day===localDayKey(now)?' aria-current="date"':''}>${escapeHtml(day.label)}</th><td>${label}</td></tr>`;
   }).join("");
-  return `<section class="detail-section service-section" id="sec-orari"><h3>Orari dichiarati</h3><table class="hours-table"><tbody>${rows}</tbody></table><p class="service-advice">Calendario interpretato come completo, in attesa di verifica. Giorni e fasce incerti restano da verificare. Le fasce notturne proseguono nel giorno seguente; eccezioni e variazioni possono prevalere.</p></section>`;
+  const hours=days.length ? dailyHours(display,`<table class="hours-table"><tbody>${rows}</tbody></table>`,now)
+    : `<p>${escapeHtml(t('map.card.hours_unknown',{},'Orari da verificare'))}</p>`;
+  return `<section class="detail-section service-section" id="sec-orari"><h3>Orari dichiarati</h3>${hours}<p class="service-advice">Calendario interpretato come completo, in attesa di verifica. Giorni e fasce incerti restano da verificare. Le fasce notturne proseguono nel giorno seguente; eccezioni e variazioni possono prevalere.</p></section>`;
 }
 
 function resolveCategory(poi) {
@@ -835,5 +867,5 @@ function describe(poi, now=new Date()) {
   status:sourceOpeningStatus(poi.raw?.hours_display,now),today:todayHours(poi.raw?.hours_display,now)};
 }
 
-return {localDayKey,displayCategory,describe,normalizePublicService,normalizeArea,normalizeCategory,mergeServiceCategories,applyCategoryLabels,normalizeCategoryIconPath,resolveCategory,categoryBadge,serviceTitle,serviceKind,serviceOrganiser,sourceNames,formatDistance,sourceOpeningStatus,todayHours,openingSummary,renderServiceEnd,renderServiceHeader,renderInfoSection,renderHoursSection,renderContactsSection,renderSourcesSection,renderServiceBar,serviceButton,SERVICE_SECTIONS,escapeHtml,t};
+return {localDayKey,displayCategory,describe,normalizePublicService,normalizeArea,normalizeCategory,mergeServiceCategories,applyCategoryLabels,normalizeCategoryIconPath,resolveCategory,categoryBadge,serviceTitle,serviceKind,serviceOrganiser,sourceNames,formatDistance,sourceOpeningStatus,todayHours,openingSummary,renderServiceEnd,renderServiceHeader,renderServiceAnchors,renderInfoSection,renderHoursSection,renderDirections,renderContactsSection,renderSourcesSection,renderServiceBar,serviceButton,SERVICE_SECTIONS,escapeHtml,t};
 }

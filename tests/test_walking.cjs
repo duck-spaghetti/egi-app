@@ -4,6 +4,11 @@ const {environment,element}=require('./module_fixture.cjs');
 const same=(a,b)=>assert.equal(JSON.stringify(a),JSON.stringify(b));
 (async()=>{
  const env=environment();const router=await env.load('features/walking/router.js');
+ const {WALKING_PACES,normalizePace,readPace,writePace,walkingMinutes}=await env.load('features/walking/pace.js');
+ assert.equal(normalizePace(100),4);assert.equal(normalizePace('6'),6);assert.equal(normalizePace(8),4);
+ same(WALKING_PACES.map(speed=>walkingMinutes(1000,speed)),[30,20,15,12,10]);
+ const storage={value:null,getItem(){return this.value;},setItem(_,value){this.value=value;}};
+ assert.equal(readPace(storage),4);writePace(storage,3);assert.equal(readPace(storage),3);
  const {VectorTile}=await env.load('../vendor/walking/vector-tile.js');const {default:Pbf}=await env.load('../vendor/walking/pbf.js');
  const {buildGraph,shortest,loadRoads,walkingRoute}=router;
  const a=[12.5,41.9],b=[12.501,41.9],c=[12.501,41.901],d=[12.499,41.901];
@@ -34,10 +39,14 @@ const same=(a,b)=>assert.equal(JSON.stringify(a),JSON.stringify(b));
  const scope={signal:new AbortController().signal};
  class Bounds{extend(){return this;}}
  class PMTiles{}
- const layerRoute=createWalking({context:{map3d:{base:'/map3d/v'}},scope,translate:(k,p)=>k+JSON.stringify(p||{}),pmtiles:{PMTiles},reduced:true,route:async()=>[a,b],frame:()=>{frames++;}});
+ let pace=4;
+ const layerRoute=createWalking({getWalkingPace:()=>pace,context:{map3d:{base:'/map3d/v'}},scope,translate:(k,p)=>k+JSON.stringify(p||{}),pmtiles:{PMTiles},reduced:true,route:async()=>[a,[12.51,41.9]],frame:()=>{frames++;}});
  layerRoute.mount(fn=>fn(map,{maplibre:{LngLatBounds:Bounds}}));await layerRoute.walk(a,b);
  assert.equal(fitted.animate,false);assert.equal(frames,0);assert.equal(map.sources['egi-walking'].data.geometry.type,'LineString');
- assert.match(container.children[0].textContent,/summary/);layerRoute.dispose();assert.equal(map.layers.length,0);
+ assert.match(container.children[0].textContent,/summary/);
+ const normal=container.children[0].textContent;pace=3;layerRoute.refreshPace();
+ assert.notEqual(container.children[0].textContent,normal);
+ assert.equal(fitted.animate,false);layerRoute.dispose();assert.equal(map.layers.length,0);
  let resolve;const pending=createWalking({context:{map3d:{base:'/map3d/v'}},scope,translate:k=>k,pmtiles:{PMTiles},reduced:true,route:()=>new Promise(r=>{resolve=r;})});
  pending.mount(fn=>fn(map,{maplibre:{LngLatBounds:Bounds}}));const loading=pending.walk(a,b);pending.clear();resolve([a,b]);await loading;assert.equal(map.sources['egi-walking'],undefined);pending.dispose();
  console.log('PASS: walking graph, actual tile decode/exclusions, shortest/unreachable/T-junction, reduced motion, cancellation');

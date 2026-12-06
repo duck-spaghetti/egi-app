@@ -29,6 +29,7 @@
     "open_map": "Ouvrir la carte"
   },
   "map": {
+    "remote_services": "Services à distance",
     "title": "Carte",
     "nearby_places": "Services",
     "results_count": "{count} résultats",
@@ -118,6 +119,8 @@
       "category_outside": "{category} · hors des filtres"
     },
     "walk": {
+      "pace": "Vitesse de marche",
+      "pace_description": "Utilisée pour calculer les temps de trajet à pied",
       "action": "Y aller à pied",
       "reference": "Choisissez d’abord un point de référence.",
       "loading": "Calcul du parcours indicatif…",
@@ -146,11 +149,14 @@
       "in_app": "Itinéraire dans l’application · à pied"
     },
     "places": {
+      "overlapping": "Lieux superposés",
+      "next_overlapping": "Afficher les autres lieux superposés",
       "several": "Plusieurs services",
       "accessible": "{name} : {count} services · {categories}",
       "open": "Ouvrir la fiche : {name}"
     },
     "drawer": {
+      "clear_search": "Effacer la recherche",
       "region": "Recherche et liste des services",
       "open": "Ouvrir la liste des services",
       "resize": "Agrandir ou réduire la liste des services",
@@ -168,7 +174,9 @@
       "outside": "Votre position est en dehors de la carte. Choisissez un point de référence dans Rome et ses environs."
     },
     "credits": {
-      "title": "Données et licences",
+      "title": "Licences et données",
+      "catalogue_status": "Catalogue canonique local. Contactez les services pour confirmer.",
+      "preview_status": "Aperçu local. Les données sources n’ont pas été vérifiées et peuvent être obsolètes.",
       "active": "Attribution de la carte active",
       "map": "Cartographie et géométries",
       "buildings": "Les bâtiments utilisent des contours arrondis et des volumes schématiques, pas un relevé de leur état actuel.",
@@ -184,6 +192,13 @@
     "clear_reference": "Supprimer le repère",
     "transit_resize": "Agrandir ou réduire la fiche des transports",
     "card": {
+      "hours_today": "Aujourd’hui",
+      "hours_today_weekday": "Aujourd’hui, {day} :",
+      "hours_all": "Tous les horaires",
+      "hours_closed": "Fermé",
+      "hours_unknown": "Horaires à vérifier",
+      "services_at_point": "Services à cet endroit",
+      "services_count": "{count} services",
       "phone": "Appeler",
       "email": "E-mail",
       "website": "Site web",
@@ -307,6 +322,8 @@
     }
   },
   "favorites": {
+    "menuDescription": "Listes et favoris",
+    "previewSaved": "Enregistré sur cet appareil.",
     "title": "Favoris",
     "device": "Enregistrés sur votre appareil",
     "back": "Retour à la carte",
@@ -334,7 +351,7 @@
     "onDevice": "Services enregistrés sur cet appareil"
   },
   "accessibility": {
-    "title": "Accessibilité",
+    "title": "Zoom du texte",
     "textZoom": "Régler le zoom du texte",
     "reset": "Réinitialiser",
     "decrease": "Réduire le zoom du texte",

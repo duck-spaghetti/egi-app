@@ -29,6 +29,7 @@
     "open_map": "Apri la mappa"
   },
   "map": {
+    "remote_services": "Servizi a distanza",
     "title": "Mappa",
     "nearby_places": "Servizi",
     "results_count": "{count} risultati",
@@ -118,6 +119,8 @@
       "category_outside": "{category} · fuori dai filtri"
     },
     "walk": {
+      "pace": "Velocità di camminata",
+      "pace_description": "Usata per calcolare i tempi di percorrenza",
       "action": "Vai a piedi",
       "reference": "Scegli prima un punto di riferimento.",
       "loading": "Calcolo il percorso indicativo…",
@@ -147,11 +150,14 @@
     },
     "still_valid_action": "Ancora valido?",
     "places": {
+      "overlapping": "Luoghi sovrapposti",
+      "next_overlapping": "Mostra altri luoghi sovrapposti",
       "several": "Diversi servizi",
       "accessible": "{name}: {count} servizi · {categories}",
       "open": "Apri scheda: {name}"
     },
     "drawer": {
+      "clear_search": "Cancella ricerca",
       "region": "Ricerca e lista servizi",
       "open": "Apri la lista servizi",
       "resize": "Espandi o riduci la lista servizi",
@@ -169,7 +175,9 @@
       "outside": "La posizione rilevata è fuori dall’area della mappa. Scegli un riferimento nell’area di Roma e dintorni."
     },
     "credits": {
-      "title": "Dati e licenze",
+      "title": "Licenze e dati",
+      "catalogue_status": "Catalogo canonico locale. Contatta i servizi per conferma.",
+      "preview_status": "Preview locale. I dati delle fonti non sono revisionati e potrebbero non essere aggiornati.",
       "active": "Attribuzioni della mappa attiva",
       "map": "Cartografia e geometrie",
       "buildings": "Edifici con geometrie arrotondate e volumi schematici, non un rilievo dello stato attuale.",
@@ -185,6 +193,13 @@
     "clear_reference": "Rimuovi riferimento",
     "transit_resize": "Espandi o riduci la scheda trasporti",
     "card": {
+      "hours_today": "Oggi",
+      "hours_today_weekday": "Oggi, {day}:",
+      "hours_all": "Tutti gli orari",
+      "hours_closed": "Chiuso",
+      "hours_unknown": "Orari da verificare",
+      "services_at_point": "Servizi in questo punto",
+      "services_count": "{count} servizi",
       "phone": "Chiama",
       "email": "Mail",
       "website": "Sito web",
@@ -357,6 +372,8 @@
     }
   },
   "favorites": {
+    "menuDescription": "Liste e preferiti",
+    "previewSaved": "Salvato su questo dispositivo.",
     "title": "Preferiti",
     "device": "Salvati sul tuo dispositivo",
     "back": "Torna alla mappa",
@@ -384,7 +401,7 @@
     "onDevice": "Servizi salvati sul dispositivo"
   },
   "accessibility": {
-    "title": "Accessibilità",
+    "title": "Zoom del testo",
     "textZoom": "Regola lo zoom del testo",
     "reset": "Ripristina",
     "decrease": "Riduci lo zoom del testo",

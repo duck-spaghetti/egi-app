@@ -10,6 +10,21 @@
 <link rel="stylesheet" href="/static/css/pages/map.css" />
 {% endblock %}
 
+{% block data_status %}
+<header class="preview-banner map-topbar">
+  <span class="map-wordmark"><strong>egi</strong><small class="map-topbar-pill">v0.2.0</small></span>
+  <div class="map-topbar-controls map-topbar-pill">
+    <details id="map-city-picker">
+      <summary><span id="city-label">{{ city.name if city else "Territorio" }}</span><span class="map-city-chevron" aria-hidden="true"></span></summary>
+      <div class="settings-list map-city-options" id="map-city-options"></div>
+    </details>
+    <button class="map-credits-button" id="map-credits" type="button" data-sheet-open="credits">
+      <span data-i18n="map.credits.title">Licenze e dati</span> <span aria-hidden="true">ⓘ</span>
+    </button>
+  </div>
+</header>
+{% endblock %}
+
 {% block body %}
 <div id="app">
   <div class="stage" id="stage">
@@ -19,7 +34,9 @@
         <span class="drawer-grip" aria-hidden="true"></span><span class="sr-only" id="view-toggle-label">Lista</span>
       </button>
       <div class="drawer-search-row">
-        <label class="drawer-search" for="service-query"><img src="/static/assets/icons/default/search.svg" alt="" aria-hidden="true"><span class="sr-only" data-i18n="map.drawer.search_label">Cerca servizio, struttura, prestazione o indirizzo</span><input id="service-query" type="search" placeholder="Cerca nei servizi" data-i18n-placeholder="map.drawer.search" autocomplete="off" enterkeyhint="search"></label>
+        <div class="drawer-search"><label for="service-query"><img src="/static/assets/icons/default/search.svg" alt="" aria-hidden="true"><span class="sr-only" data-i18n="map.drawer.search_label">Cerca servizio, struttura, prestazione o indirizzo</span><input id="service-query" type="search" placeholder="Cerca nei servizi" data-i18n-placeholder="map.drawer.search" autocomplete="off" enterkeyhint="search"></label>
+          <button type="button" id="service-query-clear" aria-label="Cancella ricerca" data-i18n-aria-label="map.drawer.clear_search" hidden><img src="/static/assets/icons/ui/close.svg" alt="" aria-hidden="true"></button>
+        </div>
         <button type="button" class="nav-btn drawer-menu" data-sheet="settings" aria-label="Menu" data-i18n-aria-label="map.menu"><span class="control-icon"><img src="/static/assets/icons/ui/menu-dots.svg" alt="" aria-hidden="true"></span></button>
       <div class="drawer-navigation" id="drawer-navigation" hidden>
         <button type="button" class="icon-action" id="drawer-back" aria-label="Indietro" data-i18n-aria-label="common.back"><img src="/static/assets/icons/ui/arrow-left.svg" alt="" aria-hidden="true"></button>
@@ -45,9 +62,6 @@
 
     </section>
 
-    <div class="map-brand" aria-label="EGI">
-      <img src="/static/assets/icons/egi-logo.svg" alt="EGI" class="brand-logo" />
-    </div>
     <div class="map-side-tools map-side-left" aria-label="Vista e filtri">
     <button type="button" class="nav-btn view3d-trigger" id="view3d-toggle" aria-pressed="false"><span class="control-icon view3d-icon" aria-hidden="true"><span class="view3d-to-3d">3D</span><span class="view3d-to-2d">2D</span></span><span class="control-label view3d-to-3d" data-i18n="map.map3d.label_3d">vista 3D</span><span class="control-label view3d-to-2d" data-i18n="map.map3d.label_2d">mappa piana</span></button>
       <button type="button" class="nav-btn" data-sheet="filters" aria-label="Filtri" data-i18n-aria-label="map.filters"><span class="control-icon"><img src="/static/assets/icons/ui/filters.svg" alt="" aria-hidden="true"></span></button>
@@ -59,7 +73,6 @@
     </div>
     <div id="saved-map-nav" class="saved-map-nav" hidden><strong id="saved-map-name"></strong><div><button type="button" id="saved-map-back" data-i18n="lists.back">Torna alle liste</button><button type="button" id="saved-map-exit" hidden data-i18n="favorites.showAll">Tutti i servizi</button></div></div>
 
-    <div class="map-city-tag"><span id="city-label">{{ city.name if city else "Territorio" }}</span><button type="button" class="map-credits-button" id="map-credits" data-sheet-open="credits" hidden aria-label="Dati e licenze" data-i18n-aria-label="map.credits.title">ⓘ</button></div>
 
 
   </div>
@@ -164,14 +177,35 @@
   <div class="sheet-body">
     <div id="settings-main">
       <div class="settings-section-title">Rubrica</div>
-      <div class="menu-directory"><button class="btn" id="open-emergency">Numeri di emergenza</button><button class="btn" id="open-directory">Servizi a distanza</button></div>
+      <div class="settings-list directory-menu">
+        <button type="button" class="row" id="open-emergency">
+          <span class="left"><span class="icon"><img src="/static/assets/icons/ui/phone.svg" alt=""></span><span class="name" data-i18n="map.emergency_numbers">Numeri di emergenza</span></span><span class="value" aria-hidden="true">→</span>
+        </button>
+        <button type="button" class="row" id="open-directory">
+          <span class="left"><span class="icon"><img src="/static/assets/icons/default/web.svg" alt=""></span><span class="name" data-i18n="map.remote_services">Servizi a distanza</span></span><span class="value" aria-hidden="true">→</span>
+        </button>
+      </div>
       <div class="settings-section-title" data-i18n="map.preferences">Preferenze</div>
       <div class="settings-list">
-        {% if canonical %}<button type="button" class="row favorites-menu" id="open-favorites">
-          <span class="left"><span class="icon"><svg class="bookmark-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/static/assets/icons/ui/bookmark.svg#bookmark"></use></svg></span><span class="text"><span class="name" data-i18n="favorites.title">Preferiti</span><span class="desc" data-i18n="favorites.device">Salvati sul tuo dispositivo</span></span></span><span class="value" aria-hidden="true">→</span>
-        </button>{% endif %}
+        <button type="button" class="row favorites-menu" id="open-favorites">
+          <span class="left"><span class="icon"><svg class="bookmark-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/static/assets/icons/ui/bookmark.svg#bookmark"></use></svg></span><span class="text"><span class="name" data-i18n="favorites.title">Preferiti</span><span class="desc" data-i18n="favorites.menuDescription">Liste e preferiti</span></span></span><span class="value" aria-hidden="true">→</span>
+        </button>
         <button type="button" class="row favorites-menu" id="favorites-menu-all" hidden data-i18n="favorites.showAll">Tutti i servizi</button>
         {% include 'components/text_zoom.html' %}
+        <div class="row walking-pace-row">
+          <span class="left">
+            <span class="icon walking-pace-badge" aria-hidden="true"><strong id="walking-pace-value">4</strong><small>km/h</small></span>
+            <span class="text">
+              <label for="walking-pace" class="name" data-i18n="map.walk.pace">Velocità di camminata</label>
+              <span class="desc" id="walking-pace-description" data-i18n="map.walk.pace_description">Usata per calcolare i tempi di percorrenza</span>
+            </span>
+          </span>
+          <div class="walking-pace-control">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M1 12.5 4 14c.5-4 3.4-7 7-7 3.3 0 6 2.4 6.8 5.6l1-2.1a2.3 2.3 0 1 1 2.1 3.4H19a3.7 3.7 0 0 1-2 2.4l1.2 1.8a1 1 0 0 1-.8 1.5h-2.1l-1.6-2.7H9.2l-1.5 2.7H5.4a1 1 0 0 1-.8-1.5l1-1.6c-2.3-.6-4-1.8-4.6-4Z"/></svg>
+            <input id="walking-pace" type="range" min="0" max="4" step="1" value="2" aria-valuetext="4 km/h" aria-describedby="walking-pace-description">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.6 14.7a2 2 0 1 0-.2 3.8 3 3 0 0 0 2.5 1.4H17a1.2 1.2 0 0 0 .4-2.3l-1.1-.4 2.1-2.8 2.7-.5c2.1-.4 1.8-2.4.5-3.6l-2.2-1.7c.8-2.4 1-5.8-.2-6.1-1.2-.3-2.5 2.4-3 5-.9-2.3-2.7-4.3-3.7-3.7-1 .6-.2 3.7 1.1 5.8l-1.8 2.6c-1.6-1-3.2-.8-4.7.1a6.4 6.4 0 0 0-2.5 2.4Z"/></svg>
+          </div>
+        </div>
         <div class="row" data-sub="city">
           <div class="left">
             <div class="icon"><img src="/static/assets/icons/default/building.svg" alt="" aria-hidden="true" /></div>
@@ -206,7 +240,7 @@
           </div>
           <div class="value">→</div>
         </a>
-        <a class="row" href="https://github.com" target="_blank" rel="noreferrer">
+        <a class="row" href="https://github.com/duck-spaghetti/egi-app" target="_blank" rel="noreferrer">
           <div class="left">
             <div class="icon"><img src="/static/assets/icons/brands/github.svg" alt="" aria-hidden="true" /></div>
             <div class="text">
@@ -231,6 +265,7 @@
         <div class="logo">
           <img src="/static/assets/icons/egi-logo.svg" alt="EGI" class="brand-logo" />
         </div>
+        <p class="app-credit">made with love by <a href="https://github.com/duck-spaghetti" target="_blank" rel="noopener noreferrer">duck-spaghetti</a></p>
         <div class="v">v0.2 preview — {{ city.name if city else "Territorio" }}</div>
         <div style="margin-top:6px">Open source · AGPL-3.0</div>
       </div>
@@ -281,6 +316,8 @@
  <div class="sheet-nav-row"><span aria-hidden="true"></span><div class="grabber" aria-hidden="true"></div>{% include 'components/sheet_actions.html' %}</div>
   <div class="sheet-head"><h2 id="credits-title" data-i18n="map.credits.title">Dati e licenze</h2></div>
  <div class="sheet-body">
+  {% if canonical %}<p class="source-note" data-i18n="map.credits.catalogue_status">Catalogo canonico locale. Contatta i servizi per conferma.</p>
+  {% else %}<p class="source-note" data-i18n="map.credits.preview_status">Preview locale. I dati delle fonti non sono revisionati e potrebbero non essere aggiornati.</p>{% endif %}
   <h3 data-i18n="map.credits.active">Attribuzioni della mappa attiva</h3><div id="credits-active"></div>
   <h3 data-i18n="map.credits.map">Cartografia e geometrie</h3>
   <ul><li>© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> · <a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL 1.0</a></li>

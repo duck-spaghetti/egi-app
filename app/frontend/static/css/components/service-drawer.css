@@ -17,9 +17,14 @@
 .service-drawer:not([data-snap="compact"]) .drawer-handle { height:20px; }
 .service-drawer:not([data-snap="compact"]) .drawer-search-row { padding-top:20px; }
 .drawer-search-row { display:flex;align-items:center;gap:6px;flex:none;padding:12px 8px;min-height:0;box-sizing:border-box; }
-.drawer-search { display:flex;align-items:center;gap:8px;flex:1;min-width:0;background:var(--paper);border:1px solid var(--line);border-radius:999px;padding:0 12px; }
+.drawer-search { display:flex;align-items:center;gap:8px;flex:1;min-width:0;background:var(--paper);border:1px solid var(--line);border-radius:999px;padding:0;padding-inline-start:12px; }
+.drawer-search label { display:flex;align-items:center;gap:8px;flex:1;min-width:0; }
 .drawer-search img { width:18px;height:18px;flex:none; }
 .drawer-search input { width:100%;min-width:0;min-height:42px;padding:8px 0;border:0;background:transparent;font:inherit;font-size:.9375rem;color:var(--ink);border-radius:16px; }
+.drawer-search input::-webkit-search-cancel-button { display:none; }
+#service-query-clear { display:grid;place-items:center;flex:none;width:44px;height:44px;padding:0;border:0;border-radius:50%;background:none;cursor:pointer; }
+#service-query-clear[hidden] { display:none; }
+#service-query-clear img { width:14px;height:14px; }
 .drawer-search:focus-within { outline:2px solid #0570b5;outline-offset:2px; }
 .drawer-search input:focus-visible { outline:none; }
 .drawer-menu { min-width:44px; }
@@ -89,12 +94,6 @@
 .drawer-search-row > .drawer-navigation { margin-inline-start:0; }
 .drawer-search-row > .drawer-navigation[hidden] { margin-inline-start:-6px; }
 .maplibregl-ctrl-group { background:rgb(251 249 243 / .82)!important; }
-.map-city-tag { display:flex;align-items:center;gap:2px;padding:0 0 0 10px; }
-.map-city-tag #city-label { min-width:0;overflow:hidden;text-overflow:ellipsis; }
-.map-credits-button { position:static;flex:none;display:grid;place-items:center;width:32px;height:32px;padding:0;border:0;border-radius:50%;background:transparent;font:20px/1 system-ui;color:var(--ink);cursor:pointer; }
-.map-credits-button[hidden] { display:grid;visibility:hidden;pointer-events:none; }
-@media (max-width:959px) { .map-credits-button { width:44px;height:44px; } }
-
 #map.credits-collapsed .maplibregl-ctrl-attrib,#map.credits-collapsed .leaflet-control-attribution { visibility:hidden;pointer-events:none; }
 #sheet-credits:not(.shown) { visibility:hidden; }
 .credits-menu { width:100%;margin:0;border:0;background:transparent;font:inherit;text-align:start;cursor:pointer; }
@@ -108,7 +107,11 @@
 /* A selected place previews in a nonmodal half sheet; click the handle for the full card. */
 #sheet-detail { height:max(50dvh,var(--detail-preview-height,0px));max-height:calc(100dvh - 60px); }
 #sheet-transit { height:50dvh;max-height:calc(100dvh - 60px); }
-#sheet-detail.detail-expanded,#sheet-transit.detail-expanded { height:85dvh; }
+#sheet-transit.detail-expanded,#sheet-detail.detail-expanded { height:85dvh; }
+@media (max-width:959px) {
+ #sheet-detail { --detail-full-height:calc(100dvh - var(--egi-banner-height,44px) - 16px);max-height:var(--detail-full-height); }
+ #sheet-detail.detail-expanded { height:var(--detail-full-height); }
+}
 .detail-handle { display:grid;place-items:center;flex:none;width:100%;height:44px;border:0;padding:0;background:transparent;cursor:ns-resize;touch-action:none; }
 .detail-handle .grabber { margin:0; }
 .stage.detail-preview .service-drawer { visibility:hidden; }

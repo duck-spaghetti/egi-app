@@ -290,18 +290,75 @@ test('list back steps down one height and X collapses it without clearing search
  await page.locator('#drawer-back').click();await expect(drawer).toHaveAttribute('data-snap','compact');await expect(page.locator('#view-toggle')).toBeFocused();
  await query.focus();await expect(drawer).toHaveAttribute('data-snap','half');
  await page.locator('#drawer-close').click();await expect(drawer).toHaveAttribute('data-snap','compact');await expect(query).toHaveValue('orientamento');
+ await page.locator('#service-query-clear').click();
+ await expect(query).toHaveValue('');
+ await expect(drawer).toHaveAttribute('data-snap','compact');
+ await expect(page.locator('#service-query-clear')).toBeHidden();
+});
+
+test('first wheel expands the service sheet before reading and keeps actions reachable',async({page})=>{
+ await page.setViewportSize({width:675,height:662});
+ await page.route(/\/api\/public\/services\?/,async route=>{
+  const response=await route.fetch(),rows=await response.json();
+  rows[0].hours_display.days=rows[0].hours_display.days.map(day=>({...day,intervals:[
+   {opens_raw:'09:00',closes_raw:'12:00',label:'09:00–12:00'},
+   {opens_raw:'14:00',closes_raw:'18:00',label:'14:00–18:00'}
+  ]}));
+  await route.fulfill({response,json:rows});
+ });
+ await openMap(page);
+ await page.locator('#poi-list [data-id="'+SERVICE+'"] .poi-item').click();
+ const panel=page.locator('#sheet-detail'),header=panel.locator('.service-head');
+ const title=header.locator('.service-title');
+ const initialSize=await title.evaluate(el=>parseFloat(window.getComputedStyle(el).fontSize));
+ await expect(title).toHaveCSS('text-align','center');
+ await expect(panel).not.toHaveClass(/detail-expanded/);
+ const surface=header.locator('.service-where');
+ await surface.hover();
+ await page.mouse.wheel(0,120);
+ await expect(panel).toHaveClass(/detail-expanded/);
+ await expect(panel.locator('#detail-toggle')).toHaveAttribute('aria-expanded','true');
+ await expect(header.locator('.service-quick-actions')).toBeVisible();
+ expect(await title.evaluate(el=>parseFloat(window.getComputedStyle(el).fontSize))).toBeGreaterThan(initialSize);
+ expect(await panel.locator('#detail-body').evaluate(el=>el.scrollTop)).toBe(0);
+ await surface.hover();
+ await page.mouse.wheel(0,160);
+ await expect.poll(()=>panel.locator('#detail-body').evaluate(el=>el.scrollTop)).toBeGreaterThan(0);
+ await surface.hover();
+ await page.mouse.wheel(0,-1200);
+ await expect(header.locator('.service-quick-actions')).toBeVisible();
+ await expect(title).toHaveCSS('text-align','center');
+ await expect(panel).toHaveClass(/detail-expanded/);
+ await panel.locator('[data-jump="orari"]').click();
+ const anchorOffset=()=>panel.locator('#detail-anchors').evaluate(nav=>nav.getBoundingClientRect().top-nav.parentElement.getBoundingClientRect().top);
+ await expect.poll(anchorOffset).toBeLessThan(2);
+ const week=panel.locator('.hours-week');
+ await expect(week).not.toHaveAttribute('open','');
+ await week.locator('summary').press('Enter');
+ await expect(week).toHaveAttribute('open','');
+ await panel.locator('[data-jump="arrivare"]').click();
+ await expect(panel.locator('#sec-arrivare .service-directions')).toHaveCount(0);
 });
 
 test('service back restores the previous service and place chooser; X dismisses',async({page})=>{
  const second='00000000-0000-0000-0000-000000000009';
  await page.route(/\/api\/public\/services\?/,async route=>{
   const response=await route.fetch(),rows=await response.json(),extra=structuredClone(rows[0]);
+  rows[0].place.name='Sede di esempio';
+  extra.place.name='Sede di esempio';
   Object.assign(extra,{id:second,name:'Secondo sportello',service_title:'Secondo sportello'});
   await route.fulfill({response,json:[...rows,extra]});
  });
+ await page.setViewportSize({width:675,height:662});
  await page.route('https://**/*',route=>route.abort());await page.goto('/map?vista=2d&lang=it');
  await page.locator('.place-target').first().click();
- await expect(page.locator('#sheet-detail')).toHaveClass(/shown/);await expect(page.locator('#detail-body [data-service-id]')).toHaveCount(2);
+ const chooser=page.locator('#sheet-detail');
+ await expect(chooser).toHaveClass(/detail-expanded/);
+ await expect(chooser.locator('.sheet-head h2')).toHaveText('Sede di esempio');
+ await expect(chooser.locator('.place-service-count')).toHaveText('2 servizi');
+ const choices=chooser.locator('.place-service-list [data-service-id]');
+ await expect(choices).toHaveCount(2);
+ expect((await choices.nth(1).boundingBox()).y).toBeGreaterThan((await choices.first().boundingBox()).y);
  await page.locator('#detail-body [data-service-id="'+SERVICE+'"]').click();
  await expect(page.locator('#detail-top .service-title')).toContainText('Sportello orientamento');
  await page.locator('#detail-body [data-service-id="'+second+'"]').click();
@@ -456,12 +513,31 @@ test('trackpad over a service header scrolls content and its handle supports dra
  await page.setViewportSize({width:390,height:844});await handle.press('End');await expect(panel).toHaveClass(/detail-expanded/);await handle.press('Home');await expect(panel).not.toHaveClass(/detail-expanded/);
 });
 
+test('scrolling over quick actions expands a narrow service sheet and keeps the larger title stable',async({page})=>{
+ await page.setViewportSize({width:675,height:662});await openMap(page);
+ await page.locator('#poi-list [data-id="'+SERVICE+'"] .poi-item').click();
+ const panel=page.locator('#sheet-detail'),body=panel.locator('#detail-body');
+ const title=panel.locator('.service-title'),directions=panel.locator('.service-quick-actions summary');
+ await expect(panel).not.toHaveClass(/detail-expanded/);
+ const previewSize=await title.evaluate(el=>parseFloat(window.getComputedStyle(el).fontSize));
+ await directions.hover();await page.mouse.wheel(0,120);
+ await expect(panel).toHaveClass(/detail-expanded/);
+ const expandedSize=await title.evaluate(el=>parseFloat(window.getComputedStyle(el).fontSize));
+ expect(expandedSize).toBeGreaterThan(previewSize);
+ await expect(directions).toBeInViewport();
+ expect(await body.evaluate(el=>el.scrollTop)).toBe(0);
+ await title.hover();await page.mouse.wheel(0,220);
+ await expect.poll(()=>body.evaluate(el=>el.scrollTop)).toBeGreaterThan(24);
+ expect(await title.evaluate(el=>parseFloat(window.getComputedStyle(el).fontSize))).toBe(expandedSize);
+ await expect(directions).toBeVisible();
+});
+
 test('credits sit beside the city name and mobile position tools share one surface',async({page})=>{
  await page.route('https://**/*',route=>route.abort());await page.goto('/map?vista=2d&lang=it');
  await expect(page.locator('#map-credits')).toBeVisible({timeout:7000});
  for(const width of [390,816,996]){
   await page.setViewportSize({width,height:741});
-  const city=await page.locator('.map-city-tag').evaluate(el=>{
+  const city=await page.locator('.map-topbar').evaluate(el=>{
    const box=n=>{const b=n.getBoundingClientRect();return {x:b.x,y:b.y,width:b.width,height:b.height};};
    return {frame:box(el),name:box(el.querySelector('#city-label')),info:box(el.querySelector('#map-credits'))};
   });
@@ -470,7 +546,14 @@ test('credits sit beside the city name and mobile position tools share one surfa
   const group=await page.locator('.map-side-right').evaluate(el=>({background:window.getComputedStyle(el).backgroundColor,children:[...el.querySelectorAll('.control-icon,.recenter-btn')].map(n=>window.getComputedStyle(n).backgroundColor)}));
   expect(group.background).not.toBe('rgba(0, 0, 0, 0)');expect(group.children.every(c=>c==='rgba(0, 0, 0, 0)')).toBe(true);
  }
+ await page.locator('#map-city-picker summary').click();
+ await expect(page.locator('#map-city-options .row').first()).toBeVisible();
+ await page.locator('#map-city-picker summary').press('Escape');
+ await expect(page.locator('#map-city-picker')).not.toHaveAttribute('open','');
  await page.locator('#map-credits').click();await expect(page.locator('#sheet-credits')).toHaveClass(/shown/);
+ await page.locator('#sheet-credits [data-close]').click();
+ await page.locator('[data-sheet="settings"]').click();
+ await expect(page.getByRole('link',{name:'duck-spaghetti'})).toHaveAttribute('href','https://github.com/duck-spaghetti');
 });
 
 test('sheet grips match the service list while navigation stays usable and desktop detail opens at the side',async({page},info)=>{

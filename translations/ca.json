@@ -1,6 +1,12 @@
 {
+  "accessibility": {"title": "Zoom del text"},
   "map": {
+    "walk": {"pace": "Velocitat de caminada", "pace_description": "S’utilitza per calcular els temps de trajecte a peu"},
+    "emergency_numbers": "Telèfons d’emergència",
+    "remote_services": "Serveis a distància",
     "places": {
+      "overlapping": "Llocs superposats",
+      "next_overlapping": "Mostra més llocs superposats",
       "several": "Diversos serveis",
       "accessible": "{name}: {count} serveis · {categories}",
       "open": "Obre la fitxa: {name}"
@@ -11,6 +17,7 @@
       "unknown_destination": "no disponible"
     },
     "drawer": {
+      "clear_search": "Esborra la cerca",
       "region": "Cerca i llista de serveis",
       "open": "Obre la llista de serveis",
       "resize": "Amplia o redueix la llista de serveis",
@@ -28,7 +35,9 @@
       "outside": "La teva ubicació és fora del mapa. Tria un punt de referència a Roma i els seus voltants."
     },
     "credits": {
-      "title": "Dades i llicències",
+      "title": "Llicències i dades",
+      "catalogue_status": "Catàleg canònic local. Contacteu amb els serveis per confirmar-ho.",
+      "preview_status": "Previsualització local. Les dades de les fonts no estan revisades i poden estar desactualitzades.",
       "active": "Atribució del mapa actiu",
       "map": "Cartografia i geometries",
       "buildings": "Els edificis fan servir geometries arrodonides i volums esquemàtics, no un aixecament de l’estat actual.",
@@ -44,6 +53,13 @@
     "clear_reference": "Elimina la referència",
     "transit_resize": "Amplia o redueix la fitxa de transports",
     "card": {
+      "hours_today": "Avui",
+      "hours_today_weekday": "Avui, {day}:",
+      "hours_all": "Tots els horaris",
+      "hours_closed": "Tancat",
+      "hours_unknown": "Horaris per verificar",
+      "services_at_point": "Serveis en aquest punt",
+      "services_count": "{count} serveis",
       "phone": "Truca",
       "email": "Correu",
       "website": "Lloc web",
@@ -63,6 +79,8 @@
     }
   },
   "favorites": {
+    "menuDescription": "Llistes i preferits",
+    "previewSaved": "Desat en aquest dispositiu.",
     "title": "Preferits",
     "device": "Desats al teu dispositiu",
     "back": "Torna al mapa",

@@ -2,9 +2,9 @@
 import {createStore, createFavorites} from './store.js';
 
 export function createCollections({territory, store = createStore(), prepare = async () => {},
-  request = globalThis.fetch, token = () => crypto.randomUUID(), now = () => new Date().toISOString()} = {}) {
+  request = globalThis.fetch, token = () => crypto.randomUUID(), now = () => new Date().toISOString(), lookupPreview} = {}) {
   if (!territory || typeof territory !== 'string') throw Error('invalid-territory');
-  const prefix = `collections:${JSON.stringify(territory)}:`;
+  const prefix = `collections:${lookupPreview ? "preview:" : ""}${JSON.stringify(territory)}:`;
   const keyFor = id => {
     if (!/^[0-9a-f-]{36}$/i.test(String(id))) throw Error('invalid-collection');
     return prefix + id;
@@ -59,7 +59,7 @@ export function createCollections({territory, store = createStore(), prepare = a
         return result;
       },
     };
-    return createFavorites({territory,store:adapter,prepare,request,token,now});
+    return createFavorites({territory,store:adapter,prepare,request,token,now,lookupPreview});
   }
   return {list,create,rename,remove,cards};
 }
