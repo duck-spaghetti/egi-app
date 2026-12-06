@@ -196,6 +196,7 @@
       "stops": "Nearby stops",
       "stops_loading": "Loading…",
       "stops_none": "No nearby stops",
+      "rail_stops_none": "No metro or railway station in nearby data",
       "stops_unavailable": "Data unavailable",
       "organizer": "Organizer",
       "hours_today": "Today",

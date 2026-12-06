@@ -114,17 +114,11 @@
         <span class="dot"></span>
         <span>Tutti i trasporti</span>
       </button>
-      <div id="transport-modes" class="transport-modes">
-        <label><input type="checkbox" id="transport-metro"> Metro</label>
-        <label><input type="checkbox" id="transport-rail"> Treni</label>
-        <label><input type="checkbox" id="transport-tram"> Tram</label>
-        <label><input type="checkbox" id="transport-bus"> Autobus</label>
-      </div>
-      <ul class="transport-legend" aria-label="Legenda trasporti">
-        <li><span data-transport-legend="metro"></span> Stazione metro da zoom 14; linee nel dettaglio</li>
-        <li><span data-transport-legend="rail"></span> Stazioni ferroviarie da zoom 14; linee nel dettaglio</li>
-        <li><span data-transport-legend="tram"></span> Fermata tram da zoom 15; linee nel dettaglio</li>
-        <li><span data-transport-legend="bus"></span> Fermata autobus da zoom 16; linee nel dettaglio</li>
+      <ul id="transport-modes" class="transport-legend transport-modes" aria-label="Legenda trasporti">
+        <li><label class="transport-mode-choice"><input type="checkbox" id="transport-metro" aria-label="Metro"><span data-transport-legend="metro"></span></label></li>
+        <li><label class="transport-mode-choice"><input type="checkbox" id="transport-rail" aria-label="Treni"><span data-transport-legend="rail"></span></label></li>
+        <li><label class="transport-mode-choice"><input type="checkbox" id="transport-tram" aria-label="Tram"><span data-transport-legend="tram"></span></label></li>
+        <li><label class="transport-mode-choice"><input type="checkbox" id="transport-bus" aria-label="Autobus"><span data-transport-legend="bus"></span></label></li>
       </ul>
       <div id="live-buses-controls" hidden></div>
       <p id="transport-status" class="source-note" role="status">Verifica dati trasporti…</p>

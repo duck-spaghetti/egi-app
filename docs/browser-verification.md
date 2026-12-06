@@ -288,3 +288,39 @@ These measurements establish the increased cost of complete data; no new perform
 threshold or improvement claim is made. Reports live in .local/transport-standard/.
 
 Composed Integration on that same product state: 211 passed,0 failed/blocked/skipped, 206.949s. The retained-provider and isolated PostgreSQL path passed; browser/offline/PDF evidence remains the Complete result above. The authoritative integration report was copied from .local/ci-integration.json before other checks could replace it.
+
+
+## Readable transport cards and legend (r0.8)
+
+The approved local correction after116cc64 combines native checkbox controls beside
+mode-only legend badges, shared SVG mode icons, and a metro/rail-only service-header
+summary. Latest annotations restore original readable line sizes and use expanded
+icon+name badges outside map overlays (Metro word alone), without zoom/detail prose.
+Public stop codes sit below the centered stop title. Each live arrival has an inline
+green dot; scheduled arrivals keep equal text size and all values without a heading.
+The mixed metro/rail interchange regression preserves both eligible modes before a
+farther duplicate. Surface options remain in full access views; empty summary copy
+is accurate in all five locales.
+
+Complete on the final product files:210 passed,0 failed/blocked/skipped,128.701s,
+including all58 browser journeys, offline and generated-PDF checks. New/updated
+browser checks cover four mode headings, public-code placement, named native mode
+checkboxes and actual viewport mode requests, no legend routes/counts/zoom prose,
+original label size and44px touch targets at320px, mixed interchanges, and2 live plus
+3 scheduled arrivals with per-row dots/equal16px type. Existing58 include the
+Italian/Arabic twelve-line disclosures and preserved selection/preview journeys.
+Independent Standards0 and Spec0 unresolved; snapshots/hashes retained under
+.local/transport-standard/r08/review. The final evidence-only documentation append
+is self-checked and changes no product inputs. User visual acceptance is pending.
+
+Backend/provider/check configuration files are byte-unchanged from116cc64. The prior
+composed Integration211passed/206.949s remains evidence for that unchanged isolated
+PostgreSQL/provider path; Integration was not rerun for these frontend-only fixes.
+No database/importer/API/schema/dependency change was introduced.
+
+Measured actual renderers vs116cc64,100 warmups and1000 iterations: four modes and
+18 lines, mean0.0187→0.0176ms,p95 0.0260→0.0211ms;2live+3scheduled arrivals,
+mean0.0027→0.0027ms,p95 0.0035→0.0030ms. HTML sizes2929→4892 and887→1035 chars
+include vector icons/expanded names and per-arrival markup. These are HTML-only
+Node timings, excluding DOM/layout/GPU/HTTP, with no improvement claim or threshold.
+Delivery is local4348/localcommit only; no push, PR update or merge.

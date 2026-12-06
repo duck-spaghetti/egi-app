@@ -6,6 +6,7 @@ import {DEFAULT_PACE,walkingMinutes} from "../walking/pace.js";
 /** createTransport owns its behavior; dependencies and snapshots are explicit. */
 export function createTransport({scope,http,sites,emit,getWalkingPace=()=>DEFAULT_PACE,translate=(key,params,fallback)=>fallback,preview}) {
 let state={pois:[],transitByPlace:{}};const runtime={transport:null,originRequest:null};const managedFetch=http.request,post=http.post;
+const SUMMARY_MODES=MODES.filter(mode=>mode==='metro'||mode==='rail');
 const TRANSIT_NOTE = "Tempi a piedi stimati in linea d’aria (+30%) alla velocità impostata. Bus, metro e tram: Roma Servizi per la Mobilità; treni: Trenitalia (NeTEx, NAP nazionale); ferrovie senza orari: © OpenStreetMap contributors (ODbL 1.0), servizio odierno non verificato. Le corse soppresse non sono indicate. Accessibilità indicata solo dove la fonte la dichiara.";
 
 async function loadTransitSummaries() {
@@ -61,9 +62,9 @@ function transitNext(row) {
   if (row.untimed) return `<span class="transit-next">${TransportLayer.UNTIMED_NOTE}</span>`;
   return (row.next || []).map(direction => {
     const shown = TransportLayer.directionTimes(direction);
-    const live = shown.live ? '<span class="tl-live-dot" aria-label="tempo reale"></span>' : "";
-    const scheduled = shown.scheduled ? `<span class="transit-scheduled">orario: ${escapeHtml(shown.scheduled)}</span>` : "";
-    return `<span class="transit-next${shown.live ? " live" : ""}">${live}${direction.headsign ? `→ ${escapeHtml(direction.headsign)}: ` : ""}${escapeHtml(shown.text)}</span>${scheduled}`;
+    const times=shown.entries.map(time=>`<span class="transit-next${shown.live?' live':''}">${shown.live?'<span class="tl-live-dot" aria-label="tempo reale"></span>':''}${escapeHtml(time)}</span>`).join('');
+    const scheduled=(shown.scheduledEntries||[]).map(time=>`<span class="transit-next">${escapeHtml(time)}</span>`).join('');
+    return `${direction.headsign?`<span class="transit-next">→ ${escapeHtml(direction.headsign)}</span>`:''}${times}${scheduled}`;
   }).join("");
 }
 
@@ -71,7 +72,7 @@ function transitNext(row) {
 
 function transitLine(row) {
   const night = row.night ? `<span class="night-tag">notturna</span>` : "";
-  return `<li class="transit-line"><button type="button" class="line-chip-button" data-focus-route="${escapeHtml(row.route_id)}" aria-label="Mostra ${escapeHtml(modeName(row.mode))} ${escapeHtml(row.code)} sulla mappa">${lineTag(row)}</button>${night}<span class="transit-next-wrap">${row.origin ? transitNext(row) || '<span class="transit-next">Orari non disponibili</span>' : row.untimed ? '<span class="source-note">Senza orari · OpenStreetMap</span>' : ""}</span></li>`;
+  return `<li class="transit-line">${lineTag(row,{interactive:true})}${night}<span class="transit-next-wrap">${row.origin ? transitNext(row) || '<span class="transit-next">Orari non disponibili</span>' : row.untimed ? '<span class="source-note">Senza orari · OpenStreetMap</span>' : ""}</span></li>`;
 }
 
 /** Alerts naming one of the group's lines or stops. */
@@ -134,13 +135,15 @@ function renderTransitRows(data, origin = null) {
   return `${nearestStopHtml(choice, chosen, alerts)}${more}`;
 }
 
-/** Compact summary retains one station per mode, in the backend's ranked order. */
+/** Header summary names metro and rail only; full access options stay below. */
 function summaryStops(stops){
   const seen=new Set(),shown=[];
   for(const stop of stops){
-    const mode=MODES.find(mode=>stop.modes.includes(mode));
-    if(!mode||seen.has(mode))continue;
-    seen.add(mode);shown.push({stop,mode});if(shown.length===2)break;
+    for(const mode of SUMMARY_MODES){
+      if(!stop.modes.includes(mode)||seen.has(mode))continue;
+      seen.add(mode);shown.push({stop,mode});
+    }
+    if(shown.length===2)break;
   }
   return shown.map(({stop,mode})=>{
     const name=stop.stop_name===stop.stop_name.toLocaleUpperCase('it')
@@ -175,7 +178,7 @@ async function loadTransitDetail(poi) {
   node.innerHTML = renderTransitRows(data, origin);
   if(summary?.isConnected){
     summary.innerHTML=data.availability!=='available'?escapeHtml(translate('map.card.stops_unavailable',{},'Dati non disponibili')):
-     summaryStops(data.stops||[])||escapeHtml(translate('map.card.stops_none',{},'Nessuna fermata vicina'));
+     summaryStops(data.stops||[])||escapeHtml(translate('map.card.rail_stops_none',{},'Nessuna metro o stazione ferroviaria nei dati vicini'));
   }
   node.querySelectorAll("[data-focus-route]").forEach(button => button.addEventListener("click", () => {
     const id = button.dataset.focusRoute;
@@ -236,11 +239,10 @@ async function loadOriginTransit() {
 
 function mount(attach,openInfo){
  bindTransportGroups(scope);
- const legendRoutes={metro:['A','B','B1','C'],rail:['REG'],tram:[],bus:[]};
-for(const mode of Object.keys(legendRoutes)){
- const node=document.querySelector(`[data-transport-legend="${mode}"]`);
- if(node)node.innerHTML=transportGroup(mode,legendRoutes[mode].map(code=>({mode,code})),{expanded:true});
-}
+ for(const mode of MODES){
+  const node=document.querySelector(`[data-transport-legend="${mode}"]`);
+  if(node)node.innerHTML=transportGroup(mode);
+ }
 
  runtime.transport=attach((map,engine)=>(engine?.maplibre?(m,e)=>TransportLayerGL.create(m,e,engine.maplibre,engine.transportScene):TransportLayer.create)(map,{
  preview,openInfo,toggle:document.getElementById('transport-toggle'),status:document.getElementById('transport-status'),

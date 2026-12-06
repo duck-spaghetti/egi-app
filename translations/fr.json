@@ -196,6 +196,7 @@
       "stops": "Arrêts à proximité",
       "stops_loading": "Chargement…",
       "stops_none": "Aucun arrêt à proximité",
+      "rail_stops_none": "Aucune station de métro ou gare dans les données à proximité",
       "stops_unavailable": "Données indisponibles",
       "organizer": "Organisateur",
       "hours_today": "Aujourd’hui",

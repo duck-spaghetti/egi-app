@@ -127,7 +127,7 @@
 
 .transit-stop-group .tl-alerts { margin-left:32px; }
 
-.transit-scheduled,.tl-dep-scheduled { display:block;font-size: 0.6875rem;color:var(--ink-soft);margin-left:13px; }
+.transit-scheduled,.tl-dep-scheduled { display:block;font:inherit;color:var(--ink-soft);margin:0; }
 
 .tl-alerts-group { margin:2px 0 4px;font-size: 0.75rem; }
 
@@ -236,7 +236,7 @@
 #transit-body .tl-popup-lines { display:flex;flex-wrap:wrap;gap:6px;margin-block:12px; }
 #transit-body .tl-departures { display:grid;gap:10px;padding:0;list-style:none; }
 #transit-body .tl-departures>li { padding:12px;border:1px solid var(--line);border-radius:16px;background:var(--control-surface);overflow-wrap:anywhere; }
-#transit-body .tl-dep-times { display:block;margin-top:8px;font-size:1rem; }
+#transit-body :is(.tl-dep-times,.tl-dep-scheduled) {display:block;margin-top:8px;font-size:1rem}
 #transit-body .tl-dep-note,#transit-body>small { color:var(--ink-soft);font-size:.75rem; }
 
 #sheet-transit .sheet-head {display:flex;flex-direction:column;align-items:center;text-align:center;gap:4px;padding-block:4px 12px}
@@ -266,3 +266,8 @@
 
 .tl-departure-list {list-style:none;padding:0;margin:6px 0;text-align:start}
 #transit-body .tl-departure-time {padding:0;border:0;background:transparent}
+
+/* Expanded mode identity precedes the stop title; the public stop code follows it. */
+#sheet-transit .tl-stop-code {display:block;width:100%;text-align:center;color:var(--ink-soft);font-size:.75rem}
+.tl-departure-time .tl-live-dot {flex:none;margin:0}
+#transit-body .tl-departure-time {display:flex;align-items:center;gap:6px}

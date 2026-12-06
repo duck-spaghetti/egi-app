@@ -22,12 +22,15 @@ export function createTransportSheet({scope,show,hide}) {
     const heading=body.querySelector('strong');title.textContent=heading?.textContent||'Trasporti';
     if(heading){if(heading.nextSibling?.nodeName==='BR')heading.nextSibling.remove();heading.remove();}
     title.parentNode.querySelector('.transit-heading-meta')?.remove();
+    title.parentNode.querySelector('.tl-stop-code')?.remove();
     const kind=body.querySelector('.tl-popup-kind'),lines=body.querySelector('.tl-popup-lines');
     if(kind||lines){
      const meta=document.createElement('div');meta.className='transit-heading-meta';
      if(kind)meta.append(kind);if(lines)meta.append(lines);
      title.parentNode.insertBefore(meta,title);
     }
+    const code=body.querySelector('.tl-stop-code');
+    if(code)title.parentNode.insertBefore(code,title.nextSibling);
     return entry;
    }};
   entry.setContent=entry.setHTML;current=entry;entry.setHTML(html);gestures.setExpanded(window.innerWidth>=960);body.scrollTop=0;show();return entry;

@@ -197,6 +197,7 @@
       "stops": "Fermate vicine",
       "stops_loading": "Caricamento…",
       "stops_none": "Nessuna fermata vicina",
+      "rail_stops_none": "Nessuna metro o stazione ferroviaria nei dati vicini",
       "stops_unavailable": "Dati non disponibili",
       "organizer": "Organizzatore",
       "hours_today": "Oggi",

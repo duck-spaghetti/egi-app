@@ -63,6 +63,7 @@
       "stops": "Parades properes",
       "stops_loading": "Carregant…",
       "stops_none": "Cap parada propera",
+      "rail_stops_none": "Cap estació de metro o tren a les dades properes",
       "stops_unavailable": "Dades no disponibles",
       "organizer": "Organitzador",
       "hours_today": "Avui",

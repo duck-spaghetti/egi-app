@@ -71,7 +71,7 @@ const TransportLayer = (() => {
     const near = highlighted ? " tl-near" : "";
     const mode=props.transport_type;
     const kind=['metro','rail'].includes(mode)?'tl-station'+(mode==='rail'?' tl-rail':''):'tl-stop tl-'+mode;
-    const symbol=`<span class="${kind}${near}">${transportGroup(mode)}</span>${props.group_count>1?`<span class="tl-stop-count" aria-hidden="true">${props.group_count}</span>`:''}`;
+    const symbol=`<span class="${kind}${near}">${transportGroup(mode,[],{expanded:false})}</span>${props.group_count>1?`<span class="tl-stop-count" aria-hidden="true">${props.group_count}</span>`:''}`;
     return anchored?`<span class="tl-anchored">${symbol}<span class="tl-stem" aria-hidden="true"></span><span class="tl-ground" aria-hidden="true"></span></span>`:symbol;
   }
 
@@ -155,8 +155,8 @@ const TransportLayer = (() => {
       const shown = directionTimes(d);
       const times = shown.entries;
       const towards = d.headsign ? ` → ${escapeHtml(d.headsign)}` : "";
-      const listing=values=>`<ol class="tl-departure-list">${values.map(time=>`<li class="tl-departure-time">${escapeHtml(time)}</li>`).join('')}</ol>`;
-      return `<li><div class="tl-direction">${lineTag(d)}<span>${towards}</span></div><div class="tl-dep-times${shown.live ? " live" : ""}">${shown.live ? '<span class="tl-live-dot" aria-label="tempo reale"></span>' : ""}${listing(times)}</div>${shown.scheduled ? `<div class="tl-dep-scheduled">Orari programmati${listing(shown.scheduledEntries)}</div>` : ""}</li>`;
+      const listing=(values,live=false)=>`<ol class="tl-departure-list">${values.map(time=>`<li class="tl-departure-time">${live?'<span class="tl-live-dot" aria-label="tempo reale"></span>':''}<span>${escapeHtml(time)}</span></li>`).join('')}</ol>`;
+      return `<li><div class="tl-direction">${lineTag(d)}<span>${towards}</span></div><div class="tl-dep-times${shown.live ? " live" : ""}">${listing(times,shown.live)}</div>${shown.scheduled ? `<div class="tl-dep-scheduled">${listing(shown.scheduledEntries)}</div>` : ""}</li>`;
     }).join("");
     const shownRoutes = new Set(data.departures.map(d => d.route_id));
     const more = hidden > 0 ? `<p class="tl-dep-note">${hidden === 1 ? "1 altra destinazione" : `${hidden} altre destinazioni`} senza corse a breve non ${hidden === 1 ? "mostrata" : "mostrate"}.</p>` : "";
@@ -164,11 +164,11 @@ const TransportLayer = (() => {
   }
 
   function popupHtml(props, departures = null) {
-    const kind = props.kind === "entrance" ? "Ingresso metro (OpenStreetMap)" : props.transport_type === "rail" ? "Stazione ferroviaria" : props.kind === "station" || props.transport_type === "metro" ? "Stazione metro" : props.transport_type === "tram" ? "Fermata tram" : "Fermata autobus";
-    const code = props.code ? ` · ${escapeHtml(props.code)}` : "";
+    const kind = props.kind === "entrance" ? '<span class="tl-popup-kind">Ingresso metro (OpenStreetMap)</span>' : '';
+    const code = props.code ? `<span class="tl-stop-code">${escapeHtml(props.code)}</span>` : '';
     const times = props.untimed ? `<p class="tl-dep-note">${UNTIMED_NOTE}</p>` : departures ?? "Carico i prossimi passaggi…";
     const source = props.untimed ? "Rete da © OpenStreetMap contributors (ODbL 1.0) · servizio odierno non verificato" : `Linee in servizio oggi · ${props.transport_type === "rail" ? "Trenitalia (NeTEx, NAP nazionale)" : "Roma Servizi per la Mobilità"}`;
-    return `<strong>${escapeHtml(props.name)}</strong><br><span class="tl-popup-kind">${kind}${code}</span><div class="tl-popup-lines">${lineChips(props.routes,true)}</div><div class="tl-dep">${times}</div><small>${escapeHtml(wheelchairText(props.wheelchair_boarding))}<br>${source}</small>`;
+    return `<strong>${escapeHtml(props.name)}</strong><br>${kind}<div class="tl-popup-lines">${lineChips(props.routes)}</div>${code}<div class="tl-dep">${times}</div><small>${escapeHtml(wheelchairText(props.wheelchair_boarding))}<br>${source}</small>`;
   }
 
   /** Attribute route geometry without presenting OSM as a scheduled service. */

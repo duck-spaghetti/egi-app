@@ -471,3 +471,25 @@ so a route is not lost when it also serves a nearer stop elsewhere. The internal
 collection is stripped before HTTP serialization; origin departures also cover these
 represented-stop memberships. Rows do not trigger individual
 HTTP requests. Older summary payloads retain a representative-line fallback.
+
+
+### Legend and transport-card corrections (r0.7–r0.8)
+
+Each legend row has a native named checkbox beside its shared colored mode badge,
+with no repeated visible label, route codes/counts or technical zoom/detail text.
+Only map overlays use compact symbols: M and local SVG train/tram/bus pictograms.
+Elsewhere, train/tram/bus show icon+name inside the colored mode box; Metro shows
+Metro alone. Original readable route-label sizes are restored (the40% trial is
+superseded), retaining2px gaps,26px mouse and44px coarse-pointer targets.
+
+The transport sheet moves the provided public stop code below the centered stop
+name, with no redundant Fermata label. Entrance-specific provenance is retained.
+Green live dots sit inline beside each actual live arrival; scheduled rows keep the
+same readable size and all existing values, without a scheduled-times heading.
+Source/realtime footnotes, calculations and live/scheduled distinctions remain.
+
+Only metro/rail appear in the service-header nearby-stop summary, one represented
+stop per mode, at most two, including both modes of a mixed interchange before a
+farther duplicate. Bus/tram remain in full access details and other complete lists.
+The empty summary has an accurate metro/rail-specific message in all five locales;
+it does not claim that surface transport is absent. Native3D physical signs remain.

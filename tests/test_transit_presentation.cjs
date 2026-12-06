@@ -3,7 +3,7 @@ const assert=require('node:assert/strict');const {environment}=require('./module
 (async()=>{
  const env=environment();const {TransportLayer:T}=await env.load('features/transport/layer.js'),{CycleLayer:C}=await env.load('features/cycleways/layer.js');
  for(const [code,color] of [['A','#e87426'],['B','#0071bc'],['B1','#0071bc'],['C','#008c45']]){
-  const badge=T.lineChip({mode:'metro',code,color:'#ffffff'});assert(badge.includes(color));assert(badge.includes('>M</span>'));assert(badge.includes('>'+code+'</span>'));
+  const badge=T.lineChip({mode:'metro',code,color:'#ffffff'});assert(badge.includes(color));assert(badge.includes('>Metro</span>'));assert(badge.includes('>'+code+'</span>'));
   assert(T.departuresHtml({availability:'available',departures:[{mode:'metro',code,times:[{time:'20:10',in_min:1}]}]}).includes(T.lineTag({mode:'metro',code,color:'#ffffff'})));
  }
  for(const [mode,label] of [['metro','Metro'],['rail','Treno'],['tram','Tram'],['bus','Autobus']]){
@@ -12,8 +12,16 @@ const assert=require('node:assert/strict');const {environment}=require('./module
  const groups=T.transportGroups([{mode:'metro',code:'A',route_id:'a'},{mode:'metro',code:'B',route_id:'b'},{mode:'bus',code:'64',route_id:'64'},{mode:'bus',code:'105',route_id:'105'}],{interactive:true});
  assert.equal((groups.match(/class="transport-mode line-mode"/g)||[]).length,2,'one mode label for all its lines');
  assert.equal((groups.match(/data-focus-route=/g)||[]).length,4,'each known line retains its selection identity');
- assert(!groups.includes('M Metro'));assert(T.transportGroup('tram',[],{expanded:true}).includes('>Tram</span>'));
+ assert(!groups.includes('M Metro'));assert(T.transportGroup('tram',[],{expanded:true}).includes('transport-mode-icon'));
  assert(!T.stopIconHtml({transport_type:'bus',routes:[{code:'64',route_id:'64'}]},true,true).includes('transport-line'),'map never renders route-code chips, even highlighted and anchored');
+ for(const mode of ['rail','tram','bus']){
+  const icon=T.transportGroup(mode);assert(icon.includes('<svg'));assert(icon.includes('aria-hidden="true"'));assert(!icon.includes('transport-line-items'));
+ }
+ const compactMetro=T.stopIconHtml({transport_type:'metro',routes:[]});assert(compactMetro.includes('>M</span>'));assert(!compactMetro.includes('>Metro</span>'));
+ assert(!T.transportGroup('metro').includes('transport-mode-icon'),'expanded Metro has no repeated M icon');
+ for(const [mode,label] of [['rail','Treno'],['tram','Tram'],['bus','Bus']]){
+  const badge=T.transportGroup(mode);assert(badge.includes('transport-mode-icon'));assert(badge.includes('>'+label+'</span>'));
+ }
  const crowded=T.transportGroup('bus',Array.from({length:12},(_,i)=>({route_id:String(i),code:String(i)})),{interactive:true});
  assert(crowded.includes('>12 linee</button>'));assert(crowded.includes('aria-expanded="false"'));assert(crowded.includes(' hidden>'));
  assert.equal((crowded.match(/data-focus-route=/g)||[]).length,12,'all routes retained behind the disclosure');
@@ -43,7 +51,7 @@ const assert=require('node:assert/strict');const {environment}=require('./module
  const live=T.directionTimes({realtime:[{time:'22:07',in_min:6,delay_min:4}],times:[{time:'22:03',in_min:2}]});
  assert(live.live);assert(live.text.includes('+4′'));assert(live.scheduled.includes('22:03'));
  assert(!T.directionTimes({realtime:[],times:[{time:'22:03',in_min:2}]}).live);
- const liveRows=T.departuresHtml({availability:'available',departures:[{code:'63',mode:'bus',times:[{time:'22:03',in_min:2}],realtime:[{time:'22:07',in_min:6,delay_min:4}]}]});assert.equal((liveRows.match(/class="tl-departure-time"/g)||[]).length,2,'one real-time arrival plus one scheduled arrival; delay stays on its own arrival');
+ const liveRows=T.departuresHtml({availability:'available',departures:[{code:'63',mode:'bus',times:[{time:'22:03',in_min:2}],realtime:[{time:'22:07',in_min:6,delay_min:4}]}]});assert(!liveRows.includes('tl-dep-scheduled">Orari programmati'));assert.equal((liveRows.match(/class="tl-live-dot"/g)||[]).length,1);assert.equal((liveRows.match(/class="tl-departure-time"/g)||[]).length,2,'one real-time arrival plus one scheduled arrival; delay stays on its own arrival');
  assert(T.alertsHtml([{header:'<Deviazione>',routes:['89']}]).includes('&lt;Deviazione&gt;'));
  const collapsed=T.alertsHtml([{header:'a',routes:['89','64']},{header:'b',routes:['89']},{header:'c',routes:['89']}],new Set(['89']));assert(collapsed.includes('3 avvisi'));assert(!collapsed.includes('64'));
  assert(T.realtimeNote({realtime:{status:'stale'}}).includes('non aggiornato'));
