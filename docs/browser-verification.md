@@ -94,3 +94,32 @@ differences for final product review, not a declaration of visual equality.
 
 See [owned preview lifecycle](preview-lifecycle.md) and the separate
 [native print acceptance](native-print-acceptance.md) procedure.
+
+## Overlapping Leaflet places
+
+The browser project includes two synthetic services with distinct place IDs and
+identical coordinates. Real drawer controls focus the map at individual-pin zoom;
+a pointer click opens the fan, and a second pointer click selects the explicitly
+named second service. The test checks the fan is removed, the correct title and
+service ID are shown, and the detail sheet remains open after rendering settles.
+It uses the actual Leaflet map and production marker/fan modules, with public API
+fixture replies and external network requests blocked. No live Rome data is needed.
+
+Failure sensitivity was checked by intercepting only the fan JS response in an
+isolated browser run and removing the selection click's `stopPropagation` call.
+The sheet lost `shown` and the test failed. The unmodified code passes. The injected
+response and temporary test changes were not retained in the product or suite.
+
+## Startup credits and current service scroll contract
+
+The credits journey uses Playwright's controlled clock to advance the shell's
+five-second startup timer after the catalogue is ready. This avoids racing that
+timer against the default five-second assertion timeout. Initial attribution must
+be visible, then hidden, while both the info action and menu still expose credits.
+
+The short mobile journey follows the current contract in `map-bottom-sheet.md`:
+title and quick actions scroll with content; the section navigation sticks to the
+scroll area's top. It checks actual scroll distance, clipped header/actions, pinned
+navigation geometry, and restoration of title, taxonomy, actions and summary on
+return to the top at 320, 390 and 675px. The former `compact` class assertion
+predated the integrated `a71cc00` / `adeca05` behavior and is no longer applicable.

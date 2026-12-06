@@ -330,3 +330,14 @@ Validation:182 Quick checks passed (20.691s,exit0). Real vendored MapLibre on th
 local4349 preview passed324 edge/zoom/pitch/bearing combinations at996×741,
 675×741 and390×667; every visible ground bound stayed in the retained extent.
 The local harness is retained under `.local/bottom-sheet/camera-boundary-check.cjs`.
+
+## Browser regression alignment — 6 December 2026
+
+The current behavior described near the top of this document supersedes the
+historical 3 December notes about a sticky compact service header. Integrated
+`a71cc00` keeps the full title and quick actions in the content scroll;
+`adeca05` pins the separate section navigation. Browser coverage now checks the
+actual scrolling and pinned geometry on three mobile widths, plus restoration
+of the original header/summary when returning to the top. Startup credits use a
+controlled browser clock for their existing five-second collapse. These are test
+corrections against the integrated UI; no map product behavior was changed.

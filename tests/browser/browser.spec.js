@@ -383,8 +383,13 @@ test('open header keeps search and menu left of adjacent Back/X on one line',asy
 });
 
 test('credits collapse after startup and stay accessible through info and menu',async({page})=>{
+ await page.clock.install();
  await page.route('https://**/*',route=>route.abort());await page.goto('/map?vista=2d&lang=it');
  await expect(page.locator('.leaflet-control-attribution')).toBeVisible();await expect(page.locator('#map-credits')).toBeVisible({timeout:7000});
+ // The shell timer is installed before the catalogue finishes loading. Advance its
+ // five-second deadline explicitly instead of racing Playwright's five-second timeout.
+ await expect(page.locator('#list-count')).not.toHaveText('0');
+ await page.clock.runFor(5000);
  await expect(page.locator('.leaflet-control-attribution')).not.toBeVisible();
  await page.locator('#map-credits').click();await expect(page.locator('#sheet-credits')).toHaveClass(/shown/);
  await expect(page.locator('#credits-active')).toContainText('OpenStreetMap');await expect(page.locator('#sheet-credits')).toContainText('CTRN Regione Lazio');await expect(page.locator('#sheet-credits')).toContainText('CC BY 4.0');
@@ -671,7 +676,7 @@ test('service hides missing actions and distance, shares a clean link and opens 
 });
 
 
-test('short mobile preview shows centered summary and expanded scroll retains service identity',async({page},info)=>{
+test('short mobile preview shows centered summary and scroll pins sections before restoring the header',async({page},info)=>{
  await page.addInitScript(()=>{Object.defineProperty(window.navigator,'geolocation',{value:{getCurrentPosition(success){success({coords:{latitude:41.91,longitude:12.51,accuracy:20}});}}});});
  await page.route(/\/api\/public\/services\?/,async route=>{
   const response=await route.fetch(),rows=await response.json();rows[0].service_title='Scuola di italiano';await route.fulfill({response,json:rows});
@@ -687,10 +692,19 @@ test('short mobile preview shows centered summary and expanded scroll retains se
   const toolbar=await panel.locator('.service-toolbar').boundingBox();expect(toolbar.width).toBeLessThan(190);expect(toolbar.height).toBeLessThan(48);
   await page.screenshot({path:info.outputPath(`summary-initial-${width}.png`)});
   await panel.locator('#detail-toggle').press('End');await expect(panel).toHaveClass(/detail-expanded/);
-  await panel.locator('#detail-body').evaluate(el=>{el.scrollTop=150;el.dispatchEvent(new window.Event('scroll'));});
-  await expect(panel.locator('#detail-top')).toHaveClass(/compact/);
-  await expect(panel.locator('.service-identity .category-badge span')).toBeVisible();await expect(panel.locator('.service-subtitle')).toBeVisible();await expect(summary).toBeVisible();
-  await page.screenshot({path:info.outputPath(`summary-scrolled-${width}.png`)});
+  const body=panel.locator('#detail-body'),anchors=panel.locator('#detail-anchors');
+  await body.evaluate(el=>{el.scrollTop=document.getElementById('detail-top').offsetHeight+100;});
+  await expect.poll(()=>body.evaluate(el=>el.scrollTop-document.getElementById('detail-top').offsetHeight)).toBeGreaterThan(0);
+  await expect(panel.locator('.service-title')).not.toBeInViewport();
+  await expect(panel.locator('.service-quick-actions')).not.toBeInViewport();
+  await expect(anchors).toBeInViewport();
+  await expect.poll(()=>anchors.evaluate(el=>Math.abs(el.getBoundingClientRect().top-el.parentElement.getBoundingClientRect().top))).toBeLessThan(1);
+  await page.screenshot({path:info.outputPath(`sections-scrolled-${width}.png`)});
+  await body.evaluate(el=>{el.scrollTop=0;});
+  await expect(panel.locator('.service-title')).toBeInViewport();
+  await expect(panel.locator('.service-identity .category-badge span')).toBeVisible();
+  await expect(panel.locator('.service-subtitle')).toBeVisible();
+  await expect(panel.locator('.service-quick-actions')).toBeInViewport();await expect(summary).toBeInViewport();
  }
  await page.locator('#sheet-detail [data-close-service]').click();await page.locator('#recenter-map').click();
  await expect(page.locator('#loc-status')).toContainText('Posizione rilevata');
@@ -698,4 +712,35 @@ test('short mobile preview shows centered summary and expanded scroll retains se
  await expect(page.locator('#sheet-detail')).toHaveCSS('transform','matrix(1, 0, 0, 1, 0, 0)');
  const centered=await page.locator('#detail-top .service-distance').evaluate(el=>{const a=el.getBoundingClientRect(),b=el.parentElement.getBoundingClientRect();return Math.abs(a.x+a.width/2-b.x-b.width/2);});expect(centered).toBeLessThan(1);
  await page.screenshot({path:info.outputPath('summary-with-distance.png')});
+});
+
+test('overlapping Leaflet pins keep the second service open after the fan closes',async({page},info)=>{
+ const second='00000000-0000-0000-0000-000000000009';
+ await page.route(/\/api\/public\/services\?/,async route=>{
+  const response=await route.fetch(),rows=await response.json(),extra=structuredClone(rows[0]);
+  Object.assign(extra,{id:second,name:'Secondo sportello sovrapposto',service_title:'Secondo sportello sovrapposto',place_id:'second-place'});
+  extra.place={...extra.place,id:'second-place'};
+  await route.fulfill({response,json:[rows[0],extra]});
+ });
+ await page.route('https://**/*',route=>route.abort());
+ await page.goto('/map?lang=it&vista=2d');
+ // Focus through the service drawer to reach the individual-pin zoom using real controls.
+ await page.locator('#view-toggle').click();
+ await page.locator('#poi-list [data-id="'+SERVICE+'"] .poi-item').click();
+ const sheet=page.locator('#sheet-detail');await expect(sheet).toHaveClass(/shown/);
+ await sheet.locator('[data-close-service]').click();
+ await page.locator('#view-toggle').press('Home');
+ await expect(page.locator('.leaflet-marker-pane .place-target')).toHaveCount(2);
+ await page.locator('.leaflet-marker-pane .place-target').last().click();
+ const fan=page.locator('.place-fan');await expect(fan).toBeVisible();
+ await expect(fan.locator('.place-fan-pin')).toHaveCount(2);
+ await fan.getByRole('button',{name:/Secondo sportello sovrapposto/}).click();
+ await expect(fan).toHaveCount(0);
+ await expect(sheet).toHaveClass(/shown/);
+ await expect(sheet.locator('.service-title')).toHaveText('Secondo sportello sovrapposto');
+ // Allow the selection render and subsequent browser frames to finish before checking persistence.
+ await sheet.evaluate(()=>new Promise(resolve=>window.requestAnimationFrame(()=>window.requestAnimationFrame(resolve))));
+ await expect(sheet).toHaveClass(/shown/);
+ await expect(sheet.locator('[data-add-to-list]')).toHaveAttribute('data-add-to-list',second);
+ await page.screenshot({path:info.outputPath('overlapping-second-service.png')});
 });
