@@ -156,12 +156,33 @@ def sibling_stops(stop: dict, point: list, candidates: list[tuple[dict, list]]) 
     return ids
 
 
+def rank_stops(stops: list[dict]) -> list[dict]:
+    """Prefer metro within 300m, then mode within 130% of the nearest remaining stop.
+
+    Repeated selection yields a total order without a cyclic pairwise comparator.
+    Equal-mode candidates retain distance/name/ID ties, independently of input order.
+    """
+    modes = {mode: index for index, mode in enumerate(('metro', 'rail', 'tram', 'bus'))}
+    remaining = list(stops)
+    result = []
+    while remaining:
+        nearest = min(stop['distance_m'] for stop in remaining)
+        eligible = [stop for stop in remaining if stop['distance_m'] <= nearest * 1.3
+                    or ('metro' in stop['modes'] and stop['distance_m'] <= 300)]
+        chosen = min(eligible, key=lambda stop: (
+            min(modes[mode] for mode in stop['modes']), stop['distance_m'],
+            stop['stop_name'].casefold(), sorted(stop['stop_ids'])))
+        result.append(chosen)
+        remaining.remove(chosen)
+    return result
+
+
 def group_by_stop(rows: list[dict]) -> list[dict]:
     """Group line rows by physical stop: same stop name within SIBLING_M.
 
     Each group has the stop name, the union of stop_ids, the nearest distance and
     walking time, its modes and its lines (rows) in line order. Groups are ordered
-    by distance across all modes, with stable name/ID ties.
+    by bounded mode preference, with stable distance/name/ID ties.
     """
     groups: list[dict] = []
     for row in rows:
@@ -191,7 +212,7 @@ def group_by_stop(rows: list[dict]) -> list[dict]:
     for group in groups:
         group["lines"].sort(key=line_sort_key)
         group["modes"] = sorted({r["mode"] for r in group["lines"]}, key=["metro", "rail", "tram", "bus"].index)
-    return sorted(groups, key=lambda g: (g["distance_m"], g["stop_name"].casefold(), sorted(g["stop_ids"])))
+    return rank_stops(groups)
 
 
 def summary(rows: list[dict]) -> dict:

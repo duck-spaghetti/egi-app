@@ -29,7 +29,6 @@ export function exactSuggestion(row, typed){
 export function createAddressCatalogue({scope,http,translate:t,select,onSelectIntent}){
   const input=document.getElementById('addr-input'),status=document.getElementById('address-search-status');
   const menu=document.getElementById('address-results'),anchor=document.getElementById('address-input-anchor');
-  const menuHome=menu.parentNode,menuNext=menu.nextSibling;
   const ghost=document.getElementById('address-completion'),prefix=ghost.querySelector('[data-prefix]'),suffix=ghost.querySelector('[data-suffix]');
   const sheet=document.getElementById('sheet-location');
   let selected=null,rows=[],active=-1,timer,frame,controller,revision=0,composing=false,completion=null,disposed=false;
@@ -40,7 +39,6 @@ export function createAddressCatalogue({scope,http,translate:t,select,onSelectIn
   input.setAttribute('role','combobox');input.setAttribute('aria-autocomplete','both');
   input.setAttribute('aria-controls',menu.id);input.setAttribute('aria-expanded','false');
   menu.setAttribute('role','listbox');menu.classList.add('catalogue-options');menu.hidden=true;
-  document.body.append(menu);
 
   /** Clear only suggestion presentation, preserving typed input and current map reference. */
   function close(){
@@ -53,15 +51,14 @@ export function createAddressCatalogue({scope,http,translate:t,select,onSelectIn
     clearTimeout(timer);controller?.abort();controller=new AbortController();revision++;close();return {signal:controller.signal,revision};
   }
 
-  /** Keep attached results visible through sheet animation and mobile keyboard changes. */
+  /** Results stay in the sheet flow, reserving space above the reference actions. */
   function place(){
     if(menu.hidden)return;
     if(!sheet.classList.contains('shown')){close();return;}
-    const box=input.getBoundingClientRect(),viewport=window.visualViewport;
-    const top=viewport?.offsetTop||0,bottom=top+(viewport?.height||window.innerHeight);
-    const below=bottom-box.bottom-12,above=box.top-top-12,up=below<160&&above>below;
-    Object.assign(menu.style,{left:box.left+'px',width:box.width+'px',maxHeight:Math.max(0,Math.min(290,up?above:below))+'px'});
-    menu.style.top=(up?box.top-menu.getBoundingClientRect().height-3:box.bottom+3)+'px';
+    const box=input.getBoundingClientRect(),body=menu.parentNode,rect=body.getBoundingClientRect(),style=getComputedStyle(body);
+    menu.style.width=box.width+'px';
+    menu.style.alignSelf='flex-start';
+    menu.style.marginInlineStart=Math.max(0,style.direction==='rtl'?rect.right-parseFloat(style.paddingRight)-box.right:box.left-rect.left-parseFloat(style.paddingLeft))+'px';
     frame=requestAnimationFrame(place);
   }
 
@@ -153,7 +150,7 @@ export function createAddressCatalogue({scope,http,translate:t,select,onSelectIn
       if(!response.ok)throw Error('catalogue_unavailable');
       const data=await response.json();
       if(current.signal.aborted||scope.signal.aborted||current.revision!==revision||data.input_revision!==body.input_revision)return;
-      rows=data.suggestions;
+      rows=data.suggestions.slice(0,5);
       if(submit){const exact=rows.filter(row=>exactSuggestion(row,query));if(exact.length===1)return resolve(exact[0]);input.focus({preventScroll:true});}
       render();
     }catch{if(!current.signal.aborted&&!scope.signal.aborted)status.textContent=t('map.catalogue.unavailable');}
@@ -179,7 +176,7 @@ export function createAddressCatalogue({scope,http,translate:t,select,onSelectIn
   document.addEventListener('pointerdown',event=>{if(!anchor.contains(event.target)&&!menu.contains(event.target))close();},{signal:scope.signal});
   function dispose(){
     if(disposed)return;disposed=true;controller?.abort();clearTimeout(timer);close();
-    menu.replaceChildren();if(menuHome)menuHome.insertBefore(menu,menuNext?.parentNode===menuHome?menuNext:null);
+    menu.replaceChildren();
   }
   scope.signal.addEventListener('abort',dispose,{once:true});
   return {search,cancel:begin,dispose};

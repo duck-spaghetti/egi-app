@@ -78,3 +78,8 @@ ranking, civic equivalence and point classification remain database responsibili
 
 The full Rome acceptance measurements and their limits are recorded in the
 [performance report](address-catalogue-performance.md).
+
+The location sheet can expand using the shared sheet handle. Canonical-map
+suggestions now occupy their own layout space and are limited to five displayed
+candidates; the API limit remains ten. Remaining manual reference controls follow
+the results in the scrollable body rather than being covered by a floating menu.

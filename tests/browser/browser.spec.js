@@ -810,3 +810,63 @@ test('overlapping Leaflet pins keep the second service open after the fan closes
  await expect(sheet.locator('[data-add-to-list]')).toHaveAttribute('data-add-to-list',second);
  await page.screenshot({path:info.outputPath('overlapping-second-service.png')});
 });
+
+for(const viewport of [{width:470,height:662},{width:390,height:844},{width:320,height:568}]){
+ test('location autocomplete reserves space and caps results '+viewport.width,async({page})=>{
+  await page.setViewportSize(viewport);await catalogueFixture(page);
+  await page.route('**/api/address-catalog/v1/suggest',async route=>{
+   const body=route.request().postDataJSON();
+   await route.fulfill({json:{input_revision:body.input_revision,suggestions:Array.from({length:10},(_,i)=>({kind:'street',street_id:String(i),label:'Via di esempio '+i,address:{street:'Via di esempio '+i}}))}});
+  });
+  await openMap(page);await page.locator('[data-sheet="location"]').click();
+  const panel=page.locator('#sheet-location'),input=page.locator('#addr-input');
+  await input.fill('via');await expect(panel.locator('[role="option"]')).toHaveCount(5);
+  await page.locator('#location-toggle').press('End');await expect(panel).toHaveClass(/detail-expanded/);
+  const dimensions=await panel.evaluate(el=>{
+   const menu=el.querySelector('[role="listbox"]').getBoundingClientRect(),button=el.querySelector('#pick-reference-location').getBoundingClientRect();
+   return {overlap:menu.top<button.bottom&&menu.bottom>button.top,panelTop:el.getBoundingClientRect().top,menuBottom:menu.bottom};
+  });
+  expect(dimensions.overlap).toBe(false);expect(dimensions.panelTop).toBeGreaterThanOrEqual(0);
+  await input.press('ArrowDown');await expect(input).toHaveAttribute('aria-activedescendant','address-option-0');
+  await input.press('Escape');await expect(panel.locator('[role="listbox"]')).not.toBeVisible();
+  await page.locator('#pick-reference-location').scrollIntoViewIfNeeded();await expect(page.locator('#pick-reference-location')).toBeInViewport();
+ });
+}
+
+test('standalone expanded service goes back to preview while list selection returns to list',async({page})=>{
+ await page.setViewportSize({width:470,height:662});await page.route('https://**/*',route=>route.abort());await page.goto('/map?vista=2d&lang=it&servizio='+SERVICE);
+ const panel=page.locator('#sheet-detail');await expect(panel).toHaveClass(/shown/);
+ await page.locator('#detail-toggle').press('End');await expect(panel).toHaveClass(/detail-expanded/);
+ await panel.locator('[data-back-service]').click();await expect(panel).toHaveClass(/shown/);await expect(panel).not.toHaveClass(/detail-expanded/);
+ await panel.locator('[data-close-service]').click();await page.locator('#view-toggle').click();
+ await page.locator('#poi-list [data-id="'+SERVICE+'"] .poi-item').click();await page.locator('#detail-toggle').press('End');
+ await panel.locator('[data-back-service]').click();await expect(panel).not.toHaveClass(/shown/);await expect(page.locator('#poi-list .poi-item').first()).toBeVisible();
+});
+
+test('different canonical IDs with identical fixed-site evidence open one site chooser',async({page})=>{
+ await page.route(/\/api\/public\/services\?/,async route=>{
+  const response=await route.fetch(),rows=await response.json(),first=rows[0],extra=structuredClone(first);
+  first.delivery_mode='in_person';first.source_code='helpinet';first.name='Binario di esempio';first.place.name='Binario di esempio';
+  Object.assign(extra,{id:'00000000-0000-0000-0000-000000000009',name:first.name,service_title:first.name,delivery_mode:'in_person',source_code:'helpinet',place_id:'different-site-id'});
+  extra.place={...first.place,id:'different-site-id'};await route.fulfill({response,json:[first,extra]});
+ });
+ await page.route('https://**/*',route=>route.abort());await page.goto('/map?vista=2d&lang=it');
+ await page.locator('.place-target').first().click();await expect(page.locator('.place-service-count')).toHaveText('2 servizi');
+ await expect(page.locator('.place-fan')).toHaveCount(0);
+});
+
+for(const [mode,kind] of [['metro','Stazione metro'],['rail','Stazione ferroviaria'],['tram','Fermata tram'],['bus','Fermata autobus']]){
+ test('transport heading centers mode above stop name '+mode,async({page})=>{
+  await page.setViewportSize({width:470,height:662});await page.route('https://**/*',route=>route.abort());
+  await page.route(/\/map\?/,async route=>{const response=await route.fetch();await route.fulfill({response,body:(await response.text()).replace('localLayers: false','localLayers: true')});});
+  const station={type:'Feature',geometry:{type:'Point',coordinates:[12.54,41.92]},properties:{kind:mode==='metro'||mode==='rail'?'station':'stop',transport_type:mode,name:'Fermata di verifica',stop_ids:['test-stop'],routes:[{route_id:'test-route',code:'A',mode}]}};
+  await page.route('**/api/preview/transport',route=>route.fulfill({json:{availability:'available',features:[station],service_date:'2026-12-02',refresh:{},manifest:{}}}));
+  await page.route('**/api/preview/transit/departures?**',route=>route.fulfill({json:{availability:'available',departures:[],alerts:[],now:'20:06'}}));
+  await page.goto('/map?vista=2d&lang=it');await page.locator('[data-sheet="layers"]').click();await page.locator('#transport-toggle').click();await page.locator('#sheet-layers [data-close]').click();
+  await page.locator('.tl-icon').first().click();
+  const meta=page.locator('#sheet-transit .transit-heading-meta');await expect(meta).toContainText(kind);await expect(page.locator('#transit-title')).toHaveText('Fermata di verifica');
+  await expect(page.locator('#transit-body .tl-popup-kind,#transit-body .tl-popup-lines')).toHaveCount(0);
+  expect((await meta.boundingBox()).y).toBeLessThan((await page.locator('#transit-title').boundingBox()).y);
+  expect(await page.locator('#transit-body').evaluate(el=>getComputedStyle(el).textAlign)).toBe('center');
+ });
+}

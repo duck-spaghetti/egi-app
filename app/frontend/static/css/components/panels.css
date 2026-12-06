@@ -217,3 +217,10 @@ html[dir="rtl"] .sheet-back-head .arrow,
 .sheet-nav-row > .detail-handle { position:absolute;top:0;left:100px;width:calc(100% - 200px);height:44px; }
 .sheet-nav-row > .detail-handle .grabber { align-self:start;margin-top:8px; }
 .sheet-nav-row .sheet-head-actions { grid-column:3;gap:0; }
+
+/* The location menu occupies real space; the whole body remains scrollable. */
+#sheet-location {bottom:calc(8px + var(--location-bottom,0px));max-height:calc(var(--location-height,100dvh) - 16px)}
+#sheet-location.detail-expanded {height:calc(var(--location-height,100dvh) - 16px)}
+#sheet-location .location-body {display:flex;flex-direction:column;flex:none;flex-shrink:1;min-height:0}
+#sheet-location .location-body>* {flex-shrink:0}
+#sheet-location .catalogue-options {flex-shrink:0}

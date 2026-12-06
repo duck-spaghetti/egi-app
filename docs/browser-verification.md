@@ -123,3 +123,9 @@ scroll area's top. It checks actual scroll distance, clipped header/actions, pin
 navigation geometry, and restoration of title, taxonomy, actions and summary on
 return to the top at 320, 390 and 675px. The former `compact` class assertion
 predated the integrated `a71cc00` / `adeca05` behavior and is no longer applicable.
+
+Browser-correction regressions cover location expansion and five-result layout at
+320×568,390×844,470×662; standalone versus list/site return behavior; conservative
+visual grouping across distinct canonical IDs; and transport headings for metro,
+rail, tram and bus. Actual canonical4348 checks complement the synthetic browser
+fixtures; they do not establish entrance accuracy or current transport operation.

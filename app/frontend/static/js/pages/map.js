@@ -145,7 +145,7 @@ export function createMapPage(context, dependencies={}) {
   if(scope.signal.aborted)return;
   if(remember){
    const sheet=document.getElementById('sheet-detail');
-   if(!sheet.classList.contains('shown'))serviceHistory.length=0;
+   if(!sheet.classList.contains('shown')){serviceHistory.length=0;if(state.view==='list')serviceHistory.push({list:true});}
    else if(!sheet.classList.contains('service-mode')&&serviceChooser)serviceHistory.push({chooser:serviceChooser});
    else if(state.selectedId&&String(state.selectedId)!==String(id))serviceHistory.push({id:state.selectedId});
    if(serviceHistory.length>20)serviceHistory.shift();
@@ -220,7 +220,8 @@ export function createMapPage(context, dependencies={}) {
     const previous=serviceHistory.pop();
     if(previous?.id)select(previous.id,false);
     else if(previous?.chooser){state.selectedId=null;refresh();serviceChooser=previous.chooser;services.choose(serviceChooser.items,serviceChooser.matched);}
-    else {state.selectedId=null;map.clearSelection?.();shell.close();refresh();}
+    else if(previous?.list){state.selectedId=null;map.clearSelection?.();shell.close();refresh();}
+    else if(!shell.collapseDetail?.()){state.selectedId=null;map.clearSelection?.();shell.close();refresh();}
     break;}
 
    case 'map3dVersionConflict':

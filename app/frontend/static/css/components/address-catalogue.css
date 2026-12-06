@@ -3,7 +3,7 @@
 .catalogue-anchor input{width:100%;box-sizing:border-box}
 .catalogue-completion{position:absolute;inset:0;pointer-events:none;display:flex;align-items:center;overflow:hidden;white-space:pre;z-index:3;box-sizing:border-box;color:#89929b;direction:ltr}
 .catalogue-completion [data-prefix]{visibility:hidden}
-.catalogue-options{box-sizing:border-box;position:fixed;z-index:20000;background:#fff;color:#172528;border:1px solid #ccd5d6;border-radius:0 0 10px 10px;box-shadow:0 10px 25px #142c3026;overflow-y:auto;overscroll-behavior:contain;padding:4px;direction:ltr}
+.catalogue-options{box-sizing:border-box;position:relative;max-height:230px;min-height:0;background:#fff;color:#172528;border:1px solid #ccd5d6;border-radius:10px;overflow-y:auto;overscroll-behavior:contain;padding:4px;direction:ltr}
 .catalogue-options[hidden]{display:none}
 .catalogue-option{display:block;width:100%;border:0;background:none;text-align:start;padding:10px 11px;border-radius:6px;cursor:pointer;font:inherit;color:inherit;line-height:1.35}
 .catalogue-option:hover,.catalogue-option[aria-selected="true"]{background:#e8f1ef}

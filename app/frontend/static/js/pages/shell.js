@@ -30,6 +30,18 @@ const drawer=createServiceDrawer({scope,translate:t,onChange(open){
 const detailGestures=bindSheetGestures({scope,panel:document.getElementById('sheet-detail'),handle:document.getElementById('detail-toggle'),body:document.getElementById('detail-body'),header:document.getElementById('detail-top'),
  expandOnScroll:()=>window.innerWidth<960&&document.getElementById('sheet-detail').classList.contains('service-mode')});
 const transportSheet=createTransportSheet({scope,show:()=>openSheet('sheet-transit'),hide:()=>{if(activeSheet==='sheet-transit')closeSheets();}});
+const locationPanel=document.getElementById('sheet-location');
+const locationGestures=bindSheetGestures({scope,panel:locationPanel,handle:document.getElementById('location-toggle'),body:locationPanel.querySelector('.sheet-body'),header:locationPanel.querySelector('.sheet-head')});
+/** Keep the sheet inside the visible area when a mobile keyboard changes it. */
+function fitLocationViewport(){
+ const viewport=window.visualViewport;
+ locationPanel.style.setProperty('--location-height',`${viewport?.height||window.innerHeight}px`);
+ locationPanel.style.setProperty('--location-bottom',`${Math.max(0,window.innerHeight-(viewport?.offsetTop||0)-(viewport?.height||window.innerHeight))}px`);
+}
+window.visualViewport?.addEventListener('resize',fitLocationViewport,{signal:scope.signal});
+window.visualViewport?.addEventListener('scroll',fitLocationViewport,{signal:scope.signal});
+window.addEventListener('resize',fitLocationViewport,{signal:scope.signal});
+fitLocationViewport();
 
 function bindUi() {
   const pace=document.getElementById('walking-pace');
@@ -167,6 +179,7 @@ function openSheet(id,remember=true) {
   if (id === "sheet-filters") document.querySelector('[data-sheet="filters"]').classList.add("active");
   if (id === "sheet-sos") document.querySelector('[data-sheet="settings"]').classList.add("active");
   if (id === "sheet-location") document.querySelector('[data-sheet="location"]').classList.add("active");
+  if (id === 'sheet-location')locationGestures.setExpanded(window.innerWidth>=960);
   if (id === "sheet-settings") document.querySelector('[data-sheet="settings"]').classList.add("active");
 }
 
@@ -303,5 +316,5 @@ function showToast(message) {
   }, 1800);
 }
 
-return {info:transportSheet.open,expandDetail:()=>detailGestures.setExpanded(true),bind:bindUi,open:openSheet,close:closeSheets,toggle:toggleView,layout:syncFilterLayout,update(){clearServiceQuery.hidden=!serviceQuery.value;renderSettings();},translate:applyShellTranslations,languages:renderLanguageList,cities:renderCityList,toast:showToast};
+return {collapseDetail(){const panel=document.getElementById('sheet-detail');if(!panel.classList.contains('detail-expanded'))return false;detailGestures.setExpanded(false);return true;},info:transportSheet.open,expandDetail:()=>detailGestures.setExpanded(true),bind:bindUi,open:openSheet,close:closeSheets,toggle:toggleView,layout:syncFilterLayout,update(){clearServiceQuery.hidden=!serviceQuery.value;renderSettings();},translate:applyShellTranslations,languages:renderLanguageList,cities:renderCityList,toast:showToast};
 }

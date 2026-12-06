@@ -110,11 +110,8 @@ function nearestStopChoice(stops, origin) {
   if (!stops.length) return null;
   const routes = new Map();
   (origin?.stops || []).forEach(g => g.lines.forEach(line => { if (!routes.has(line.route_id)) routes.set(line.route_id, {line, from: g}); }));
-  for (const g of stops) {
-    const shared = g.lines.find(line => routes.has(line.route_id));
-    if (shared) return {group: g, link: {line: shared, from: routes.get(shared.route_id).from}};
-  }
-  return {group: stops[0], link: null};
+  const group=stops[0],shared=group.lines.find(line=>routes.has(line.route_id));
+  return {group,link:shared?{line:shared,from:routes.get(shared.route_id).from}:null};
 }
 
 function nearestStopHtml(choice, index, alerts = []) {
