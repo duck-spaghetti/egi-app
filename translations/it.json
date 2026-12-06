@@ -216,6 +216,23 @@
       "share": "Condividi la scheda",
       "copied": "Link copiato",
       "copy": "Copia questo link"
+    },
+    "catalogue": {
+      "searching": "Cerco nel catalogo ANNCSU…",
+      "stale": "Il catalogo è cambiato. Seleziona nuovamente la strada.",
+      "no_point": "Coordinate non disponibili. Puoi scegliere un punto sulla mappa.",
+      "indicative": "Punto indicativo della strada",
+      "source": "Coordinate ANNCSU del civico",
+      "unavailable": "Catalogo non disponibile. Riprova o scegli un punto sulla mappa.",
+      "type": "Tipo di strada",
+      "street": "Strada · civico facoltativo",
+      "free": "Civico libero",
+      "civic": "Civico censito",
+      "results": "{count} suggerimenti disponibili.",
+      "no_match": "Nessun risultato nel catalogo.",
+      "short": "Digita almeno tre caratteri.",
+      "label": "Cerca un indirizzo a Roma",
+      "placeholder": "Per esempio: Via Ostiense o Via Ostiense 106"
     }
   },
   "contribute": {

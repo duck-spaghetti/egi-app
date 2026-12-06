@@ -12,8 +12,8 @@ function environment(extra={},fixture=null){
   }
   if(!elements.has(id))elements.set(id,make());return elements.get(id);
  };
- const document={getElementById:get,querySelector:fixture?unsupported:get,querySelectorAll:fixture?unsupported:()=>[],createElement:make,addEventListener(){},documentElement:{},title:''};
- const context=vm.createContext({console,AbortController,AbortSignal,DOMException,URL,URLSearchParams,structuredClone,setTimeout,clearTimeout,setInterval,clearInterval,
+ const document={getElementById:get,querySelector:fixture?unsupported:get,querySelectorAll:fixture?unsupported:()=>[],createElement:make,addEventListener(){},documentElement:{},body:make('body'),title:''};
+ const context=vm.createContext({console,AbortController,AbortSignal,DOMException,URL,URLSearchParams,structuredClone,setTimeout,clearTimeout,setInterval,clearInterval,requestAnimationFrame:callback=>setTimeout(callback,16),cancelAnimationFrame:clearTimeout,
  window:{location:{origin:'http://localhost'},addEventListener(){},clearTimeout,setTimeout,clearInterval},location:{search:''},navigator:{},document,...extra});
  const root=path.resolve(__dirname,'../app/frontend/static/js'),modules=new Map();
  function getModule(file){

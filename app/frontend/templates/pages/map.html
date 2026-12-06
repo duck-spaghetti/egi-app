@@ -163,7 +163,7 @@
     </div>
     <form id="address-search-form" class="location-search service-search">
       <label for="addr-input" data-i18n="map.location_search">Cerca indirizzo o luogo pubblico</label>
-      <div class="location-search-row"><input id="addr-input" type="search" minlength="3" maxlength="200" autocomplete="off" required><button class="btn" type="submit" id="address-submit" data-i18n="map.search">Cerca</button></div>
+      <div class="location-search-row"><span id="address-input-anchor" class="catalogue-anchor"><input id="addr-input" type="search" minlength="3" maxlength="200" autocomplete="off" required><span id="address-completion" class="catalogue-completion" aria-hidden="true"><span data-prefix></span><span data-suffix></span></span></span><button class="btn" type="submit" id="address-submit" data-i18n="map.search">Cerca</button></div>
     </form>
     <p id="address-search-status" role="status"></p><div id="address-results"></div>
     <div class="location-reference-actions"><button class="btn" type="button" id="pick-reference-location" data-i18n="map.pick_reference">Scegli un punto sulla mappa</button><button class="btn" type="button" id="clear-reference" data-i18n="map.clear_reference">Rimuovi riferimento</button></div>

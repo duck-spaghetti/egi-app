@@ -1,7 +1,12 @@
 {
-  "accessibility": {"title": "Zoom del text"},
+  "accessibility": {
+    "title": "Zoom del text"
+  },
   "map": {
-    "walk": {"pace": "Velocitat de caminada", "pace_description": "S’utilitza per calcular els temps de trajecte a peu"},
+    "walk": {
+      "pace": "Velocitat de caminada",
+      "pace_description": "S’utilitza per calcular els temps de trajecte a peu"
+    },
     "emergency_numbers": "Telèfons d’emergència",
     "remote_services": "Serveis a distància",
     "places": {
@@ -76,6 +81,23 @@
       "share": "Comparteix la fitxa",
       "copied": "Enllaç copiat",
       "copy": "Copia aquest enllaç"
+    },
+    "catalogue": {
+      "searching": "Cercant al catàleg ANNCSU…",
+      "stale": "El catàleg ha canviat. Torna a seleccionar el carrer.",
+      "no_point": "Coordenades no disponibles. Pots triar un punt al mapa.",
+      "indicative": "Punt indicatiu del carrer",
+      "source": "Coordenades ANNCSU del número",
+      "unavailable": "Catàleg no disponible. Torna-ho a provar o tria un punt al mapa.",
+      "type": "Tipus de via",
+      "street": "Carrer · número opcional",
+      "free": "Número introduït lliurement",
+      "civic": "Número catalogat",
+      "results": "{count} suggeriments disponibles.",
+      "no_match": "Cap resultat al catàleg.",
+      "short": "Escriu almenys tres caràcters.",
+      "label": "Cerca una adreça a Roma",
+      "placeholder": "Per exemple: Via Ostiense o Via Ostiense 106"
     }
   },
   "favorites": {

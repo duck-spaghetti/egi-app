@@ -2,6 +2,59 @@
 import {test,expect} from '@playwright/test';
 import {openMap,openSaved,saveTo,SERVICE} from './helpers.js';
 
+/** Use real HTTP/DOM boundaries with explicit catalogue identities and request revisions. */
+async function catalogueFixture(page){
+ const snapshot='12345678-1234-1234-1234-123456789012',calls=[];
+ const street={schema_version:1,kind:'street',street_id:'1',snapshot_id:snapshot,label:'VIA OSTIENSE, Roma',display_label:'Via Ostiense, Roma',
+  address:{street:'VIA OSTIENSE',civic:null,city:'Roma'},display_address:{street:'Via Ostiense',civic:null,city:'Roma'}};
+ await page.route('**/api/address-catalog/v1/suggest',async route=>{
+  const body=route.request().postDataJSON();
+  await route.fulfill({json:{schema_version:1,snapshot_id:snapshot,input_revision:body.input_revision,suggestions:[street]}});
+ });
+ await page.route('**/api/address-catalog/v1/map-point',async route=>{
+  const body=route.request().postDataJSON();calls.push(body);
+  await route.fulfill({json:{...street,display_label:'Via Ostiense'+(body.civic?' '+body.civic:'')+', Roma',
+   point_kind:body.civic?'source_civic':'street_representative',map_point:{latitude:41.9,longitude:12.5,crs:'EPSG:4326',source_crs:'EPSG:6706'}}});
+ });
+ return calls;
+}
+
+test('ANNCSU literal completion waits for submission and preserves qualified civic identity',async({page})=>{
+ const calls=await catalogueFixture(page);await openMap(page);
+ await page.locator('[data-sheet="location"]').click();
+ const input=page.locator('#addr-input');await input.fill('Osti');
+ await expect(input).toHaveAttribute('aria-expanded','true');await input.press('Tab');
+ await expect(input).toHaveValue('Ostiense');expect(calls).toHaveLength(0);
+ await input.fill('Ostiense 12/A');await input.press('Enter');
+ await expect(page.locator('#sheet-location')).not.toHaveClass(/shown/);
+ expect(calls.at(-1)).toMatchObject({street_id:'1',civic:'12/A',allow_approximate_coordinates:false});
+ await page.locator('[data-sheet="location"]').click();
+ await expect(page.locator('#loc-status')).toContainText('Via Ostiense 12/A');
+ await expect(page.locator('#loc-status')).toContainText('Coordinate ANNCSU');
+});
+
+test('ANNCSU street point is explicit and suggestions remain attached on narrow Arabic sheets',async({page})=>{
+ await page.setViewportSize({width:390,height:844});const calls=await catalogueFixture(page);await openMap(page,'ar');
+ await page.locator('[data-sheet="location"]').click();
+ const input=page.locator('#addr-input');await input.fill('Osti');
+ await expect(input).toHaveAttribute('aria-expanded','true');
+ const field=await input.boundingBox(),menu=await page.locator('#address-results').boundingBox();
+ expect(Math.abs(field.width-menu.width)).toBeLessThan(1);expect(Math.abs(field.x-menu.x)).toBeLessThan(1);
+ await expect(input).toHaveAttribute('dir','ltr');
+ await page.locator('#address-results [role="option"]').click();expect(calls).toHaveLength(0);
+ await input.press('Enter');await expect(page.locator('#sheet-location')).not.toHaveClass(/shown/);
+ expect(calls.at(-1)).toMatchObject({civic:null,allow_approximate_coordinates:true});
+});
+
+test('ANNCSU stale catalogue requires renewed selection without external fallback',async({page})=>{
+ await catalogueFixture(page);await openMap(page);let fallback=0;
+ await page.route('**/api/preview/address-search',route=>{fallback++;return route.abort();});
+ await page.route('**/api/address-catalog/v1/map-point',route=>route.fulfill({status:409,json:{code:'snapshot_changed'}}));
+ await page.locator('[data-sheet="location"]').click();const input=page.locator('#addr-input');await input.fill('Via Ostiense');await input.press('Enter');
+ await expect(page.locator('#address-search-status')).toContainText('Seleziona nuovamente');
+ await expect(page.locator('#sheet-location')).toHaveClass(/shown/);expect(fallback).toBe(0);
+});
+
 test('empty library stays in the shell with a visible operable exit',async({page})=>{
   await openMap(page);const original=page.url();
   await openSaved(page);expect(page.url()).toBe(original);

@@ -215,6 +215,23 @@
       "share": "Share service",
       "copied": "Link copied",
       "copy": "Copy this link"
+    },
+    "catalogue": {
+      "searching": "Searching the ANNCSU catalogue…",
+      "stale": "The catalogue changed. Select the street again.",
+      "no_point": "Coordinates unavailable. You can choose a point on the map.",
+      "indicative": "Indicative street point",
+      "source": "ANNCSU civic coordinates",
+      "unavailable": "Catalogue unavailable. Retry or choose a point on the map.",
+      "type": "Street type",
+      "street": "Street · optional civic number",
+      "free": "Free civic entry",
+      "civic": "Listed civic number",
+      "results": "{count} suggestions available.",
+      "no_match": "No catalogue results.",
+      "short": "Enter at least three characters.",
+      "label": "Find an address in Rome",
+      "placeholder": "For example: Via Ostiense or Via Ostiense 106"
     }
   },
   "contribute": {

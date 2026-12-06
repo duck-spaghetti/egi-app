@@ -75,6 +75,45 @@ def identity(path):
     return subprocess.check_output(['git','-C',str(path),'rev-parse','HEAD'],text=True).strip()
 
 
+def baseline_measure(args, environment, corpus, output):
+    """Measure unchanged product search against the same catalogue and corpus, without parallel suites."""
+    source = subprocess.check_output(['git', '-C', str(ROOT), 'archive', args.baseline_revision,
+                                      'app', 'translations'])
+    baseline = output / 'baseline-source'
+    baseline.mkdir()
+    with tarfile.open(fileobj=io.BytesIO(source)) as archive:
+        archive.extractall(baseline, filter='data')
+    with socket.socket() as listener:
+        listener.bind(('127.0.0.1', 0)); listener.listen()
+        url = 'http://127.0.0.1:' + str(listener.getsockname()[1])
+        env = {**environment, 'PYTHONPATH': str(baseline)}
+        with (output / 'baseline-server.log').open('w') as log:
+            server = subprocess.Popen([sys.executable, '-m', 'uvicorn', 'app.backend.main:app',
+                '--fd', str(listener.fileno()), '--no-access-log'], cwd=output, env=env,
+                pass_fds=(listener.fileno(),), stdout=log, stderr=subprocess.STDOUT)
+            try:
+                with httpx.Client(base_url=url, trust_env=False, timeout=1) as client:
+                    deadline = time.monotonic() + 15
+                    while True:
+                        if server.poll() is not None or time.monotonic() > deadline:
+                            raise RuntimeError('Baseline did not start')
+                        try:
+                            if client.post('/api/address-catalog/v1/suggest', json={'query': 'via'}).status_code == 200:
+                                break
+                        except httpx.HTTPError:
+                            pass
+                        time.sleep(.05)
+                return {name: asyncio.run(measure(url, [row for row in corpus if row[1] == name], args.requests))
+                        for name in ('suggest', 'address')}
+            finally:
+                if server.poll() is None:
+                    server.terminate()
+                    try:
+                        server.wait(timeout=10)
+                    except subprocess.TimeoutExpired:
+                        server.kill(); server.wait(timeout=5)
+
+
 def run(args):
     """Load full Rome, verify real contracts and benchmark the installed application."""
     output = args.output.resolve()
@@ -169,6 +208,9 @@ def run(args):
                   ('free','address',{'street_id':road,'snapshot_id':snapshot,'civic':'99999 Z'}),
                   ('representative','address',{'street_id':road,'snapshot_id':snapshot,'allow_approximate_coordinates':True})]
         corpus.append(('free_estimate','address',free_estimate))
+        corpus.extend([('map_source','map-point',{'street_id':road,'snapshot_id':snapshot,'civic':civic}),
+                       ('map_free','map-point',{'street_id':road,'snapshot_id':snapshot,'civic':'99999 Z'}),
+                       ('map_street','map-point',{'street_id':road,'snapshot_id':snapshot,'allow_approximate_coordinates':True})])
         with socket.socket() as listener:
             listener.bind(('127.0.0.1',0));listener.listen()
             url = 'http://127.0.0.1:'+str(listener.getsockname()[1])
@@ -190,7 +232,12 @@ def run(args):
                             except httpx.HTTPError:
                                 pass
                             time.sleep(.05)
-                        measured=asyncio.run(measure(url,corpus,args.requests))
+                        baseline=baseline_measure(args,web_env,corpus,output)
+                        operations={name:asyncio.run(measure(url,[row for row in corpus if row[1]==name],args.requests))
+                                    for name in ('suggest','address','map-point')}
+                        measured={'operations':operations,'baseline_revision':args.baseline_revision,'baseline':baseline,
+                                  'p95_ms':max(value['p95_ms'] for value in operations.values()),
+                                  'errors':[error for value in operations.values() for error in value['errors']]}
                         print(json.dumps({'stage':'measured','p95_ms':measured['p95_ms']}),flush=True)
                         evidence = []
                         for category,endpoint,body in corpus:
@@ -203,6 +250,11 @@ def run(args):
                             if category=='free': assert result['membership']=='free' and result['point_kind']=='absent'
                             if category=='free_estimate': assert result['membership']=='free' and result['point_kind']=='interpolated_civic'
                             if category=='representative': assert result['point_kind']=='street_representative'
+                            if category=='map_source':
+                                assert result['point']['crs']=='EPSG:6706' and result['map_point']['crs']=='EPSG:4326'
+                                assert result['display_address']['street'] and result['catalogue']['normalization_version']=='italian/1'
+                            if category=='map_free': assert result['map_point'] is None
+                            if category=='map_street': assert result['point_kind']=='street_representative' and result['map_point']
                             assert response.headers['cache-control']=='no-store'
                             evidence.append({'category':category,'response':result})
                         assert client.post('/api/address-catalog/v1/address',json={'street_id':road,'snapshot_id':'00000000-0000-0000-0000-000000000000'}).status_code==409
@@ -243,6 +295,7 @@ def main():
     for name in ('database-revision','importer-revision'):
         parser.add_argument('--'+name,required=True)
     parser.add_argument('--requests',type=int,default=1100)
+    parser.add_argument('--baseline-revision',default='d3f5be6446da9fdcdf20df1c84ee3d9ad02eadc0')
     args=parser.parse_args()
     if args.requests<1000: parser.error('At least 1000 measured requests are required')
     return run(args)

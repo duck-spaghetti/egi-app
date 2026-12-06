@@ -215,6 +215,23 @@
       "share": "Partager la fiche",
       "copied": "Lien copié",
       "copy": "Copiez ce lien"
+    },
+    "catalogue": {
+      "searching": "Recherche dans le catalogue ANNCSU…",
+      "stale": "Le catalogue a changé. Sélectionnez à nouveau la rue.",
+      "no_point": "Coordonnées indisponibles. Vous pouvez choisir un point sur la carte.",
+      "indicative": "Point indicatif de la rue",
+      "source": "Coordonnées ANNCSU du numéro",
+      "unavailable": "Catalogue indisponible. Réessayez ou choisissez un point sur la carte.",
+      "type": "Type de voie",
+      "street": "Rue · numéro facultatif",
+      "free": "Numéro saisi librement",
+      "civic": "Numéro répertorié",
+      "results": "{count} suggestions disponibles.",
+      "no_match": "Aucun résultat dans le catalogue.",
+      "short": "Saisissez au moins trois caractères.",
+      "label": "Chercher une adresse à Rome",
+      "placeholder": "Par exemple : Via Ostiense ou Via Ostiense 106"
     }
   },
   "contribute": {

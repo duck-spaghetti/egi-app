@@ -14,6 +14,23 @@ transaction. Existing body limits, no-store, safe errors and privilege limits ap
 No arbitrary SRID, provider or SQL is accepted. An absent point stays absent;
 transformation failure is not a no-match.
 
+## Canonical map search
+
+The origin catalogue feature owns the attached accessible combobox and literal
+inline completion. General search starts at three trimmed characters after 220 ms;
+choosing a street allows civic refinement from its first digit. Tab/Right accepts
+only a literal suffix at the caret end; fuzzy suggestions remain explicit choices.
+Selection uses pinned catalogue IDs, never a formatted label. Enter submits a
+selected address; a street-only submission explicitly requests an indicative point.
+Civic interpolation is not enabled by this map UI. Missing coordinates and failures
+retain the previous reference; stale snapshots require renewed selection.
+
+The canonical address flow makes no external geocoding call or fallback. Manual
+map choice and geolocation remain available when the catalogue is unavailable.
+The reference coordinates and source/indicative description use the existing
+one-use same-tab handoff on 2D/3D switches. Suggestions and their typed query are
+not persisted. Both map modes use the same selected point for distances/walking.
+
 The anonymous read-only API uses only the independently configured PostgreSQL
 ANNCSU catalogue. Set `EGI_ADDRESS_CATALOG_DATABASE_URL` to a dedicated login in
 `egi_catalog_reader`. Do not reuse the owner, loader, editorial or directory login.
