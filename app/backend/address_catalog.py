@@ -1,4 +1,4 @@
-"""Read the local ANNCSU catalogue through its two restricted database functions.
+"""Read the local ANNCSU catalogue through its restricted database functions.
 
 AddressCatalog opens a bounded read-only transaction for each operation. It owns
 no query cache, persistence, geocoder, or shared connection across requests.
@@ -25,6 +25,13 @@ class AddressCatalog:
                 allow_approximate_coordinates=False, input_revision=None):
         """Compose a catalogued or free civic, preserving the caller's revision."""
         result = self._read('SELECT address_catalog.address(%s,%s,%s,%s)',
+                            (street_id, civic, snapshot_id, allow_approximate_coordinates))
+        return {**result, 'input_revision': input_revision}
+
+    def map_point(self, street_id, snapshot_id, civic=None,
+                  allow_approximate_coordinates=False, input_revision=None):
+        """Resolve one pinned address and its explicit map projection without changing source fields."""
+        result = self._read('SELECT address_catalog.map_address(%s,%s,%s,%s)',
                             (street_id, civic, snapshot_id, allow_approximate_coordinates))
         return {**result, 'input_revision': input_revision}
 

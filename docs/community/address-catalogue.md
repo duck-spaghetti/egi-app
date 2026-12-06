@@ -1,5 +1,19 @@
 # Local Rome address catalogue API
 
+The canonical map consumes this catalogue through a dedicated reader, independent
+of its service directory database. Derived builds add display_label/display_address
+while retaining original label/address/point semantics; the display spelling is
+prepared by the importer and attributed to the active build's normalization version.
+
+POST `/api/address-catalog/v1/map-point` accepts exactly the address request model.
+It returns the attributable address result and a separate map_point: null or named
+latitude/longitude with crs EPSG:4326 and source_crs EPSG:6706. Original point/kind,
+method, membership, snapshot and build metadata remain unchanged. The restricted
+database map_address operation resolves and transforms in a single pinned read
+transaction. Existing body limits, no-store, safe errors and privilege limits apply.
+No arbitrary SRID, provider or SQL is accepted. An absent point stays absent;
+transformation failure is not a no-match.
+
 The anonymous read-only API uses only the independently configured PostgreSQL
 ANNCSU catalogue. Set `EGI_ADDRESS_CATALOG_DATABASE_URL` to a dedicated login in
 `egi_catalog_reader`. Do not reuse the owner, loader, editorial or directory login.

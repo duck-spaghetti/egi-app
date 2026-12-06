@@ -102,3 +102,10 @@ async def address(request: Request):
     """Compose a pinned street/civic and distinguish censused and free addresses."""
     values = await read_input(request, AddressInput)
     return await run_in_threadpool(catalogue(request).address, **values)
+
+
+@router.post('/map-point')
+async def map_point(request: Request):
+    """Return source provenance and a separately attributed EPSG:4326 map point."""
+    values = await read_input(request, AddressInput)
+    return await run_in_threadpool(catalogue(request).map_point, **values)
