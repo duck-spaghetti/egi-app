@@ -187,6 +187,7 @@
       "description": "Data sources and usage licences"
     },
     "detail_resize": "Expand or collapse service details",
+    "location_resize": "Expand or collapse the location card",
     "location_search": "Search address or public place",
     "pick_reference": "Choose a point on the map",
     "clear_reference": "Remove reference",

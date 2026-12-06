@@ -53,6 +53,7 @@
       "description": "Fonts de dades i llicències d’ús"
     },
     "detail_resize": "Amplia o redueix la fitxa del servei",
+    "location_resize": "Amplia o redueix la fitxa de posició",
     "location_search": "Cerca una adreça o un lloc públic",
     "pick_reference": "Tria un punt al mapa",
     "clear_reference": "Elimina la referència",

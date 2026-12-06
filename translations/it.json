@@ -188,6 +188,7 @@
       "description": "Fonti dei dati e licenze d’uso"
     },
     "detail_resize": "Espandi o riduci la scheda servizio",
+    "location_resize": "Espandi o riduci la scheda posizione",
     "location_search": "Cerca indirizzo o luogo pubblico",
     "pick_reference": "Scegli un punto sulla mappa",
     "clear_reference": "Rimuovi riferimento",

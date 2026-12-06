@@ -824,9 +824,10 @@ for(const viewport of [{width:470,height:662},{width:390,height:844},{width:320,
   await page.locator('#location-toggle').press('End');await expect(panel).toHaveClass(/detail-expanded/);
   const dimensions=await panel.evaluate(el=>{
    const menu=el.querySelector('[role="listbox"]').getBoundingClientRect(),button=el.querySelector('#pick-reference-location').getBoundingClientRect();
-   return {overlap:menu.top<button.bottom&&menu.bottom>button.top,panelTop:el.getBoundingClientRect().top,menuBottom:menu.bottom};
+   const nav=el.querySelector('[data-close]').getBoundingClientRect(),header=document.querySelector('.map-topbar')||document.querySelector('header');
+   return {overlap:menu.top<button.bottom&&menu.bottom>button.top,panelTop:el.getBoundingClientRect().top,navTop:nav.top,headerBottom:header?.getBoundingClientRect().bottom||0,menuBottom:menu.bottom};
   });
-  expect(dimensions.overlap).toBe(false);expect(dimensions.panelTop).toBeGreaterThanOrEqual(0);
+  expect(dimensions.overlap).toBe(false);expect(dimensions.panelTop).toBeGreaterThanOrEqual(0);expect(dimensions.navTop).toBeGreaterThanOrEqual(dimensions.headerBottom);
   await input.fill('via');await expect(input).toHaveAttribute('aria-expanded','true');await input.press('ArrowDown');await expect(input).toHaveAttribute('aria-activedescendant','address-option-0');
   await input.press('Escape');await expect(panel.locator('[role="listbox"]')).not.toBeVisible();
   await page.locator('#pick-reference-location').scrollIntoViewIfNeeded();await expect(page.locator('#pick-reference-location')).toBeInViewport();
