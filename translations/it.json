@@ -194,6 +194,11 @@
     "clear_reference": "Rimuovi riferimento",
     "transit_resize": "Espandi o riduci la scheda trasporti",
     "card": {
+      "stops": "Fermate vicine",
+      "stops_loading": "Caricamento…",
+      "stops_none": "Nessuna fermata vicina",
+      "stops_unavailable": "Dati non disponibili",
+      "organizer": "Organizzatore",
       "hours_today": "Oggi",
       "hours_today_weekday": "Oggi, {day}:",
       "hours_all": "Tutti gli orari",
@@ -296,6 +301,7 @@
       "unknown": "Non noto"
     },
     "preview": {
+      "exit": "Torna alla mappa",
       "missing_position": "posizione mancante",
       "missing_category": "Categoria",
       "new_service": "Nuovo servizio",

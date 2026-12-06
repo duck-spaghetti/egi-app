@@ -2,6 +2,10 @@
 const assert=require('node:assert/strict');const {environment}=require('./module_fixture.cjs');
 (async()=>{
  const env=environment();const {TransportLayer:T}=await env.load('features/transport/layer.js'),{CycleLayer:C}=await env.load('features/cycleways/layer.js');
+ for(const [code,color] of [['A','#e87426'],['B','#0071bc'],['B1','#0071bc'],['C','#008c45']]){
+  const badge=T.lineChip({mode:'metro',code,color:'#ffffff'});assert(badge.includes(color));assert(badge.includes('>M</span>'));assert(badge.includes('>'+code+'</span>'));
+  assert(T.departuresHtml({availability:'available',departures:[{mode:'metro',code,times:[{time:'20:10',in_min:1}]}]}).includes(badge));
+ }
  assert(T.popupHtml({kind:'stop',transport_type:'bus',name:'<b>x',routes:[]}).includes('&lt;b&gt;x'));
  assert(T.stopIconHtml({kind:'stop',transport_type:'tram',routes:[]}).includes('tl-tram'));
  assert(T.stopIconHtml({kind:'stop',transport_type:'bus',routes:[]}).includes('tl-bus'));
@@ -49,5 +53,9 @@ const assert=require('node:assert/strict');const {environment}=require('./module
  module.update({transitByPlace:{},userLoc:{lat:41.9,lng:12.5,label:'Test'}});await module.origin();html=env.get('origin-transit-body').innerHTML;
  assert(html.includes('08:00 (tra 10 min)'));assert(html.includes('Test'));
  response={availability:'available',lines:[{...line,untimed:true}],stops:[{...group,lines:[{...line,untimed:true}]}]};await module.detail(poi);assert(env.get('[data-transit-place]').innerHTML.includes('OpenStreetMap'));
+ const oldNode=env.get('[data-transit-place]'),oldSummary=env.get('[data-summary-transit-service="p"]');
+ const priorHtml=oldSummary.innerHTML,lateData=response;let release;response=new Promise(resolve=>{release=resolve;});const pending=module.detail(poi);
+ oldNode.isConnected=false;oldSummary.isConnected=false;release(lateData);await pending;
+ assert.equal(oldSummary.innerHTML,priorHtml,'late transport data cannot populate a detached summary');
  module.dispose();scope.dispose();console.log('PASS: actual transport presentation, origins, timetables, RT, alerts, untimed rail and cycleways');
 })().catch(error=>{console.error(error);process.exitCode=1;});

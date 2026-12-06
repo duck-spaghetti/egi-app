@@ -3,7 +3,7 @@ import {TransportLayer} from "./layer.js";
 import {escapeHtml} from "../../format.js";
 import {DEFAULT_PACE,walkingMinutes} from "../walking/pace.js";
 /** createTransport owns its behavior; dependencies and snapshots are explicit. */
-export function createTransport({scope,http,sites,emit,getWalkingPace=()=>DEFAULT_PACE}) {
+export function createTransport({scope,http,sites,emit,getWalkingPace=()=>DEFAULT_PACE,translate=(key,params,fallback)=>fallback,preview}) {
 let state={pois:[],transitByPlace:{}};const runtime={transport:null,originRequest:null};const managedFetch=http.request,post=http.post;
 const TRANSIT_NOTE = "Tempi a piedi stimati in linea d’aria (+30%) alla velocità impostata. Bus, metro e tram: Roma Servizi per la Mobilità; treni: Trenitalia (NeTEx, NAP nazionale); ferrovie senza orari: © OpenStreetMap contributors (ODbL 1.0), servizio odierno non verificato. Le corse soppresse non sono indicate. Accessibilità indicata solo dove la fonte la dichiara.";
 
@@ -24,12 +24,7 @@ function transitEligible(poi) {
   return poi.latitude !== null && poi.longitude !== null && !raw.itinerant_source && raw.placement?.section !== "directory";
 }
 
-function lineChip(row) {
-  const color = TransportLayer.lineColor(row.mode, row.color);
-  const label = `${modeName(row.mode)} ${row.code}`;
-  const short = {metro: "M", rail: "Treno", tram: "T"}[row.mode] || "Bus";
-  return `<span class="line-chip ${escapeHtml(row.mode)}" style="--line-color:${escapeHtml(color)}" title="${escapeHtml(label)}"><span class="line-mode" aria-hidden="true">${short}</span><span class="line-code">${escapeHtml(row.code)}</span><span class="visually-hidden">${escapeHtml(label)}</span></span>`;
-}
+function lineChip(row){return TransportLayer.lineChip(row);}
 
 function stopMinutes(distance, fallback) {
   const pace=getWalkingPace();
@@ -63,9 +58,7 @@ function transitSectionShell(poi) {
   return `<div class="transit-near" data-transit-place="${escapeHtml(poi.place_id)}"><p class="source-note">Cerco fermate e linee vicine…</p></div>`;
 }
 
-function modeName(mode) {
-  return {metro: "Metro", rail: "Treno", tram: "Tram"}[mode] || "Autobus";
-}
+const {modeName}=TransportLayer;
 
 function transitNext(row) {
   if (row.untimed) return `<span class="transit-next">${TransportLayer.UNTIMED_NOTE}</span>`;
@@ -145,8 +138,9 @@ function renderTransitRows(data, origin = null) {
 }
 
 async function loadTransitDetail(poi) {
+  const summary=document.querySelector(`[data-summary-transit-service="${poi.id}"]`);
   const node = document.querySelector("[data-transit-place]");
-  if (!node) return;
+  if (!node){if(summary)summary.textContent=translate('map.card.stops_none',{},'Nessuna fermata vicina');return;}
   let data;
   try {
     const response = await managedFetch(`/api/preview/transit/places/${encodeURIComponent(poi.place_id)}`);
@@ -167,6 +161,10 @@ async function loadTransitDetail(poi) {
   if (!node.isConnected || node.dataset.transitPlace !== String(poi.place_id)) return;
   if(scope.signal.aborted)return;
   node.innerHTML = renderTransitRows(data, origin);
+  if(summary?.isConnected){
+    summary.innerHTML=data.availability!=='available'?escapeHtml(translate('map.card.stops_unavailable',{},'Dati non disponibili')):
+     (data.stops||[]).slice(0,2).map(stop=>`<span class="summary-stop">${lineChip(stop.lines[0])}<span>${escapeHtml(stop.stop_name)}</span><span>≈ ${stopTime(stop)} min</span></span>`).join('')||escapeHtml(translate('map.card.stops_none',{},'Nessuna fermata vicina'));
+  }
   node.querySelectorAll("[data-focus-route]").forEach(button => button.addEventListener("click", () => {
     const id = button.dataset.focusRoute;
     focusTransit(poi, id === "*" ? data.lines : data.lines.filter(row => row.route_id === id));
@@ -225,7 +223,7 @@ async function loadOriginTransit() {
 }
 
 function mount(attach,openInfo){runtime.transport=attach((map,engine)=>(engine?.maplibre?(m,e)=>TransportLayerGL.create(m,e,engine.maplibre,engine.transportScene):TransportLayer.create)(map,{
- openInfo,toggle:document.getElementById('transport-toggle'),status:document.getElementById('transport-status'),
+ preview,openInfo,toggle:document.getElementById('transport-toggle'),status:document.getElementById('transport-status'),
  modes:Object.fromEntries(['metro','rail','tram','bus'].map(mode=>[mode,document.getElementById('transport-'+mode)]))}));}
 function update(snapshot){state=snapshot;}
 function cancelOrigin(){runtime.originRequest?.abort();}

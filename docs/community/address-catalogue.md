@@ -83,3 +83,10 @@ The location sheet can expand using the shared sheet handle. Canonical-map
 suggestions now occupy their own layout space and are limited to five displayed
 candidates; the API limit remains ten. Remaining manual reference controls follow
 the results in the scrollable body rather than being covered by a floating menu.
+
+The five-result menu shares the address input's grid column and starts flush below
+it. Actual wrapped row heights determine its size; the surrounding sheet scrolls
+when viewport/keyboard space is insufficient. Result counts are announced through
+the visually hidden live status rather than displayed between field and results.
+Errors and action-required messages remain visible. Ranking, the API's ten-result
+limit and ambiguity checks over the complete response are unchanged.

@@ -250,3 +250,18 @@
 #transit-body {text-align:center}
 #transit-body .tl-departures {margin-block:8px}
 #transit-body .tl-departures li {padding:10px}
+
+/* One metro badge format matches map roundels and line plates. */
+.line-chip.metro {background:transparent;color:var(--ink);padding:0;gap:3px}
+.line-chip.metro .line-mode {background:#c4161c;color:white;border:0;border-radius:50%;width:20px;height:20px;min-width:20px;padding:0}
+.line-chip.metro .line-code {background:var(--line-color);color:white;border-radius:4px;padding:3px 5px}
+.summary-stop {display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:3px 5px;font:500 .75rem/1.35 system-ui;margin-block:5px}
+.service-transit-summary {min-width:0}
+
+/* Preview controls own their space and a single reachable exit. */
+.map-preview-controls {position:absolute;z-index:650;left:12px;right:96px;top:72px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:9px 12px;border-radius:16px;background:var(--paper);color:var(--ink);box-shadow:0 2px 12px #0003}
+.map-preview-controls[hidden] {display:none}
+.map-preview-controls.docked {position:relative;inset:auto;flex-shrink:0;margin:6px 12px;box-shadow:none;border:1px solid var(--line)}
+.map-preview-controls>.tl-focus-chip,.map-preview-controls>.map3d-route-status {position:static;transform:none;inset:auto;max-width:100%;margin:0;padding:0;background:transparent;color:inherit;box-shadow:none;flex:1;min-width:0}
+.map-preview-controls .tl-focus-chip button {display:none}
+.map-preview-controls .preview-exit {flex:none;min-height:44px;padding:6px 10px;border:1px solid var(--line);border-radius:999px;background:var(--paper);color:var(--ink);font:inherit;cursor:pointer}

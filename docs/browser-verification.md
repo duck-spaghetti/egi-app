@@ -129,3 +129,35 @@ Browser-correction regressions cover location expansion and five-result layout a
 visual grouping across distinct canonical IDs; and transport headings for metro,
 rail, tram and bus. Actual canonical4348 checks complement the synthetic browser
 fixtures; they do not establish entrance accuracy or current transport operation.
+
+## Card and preview refinements — EGI-237–244
+
+The r0.2 follow-up adds actual browser assertions for two-stop/organizer summaries,
+shared red-M/orange-A badges, the two removed advice paragraphs, glass navigation,
+flush five-row menus (including wrapped labels at 320/390/470 px), and first-click
+Close while suggestions are open. The fan regression adds a separately located
+nearby target: only the two overlapping targets enter the labelled fan, the selected
+service remains open, its sibling becomes inert, and the unrelated target stays
+visible. Closure restores the hidden sibling. Focus can exit from a full service
+drawer and through Escape without changing the engine or losing the search state.
+Node regressions cover diagonal circle gaps, caption clearance/pagination geometry,
+nested preview cameras, cancellation/disposal, 2D return and detached async summaries.
+
+Actual retained 4348 inspection at 470×663 checked Casa Africa's nearby stops, hidden
+missing organizer, glass row, metro focus exit and a 350 m walking route. Both exits
+restored the preceding inclined view; walking retained the reference and query.
+ANNCSU showed five flush rows with 0 px inter-row margins and 293.5 px total menu
+height, using body scrolling when the viewport cannot show the full list and actions.
+
+Against f2884bc, 1000 warmed Node iterations measured 600-target membership mean
+0.0047→0.0150ms (p95 0.0068→0.0155ms), and the original unlabeled vs caption-reserving
+layout 0.0009→0.0203ms (p95 0.0025→0.0467ms). 100 warmed Python projections of 594
+synthetic services measured 5.079→5.198ms mean (p95 13.453→13.508ms). These are local
+CPU measurements, excluding database/HTTP, actual DOM layout and GPU/blur cost;
+they establish no new device performance threshold. Raw measurements are retained
+locally under `.local/map-card-refinements/`.
+
+A read-only comparison on the same 594-service public snapshot verified all existing
+card fields identical to the base after removing only the approved additive
+`organizers` field. No current service has a published organizer link. The catalogue,
+source coordinates, opening/verification values and database/importer code are unchanged.

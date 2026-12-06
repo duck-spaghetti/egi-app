@@ -63,7 +63,7 @@ function create(map, elements, maplibre, transportScene=null) {
   const refreshNames=()=>names.refresh(leafletZoom(map));
   const chip = document.createElement("div");
   chip.className = "tl-focus-chip"; chip.hidden = true;
-  map.getContainer().appendChild(chip);
+  if(elements.preview)elements.preview.mount('transport',map,chip);else map.getContainer().appendChild(chip);
 
   function ready(fn) {
     let finished=false;
@@ -231,6 +231,7 @@ function create(map, elements, maplibre, transportScene=null) {
   }
 
   function focus({routeIds, label, stopIds = [], points = [], onClear = null}) {
+    elements.preview?.begin('transport',map,()=>clearFocus());
     focused = {routeIds: [...new Set(routeIds)].slice(0, 80), label, stopIds: new Set(stopIds), center: points[0] || null, onClear};
     chip.innerHTML = `<span>${escape(label)}</span><button type="button" aria-label="Chiudi vista linee e mostra tutta la rete">✕</button>`;
     chip.querySelector("button").addEventListener("click", () => clearFocus(), {signal: listeners.signal});
@@ -244,8 +245,10 @@ function create(map, elements, maplibre, transportScene=null) {
   }
 
   function clearFocus(reload = true) {
+      request?.abort();clearTimeout(timer);
     const onClear = focused?.onClear;
     focused = null;
+    elements.preview?.finish('transport');
     onClear?.();
     chip.hidden = true;
     features = [];
@@ -282,6 +285,7 @@ function create(map, elements, maplibre, transportScene=null) {
   setVisible(false);
   return {setVisible, isVisible: () => visible, reload: load, focus, clearFocus, focusedRoutes: () => focused?.routeIds || null,
     dispose() {
+      clearFocus(false);
       disposed = true; visible = false; listeners.abort(); request?.abort(); clearTimeout(timer); clearInterval(interval);
       for (const clean of cleanup) clean();
       for (const entry of markers.values()) entry.marker.remove();

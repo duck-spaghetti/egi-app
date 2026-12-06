@@ -684,7 +684,7 @@ test('service preview prioritizes contacts and footer separates lists from quick
  await expect(menu.locator('.website')).toHaveAttribute('href','https://example.org');
  await expect(panel.locator('.service-end-actions .report-error')).toHaveAttribute('href',/issue=error/);
  await expect(menu.getByRole('button',{name:'Gestisci questo servizio In arrivo'})).toBeDisabled();
- await expect(panel.locator('.service-summary-label')).toHaveText(['Orario','Categoria','Fonte']);
+ await expect(panel.locator('.service-summary-label')).toHaveText(['Orario','Fermate vicine']);
  await expect(menu.getByRole('button',{name:'Aggiungi foto In arrivo'})).toBeDisabled();
  await page.screenshot({path:info.outputPath('service-options-mobile.png')});
  await page.keyboard.press('Escape');await expect(menu).not.toBeVisible();await expect(panel).toHaveClass(/shown/);
@@ -713,7 +713,7 @@ test('service hides missing actions and distance, shares a clean link and opens 
  const toolbar=panel.locator('.service-toolbar'),barBox=await toolbar.boundingBox(),sheetBox=await panel.boundingBox();
  expect(barBox.width).toBeLessThan(sheetBox.width-32);expect(Math.abs(barBox.x+barBox.width/2-sheetBox.x-sheetBox.width/2)).toBeLessThan(1);
  await expect(panel.locator('.service-list-add')).toHaveCSS('border-top-width','0px');
- await expect(panel.locator('.service-summary-label')).toHaveText(['Orario','Categoria','Fonte']);
+ await expect(panel.locator('.service-summary-label')).toHaveText(['Orario','Fermate vicine']);
  for(const width of [320,390,675,996]){
   await page.setViewportSize({width,height:844});
   await expect(panel).toHaveCSS('transform','matrix(1, 0, 0, 1, 0, 0)');
@@ -753,7 +753,7 @@ test('short mobile preview shows centered summary and scroll pins sections befor
   await expect(panel).toHaveCSS('transform','matrix(1, 0, 0, 1, 0, 0)');
   await expect.poll(async()=>{const a=await summary.boundingBox(),b=await bar.boundingBox();return a.y+a.height<=b.y;}).toBe(true);
   expect(await summary.locator('.service-summary-cell').evaluateAll(cells=>cells.every(el=>window.getComputedStyle(el).textAlign==='center' && window.getComputedStyle(el).alignItems==='center'))).toBe(true);
-  if(width===320){const last=await summary.locator('.service-summary-cell').last().boundingBox(),frame=await summary.boundingBox();expect(Math.abs(last.x+last.width/2-frame.x-frame.width/2)).toBeLessThan(1);}
+  if(width===320 && await summary.locator('.service-summary-cell').count()===3){const last=await summary.locator('.service-summary-cell').last().boundingBox(),frame=await summary.boundingBox();expect(Math.abs(last.x+last.width/2-frame.x-frame.width/2)).toBeLessThan(1);}
   const address=await panel.locator('.service-head > .service-where').boundingBox(),actions=await panel.locator('.service-quick-actions').boundingBox();expect(address.y+address.height).toBeLessThanOrEqual(actions.y);
   const toolbar=await panel.locator('.service-toolbar').boundingBox();expect(toolbar.width).toBeLessThan(190);expect(toolbar.height).toBeLessThan(48);
   await page.screenshot({path:info.outputPath(`summary-initial-${width}.png`)});
@@ -786,7 +786,9 @@ test('overlapping Leaflet pins keep the second service open after the fan closes
   const response=await route.fetch(),rows=await response.json(),extra=structuredClone(rows[0]);
   Object.assign(extra,{id:second,name:'Secondo sportello sovrapposto',service_title:'Secondo sportello sovrapposto',place_id:'second-place'});
   extra.place={...extra.place,id:'second-place'};
-  await route.fulfill({response,json:[rows[0],extra]});
+  const separate=structuredClone(extra);Object.assign(separate,{id:'00000000-0000-0000-0000-000000000010',name:'Sede distinta vicina',service_title:'Sede distinta vicina',place_id:'separate-place'});
+  separate.place={...separate.place,id:'separate-place',geometry:structuredClone(separate.place.geometry)};separate.place.geometry.coordinates[0]+=.0007;
+  await route.fulfill({response,json:[rows[0],extra,separate]});
  });
  await page.route('https://**/*',route=>route.abort());
  await page.goto('/map?lang=it&vista=2d');
@@ -796,10 +798,12 @@ test('overlapping Leaflet pins keep the second service open after the fan closes
  const sheet=page.locator('#sheet-detail');await expect(sheet).toHaveClass(/shown/);
  await sheet.locator('[data-close-service]').click();
  await page.locator('#view-toggle').press('Home');
- await expect(page.locator('.leaflet-marker-pane .place-target')).toHaveCount(2);
+ await expect(page.locator('.leaflet-marker-pane .place-target')).toHaveCount(3);
  await page.locator('.leaflet-marker-pane .place-target').last().click();
  const fan=page.locator('.place-fan');await expect(fan).toBeVisible();
  await expect(fan.locator('.place-fan-pin')).toHaveCount(2);
+ await expect(fan.locator('.place-fan-caption').first()).toBeVisible();
+ await expect(fan).not.toContainText('Sede distinta vicina');
  await fan.getByRole('button',{name:/Secondo sportello sovrapposto/}).click();
  await expect(fan).toHaveCount(0);
  await expect(sheet).toHaveClass(/shown/);
@@ -808,6 +812,10 @@ test('overlapping Leaflet pins keep the second service open after the fan closes
  await sheet.evaluate(()=>new Promise(resolve=>window.requestAnimationFrame(()=>window.requestAnimationFrame(resolve))));
  await expect(sheet).toHaveClass(/shown/);
  await expect(sheet.locator('[data-add-to-list]')).toHaveAttribute('data-add-to-list',second);
+ await expect(page.locator('.detail-overlap-hidden')).toHaveCount(1);
+ await expect(page.getByRole('button',{name:/Sede distinta vicina:/})).toBeVisible();
+ await expect(page.locator('.detail-overlap-hidden .place-target')).toHaveJSProperty('inert',true);
+ await sheet.locator('[data-close-service]').click();await expect(page.locator('.detail-overlap-hidden')).toHaveCount(0);
  await page.screenshot({path:info.outputPath('overlapping-second-service.png')});
 });
 
@@ -816,21 +824,30 @@ for(const viewport of [{width:470,height:662},{width:390,height:844},{width:320,
   await page.setViewportSize(viewport);await catalogueFixture(page);
   await page.route('**/api/address-catalog/v1/suggest',async route=>{
    const body=route.request().postDataJSON();
-   await route.fulfill({json:{input_revision:body.input_revision,suggestions:Array.from({length:10},(_,i)=>({kind:'street',street_id:String(i),label:'Via di esempio '+i,address:{street:'Via di esempio '+i}}))}});
+   await route.fulfill({json:{input_revision:body.input_revision,suggestions:Array.from({length:10},(_,i)=>({kind:'street',street_id:String(i),label:'Via di esempio con un nome molto lungo che va su due righe '+i,address:{street:'Via di esempio '+i}}))}});
   });
   await openMap(page);await page.locator('[data-sheet="location"]').click();
   const panel=page.locator('#sheet-location'),input=page.locator('#addr-input');
   await input.fill('via');await expect(panel.locator('[role="option"]')).toHaveCount(5);
   await page.locator('#location-toggle').press('End');await expect(panel).toHaveClass(/detail-expanded/);
+  await input.fill('via esempio');await expect(panel.locator('[role="listbox"]')).toBeVisible();
   const dimensions=await panel.evaluate(el=>{
    const menu=el.querySelector('[role="listbox"]').getBoundingClientRect(),button=el.querySelector('#pick-reference-location').getBoundingClientRect();
    const nav=el.querySelector('[data-close]').getBoundingClientRect(),header=document.querySelector('.map-topbar')||document.querySelector('header');
    return {overlap:menu.top<button.bottom&&menu.bottom>button.top,panelTop:el.getBoundingClientRect().top,navTop:nav.top,headerBottom:header?.getBoundingClientRect().bottom||0,menuBottom:menu.bottom};
   });
+  const rows=await panel.locator('[role="option"]').evaluateAll(els=>els.map(el=>el.getBoundingClientRect().height));
+  const field=await input.boundingBox(),menu=await panel.locator('[role="listbox"]').boundingBox();
+  expect(Math.abs(menu.y-field.y-field.height)).toBeLessThan(1);expect(Math.abs(menu.width-field.width)).toBeLessThan(1);
+  expect(menu.height).toBeGreaterThanOrEqual(rows.reduce((a,b)=>a+b,0));
+  const gaps=await panel.locator('[role="option"]').evaluateAll(els=>els.slice(1).map((el,i)=>el.getBoundingClientRect().top-els[i].getBoundingClientRect().bottom));
+  expect(gaps.every(gap=>Math.abs(gap)<1)).toBe(true);expect(menu.height-rows.reduce((a,b)=>a+b,0)).toBeLessThan(3);
+  await expect(page.locator('#address-search-status')).toHaveClass(/visually-hidden/);
   expect(dimensions.overlap).toBe(false);expect(dimensions.panelTop).toBeGreaterThanOrEqual(0);expect(dimensions.navTop).toBeGreaterThanOrEqual(dimensions.headerBottom);
   await input.fill('via');await expect(input).toHaveAttribute('aria-expanded','true');await input.press('ArrowDown');await expect(input).toHaveAttribute('aria-activedescendant','address-option-0');
   await input.press('Escape');await expect(panel.locator('[role="listbox"]')).not.toBeVisible();
   await page.locator('#pick-reference-location').scrollIntoViewIfNeeded();await expect(page.locator('#pick-reference-location')).toBeInViewport();
+  await input.fill('via nuova');await expect(panel.locator('[role="listbox"]')).toBeVisible();await panel.locator('[data-close]').click();await expect(panel).not.toHaveClass(/shown/);
  });
 }
 
@@ -881,4 +898,36 @@ test('saved-library service back restores its saved origin',async({page})=>{
  await openSaved(page);await page.locator('#sheet-saved [data-saved-select]').first().click();
  const panel=page.locator('#sheet-detail');await expect(panel).toHaveClass(/shown/);
  await panel.locator('[data-back-service]').click();await expect(panel).not.toHaveClass(/shown/);await expect(page.locator('#sheet-saved')).toHaveClass(/shown/);
+});
+
+
+test('service summary reuses stops and organizer facts, removes redundant advice and exits focus',async({page},info)=>{
+ await page.setViewportSize({width:470,height:662});
+ let requests=0;
+ await page.route(/\/map\?/,async route=>{const response=await route.fetch();await route.fulfill({response,body:(await response.text()).replace('localLayers: false','localLayers: true')});});
+ const line={route_id:'MA',code:'A',mode:'metro',color:'#ffffff',stop_ids:['test-stop']};
+ const stops=[{stop_name:'Termini',modes:['metro'],distance_m:280,walk_min:5,lines:[line],stop_ids:['test-stop']},
+ {stop_name:'Repubblica',modes:['metro'],distance_m:350,walk_min:7,lines:[line],stop_ids:['second-stop']}];
+ await page.route(/\/api\/public\/services\?/,async route=>{const response=await route.fetch(),rows=await response.json();rows[0].organizers=[{id:'org',name:'Associazione città'}];await route.fulfill({response,json:rows});});
+ await page.route('**/api/preview/transit/places/*',route=>{requests++;return route.fulfill({json:{availability:'available',lines:[line],stops,alerts:[]}});});
+ await page.route('**/api/preview/transport',route=>route.fulfill({json:{availability:'available',features:[],refresh:{}}}));
+ await openMap(page);await page.locator('#poi-list [data-id="'+SERVICE+'"] .poi-item').click();
+ const sheet=page.locator('#sheet-detail'),summary=sheet.locator('.service-summary');
+ await expect(summary.locator('.summary-stop')).toHaveCount(2);await expect(summary).toContainText('Termini');await expect(summary).toContainText('Repubblica');
+ await expect(summary).toContainText('Organizzatore');await expect(summary).toContainText('Associazione città');expect(requests).toBe(1);
+ await expect(summary.locator('.line-mode').first()).toHaveCSS('background-color','rgb(196, 22, 28)');
+ await expect(summary.locator('.line-code').first()).toHaveCSS('background-color','rgb(232, 116, 38)');
+ await expect(sheet).not.toContainText('La pubblicazione locale conserva');await expect(sheet).not.toContainText('Calendario interpretato come completo');
+ await expect(sheet.locator('.sheet-nav-row')).toHaveCSS('backdrop-filter','blur(16px) saturate(1.15)');
+ await sheet.locator('#detail-toggle').press('End');await sheet.locator('[data-focus-route="MA"]').first().scrollIntoViewIfNeeded();await sheet.locator('[data-focus-route="MA"]').first().click();
+ const exit=page.getByRole('button',{name:'Torna alla mappa',exact:true});await expect(exit).toBeVisible();
+ const box=await exit.boundingBox(),header=await page.locator('.map-topbar').boundingBox();expect(box.y).toBeGreaterThanOrEqual(header.y+header.height);
+ await page.screenshot({path:info.outputPath('preview-reachable-exit.png')});
+ await page.locator('#view-toggle').press('End');await expect(page.locator('#service-drawer')).toHaveAttribute('data-snap','full');
+ await expect(exit).toBeVisible();await expect(page.locator('#service-drawer .map-preview-controls')).toHaveCount(1);
+ await exit.click();await expect(exit).not.toBeVisible();await expect(page.locator('.tl-focus-chip')).not.toBeVisible();
+ await expect(page.locator('.leaflet-container')).toHaveCount(1);
+ await page.locator('#drawer-close').click();await page.locator('#view-toggle').click();await page.locator('#poi-list [data-id="'+SERVICE+'"] .poi-item').click();
+ await sheet.locator('#detail-toggle').press('End');await sheet.locator('[data-focus-route="MA"]').first().click();await expect(exit).toBeVisible();
+ await page.keyboard.press('Escape');await expect(exit).not.toBeVisible();await expect(page.locator('#service-query')).toHaveValue('');
 });

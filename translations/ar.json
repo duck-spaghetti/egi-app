@@ -193,6 +193,11 @@
     "clear_reference": "إزالة النقطة المرجعية",
     "transit_resize": "توسيع بطاقة النقل أو تصغيرها",
     "card": {
+      "stops": "المحطات القريبة",
+      "stops_loading": "جارٍ التحميل…",
+      "stops_none": "لا توجد محطات قريبة",
+      "stops_unavailable": "البيانات غير متاحة",
+      "organizer": "الجهة المنظمة",
       "hours_today": "اليوم",
       "hours_today_weekday": "اليوم، {day}:",
       "hours_all": "جميع ساعات العمل",
@@ -295,6 +300,7 @@
       "unknown": "غير معروف"
     },
     "preview": {
+      "exit": "العودة إلى الخريطة",
       "missing_position": "الموقع غير متوفر",
       "missing_category": "الفئة",
       "new_service": "خدمة جديدة",

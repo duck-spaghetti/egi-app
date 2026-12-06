@@ -193,6 +193,11 @@
     "clear_reference": "Remove reference",
     "transit_resize": "Expand or collapse the transport card",
     "card": {
+      "stops": "Nearby stops",
+      "stops_loading": "Loading…",
+      "stops_none": "No nearby stops",
+      "stops_unavailable": "Data unavailable",
+      "organizer": "Organizer",
       "hours_today": "Today",
       "hours_today_weekday": "Today, {day}:",
       "hours_all": "All opening hours",
@@ -295,6 +300,7 @@
       "unknown": "Unknown"
     },
     "preview": {
+      "exit": "Return to map",
       "missing_position": "missing position",
       "missing_category": "Category",
       "new_service": "New service",

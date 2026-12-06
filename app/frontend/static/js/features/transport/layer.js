@@ -73,11 +73,22 @@ const TransportLayer = (() => {
     return [best[1], best[0]];
   }
 
-  function lineChips(routes) {
-    return (routes || []).map(route => {
-      const code = route.display_code || route.code;
-      return `<span class="tl-chip" style="--line-color:${escapeHtml(lineColor(route.mode, route.color))}">${escapeHtml(code)}</span>`;
-    }).join("");
+  /** Metro's established map palette also governs every card badge. */
+  function metroColor(code,color){
+    const line=String(code||'').replace(/^ME/,'').toUpperCase();
+    return {A:'#e87426',B:'#0071bc',B1:'#0071bc',C:'#008c45'}[line]||color||METRO_FALLBACK;
+  }
+  /** Shared mode/line badge for public cards, headings and departures. */
+  function modeName(mode){return {metro:'Metro',rail:'Treno',tram:'Tram'}[mode]||'Autobus';}
+  function lineChip(row){
+    const code=row.display_code||row.code,mode=row.mode;
+    const color=mode==='metro'?metroColor(code,row.color):lineColor(mode,row.color);
+    const short={metro:'M',rail:'Treno',tram:'T'}[mode]||'Bus';
+    const label=modeName(mode)+' '+code;
+    return `<span class="line-chip ${escapeHtml(mode)}" style="--line-color:${escapeHtml(color)}" title="${escapeHtml(label)}"><span class="line-mode" aria-hidden="true">${short}</span><span class="line-code" aria-hidden="true">${escapeHtml(code)}</span><span class="visually-hidden">${escapeHtml(label)}</span></span>`;
+  }
+  function lineChips(routes,withMode=false){
+    return (routes||[]).map(route=>withMode?lineChip(route):`<span class="tl-chip" style="--line-color:${escapeHtml(route.mode==='metro'?metroColor(route.display_code||route.code,route.color):lineColor(route.mode,route.color))}">${escapeHtml(route.display_code||route.code)}</span>`).join('');
   }
 
   /** Marker HTML: one mode symbol per stop/station; line codes sit in .tl-codes,
@@ -184,7 +195,7 @@ const TransportLayer = (() => {
       const shown = directionTimes(d);
       const times = shown.text;
       const towards = d.headsign ? ` → ${escapeHtml(d.headsign)}` : "";
-      return `<li><span class="tl-chip" style="--line-color:${escapeHtml(lineColor(d.mode, d.color))}">${escapeHtml(d.code)}</span>${towards}<br><span class="tl-dep-times${shown.live ? " live" : ""}">${shown.live ? '<span class="tl-live-dot" aria-label="tempo reale"></span>' : ""}${escapeHtml(times)}</span>${shown.scheduled ? `<br><span class="tl-dep-scheduled">orario: ${escapeHtml(shown.scheduled)}</span>` : ""}</li>`;
+      return `<li>${lineChip(d)}${towards}<br><span class="tl-dep-times${shown.live ? " live" : ""}">${shown.live ? '<span class="tl-live-dot" aria-label="tempo reale"></span>' : ""}${escapeHtml(times)}</span>${shown.scheduled ? `<br><span class="tl-dep-scheduled">orario: ${escapeHtml(shown.scheduled)}</span>` : ""}</li>`;
     }).join("");
     const shownRoutes = new Set(data.departures.map(d => d.route_id));
     const more = hidden > 0 ? `<p class="tl-dep-note">${hidden === 1 ? "1 altra destinazione" : `${hidden} altre destinazioni`} senza corse a breve non ${hidden === 1 ? "mostrata" : "mostrate"}.</p>` : "";
@@ -196,7 +207,7 @@ const TransportLayer = (() => {
     const code = props.code ? ` · ${escapeHtml(props.code)}` : "";
     const times = props.untimed ? `<p class="tl-dep-note">${UNTIMED_NOTE}</p>` : departures ?? "Carico i prossimi passaggi…";
     const source = props.untimed ? "Rete da © OpenStreetMap contributors (ODbL 1.0) · servizio odierno non verificato" : `Linee in servizio oggi · ${props.transport_type === "rail" ? "Trenitalia (NeTEx, NAP nazionale)" : "Roma Servizi per la Mobilità"}`;
-    return `<strong>${escapeHtml(props.name)}</strong><br><span class="tl-popup-kind">${kind}${code}</span><div class="tl-popup-lines">${lineChips(props.routes)}</div><div class="tl-dep">${times}</div><small>${escapeHtml(wheelchairText(props.wheelchair_boarding))}<br>${source}</small>`;
+    return `<strong>${escapeHtml(props.name)}</strong><br><span class="tl-popup-kind">${kind}${code}</span><div class="tl-popup-lines">${lineChips(props.routes,true)}</div><div class="tl-dep">${times}</div><small>${escapeHtml(wheelchairText(props.wheelchair_boarding))}<br>${source}</small>`;
   }
 
   /** Attribute route geometry without presenting OSM as a scheduled service. */
@@ -260,7 +271,7 @@ const TransportLayer = (() => {
     const chip = document.createElement("div");
     chip.className = "tl-focus-chip";
     chip.hidden = true;
-    map.getContainer().appendChild(chip);
+    if(elements.preview)elements.preview.mount('transport',map,chip);else map.getContainer().appendChild(chip);
     L.DomEvent.disableClickPropagation(chip);
 
     function setStatus(text) {
@@ -402,6 +413,7 @@ const TransportLayer = (() => {
 
     /** Show only routeIds; highlight stopIds; fit the map to points ([lat, lng]); onClear runs when the focus ends. */
     function focus({routeIds, label, stopIds = [], points = [], onClear = null}) {
+    elements.preview?.begin('transport',map,()=>clearFocus());
       focused = {routeIds: [...new Set(routeIds)].slice(0, 80), label, stopIds: new Set(stopIds), center: points[0] || null, onClear};
       chip.innerHTML = `<span>${escapeHtml(label)}</span><button type="button" aria-label="Chiudi vista linee e mostra tutta la rete">✕</button>`;
       chip.querySelector("button").addEventListener("click", () => clearFocus(), {signal:listeners.signal});
@@ -412,8 +424,10 @@ const TransportLayer = (() => {
     }
 
     function clearFocus(reload = true) {
+      request?.abort();clearTimeout(timer);
       const onClear = focused?.onClear;
       focused = null;
+    elements.preview?.finish('transport');
       onClear?.();
       chip.hidden = true;
       features = [];
@@ -442,10 +456,10 @@ const TransportLayer = (() => {
     ownMap("moveend", schedule);
     const interval=setInterval(load,60000);
     setVisible(false);
-    return {setVisible, isVisible: () => visible, reload: load, focus, clearFocus, focusedRoutes: () => focused?.routeIds || null, dispose(){disposed=true;visible=false;info?.remove();info=null;listeners.abort();request?.abort();clearTimeout(timer);clearInterval(interval);for(const clean of cleanup)clean();names.dispose();layer.off?.();layer.remove?.();chip.remove?.();}};
+    return {setVisible, isVisible: () => visible, reload: load, focus, clearFocus, focusedRoutes: () => focused?.routeIds || null, dispose(){clearFocus(false);disposed=true;visible=false;info?.remove();info=null;listeners.abort();request?.abort();clearTimeout(timer);clearInterval(interval);for(const clean of cleanup)clean();names.dispose();layer.off?.();layer.remove?.();chip.remove?.();}};
   }
 
-  return {palinaPresentation,scalePaline,pointDetail,STOP_POINT_ZOOM,ROAD_STOP_POINT_ZOOM,DETAIL_ZOOM, TRAIN_GLYPH, UNTIMED_NOTE, routePopupHtml, directionTimes, realtimeText, alertsHtml, realtimeNote, create, statusText, viewportQuery, lineStyle, focusLineStyle, lineLabelPoint, colorForLine, stopIconHtml, popupHtml, lineColor, departuresHtml, timeText, wheelchairText};
+  return {modeName,lineChip,metroColor,palinaPresentation,scalePaline,pointDetail,STOP_POINT_ZOOM,ROAD_STOP_POINT_ZOOM,DETAIL_ZOOM, TRAIN_GLYPH, UNTIMED_NOTE, routePopupHtml, directionTimes, realtimeText, alertsHtml, realtimeNote, create, statusText, viewportQuery, lineStyle, focusLineStyle, lineLabelPoint, colorForLine, stopIconHtml, popupHtml, lineColor, departuresHtml, timeText, wheelchairText};
 })();
 
 export {TransportLayer};

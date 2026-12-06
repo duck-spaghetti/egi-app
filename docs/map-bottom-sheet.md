@@ -376,3 +376,31 @@ app d227db5 with 19e4e31. Shared site reset+grouping p95 changed from 0.504 ms t
 metro at 74 m ahead of bus at 19 m. These are pure-module timings, not browser frame-rate or
 end-to-end HTTP measurements. Retained raw samples/reports live outside Git under
 `.local/map-browser-corrections/` in the workspace.
+
+## Card and preview refinements (EGI-237–244, 6 December 2026)
+
+The summary replaces the repeated category with at most two nearby stops, retaining
+backend priority and the selected walking pace. It reuses the detail request and
+ignores replies for detached service panels. A named public `organizer` relationship
+supplies the optional organizer cell; missing links produce no cell. Source details
+remain under Sources. The two generic publication/calendar advice paragraphs are
+removed without changing opening calculations or retained verification facts.
+
+The navigation row (handle, Back, Close) uses the existing glass surface and blur;
+reading content stays opaque. Reduced transparency, increased contrast, forced
+colors and browsers without backdrop blur use opaque paper.
+
+Fan membership uses the collapsed 30px visible glyph at its original projected
+foot, independently of the 44px touch target and raised selected head. Captions are
+always visible; their measured size participates in collision/edge/control clearance
+and pagination. While a service detail is open, only siblings in its actual overlap
+group are hidden and made inert; unrelated nearby pins remain interactive. Closing
+or disposing the detail restores the original targets.
+
+Metro chips share one rule with station markers: white M on red, white A on orange,
+B/B1 on blue and C on green, retaining accessible mode/line text. Focused-transit
+and walking previews share a return control below the global header (docked into
+an open sheet when needed). Return or Escape cancels active preview work and restores
+the first preceding navigation camera, including 3D inclination. Nested previews
+retain that camera until the last owner releases it; 2D stays 2D. No reload or
+forced timeout occurs, and discovery/reference/list state remains owned by the page.

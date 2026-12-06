@@ -3,6 +3,7 @@
     "title": "Zoom del text"
   },
   "map": {
+    "preview": {"exit": "Torna al mapa"},
     "walk": {
       "pace": "Velocitat de caminada",
       "pace_description": "S’utilitza per calcular els temps de trajecte a peu"
@@ -59,6 +60,11 @@
     "clear_reference": "Elimina la referència",
     "transit_resize": "Amplia o redueix la fitxa de transports",
     "card": {
+      "stops": "Parades properes",
+      "stops_loading": "Carregant…",
+      "stops_none": "Cap parada propera",
+      "stops_unavailable": "Dades no disponibles",
+      "organizer": "Organitzador",
       "hours_today": "Avui",
       "hours_today_weekday": "Avui, {day}:",
       "hours_all": "Tots els horaris",

@@ -48,17 +48,13 @@ export function createAddressCatalogue({scope,http,translate:t,select,onSelectIn
 
   /** Invalidate pending search/resolution before a new user action. */
   function begin(){
-    clearTimeout(timer);controller?.abort();controller=new AbortController();revision++;close();return {signal:controller.signal,revision};
+    status.classList.remove('visually-hidden');clearTimeout(timer);controller?.abort();controller=new AbortController();revision++;close();return {signal:controller.signal,revision};
   }
 
   /** Results stay in the sheet flow, reserving space above the reference actions. */
   function place(){
     if(menu.hidden)return;
     if(!sheet.classList.contains('shown')){close();return;}
-    const box=input.getBoundingClientRect(),body=menu.parentNode,rect=body.getBoundingClientRect(),style=getComputedStyle(body);
-    menu.style.width=box.width+'px';
-    menu.style.alignSelf='flex-start';
-    menu.style.marginInlineStart=Math.max(0,style.direction==='rtl'?rect.right-parseFloat(style.paddingRight)-box.right:box.left-rect.left-parseFloat(style.paddingLeft))+'px';
     frame=requestAnimationFrame(place);
   }
 
@@ -125,7 +121,7 @@ export function createAddressCatalogue({scope,http,translate:t,select,onSelectIn
     });
     menu.hidden=!rows.length||document.activeElement!==input;
     input.setAttribute('aria-expanded',String(!menu.hidden));
-    status.textContent=t(rows.length?'map.catalogue.results':'map.catalogue.no_match',{count:rows.length});
+    status.classList.toggle('visually-hidden',rows.length>0);status.textContent=t(rows.length?'map.catalogue.results':'map.catalogue.no_match',{count:rows.length});
     inline();if(!menu.hidden)place();
   }
 
@@ -171,9 +167,10 @@ export function createAddressCatalogue({scope,http,translate:t,select,onSelectIn
   },{signal:scope.signal});
   input.addEventListener('compositionstart',()=>{composing=true;begin();},{signal:scope.signal});
   input.addEventListener('compositionend',()=>{composing=false;void search(input.value,false);},{signal:scope.signal});
-  input.addEventListener('blur',close,{signal:scope.signal});
+  // A pointer click must reach its button before collapsing the sheet's result space.
+  input.addEventListener('blur',event=>{if(!event.relatedTarget?.closest('button'))close();},{signal:scope.signal});
   for(const event of ['keyup','click','scroll'])input.addEventListener(event,inline,{signal:scope.signal});
-  document.addEventListener('pointerdown',event=>{if(!anchor.contains(event.target)&&!menu.contains(event.target))close();},{signal:scope.signal});
+  document.addEventListener('click',event=>{if(!anchor.contains(event.target)&&!menu.contains(event.target))close();},{signal:scope.signal});
   function dispose(){
     if(disposed)return;disposed=true;controller?.abort();clearTimeout(timer);close();
     menu.replaceChildren();

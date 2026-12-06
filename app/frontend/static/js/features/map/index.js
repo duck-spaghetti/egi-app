@@ -72,7 +72,7 @@ function renderMarkers(list) {
     if(entry.site.lat!==site.lat||entry.site.lng!==site.lng)entry.marker.setLatLng([site.lat,site.lng]);
     entry.site=site;entry.view.update(site);next.set(key,entry);runtime.markersLayer.addLayer(entry.marker);
   });
-  entries=next;fan.reconcile();
+  entries=next;fan.reconcile(state.selectedId);
   if(state.selectedId!==previousSelected){
    previousSelected=state.selectedId;
    expandedKey=[...entries].find(([,entry])=>entry.site.serviceIds.includes(String(state.selectedId)))?.[0]||expandedKey;
@@ -90,6 +90,7 @@ function refreshExpansion(){
 }
 /** Leaflet owns projection; the shared name placer owns visibility and card bounds. */
 function layoutNames(){
+ fan.reconcile(state.selectedId);
  const map=runtime.map;if(!map?.latLngToContainerPoint)return;
  const size=map.getSize();const labels=[];
  for(const [key,entry] of entries){
@@ -114,7 +115,7 @@ function focusService(lat,lng){
  runtime.map.setView([lat,lng],Math.max(runtime.map.getZoom(),16),{animate:false});
  runtime.map.panBy(size.x>=960?[-Math.min(220,size.x*.18),0]:[0,size.y*.25],{animate:false});
 }
-function dispose(){fan.close();entries.clear();runtime.map?.remove();runtime.map=null;runtime.markersLayer=null;runtime.userMarker=null;}
+function dispose(){fan.dispose();entries.clear();runtime.map?.remove();runtime.map=null;runtime.markersLayer=null;runtime.userMarker=null;}
 
 return {mount:initMap,update,attach,center,focusService,clearSelection(){expandedKey=null;refreshExpansion();},contains:isWithinCityBounds,invalidate:()=>runtime.map?.invalidateSize(),servicesVisible(visible){fan.close();if(visible)runtime.map.addLayer(runtime.markersLayer);else runtime.map.removeLayer(runtime.markersLayer);},dispose};
 }

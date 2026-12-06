@@ -87,3 +87,13 @@ The grouping change is visual only: no service/place IDs or database rows change
 Final follow-up evidence is retained under `.local/map-browser-corrections/`,
 including Complete/Integration reports, owned restart/status, actual 470×663 browser
 observations, public-service payload comparison and changed-path benchmarks.
+
+## Card/preview follow-up (EGI-237–244)
+
+The approved r0.2 follow-up is app-only, whole-set on the existing milestone branch,
+with local commits, owned4348 restart and push/update of app PR7 authorized; no merge.
+The catalogue and 594-service database are unchanged. Public app cards add
+`organizers: [{id,name}]` from named, already-public service organization links with
+role `organizer`; other/missing roles produce an empty array. Current retained
+services have no published organization links, so the organizer cell is hidden.
+No database/importer change or organizer backfill is part of this follow-up.

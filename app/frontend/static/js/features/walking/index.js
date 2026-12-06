@@ -5,7 +5,7 @@ import {DEFAULT_PACE,walkingMinutes} from './pace.js';
 /** Own route requests, camera overview and painting behind mount/walk/clear/dispose. */
 export function createWalking({context,scope,translate:t,pmtiles,
   reduced=Boolean(globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches),
-  getWalkingPace=()=>DEFAULT_PACE,route=walkingRoute,frame=globalThis.requestAnimationFrame?.bind(globalThis),cancel=globalThis.cancelAnimationFrame?.bind(globalThis)}) {
+  preview,getWalkingPace=()=>DEFAULT_PACE,route=walkingRoute,frame=globalThis.requestAnimationFrame?.bind(globalThis),cancel=globalThis.cancelAnimationFrame?.bind(globalThis)}) {
  let map=null, engine=null,request=null,generation=0,animation=null,disposed=false,finishOverview=null,summaryMetres=null;
  const id='egi-walking';
  const status=document.createElement('div');status.className='map3d-route-status';status.setAttribute('role','status');status.setAttribute('aria-live','polite');status.hidden=true;
@@ -30,12 +30,12 @@ export function createWalking({context,scope,translate:t,pmtiles,
   for(const [name,color,width] of [[id+'-casing','#ffffff',9],[id+'-line','#1f6fd1',5]])
    map.addLayer({id:name,type:'line',source:id,layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':color,'line-width':width}},before);
  }
- function clear(){
+ function clear(release=true){
   generation++;request?.abort();request=null;cancel?.(animation);animation=null;
-  finishOverview?.();finishOverview=null;map?.stop?.();map?.getSource(id)?.setData(empty());status.hidden=true;summaryMetres=null;
+  finishOverview?.();finishOverview=null;map?.stop?.();map?.getSource(id)?.setData(empty());status.hidden=true;summaryMetres=null;if(release)preview?.finish('walking');
  }
  async function walk(from,to){
-  clear();const current=++generation;request=new AbortController();say('loading');
+  clear(false);preview?.begin('walking',map,()=>clear());const current=++generation;request=new AbortController();say('loading');
   try{
    const path=await route(archive,from,to,{VectorTile,Pbf},request.signal);
    if(disposed||current!==generation)return;
@@ -55,7 +55,7 @@ export function createWalking({context,scope,translate:t,pmtiles,
    animation=frame(step);
   }catch(error){if(disposed||current!==generation||error.name==='AbortError')return;say(error.message==='too_far'?'too_far':'no_route');}
  }
- function mount(attach){attach((m,{maplibre})=>{map=m;engine=maplibre;map.getContainer().appendChild(status);});}
+ function mount(attach){attach((m,{maplibre})=>{map=m;engine=maplibre;if(preview)preview.mount('walking',map,status);else map.getContainer().appendChild(status);});}
  function escape(event){if(event.key==='Escape')clear();}
  document.addEventListener('keydown',escape,{signal:scope.signal});
  function dispose(){clear();disposed=true;status.remove?.();for(const name of [id+'-line',id+'-casing'])if(map?.getLayer?.(name))map.removeLayer(name);if(map?.getSource(id))map.removeSource(id);}
