@@ -1,7 +1,7 @@
 """Prepare safe page context and selected-reader health."""
 from types import SimpleNamespace
 from ...config import resolved
-from ...presentation.languages import PREVIEW_LANGUAGES
+from ...presentation.languages import PREVIEW_LANGUAGES, PUBLIC_LANGUAGES
 from .exceptions import PageError
 from .schemas import Health, PageSelection
 
@@ -22,7 +22,8 @@ class Pages:
         if selection.city_id != 1:
             raise PageError(404)
         cfg = self.configuration
-        language = next((x for x in PREVIEW_LANGUAGES if x['code'] == selection.lang), PREVIEW_LANGUAGES[0])
+        languages = PUBLIC_LANGUAGES if cfg.canonical else PREVIEW_LANGUAGES
+        language = next((x for x in languages if x['code'] == selection.lang), languages[0])
         public = resolved(self.reader.snapshot(selection.lang)['territory'] if cfg.canonical else None, cfg.policy)
         west, south, east, north = public['bounds']
         city = SimpleNamespace(id=1, name=public['name'], slug=public['territory_code'],
