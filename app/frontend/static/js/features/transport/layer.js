@@ -145,11 +145,12 @@ const TransportLayer = (() => {
 
   /** Next departures per line and direction, for a stop popup. */
   function departuresHtml(data) {
-    if (!data || data.availability !== "available") return '<p class="tl-dep-note">Orari non disponibili.</p>';
-    if (!data.departures.length) return `${alertsHtml(data.alerts)}<p class="tl-dep-note">Nessuna corsa programmata qui.</p>`;
+    if (!data || data.availability !== "available") return data?.availability==='outside_calendar'?alertsHtml(data.alerts):'<p class="tl-dep-note">Orari non disponibili.</p>';
+    if (!data.departures.length) return alertsHtml(data.alerts);
     // Busy stations list many destinations: keep those with trips left, soonest first.
     const pending = data.departures.filter(d => d.times.length || d.realtime?.length);
-    const shownDepartures = (pending.length ? pending : data.departures.slice(0, 1)).slice(0, 8);
+    if (!pending.length) return alertsHtml(data.alerts);
+    const shownDepartures = pending.slice(0, 8);
     const hidden = data.departures.length - shownDepartures.length;
     const rows = shownDepartures.map(d => {
       const shown = directionTimes(d);
@@ -166,7 +167,7 @@ const TransportLayer = (() => {
   function popupHtml(props, departures = null) {
     const kind = props.kind === "entrance" ? '<span class="tl-popup-kind">Ingresso metro (OpenStreetMap)</span>' : '';
     const code = props.code ? `<span class="tl-stop-code">${escapeHtml(props.code)}</span>` : '';
-    const times = props.untimed ? `<p class="tl-dep-note">${UNTIMED_NOTE}</p>` : departures ?? "Carico i prossimi passaggi…";
+    const times = props.untimed ? "" : departures ?? "Carico i prossimi passaggi…";
     const source = props.untimed ? "Rete da © OpenStreetMap contributors (ODbL 1.0) · servizio odierno non verificato" : `Linee in servizio oggi · ${props.transport_type === "rail" ? "Trenitalia (NeTEx, NAP nazionale)" : "Roma Servizi per la Mobilità"}`;
     return `<strong>${escapeHtml(props.name)}</strong><br>${kind}<div class="tl-popup-lines">${lineChips(props.routes)}</div>${code}<div class="tl-dep">${times}</div><small>${escapeHtml(wheelchairText(props.wheelchair_boarding))}<br>${source}</small>`;
   }

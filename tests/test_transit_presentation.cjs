@@ -59,6 +59,8 @@ const assert=require('node:assert/strict');const {environment}=require('./module
  const busy=T.departuresHtml({availability:'available',now:'22:20',alerts:[],departures:Array.from({length:12},(_,i)=>({code:'REG',mode:'rail',headsign:'D'+i,times:i<3?[{time:'22:30',in_min:10}]:[],realtime:[]}))});
  assert.equal((busy.match(/<li>/g)||[]).length,3);assert(busy.includes('9 altre destinazioni'));
  const untimed=T.popupHtml({kind:'stop',transport_type:'rail',name:'<Station>',routes:[],untimed:true});assert(untimed.includes('ODbL 1.0'));assert(!untimed.includes('Carico'));assert(!untimed.includes('Trenitalia'));assert(!untimed.includes('<Station>'));
+ assert.equal(T.departuresHtml({availability:'available',departures:[]}), '');
+ assert(T.departuresHtml({availability:'unavailable'}).includes('Orari non disponibili'),'errors remain explicit');
  assert(T.statusText({availability:'available',osm_rail:{availability:'available'},sources:[{availability:'unavailable'},{availability:'available',untimed:true}]}).includes('senza orari'));
  assert(C.style('lane').dashArray);assert(!C.style('separated').dashArray);assert.equal(C.style('unknown'),C.style('path'));
  assert(C.popupHtml({label:'Corsia',name:'<x>'}).includes('&lt;x&gt;'));assert(C.statusText({availability:'available',min_zoom:12,features:[]},11).includes('zoom 12'));
@@ -70,13 +72,17 @@ const assert=require('node:assert/strict');const {environment}=require('./module
  let pace=4;
  const module=createTransport({scope,http,getWalkingPace:()=>pace,sites:{key:()=>''},emit(){}});const poi={id:'p',place_id:'place',latitude:41.9,longitude:12.5,raw:{}};
  module.update({transitByPlace:{place:{surface:{...line,distance_m:250,walk_min:5},lines:1}},userLoc:null});
- assert.match(module.badge(poi),/>5<\/span>′/);
- pace=3;assert.match(module.badge(poi),/>7<\/span>′/);
- pace=6;assert.match(module.badge(poi),/>4<\/span>′/);
+ assert.equal(module.badge(poi),'','surface transport is omitted from compact service metadata');
+ const railGroup={mode:'rail',stop_name:'Roma Test',lines:[{mode:'rail',code:'REG'}]};
+ module.update({transitByPlace:{place:{mode_groups:[{...group,mode:'bus'},railGroup,railGroup]}},userLoc:null});
+ const compact=module.badge(poi);assert(compact.includes('Roma Test'));assert(!compact.includes('Piazza'));assert(!compact.includes('data-walk-distance'));assert.equal((compact.match(/summary-stop/g)||[]).length,1);
+ for(const value of [3,6]){pace=value;assert.equal(module.badge(poi),compact,'summary contains no pace-dependent walk estimate');}
+ env.get('[data-summary-transit-service="p"]').closest=()=>({hidden:false});
  pace=4;env.get('[data-transit-place]').dataset.transitPlace='place';await module.detail(poi);
  let html=env.get('[data-transit-place]').innerHTML;assert(html.includes('Piazza'));assert(html.includes('accessibile'));assert(!html.includes('08:00'),'destination has no origin countdown');
  module.update({transitByPlace:{},userLoc:{lat:41.9,lng:12.5,label:'Test'}});await module.origin();html=env.get('origin-transit-body').innerHTML;
  assert(html.includes('08:00 (tra 10 min)'));assert(html.includes('Test'));
+ response={availability:'available',lines:[{...line,next:[]}],stops:[{...group,lines:[{...line,next:[]}]}]};await module.origin();html=env.get('origin-transit-body').innerHTML;assert(html.includes('89'));assert(!html.includes('Orari non disponibili'),'missing origin departures do not replace known line identity');
  response={availability:'available',lines:[{...line,untimed:true}],stops:[{...group,lines:[{...line,untimed:true}]}]};await module.detail(poi);assert(env.get('[data-transit-place]').innerHTML.includes('OpenStreetMap'));
  const oldNode=env.get('[data-transit-place]'),oldSummary=env.get('[data-summary-transit-service="p"]');
  const priorHtml=oldSummary.innerHTML,lateData=response;let release;response=new Promise(resolve=>{release=resolve;});const pending=module.detail(poi);

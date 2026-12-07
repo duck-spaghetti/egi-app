@@ -47,8 +47,8 @@ function transitBadge(poi) {
   const summary = state.transitByPlace[poi.place_id];
   if(!summary)return '';
   const groups=summary.mode_groups||[summary.metro,summary.rail,summary.surface].filter(Boolean).map(row=>({...row,lines:[row]}));
-  if(!groups.length)return '';
-  return `<span class="transit-badge" aria-label="Trasporti vicini, minuti a piedi stimati">${groups.map(group=>`<span class="transit-pair">${transportGroup(group.mode,group.lines)}<span class="transit-walk">${escapeHtml(group.stop_name)} ${stopTime(group)}′</span></span>`).join('')}</span>`;
+  const rows=summaryStops(groups.map(group=>({...group,modes:[group.mode]})));
+  return rows?`<span class="transit-badge" aria-label="${escapeHtml(translate('map.card.stops',{},'Fermate vicine'))}"><span class="service-summary-label">${escapeHtml(translate('map.card.stops',{},'Fermate vicine'))}</span>${rows}</span>`:'';
 }
 
 function transitSectionShell(poi) {
@@ -72,7 +72,7 @@ function transitNext(row) {
 
 function transitLine(row) {
   const night = row.night ? `<span class="night-tag">notturna</span>` : "";
-  return `<li class="transit-line">${lineTag(row,{interactive:true})}${night}<span class="transit-next-wrap">${row.origin ? transitNext(row) || '<span class="transit-next">Orari non disponibili</span>' : row.untimed ? '<span class="source-note">Senza orari · OpenStreetMap</span>' : ""}</span></li>`;
+  return `<li class="transit-line">${lineTag(row,{interactive:true})}${night}<span class="transit-next-wrap">${row.origin ? transitNext(row) : row.untimed ? '<span class="source-note">Senza orari · OpenStreetMap</span>' : ""}</span></li>`;
 }
 
 /** Alerts naming one of the group's lines or stops. */
@@ -155,7 +155,7 @@ function summaryStops(stops){
 async function loadTransitDetail(poi) {
   const summary=document.querySelector(`[data-summary-transit-service="${poi.id}"]`);
   const node = document.querySelector("[data-transit-place]");
-  if (!node){if(summary)summary.textContent=translate('map.card.stops_none',{},'Nessuna fermata vicina');return;}
+  if (!node){if(summary)summary.closest('.service-transit-summary').hidden=true;return;}
   let data;
   try {
     const response = await managedFetch(`/api/preview/transit/places/${encodeURIComponent(poi.place_id)}`);
@@ -177,8 +177,8 @@ async function loadTransitDetail(poi) {
   if(scope.signal.aborted)return;
   node.innerHTML = renderTransitRows(data, origin);
   if(summary?.isConnected){
-    summary.innerHTML=data.availability!=='available'?escapeHtml(translate('map.card.stops_unavailable',{},'Dati non disponibili')):
-     summaryStops(data.stops||[])||escapeHtml(translate('map.card.rail_stops_none',{},'Nessuna metro o stazione ferroviaria nei dati vicini'));
+    summary.innerHTML=data.availability==='available'?summaryStops(data.stops||[]):'';
+    summary.closest('.service-transit-summary').hidden=!summary.innerHTML;
   }
   node.querySelectorAll("[data-focus-route]").forEach(button => button.addEventListener("click", () => {
     const id = button.dataset.focusRoute;
@@ -241,7 +241,7 @@ function mount(attach,openInfo){
  bindTransportGroups(scope);
  for(const mode of MODES){
   const node=document.querySelector(`[data-transport-legend="${mode}"]`);
-  if(node)node.innerHTML=transportGroup(mode);
+  if(node)node.innerHTML=transportGroup(mode,mode==='metro'?['A','B','B1','C'].map(code=>({code})):[],{collapse:false});
  }
 
  runtime.transport=attach((map,engine)=>(engine?.maplibre?(m,e)=>TransportLayerGL.create(m,e,engine.maplibre,engine.transportScene):TransportLayer.create)(map,{

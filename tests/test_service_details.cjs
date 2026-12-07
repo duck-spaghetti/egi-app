@@ -24,6 +24,11 @@ const assert=require('node:assert/strict');const {environment}=require('./module
  const rawHours=model.renderHoursSection({...poi,raw:{hours_display:{raw_text:'Solo su appuntamento'}}});
  assert.match(rawHours,/Solo su appuntamento/);
  assert(!rawHours.includes('hours-week'));
+ const missing={...poi,raw:{data_status:'approved_canonical_local',hours_display:{}}};
+ assert.equal(model.renderHoursSection(missing),'','no empty hours section');
+ assert.equal(model.renderHoursSection({...missing,raw:{...missing.raw,hours_display:{days:days.map(day=>({...day,state:'unknown',intervals:[]}))}}}),'','canonical seven unknown days also omit the empty section');
+ assert.match(model.renderServiceHeader(missing),/data-opening-cell hidden/,'unknown header cell is hidden');
+ assert(!model.renderServiceHeader({...missing,raw:{hours_display:{canonical_opening:{status:'open'}}}}).includes('data-opening-cell hidden'),'known opening state is shown');
  const bar=model.renderServiceBar(poi);assert(bar.includes('Indicazioni'));assert(bar.includes('Apri Google Maps'));assert(bar.includes('data-walk-in-app'));assert(bar.includes('target="_blank" rel="noopener noreferrer"'));assert(!bar.includes('data-walk-in-app disabled'));
  const addressOnly=model.renderServiceBar({...poi,address:'Via Roma 1',latitude:null,longitude:null});assert(addressOnly.includes('Apri Google Maps'));assert(addressOnly.includes('data-walk-in-app disabled'),'address-only Google fallback must not enable in-app routing');
  const unavailable=createPresentation({snapshot:()=>({categories:[]}),context:{view:{mode:'2d',available:false}},translate:(k,p,f)=>f||k});assert(unavailable.renderServiceBar(poi).includes('data-walk-in-app disabled'),'no dead route action without 3D');
@@ -55,5 +60,16 @@ const assert=require('node:assert/strict');const {environment}=require('./module
  assert(!status({status:'closed',next_status:'open',next_transition_at:'2026-11-27T17:00:00Z'}).label.includes('da verificare'));
  const access=model.serviceAccess({raw:{conditions:[{text:'Su appuntamento',state:'unknown'}],access_tags:[{label:'Su appuntamento'},{label:'Accesso libero'}]}});
  assert.deepEqual(Array.from(access),['Su appuntamento · da verificare','Accesso libero'],'duplicate tags do not remove explicit uncertainty');
+ const env=environment();const {Lifecycle}=await env.load('lifecycle.js'),scope=new Lifecycle();
+ const cell={hidden:false},strong={},small={};
+ const badge={dataset:{openingService:'test'},classList:{contains:()=>true},hasAttribute:()=>true,querySelector:key=>key==='strong'?strong:small,closest:()=>cell};
+ env.document.querySelectorAll=key=>key==='[data-opening-service]'?[badge]:[];
+ const {createServices}=await env.load('features/services/index.js');
+ const services=createServices({context:{},scope,sites:{},transit:{},translate:(k,p,f)=>f||k,emit(){}});
+ const refreshed={...poi,raw:{hours_display:{canonical_opening:{status:'open'}}}};
+ services.update({pois:[refreshed]});services.refreshHours();assert.equal(cell.hidden,false);
+ refreshed.raw.hours_display.canonical_opening.status='unknown';services.refreshHours();assert.equal(cell.hidden,true);assert.equal(badge.hidden,true);
+ refreshed.raw.hours_display.canonical_opening.status='closed';services.refreshHours();assert.equal(cell.hidden,false);assert.equal(badge.hidden,false);assert.match(strong.textContent,/Chiuso/);
+ scope.dispose();
  console.log('PASS: local calendar day, integrated Google/in-app choice, unavailable route state and shared access facts');
 })().catch(e=>{console.error(e);process.exitCode=1;});

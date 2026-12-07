@@ -350,3 +350,34 @@ wheel plus explicit Home reset,100 warmups/1000iterations: mean5.054→2.369us,
 p95 7.584→2.375us. This excludes real layout/native input/GPU/HTTP and is not an
 end-user performance claim. Local commit/4348 only, no push/PR update/merge; Linear
 reporting explicitly authorized. User visual acceptance remains pending.
+
+### Compact service results and missing metadata — r0.10
+
+Verified 7 December2026 against local base6f113d6. Complete passed210 checks,
+zero failed/blocked/skipped,130.850s; all62 browser journeys passed with no skips,
+unexpected results or retries. Report: `.local/transport-standard/r010/complete-final.json`.
+The focused320px Arabic/675px Italian/1024px English result journeys render and
+capture actually visible rows, verify containment, left/start alignment, side metadata,
+unknown-status omission and absence of an empty hours section/anchor. Full bus access
+remains present. Existing scroll journeys now explicitly supply known weekly hours,
+rather than depend on the previously rendered empty calendar. Known/unknown/closed
+refreshes are verified through the actual service module. Legend checks cover all
+four Metro colors/codes, existing checkboxes and readable touch targets.
+
+Independent final Standards and Spec reviews have zero unresolved findings. Two
+initial Spec findings (seven unknown canonical days, missing origin departure text)
+were corrected before final checks. The captured review target is in
+`.local/transport-standard/r010/review-final`; final evidence-only documentation was
+self-checked afterwards. In-app4348 inspection confirmed the real594-service list:
+compact A Buon Diritto/A Casa di Ornella rows, metro/rail metadata only, unknown
+opening status absent. This developer verification does not imply user visual acceptance.
+
+Actual bulk-summary HTML renderer microbenchmark, same four-mode synthetic fixture,
+200 warmups and2000 batches of594: base mean10.594ms/p9513.646ms, current
+mean2.224ms/p952.710ms; per-row HTML5117→1429bytes. This measures string rendering,
+not browser layout, network, GPU or end-user latency. Report:
+`.local/transport-standard/r010/renderer-performance.json`.
+
+No backend/provider/dependency/schema change. Composed Integration was not rerun;
+prior211-pass evidence still applies to unchanged provider inputs. Local commit and
+owned4348 update only; no push, PR update or merge.

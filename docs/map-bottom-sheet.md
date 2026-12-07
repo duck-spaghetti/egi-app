@@ -504,3 +504,24 @@ are considered. Fitting/empty cards retain native wheel/touch behavior. Explicit
 handle, keyboard and drag controls remain available; their sizing/reset logic and
 other sheet variants retain the existing capability flag. The optional content
 predicate belongs to the transport sheet and is applied only to automatic gestures.
+
+### Compact service results (r0.10)
+
+The legend restores A/B/B1/C together beside Metro using the shared line renderer
+and palette; this fixed key does not collapse four entries into a count. Other
+legend modes still have no example route codes. Checkbox behavior is unchanged.
+
+Ordinary, saved and site service rows reuse one compact left-aligned layout. At
+wide widths, nearby metro/rail metadata sits beside the service identity; below
+520px it wraps beneath it without a separate transport section. The same summary
+projection serves header and list, at most one stop per metro/rail mode, no surface
+transport or walking estimates. Bus/tram remain in full access details. This changes
+presentation only; the complete bulk projection, source identities and request count
+are unchanged. Shared chips and busy-group disclosures retain their normal behavior.
+
+Unknown opening status is hidden in rows and header cells, including timed refreshes;
+known open/closed state and actual schedule evidence remain. Empty hours sections
+and their anchors are omitted. Nearby-summary cells appear only with known eligible
+stops. Empty transport timetable placeholders are omitted while stop/line identity,
+alerts, provenance and explicit loading failures remain visible. Missing timetable
+information never implies a closed service or absence of transport.

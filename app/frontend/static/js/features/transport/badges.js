@@ -31,7 +31,7 @@ export function lineTag(row,{interactive=false}={}){
 export function transportGroup(mode,rows=[],options={}){
  const seen=new Set(),lines=rows.filter(row=>{const code=String(row.display_code||row.code||'');const key=row.route_id||code;if(!code||seen.has(key))return false;seen.add(key);return true;});
  const label=modeName(mode),expanded=options.expanded!==false;
- const name=[label,...lines.map(row=>row.display_code||row.code)].join(' '),busy=lines.length>3;
+ const name=[label,...lines.map(row=>row.display_code||row.code)].join(' '),busy=lines.length>3&&options.collapse!==false;
  const chips=lines.map(row=>lineTag({...row,mode},options)).join('');
  const content=!lines.length?'':busy?`<span class="transport-lines-disclosure"><button type="button" class="transport-lines-toggle" aria-expanded="false">${lines.length} linee</button><span class="transport-line-items tl-codes" hidden>${chips}</span></span>`:`<span class="transport-line-items tl-codes">${chips}</span>`;
  return `<span class="transport-group line-chip ${mode}" style="--mode-color:${MODE_COLORS[mode]||MODE_COLORS.bus}" title="${escapeHtml(busy?label+' · '+lines.length+' linee':name)}" role="group" aria-label="${escapeHtml(busy?label+' · '+lines.length+' linee':name)}"><span class="transport-mode line-mode" aria-hidden="true">${expanded?(mode==='metro'?'Metro':modeIcon(mode)+`<span class="transport-mode-name">${mode==='bus'?'Bus':label}</span>`):modeIcon(mode)}</span>${content}</span>`;

@@ -229,9 +229,9 @@ function renderServiceHeader(poi, {notice=""} = {}) {
     <p class="service-where">${escapeHtml(poi.address || raw.placement?.label || "")}</p>
     <div class="service-quick-actions">${renderQuickActions(poi)}</div>
     <div class="service-summary">
-      <div class="service-summary-cell"><span class="service-summary-label">${escapeHtml(t('map.card.hours',{},'Orario'))}</span><p class="service-status ${status.kind}" data-opening-summary data-opening-service="${escapeHtml(poi.id)}"><strong title="${escapeHtml(status.label)}">${escapeHtml(openingSummary(status))}</strong><small hidden></small></p></div>
+      <div class="service-summary-cell" data-opening-cell${status.kind==='unknown'?' hidden':''}><span class="service-summary-label">${escapeHtml(t('map.card.hours',{},'Orario'))}</span><p class="service-status ${status.kind}" data-opening-summary data-opening-service="${escapeHtml(poi.id)}"><strong title="${escapeHtml(status.label)}">${escapeHtml(openingSummary(status))}</strong><small hidden></small></p></div>
       ${distance?`<div class="service-summary-cell"><span class="service-summary-label">${escapeHtml(t('map.card.distance',{},'Distanza'))}</span><span class="service-distance">${escapeHtml(distance)}</span></div>`:''}
-      <div class="service-summary-cell service-transit-summary"><span class="service-summary-label">${escapeHtml(t('map.card.stops',{},'Fermate vicine'))}</span><div data-summary-transit-service="${escapeHtml(poi.id)}" aria-live="polite">${escapeHtml(t('map.card.stops_loading',{},'Caricamento…'))}</div></div>
+      <div class="service-summary-cell service-transit-summary" hidden><span class="service-summary-label">${escapeHtml(t('map.card.stops',{},'Fermate vicine'))}</span><div data-summary-transit-service="${escapeHtml(poi.id)}" aria-live="polite">${escapeHtml(t('map.card.stops_loading',{},'Caricamento…'))}</div></div>
       ${raw.organizers?.length?`<div class="service-summary-cell service-organizers"><span class="service-summary-label">${escapeHtml(t('map.card.organizer',{},'Organizzatore'))}</span><span>${raw.organizers.map(o=>escapeHtml(o.name)).join(', ')}</span></div>`:''}
     </div>
     ${notice}
@@ -607,7 +607,7 @@ function serviceButton(poi, matches = true, showAddress = true) {
   const raw=poi.raw||{},status=sourceOpeningStatus(raw.hours_display);
   const offers=uniqueLabels([...(raw.offers||[]).map(row=>row.label),...(raw.native_classifications?.prestazioni||[]).map(row=>row.nome)]);
   const access=serviceAccess(poi);
-  return `<button type="button" class="related-service${matches ? "" : " outside-search"}" data-service-id="${escapeHtml(poi.id)}">${categoryBadge(resolveCategory(poi))}<span class="related-service-title">${escapeHtml(poi.title)}</span>${offers.length?`<span class="related-service-offers">${offers.map(escapeHtml).join(' · ')}</span>`:''}<span class="service-status ${status.kind}">${escapeHtml(status.label)}</span>${access.length?`<span class="related-service-access">${access.map(escapeHtml).join(' · ')}</span>`:''}${showAddress&&(poi.address||raw.place?.address)?`<small>${escapeHtml(poi.address||raw.place.address)}</small>`:''}${matches?"":'<em>Altro servizio nel punto · fuori dai filtri attivi</em>'}</button>`;
+  return `<button type="button" class="related-service${matches ? "" : " outside-search"}" data-service-id="${escapeHtml(poi.id)}">${categoryBadge(resolveCategory(poi))}<span class="related-service-title">${escapeHtml(poi.title)}</span>${offers.length?`<span class="related-service-offers">${offers.map(escapeHtml).join(' · ')}</span>`:''}${status.kind!=='unknown'?`<span class="service-status ${status.kind}">${escapeHtml(status.label)}</span>`:''}${access.length?`<span class="related-service-access">${access.map(escapeHtml).join(' · ')}</span>`:''}${showAddress&&(poi.address||raw.place?.address)?`<small>${escapeHtml(poi.address||raw.place.address)}</small>`:''}${matches?"":'<em>Altro servizio nel punto · fuori dai filtri attivi</em>'}</button>`;
 }
 
 function categoryBadge(category, plain=false) {
@@ -668,7 +668,6 @@ function renderCourseHours(raw) {
   return `${week ? `<h4>Orari delle lezioni</h4>${week}` : ""}${notes ? `<h4>Note dei corsi</h4><ul class="course-notes">${notes}</ul>` : ""}
     ${display.kind==="office" && display.cpia ? "<p>Iscrizioni e informazioni in segreteria.</p>" : ""}
     ${display.office_text ? `<h4>${display.cpia ? "Orari di ricevimento" : "Segreteria"}</h4><p class="source-hours-text">${escapeHtml(display.office_text)}</p>` : ""}
-    ${display.kind==="none" ? `<p>${escapeHtml(display.status_label)}.</p>` : ""}
     ${enrolState || enrol?.start_text ? `<h4>Iscrizioni</h4>${enrolState ? `<p><strong>${escapeHtml(enrolState)}</strong>${enrol.text ? ` — <span class="source-hours-text">${escapeHtml(enrol.text)}</span>` : ""}</p>` : ""}${enrol?.start_text ? `<p>${escapeHtml(enrol.start_text)}</p>` : ""}` : ""}
     ${raw.summer_closure ? '<p class="source-note">La sede indica una chiusura estiva.</p>' : ""}
     <p class="service-advice">Contatta la sede prima di andare: iscrizioni, posti e date vanno verificati.</p>`;
@@ -701,6 +700,7 @@ function renderHoursSection(poi, now=new Date()) {
   if (poi.raw?.data_status === "approved_canonical_local") return renderCanonicalHours(poi,now);
   const raw=poi.raw || {};
   const display=raw.hours_display;
+  if (!display?.days?.some(day=>day.intervals?.length || day.state==='closed') && !display?.raw_text && !display?.scoped?.length && !display?.office_text && !display?.courses?.length && !raw.meal_times?.length && !raw.enrolment && !raw.summer_closure) return '';
   if (["lessons","office","none"].includes(display?.kind)) return `<section class="detail-section service-section" id="sec-orari"><h3>Orari</h3>${renderCourseHours(raw)}</section>`;
   const known=Boolean(display?.days?.some(d=>d.intervals?.length) || display?.raw_text || display?.scoped?.length);
   const meals=(raw.meal_times || []).map(m=>m.label);
@@ -858,13 +858,13 @@ function canonicalOpeningStatus(display, now = new Date()) {
 function renderCanonicalHours(poi, now) {
   const display=poi.raw.hours_display || {};
   const days=display.days || [];
+  if (!days.some(day=>day.intervals?.length || day.state==='closed')) return '';
   const rows=days.map(day=>{
     const intervals=(day.intervals || []).map(interval=>escapeHtml(interval.label)).join("<br>");
     const label=intervals || (day.state==="closed" ? `Chiuso${hoursVerification(poi.raw?.hours_display) ? "" : " · da verificare"}` : "Da verificare");
     return `<tr><th scope="row" data-calendar-day="${escapeHtml(day.day)}"${day.day===localDayKey(now)?' aria-current="date"':''}>${escapeHtml(day.label)}</th><td>${label}</td></tr>`;
   }).join("");
-  const hours=days.length ? dailyHours(display,`<table class="hours-table"><tbody>${rows}</tbody></table>`,now)
-    : `<p>${escapeHtml(t('map.card.hours_unknown',{},'Orari da verificare'))}</p>`;
+  const hours=dailyHours(display,`<table class="hours-table"><tbody>${rows}</tbody></table>`,now);
   return `<section class="detail-section service-section" id="sec-orari"><h3>Orari dichiarati</h3>${hours}</section>`;
 }
 
