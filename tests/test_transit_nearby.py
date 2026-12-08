@@ -24,6 +24,7 @@ from app.backend.api.transport.nearby import (
     display_code,
     lines_near_places,
     nearby_lines,
+    nearby_rows,
     summary,
     walk_minutes,
 )
@@ -145,6 +146,40 @@ class RankingTests(unittest.TestCase):
         self.assertEqual(summary(rows)["lines"], 2)
 
 
+    def test_complete_mode_groups_keep_lines_at_the_represented_stop(self):
+        """Keep every line of the selected stop, without borrowing another stop's routes."""
+        index = StopIndex(network(stop("a", 20, {"49": ["svc"], "n92": ["svc"]}),
+                                  stop("b", 400, {"MEA": ["svc"]}),
+                                  stop("c", 250, {"77": ["svc"]})))
+        index.routes["77"] = {"code": "77", "mode": "bus"}
+        rows = nearby_lines(index, {"svc"}, LON, LAT)
+        badge = summary(rows)
+        groups = {group["mode"]: group for group in badge["mode_groups"]}
+        self.assertEqual({line["code"] for line in groups["bus"]["lines"]}, {"49", "n92"})
+        self.assertEqual(groups["bus"]["stop_name"], "Stop a")
+        self.assertTrue(all(line["route_id"] for group in groups.values() for line in group["lines"]))
+        self.assertEqual(badge["surface"]["code"], "49")
+        self.assertEqual(summary([])["mode_groups"], [])
+
+    def test_complete_groups_keep_a_route_even_when_its_nearest_stop_is_elsewhere(self):
+        """Use calendar-qualified memberships, not only the nearest stop of each route."""
+        index = StopIndex(network(
+            stop("hub", 20, {"MEA": ["svc"], "49": ["svc"], "n92": ["svc"], "88": ["inactive"]}),
+            stop("closer", 10, {"49": ["svc"]}), stop("other", 30, {"77": ["svc"]})))
+        index.routes.update({"77": {"code": "77", "mode": "bus"}, "88": {"code": "88", "mode": "bus"}})
+        rows, calls = nearby_rows(index, {"svc"}, LON, LAT)
+        legacy = next(row for row in rows if row["route_id"] == "49")
+        self.assertEqual(legacy["stop_id"], "closer")
+        badge = summary(rows, calls)
+        bus = next(group for group in badge["mode_groups"] if group["mode"] == "bus")
+        self.assertEqual(bus["stop_name"], "Stop hub")
+        self.assertEqual({line["route_id"] for line in bus["lines"]}, {"49", "n92"})
+        hub = group_by_stop(rows, calls)[0]
+        self.assertEqual({line["route_id"] for line in hub["lines"]}, {"MEA", "49", "n92"})
+        self.assertEqual(len(group_by_stop(rows)), len(group_by_stop(rows, calls)))
+        self.assertEqual(badge["surface"]["stop_id"], "closer")
+
+
 class DirectionTrimTests(unittest.TestCase):
     """Only directions with trips left, soonest first, at most four."""
 
@@ -221,9 +256,13 @@ class EndpointTests(unittest.TestCase):
         listing = self.client.get("/api/preview/transit/places").json()
         self.assertIn("availability", listing)
         self.assertIn("method", listing)
+        self.assertNotIn("stop_lines", listing)
         detail = self.client.get(f"/api/preview/transit/places/{place_id}")
         self.assertEqual(detail.status_code, 200)
         self.assertIn("lines", detail.json())
+        self.assertNotIn("stop_lines", detail.json())
+        origin = self.client.post("/api/preview/transit/origin", json={"lat": LAT, "lon": LON}).json()
+        self.assertNotIn("stop_lines", origin)
         self.assertEqual(self.client.get("/api/preview/transit/places/nope").status_code, 404)
 
 

@@ -85,7 +85,11 @@ class PreviewHttpTests(unittest.TestCase):
         for path in ["/", "/map?city_id=1&lang=it", "/map?city_id=1&lang=ar"]:
             with self.get(path) as response:
                 body = response.read().decode()
-                self.assertIn("Dati delle fonti non revisionati e non sempre aggiornati", body)
+                if path.startswith('/map'):
+                    self.assertIn('data-i18n="map.credits.preview_status"', body)
+                    self.assertIn('I dati delle fonti non sono revisionati e potrebbero non essere aggiornati.', body)
+                else:
+                    self.assertIn("Dati delle fonti non revisionati e non sempre aggiornati", body)
                 self.assertEqual(response.headers["Cache-Control"], "no-store")
         self.assertEqual({row["slug"] for row in self.payload("/api/preview/categories")},
                          {"mangiare","dormire","lavarsi","vestiti_coperte","multiservizi","salute",

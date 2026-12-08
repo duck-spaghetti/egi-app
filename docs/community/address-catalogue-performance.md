@@ -1,5 +1,37 @@
 # Rome catalogue acceptance evidence — 3 December 2026
 
+## Canonical integration acceptance — 6 December 2026
+
+The new full-Rome build and map projection meet the 150 ms warm p95 limit on each
+operation independently: suggest **75.56 ms**, address **37.26 ms**, map-point
+**48.21 ms**. Each operation has 1,000 measured requests, ten concurrent in-flight
+requests and 100 warm-up requests, with zero errors. UI debounce is separate (220 ms).
+The unchanged provider/importer/API baseline measures suggest 67.18 ms and address
+37.20 ms under matching conditions and the same two source ZIP hashes/publication.
+Suggestion p95 increases about 8.38 ms; no speedup is claimed. Map-point has no old
+product endpoint equivalent. These are loopback measurements, not Internet latency.
+
+Evidence: workspace `.local/anncsu-integration/benchmark-final/benchmark.json`,
+contracts.json, baseline-loader.json and holdouts.json. It identifies exact stacks,
+package/build, artifact hashes, hardware/software and per-category distributions.
+Baseline: app d3f5be6, database31e60f1, importer50376f9. Candidate: app e59737a,
+database d15af25, importer45240a9; both stacks load through their installed importer
+from retained evidence into separate databases in one owned disposable cluster.
+The benchmark runs after all other verification suites stop, with sequential
+baseline/candidate requests and first-request observations; OS caches are not flushed.
+
+The 200-street withheld-coordinate check returns 192 eligible estimates and eight
+refusals for anchors over 200 m. Source agreement error is median3.15 m, p9524.59 m,
+maximum66.17 m. Failed-refresh preservation passes. This compares against ANNCSU
+source coordinates, not ground-truth entrances. The public map still does not opt
+into civic interpolation; a street-only submission explicitly requests an indicative
+representative point.
+
+A later canonical page-language fix enables the already-approved Catalan UI. It
+does not change address_catalog.py, the catalogue HTTP adapter, its dependencies,
+SQL or loaded build; the API performance evidence remains applicable. Final
+Complete/browser checks and the live canonical-map journey cover that UI change.
+
 The installed local API meets the warm p95 target of at most 150 ms on the full
 Rome release: **p95 56.79 ms**, p50 19.16 ms,
 1,200 complete HTTP responses, ten concurrent in-flight

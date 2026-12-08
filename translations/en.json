@@ -187,11 +187,18 @@
       "description": "Data sources and usage licences"
     },
     "detail_resize": "Expand or collapse service details",
+    "location_resize": "Expand or collapse the location card",
     "location_search": "Search address or public place",
     "pick_reference": "Choose a point on the map",
     "clear_reference": "Remove reference",
     "transit_resize": "Expand or collapse the transport card",
     "card": {
+      "stops": "Nearby stops",
+      "stops_loading": "Loading…",
+      "stops_none": "No nearby stops",
+      "rail_stops_none": "No metro or railway station in nearby data",
+      "stops_unavailable": "Data unavailable",
+      "organizer": "Organizer",
       "hours_today": "Today",
       "hours_today_weekday": "Today, {day}:",
       "hours_all": "All opening hours",
@@ -215,7 +222,29 @@
       "share": "Share service",
       "copied": "Link copied",
       "copy": "Copy this link"
-    }
+    },
+    "catalogue": {
+      "searching": "Searching the ANNCSU catalogue…",
+      "stale": "The catalogue changed. Select the street again.",
+      "no_point": "Coordinates unavailable. You can choose a point on the map.",
+      "indicative": "Indicative street point",
+      "source": "ANNCSU civic coordinates",
+      "unavailable": "Catalogue unavailable. Retry or choose a point on the map.",
+      "type": "Street type",
+      "street": "Street · optional civic number",
+      "free": "Free civic entry",
+      "civic": "Listed civic number",
+      "results": "{count} suggestions available.",
+      "no_match": "No catalogue results.",
+      "short": "Enter at least three characters.",
+      "label": "Find an address in Rome",
+      "placeholder": "For example: Via Ostiense or Via Ostiense 106"
+    },
+    "explore": "Explore",
+    "category_browse": "Service categories",
+    "all_subcategories": "All",
+    "subcategory_browse": "Service types",
+    "reset_filters": "Clear filters"
   },
   "contribute": {
     "title": "New service",
@@ -277,6 +306,7 @@
       "unknown": "Unknown"
     },
     "preview": {
+      "exit": "Return to map",
       "missing_position": "missing position",
       "missing_category": "Category",
       "new_service": "New service",

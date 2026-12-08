@@ -116,7 +116,7 @@
 .detail-handle .grabber { margin:0; }
 .stage.detail-preview .service-drawer { visibility:hidden; }
 @media (max-width:959px) {
- .stage.detail-preview .map-side-tools { bottom:calc(50dvh + 16px); }
+ .stage.detail-preview .map-side-tools { visibility:hidden;pointer-events:none; }
 }
 @media (min-width:960px) {
  #sheet-detail,#sheet-transit { left:24px;right:auto;bottom:12px;width:420px;border-radius:24px; }
@@ -136,3 +136,38 @@
 @media (prefers-reduced-motion:reduce) {
  .drawer-navigation,#sheet-detail,#sheet-transit { transition:none; }
 }
+
+/* Sheets own navigation while open; map tools return without repositioning. */
+.stage.sheet-open .map-side-tools,.stage.sheet-open .map-mode-tools {visibility:hidden;pointer-events:none}
+
+/* The result count and shared category choices replace the tall list toolbar. */
+.list-header {padding:8px 16px 6px}
+.list-header .sub {margin:0 0 4px}
+.list-categories {display:flex;align-items:center;gap:6px;max-width:100%;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x proximity;scrollbar-width:thin;padding:3px 2px 6px}
+.list-categories :is(.cat-tile,.category-explore) {display:inline-flex;align-items:center;justify-content:center;flex:none;white-space:nowrap;min-height:44px;margin:0;padding:8px 12px;border:1px solid var(--category-color,var(--line));border-radius:999px;background:#fff;color:var(--category-color,var(--ink));scroll-snap-align:start;cursor:pointer}
+.list-categories .cat-tile .category-badge {background:transparent!important;color:inherit;padding:0;font-size:.75rem;gap:6px}
+.list-categories .category-badge:has(>img)::before {content:'';display:block;width:17px;height:17px;flex:none;background:currentColor;mask:var(--category-icon) center/contain no-repeat}
+.list-categories .cat-tile .category-badge img {display:none}
+.list-categories .category-explore {font:600 .75rem/1.3 "IBM Plex Sans",sans-serif}
+.list-categories .cat-tile[aria-pressed="true"],.list-categories:has(#explore-categories[aria-pressed="true"]) .cat-tile {background:var(--category-color);color:#fff}
+.list-categories .category-explore[aria-pressed="true"] {background:var(--ink);border-color:var(--ink);color:var(--paper)}
+.list-categories .cat-tile.empty {opacity:1}
+.list-categories :is(.cat-tile,.category-explore):focus-visible {outline:3px solid var(--accent);outline-offset:-2px}
+.list-header :is(#favorites-show-all,#saved-list-back)[hidden] {display:none}
+.list-view>.list-header {position:sticky;top:0;z-index:2}
+.list-offers {display:flex;gap:6px;max-width:100%;overflow-x:auto;overscroll-behavior-x:contain;padding:2px 2px 5px}
+.list-offers[hidden] {display:none}
+.list-offers .offer-chip {flex:none;white-space:nowrap;min-height:36px;margin:0;padding:6px 10px;border:1px solid var(--category-color);border-radius:999px;background:#fff;color:var(--category-color);font:500 .6875rem/1.3 "IBM Plex Sans",sans-serif;cursor:pointer;text-decoration:none}
+.list-offers .offer-chip[aria-pressed="true"] {background:var(--category-color);color:#fff}
+.list-offers .offer-chip:focus-visible {outline:3px solid var(--accent);outline-offset:-2px}
+@media(pointer:coarse){.list-offers .offer-chip{min-height:44px}}
+
+/* Reset uses the translucent map-control surface and disappears in full results. */
+.drawer-reset-slot {position:absolute;z-index:651;inset-inline:12px;bottom:calc(var(--drawer-height) + 24px + var(--safe-bottom));max-width:880px;margin-inline:auto;display:flex;justify-content:center;pointer-events:none;transition:bottom .25s ease}
+.drawer-reset {pointer-events:auto;min-height:44px;padding:8px 16px;border:1px solid var(--line);border-radius:999px;background:var(--control-surface);color:var(--ink);box-shadow:0 3px 12px #0002;font:600 .8125rem/1.2 "IBM Plex Sans",sans-serif;letter-spacing:normal;text-transform:none;cursor:pointer}
+.drawer-reset[hidden] {display:none}
+.stage[data-drawer="full"] .drawer-reset-slot,.stage:has(.sheet.shown) .drawer-reset-slot {display:none}
+@media(min-width:960px){.drawer-reset-slot {inset-inline-start:24px;inset-inline-end:auto;width:var(--desktop-drawer-width);bottom:calc(var(--drawer-height) + 20px + var(--safe-bottom));margin:0}}
+@media(prefers-reduced-motion:reduce){.drawer-reset-slot {transition:none}}
+
+@media(max-width:420px){.drawer-reset-slot {bottom:calc(var(--drawer-height) + 34px + var(--safe-bottom))}}

@@ -19,6 +19,15 @@ const {environment}=require('./module_fixture.cjs');
    assert(slots.slice(0,index).every(other=>Math.hypot(slot.x-other.x,slot.y-other.y)>=52-1e-8));
   }
  }
+ const captions=fanSlots({x:160,y:120},bounds,8,[],{width:140,height:85});
+ assert(captions.length>=2);
+ for(const [i,p] of captions.entries()){
+  assert(p.x-70>=bounds.left&&p.x+70<=bounds.right&&p.y+63<=bounds.bottom);
+  assert(captions.slice(0,i).every(q=>Math.abs(p.x-q.x)>=140||Math.abs(p.y-q.y)>=85),'captions never collide');
+ }
+ const glyph=(x)=>({hit:{left:x-15,right:x+15,top:25,bottom:55}});
+ const near=glyph(40),separate=glyph(72);assert.equal(overlappingPlaces(near,[near,separate]).length,1,'touch padding alone is not a glyph overlap');
+ const circle=(x,y)=>({...marker(x,y),point:{x,y},radius:15});const diag=circle(25,25),zero=circle(0,0);assert.equal(overlappingPlaces(zero,[zero,diag]).length,1,'diagonal padding corners do not join visible circles');
  const markers=Array.from({length:600},(_,i)=>marker((i%30)*60,Math.floor(i/30)*60));
  markers.push(marker(0,0));
  const start=performance.now();

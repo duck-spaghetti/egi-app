@@ -1,10 +1,7 @@
 .tl-focused .leaflet-transportLines-pane, .tl-focused .leaflet-transportStops-pane { opacity: 1; }
 
-.line-chip { display:inline-flex;align-items:center;gap:3px;min-height:22px;padding:2px 7px 2px 3px;border-radius:6px;background:var(--line-color,#4a4a4a);color:#fff;font: 700 0.75rem/1 system-ui;white-space:nowrap; }
 
-.line-chip .line-mode { display:inline-flex;align-items:center;justify-content:center;min-width:18px;min-height:18px;padding:0 3px;border-radius:4px;background:rgba(255,255,255,.95);color:var(--line-color,#4a4a4a);font-size: 0.6875rem; }
 
-.line-chip.metro .line-mode { border-radius:50%;width:18px;padding:0; }
 
 .transit-badge { display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:6px 0 4px;font-size: 0.75rem;color:var(--ink-soft); }
 
@@ -130,7 +127,7 @@
 
 .transit-stop-group .tl-alerts { margin-left:32px; }
 
-.transit-scheduled,.tl-dep-scheduled { display:block;font-size: 0.6875rem;color:var(--ink-soft);margin-left:13px; }
+.transit-scheduled,.tl-dep-scheduled { display:block;font:inherit;color:var(--ink-soft);margin:0; }
 
 .tl-alerts-group { margin:2px 0 4px;font-size: 0.75rem; }
 
@@ -150,9 +147,7 @@
 
 .stop-lines > summary { cursor:pointer;font-size: 0.8125rem;margin:8px 0; }
 
-.line-chip { background:#fff;color:var(--line-color,#333);border:1px solid currentColor; }
 
-.line-chip .line-mode { background:var(--line-color,#333);color:#fff; }
 
 .tl-chip { background:#fff;color:var(--line-color,#333);border:1px solid currentColor; }
 
@@ -240,6 +235,39 @@
 #transit-body { min-height:0;font-size:.9375rem;line-height:1.45; }
 #transit-body .tl-popup-lines { display:flex;flex-wrap:wrap;gap:6px;margin-block:12px; }
 #transit-body .tl-departures { display:grid;gap:10px;padding:0;list-style:none; }
-#transit-body .tl-departures li { padding:12px;border:1px solid var(--line);border-radius:16px;background:var(--control-surface);overflow-wrap:anywhere; }
-#transit-body .tl-dep-times { display:block;margin-top:8px;font-size:1rem; }
+#transit-body .tl-departures>li { padding:12px;border:1px solid var(--line);border-radius:16px;background:var(--control-surface);overflow-wrap:anywhere; }
+#transit-body :is(.tl-dep-times,.tl-dep-scheduled) {display:block;margin-top:8px;font-size:1rem}
 #transit-body .tl-dep-note,#transit-body>small { color:var(--ink-soft);font-size:.75rem; }
+
+#sheet-transit .sheet-head {display:flex;flex-direction:column;align-items:center;text-align:center;gap:4px;padding-block:4px 12px}
+.transit-heading-meta {display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:6px;max-width:100%;font-size:.8125rem;color:var(--ink-soft)}
+.transit-heading-meta .tl-popup-lines {display:flex;flex-wrap:wrap;justify-content:center;gap:4px}
+#transit-body {text-align:center}
+#transit-body .tl-departures {margin-block:8px}
+#transit-body .tl-departures>li {padding:10px}
+
+/* One metro badge format matches map roundels and line plates. */
+.summary-stop {display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:3px 5px;font:500 .75rem/1.35 system-ui;margin-block:5px}
+.service-transit-summary {min-width:0}
+
+/* Preview controls own their space and a single reachable exit. */
+.map-preview-controls {position:absolute;z-index:650;left:12px;right:96px;top:72px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:9px 12px;border-radius:16px;background:var(--paper);color:var(--ink);box-shadow:0 2px 12px #0003}
+.map-preview-controls[hidden] {display:none}
+.map-preview-controls.docked {position:relative;inset:auto;flex-shrink:0;margin:6px 12px;box-shadow:none;border:1px solid var(--line)}
+.map-preview-controls>.tl-focus-chip,.map-preview-controls>.map3d-route-status {position:static;transform:none;inset:auto;max-width:100%;margin:0;padding:0;background:transparent;color:inherit;box-shadow:none;flex:1;min-width:0}
+.map-preview-controls .tl-focus-chip button {display:none}
+.map-preview-controls .preview-exit {flex:none;min-height:44px;padding:6px 10px;border:1px solid var(--line);border-radius:999px;background:var(--paper);color:var(--ink);font:inherit;cursor:pointer}
+
+/* Departure cards align to the reading edge; the station heading stays centred. */
+#transit-body .tl-departures>li {text-align:start;display:block}
+#transit-body .tl-direction {display:flex;align-items:center;justify-content:flex-start;flex-wrap:wrap;gap:4px}
+#transit-body .tl-dep-times {text-align:start}
+#transit-body .tl-departure-time {display:block;margin-block:4px}
+
+.tl-departure-list {list-style:none;padding:0;margin:6px 0;text-align:start}
+#transit-body .tl-departure-time {padding:0;border:0;background:transparent}
+
+/* Expanded mode identity precedes the stop title; the public stop code follows it. */
+#sheet-transit .tl-stop-code {display:block;width:100%;text-align:center;color:var(--ink-soft);font-size:.75rem}
+.tl-departure-time .tl-live-dot {flex:none;margin:0}
+#transit-body .tl-departure-time {display:flex;align-items:center;gap:6px}

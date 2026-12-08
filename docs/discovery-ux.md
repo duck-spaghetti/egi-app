@@ -59,10 +59,13 @@ with a qualified later declaration if present; no missing day proves closure.
 Open-now membership includes both open and closing states. The source disclaimer
 remains visible, and labels/filter membership refresh at the existing 30 s cadence.
 
-Single-service pins use solid category color and a contrasting icon. A multiservice
-site uses category sectors weighted by service count and a centered total. Geographic
+Single-service pins use solid category color and a contrasting icon. A multi-service
+place uses its category icon when all siblings share one category; mixed places
+use neutral fill, colorful shared-roof/counters icon and continuous rainbow frame.
+Both retain a total service count and remain stable under filters (r0.15; see
+[map sheet behavior](map-bottom-sheet.md#subcategories-modal-actions-and-multi-service-symbols-r013)). Geographic
 clusters retain distinct styling/meaning. Existing colocated-source-site/filter
-membership is preserved. Transit chips use a white outer background, colored code
+membership uses shared published addresses without changing canonical identities. Transit chips use a white outer background, colored code
 and a colored mode block with white glyph; colors remain source-specific.
 
 ## Address search contract and operation

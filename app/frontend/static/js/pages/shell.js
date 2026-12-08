@@ -30,6 +30,19 @@ const drawer=createServiceDrawer({scope,translate:t,onChange(open){
 const detailGestures=bindSheetGestures({scope,panel:document.getElementById('sheet-detail'),handle:document.getElementById('detail-toggle'),body:document.getElementById('detail-body'),header:document.getElementById('detail-top'),
  expandOnScroll:()=>window.innerWidth<960&&document.getElementById('sheet-detail').classList.contains('service-mode')});
 const transportSheet=createTransportSheet({scope,show:()=>openSheet('sheet-transit'),hide:()=>{if(activeSheet==='sheet-transit')closeSheets();}});
+const locationPanel=document.getElementById('sheet-location');
+const locationGestures=bindSheetGestures({scope,panel:locationPanel,handle:document.getElementById('location-toggle'),body:locationPanel.querySelector('.sheet-body'),header:locationPanel.querySelector('.sheet-head')});
+/** Keep the sheet inside the visible area when a mobile keyboard changes it. */
+function fitLocationViewport(){
+ const viewport=window.visualViewport;
+ locationPanel.classList.toggle('location-short',(viewport?.height||window.innerHeight)<450);
+ locationPanel.style.setProperty('--location-height',`${viewport?.height||window.innerHeight}px`);
+ locationPanel.style.setProperty('--location-bottom',`${Math.max(0,window.innerHeight-(viewport?.offsetTop||0)-(viewport?.height||window.innerHeight))}px`);
+}
+window.visualViewport?.addEventListener('resize',fitLocationViewport,{signal:scope.signal});
+window.visualViewport?.addEventListener('scroll',fitLocationViewport,{signal:scope.signal});
+window.addEventListener('resize',fitLocationViewport,{signal:scope.signal});
+fitLocationViewport();
 
 function bindUi() {
   const pace=document.getElementById('walking-pace');
@@ -125,6 +138,7 @@ function bindUi() {
 
   scope.later(()=>document.getElementById('map').classList.add('credits-collapsed'),5000);
   updateViewToggle();
+  document.querySelectorAll('[data-reset-browse]').forEach(button=>button.addEventListener('click',()=>{resetFilters();viewToggle.focus({preventScroll:true});},{signal:scope.signal}));
   document.getElementById("reset-filters").addEventListener("click", resetFilters, {signal: scope.signal});
   document.getElementById("filters-search").addEventListener("click", () => {
     closeSheets();
@@ -148,6 +162,7 @@ function openSheet(id,remember=true) {
     if(sheetHistory.length>12)sheetHistory.shift();
   }
   activeSheet=id;
+  document.getElementById('stage').classList.add('sheet-open');
   if (!document.activeElement?.closest?.('.sheet')) sheetReturnFocus = document.activeElement;
   document.querySelectorAll(".sheet").forEach((sheet) => {sheet.classList.remove("shown");if(sheet.id==='sheet-saved'){sheet.inert=true;sheet.setAttribute('aria-hidden','true');}});
   const sheet = document.getElementById(id);
@@ -167,6 +182,7 @@ function openSheet(id,remember=true) {
   if (id === "sheet-filters") document.querySelector('[data-sheet="filters"]').classList.add("active");
   if (id === "sheet-sos") document.querySelector('[data-sheet="settings"]').classList.add("active");
   if (id === "sheet-location") document.querySelector('[data-sheet="location"]').classList.add("active");
+  if (id === 'sheet-location')locationGestures.setExpanded(false);
   if (id === "sheet-settings") document.querySelector('[data-sheet="settings"]').classList.add("active");
 }
 
@@ -188,7 +204,7 @@ function dismissSheets() {emit('cancelReference');closeSheets();}
 function closeSheets() {
   transportSheet.dismiss(false);activeSheet=null;sheetHistory.length=0;
   document.querySelectorAll(".sheet").forEach((sheet) => {sheet.classList.remove("shown");if(sheet.id==='sheet-saved'){sheet.inert=true;sheet.setAttribute('aria-hidden','true');}});
-  document.getElementById('stage').classList.remove('detail-preview');
+  document.getElementById('stage').classList.remove('detail-preview','sheet-open');
   document.getElementById('service-drawer').inert=false;
   backdrop.classList.remove("shown");
   document.querySelectorAll(".nav-btn").forEach((button) => button.classList.remove("active"));
@@ -256,7 +272,7 @@ function renderCityList() {
 
 function renderSettings() {
   const title=document.getElementById('list-title');
-  if(title){title.textContent=state.filters.favoritesOnly ? state.savedListName || t('favorites.title') : t('map.nearby_places');
+  if(title){title.classList.toggle('sr-only',!state.filters.favoritesOnly);title.textContent=state.filters.favoritesOnly ? state.savedListName || t('favorites.title') : t('map.nearby_places');
     if(state.filters.savedCollection && state.filters.savedCollection!=='favorites')delete title.dataset.i18n;
     else title.dataset.i18n=state.filters.favoritesOnly ? 'favorites.title' : 'map.nearby_places';}
   const all=document.getElementById('favorites-show-all');if(all)all.hidden=!state.filters.favoritesOnly;
@@ -303,5 +319,5 @@ function showToast(message) {
   }, 1800);
 }
 
-return {info:transportSheet.open,expandDetail:()=>detailGestures.setExpanded(true),bind:bindUi,open:openSheet,close:closeSheets,toggle:toggleView,layout:syncFilterLayout,update(){clearServiceQuery.hidden=!serviceQuery.value;renderSettings();},translate:applyShellTranslations,languages:renderLanguageList,cities:renderCityList,toast:showToast};
+return {collapseDetail(){const panel=document.getElementById('sheet-detail');if(!panel.classList.contains('detail-expanded'))return false;detailGestures.setExpanded(false);return true;},info:transportSheet.open,expandDetail:()=>detailGestures.setExpanded(true),bind:bindUi,open:openSheet,close:closeSheets,toggle:toggleView,layout:syncFilterLayout,update(){clearServiceQuery.hidden=!serviceQuery.value;renderSettings();},translate:applyShellTranslations,languages:renderLanguageList,cities:renderCityList,toast:showToast};
 }

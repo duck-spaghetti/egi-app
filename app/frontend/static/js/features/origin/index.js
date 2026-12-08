@@ -1,10 +1,22 @@
 import {escapeHtml} from "../../format.js";
+import {createAddressCatalogue} from './catalogue.js';
 /** createOrigin owns its behavior; dependencies and snapshots are explicit. */
 export function createOrigin({context,scope,http,contains,translate,emit}) {
 let state={};const runtime={addressRequest:null};const locStatus=document.getElementById("loc-status");const t=translate;const isWithinCityBounds=contains;const managedFetch=http.request;const toast=message=>emit("toast",{message});
 let detected=null, locating=false, generation=0, centered=false;
 const navigation=document.getElementById('recenter-map');
 const geoButton=document.getElementById('geo-btn');
+const catalogue=context.canonical?createAddressCatalogue({scope,http,translate,select:setUserLocation,onSelectIntent:cancelDevice}):null;
+
+/** Invalidate a device callback as soon as a newer explicit reference intent starts. */
+function cancelDevice(){
+  generation++;locating=false;geoButton.disabled=false;geoButton.removeAttribute('aria-busy');
+}
+
+/** A newer reference intent invalidates both catalogue replies and device-fix callbacks. */
+function cancelPending(){
+  cancelDevice();catalogue?.cancel();
+}
 
 /** Reflect an actual detected position, independently of a manually chosen reference. */
 function navigationState(){
@@ -25,6 +37,7 @@ function locationError(key){
 /** Request only after a user action; retry a failed precise fix once with coarse accuracy. */
 function locateUser() {
   if(locating)return;
+  cancelPending();
   if(!navigator.geolocation){locationError('map.geo.unsupported');return;}
   if(globalThis.isSecureContext===false){locationError('map.geo.insecure');return;}
   const request=++generation;
@@ -66,6 +79,7 @@ function camera({lat,lng}){
 }
 
 function setUserLocation(lat,lng,label) {
+  cancelPending();
   if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat)>90 || Math.abs(lng)>180) return toast("Coordinate non valide");
   if (!isWithinCityBounds(lat,lng)) return toast(`Scegli un punto nell’area di ${context.cityName}`);
   emit("reference",{lat,lng,label});
@@ -80,6 +94,7 @@ function setUserLocation(lat,lng,label) {
 }
 
 async function geocodeAddress(address) {
+  if(catalogue)return catalogue.search(address);
   if (address.length<3) return;
   runtime.addressRequest?.abort();
   const current=new AbortController(); runtime.addressRequest=current;
@@ -104,13 +119,21 @@ async function geocodeAddress(address) {
 }
 
 function chooseReferencePoint() {
+  cancelPending();
   emit("chooseReference");
   document.getElementById("reference-status").textContent = "Tocca un punto sulla mappa come riferimento";
   toast("Tocca la mappa per scegliere il riferimento");
 }
 
-function update(snapshot){state=snapshot;navigationState();}
-function dispose(){generation++;runtime.addressRequest?.abort();}
+function update(snapshot){
+  state=snapshot;navigationState();
+  if(state.userLoc){
+    const label=state.userLoc.label||t('map.position');
+    locStatus.className='loc-status ok';locStatus.textContent=label;
+    document.getElementById('reference-status').textContent=label;
+  }
+}
+function dispose(){generation++;runtime.addressRequest?.abort();catalogue?.dispose();}
 
-return {update,recenter,camera,locate:locateUser,search:geocodeAddress,choose:chooseReferencePoint,set:setUserLocation,dispose};
+return {update,recenter,camera,locate:locateUser,search:geocodeAddress,choose:chooseReferencePoint,set:setUserLocation,cancel:cancelPending,dispose};
 }

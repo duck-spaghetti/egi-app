@@ -72,7 +72,14 @@ lists from the existing local store. Historical-source copies are saved from the
 loaded catalogue, use independent keys and are available in the map interface.
 The canonical offline shell and its refresh contract still use canonical copies.
 
-The map overlays the preview version in a glass pill and groups the city selector
+The map overlays the preview version in a glass pill. The header's left wordmark and the menu footer use the
+approved outlined Fraunces `eg` plus original-cat/red-pin master at
+`/static/assets/icons/egi-wordmark.svg`. The SVG is retained byte-for-byte from the
+approved design; CSS sets only its height (40px header, existing 70px footer), with
+automatic width preserving the full logo proportions. Both images have `alt="EGI"`;
+the entry-page logo remains on its existing asset.
+
+The map groups the city selector
 with the licences and data entry in a second pill. The menu footer credits
 [duck-spaghetti](https://github.com/duck-spaghetti). The data status remains visible in that panel. Narrow detail sheets can
 expand immediately below the header. Structured opening hours show the weekday
@@ -330,3 +337,329 @@ Validation:182 Quick checks passed (20.691s,exit0). Real vendored MapLibre on th
 local4349 preview passed324 edge/zoom/pitch/bearing combinations at996×741,
 675×741 and390×667; every visible ground bound stayed in the retained extent.
 The local harness is retained under `.local/bottom-sheet/camera-boundary-check.cjs`.
+
+## Browser regression alignment — 6 December 2026
+
+The current behavior described near the top of this document supersedes the
+historical 3 December notes about a sticky compact service header. Integrated
+`a71cc00` keeps the full title and quick actions in the content scroll;
+`adeca05` pins the separate section navigation. Browser coverage now checks the
+actual scrolling and pinned geometry on three mobile widths, plus restoration
+of the original header/summary when returning to the top. Startup credits use a
+controlled browser clock for their existing five-second collapse. These are test
+corrections against the integrated UI; no map product behavior was changed.
+
+### Canonical browser corrections (EGI-231–236)
+
+The location sheet reuses the shared half/full resize handle. Its autocomplete
+occupies space in the scrollable body and shows at most five suggestions; manual
+reference actions follow the results and are never covered. The API still returns
+at most ten candidates. Visual-viewport resizing keeps the sheet above a keyboard.
+
+An unpositioned map opens over Piazza Venezia at zoom 13 in both renderers. Explicit
+reference points, service links and the one-use view handoff retain precedence.
+Back reduces an expanded standalone service to its preview; a service opened from
+a list/site chooser returns to that recorded origin. Close dismisses the sheet.
+
+Canonical place IDs still group services authoritatively. The r0.15 visual fallback
+also groups published in-person or itinerant meeting points by the same complete
+address in the selected area, across names/providers/coordinates. Postal codes and
+punctuation do not distinguish an otherwise identical address; civic numbers and
+municipality remain part of the key. Protected, remote/directory and unlocated
+records cannot acquire an address-based group. IDs, source coordinates and database
+records remain unchanged. Markers use a stable existing sibling's point. Distinct
+addresses continue to have distinct fan targets even at identical coordinates.
+
+Transport mode hierarchy applies to eligible stops within 500 m: metro, rail,
+tram, bus. Within each mode, nearer stops come first. Beyond that common window,
+the existing 130% distance preference remains. This replaces the earlier 300 m
+metro-only floor following the user's visual review.
+
+Changed-path measurements on the retained 594-service catalogue (Apple M4, local,
+100 warmup +1,000 measured iterations, no concurrent suite) compare accepted
+app d227db5 with 19e4e31. Shared site reset+grouping p95 changed from 0.504 ms to 1.467 ms
+(578 authoritative groups → 418 conservative visual groups). Grouping/ranking the
+25 line rows near Vittorio changed p95 from 0.030 ms to 0.039 ms and correctly selected
+metro at 74 m ahead of bus at 19 m. These are pure-module timings, not browser frame-rate or
+end-to-end HTTP measurements. Retained raw samples/reports live outside Git under
+`.local/map-browser-corrections/` in the workspace.
+
+## Card and preview refinements (EGI-237–244, 6 December 2026)
+
+The summary replaces the repeated category with at most two nearby stops of different
+modes, retaining backend priority. Each row uses the shared mode-only transport chip and readable stop name;
+line codes and walk estimates remain in transport details. It reuses the detail request and
+ignores replies for detached service panels. A named public `organizer` relationship
+supplies the optional organizer cell; missing links produce no cell. Source details
+remain under Sources. The two generic publication/calendar advice paragraphs are
+removed without changing opening calculations or retained verification facts.
+
+The latest user clarification keeps the card and top navigation opaque paper.
+The lower toolbar container is opaque in reduced mode, masking the section anchors,
+and transparent in expanded mode; its inner toolbar retains the original surface.
+The scroll surface keeps initial/end padding so all text remains reachable. No glass or fade remains.
+Sticky tabs remain below the navigation controls. Summary cells align vertically.
+Map controls are hidden while a sheet is open and restored on close.
+
+Fan membership uses the collapsed 30px visible glyph at its original projected
+foot, independently of the 44px touch target and raised selected head. Captions are
+always visible; their measured size participates in collision/edge/control clearance
+and pagination. Fan pins have no extra outer disk or shadow: the ordinary30px symbol
+sits inside a transparent44px hit target. The pagination button keeps its readable surface.
+While a service detail is open, only siblings in its actual overlap
+group are hidden and made inert; unrelated nearby pins remain interactive. Closing
+or disposing the detail restores the original targets.
+
+Metro chips share one rule with station markers: white M on red, white A on orange,
+B/B1 on blue and C on green, retaining accessible mode/line text. Focused-transit
+and walking previews share a return control below the global header (docked into
+an open sheet when needed). Return or Escape cancels active preview work and restores
+the first preceding navigation camera, including 3D inclination. Nested previews
+retain that camera until the last owner releases it; 2D stays 2D. No reload or
+forced timeout occurs, and discovery/reference/list state remains owned by the page.
+
+
+## Visual review corrections (6 December 2026)
+
+Site choices reuse the normal service-list renderer (including Fraunces titles,
+opening state, transport badges and favorite control), adding up to three existing
+access conditions with uncertainty labels. The shared address sits below the main
+site title; the count is aligned at the reading end beside that identity block.
+Individual addresses remain on rows when the site has no common address.
+No source fact or organizer is inferred.
+Transport headings stay centred; directions and explicit departure lists align to the reading edge, one time per
+row, with real-time and scheduled lists kept distinct. Delay annotations stay with
+their arrival. The first upward touch/wheel gesture expands a transport sheet;
+subsequent gestures scroll its body like service details.
+
+
+## Shared transport groups (r0.6)
+
+`features/transport/badges.js` owns mode names, palette, group rendering, busy-group
+disclosures and line chips; `transport-badges.css` owns their visual treatment.
+Legend, regular/saved/site service rows, service stop summaries, nearby/origin
+stops, transport headings and departure identifiers consume it. A direction uses
+the line subcomponent while its sheet heading groups the mode once.
+
+Every mode has a separate filled mode box. Metro lines retain filled own-color
+boxes; train/tram/bus lines have white boxes with colored text and borders. Current
+rail colors are unverified preview conventions (including Metromare blue and
+Roma–Viterbo brown from the importer); shared chips and path styles use train green
+instead. This does not rewrite source captures or importer outputs. Tram uses T or
+Tram, Metro uses M or Metro, never a repeated symbol plus name.
+
+Cards and lists display every line up to three per mode. Above three, an inline
+button shows the total and expands/collapses the complete set; it never chooses an
+arbitrary subset. Native buttons support Enter/Space and expose aria-expanded;
+delegated handling is tied to the transport lifecycle. Service-list transport groups
+are siblings of the selection button, so expanding lines does not open a service
+and interactive controls are not nested. Hidden lines retain their route identities.
+
+Map symbols use only the shared mode box at every zoom, including highlighted,
+hovered and focused markers. There are no route-code labels along selected paths;
+paths remain visible/selectable and stop names remain available. Native physical3D
+paline remain scene objects; accessible overlays show the mode only. Map density is
+independent of how many lines serve a stop.
+
+The bulk `GET /api/preview/transit/places` retains its existing fields and adds
+per-place `mode_groups`: the first ranked represented stop for each mode, with
+`mode`, `stop_name`, `stop_ids`, `distance_m`, `walk_min`, and all known `lines` at
+that represented stop. Line projection keeps `route_id`, `mode`, `code`,
+`display_code`, `color`, `night`, and `untimed`. Lines from other stops are not
+merged into that stop. Empty input yields an empty array. Existing ranking,
+calendar/source availability and the two-distinct-stop header limit are retained.
+One spatial scan retains calendar-qualified stop calls alongside legacy nearest-route
+rows. Group enrichment uses those calls only for already represented physical stops,
+so a route is not lost when it also serves a nearer stop elsewhere. The internal call
+collection is stripped before HTTP serialization; origin departures also cover these
+represented-stop memberships. Rows do not trigger individual
+HTTP requests. Older summary payloads retain a representative-line fallback.
+
+
+### Legend and transport-card corrections (r0.7–r0.8)
+
+Each legend row has a native named checkbox beside its shared colored mode badge,
+with no repeated visible label, route codes/counts or technical zoom/detail text.
+Only map overlays use compact symbols: M and local SVG train/tram/bus pictograms.
+Elsewhere, train/tram/bus show icon+name inside the colored mode box; Metro shows
+Metro alone. Original readable route-label sizes are restored (the40% trial is
+superseded), retaining2px gaps,26px mouse and44px coarse-pointer targets.
+
+The transport sheet moves the provided public stop code below the centered stop
+name, with no redundant Fermata label. Entrance-specific provenance is retained.
+Green live dots sit inline beside each actual live arrival; scheduled rows keep the
+same readable size and all existing values, without a scheduled-times heading.
+Source/realtime footnotes, calculations and live/scheduled distinctions remain.
+
+Only metro/rail appear in the service-header nearby-stop summary, one represented
+stop per mode, at most two, including both modes of a mixed interchange before a
+farther duplicate. Bus/tram remain in full access details and other complete lists.
+The empty summary has an accurate metro/rail-specific message in all five locales;
+it does not claim that surface transport is absent. Native3D physical signs remain.
+
+
+### Useful scroll expansion (r0.9)
+
+Transport cards expand on upward content gestures only when the body or heading
+has content remaining below its current position (one pixel of geometry tolerance).
+Overflow is read on each gesture, so async arrivals and opened alert/line disclosures
+are considered. Fitting/empty cards retain native wheel/touch behavior. Explicit
+handle, keyboard and drag controls remain available; their sizing/reset logic and
+other sheet variants retain the existing capability flag. The optional content
+predicate belongs to the transport sheet and is applied only to automatic gestures.
+
+### Compact service results (r0.10)
+
+The legend restores A/B/B1/C together beside Metro using the shared line renderer
+and palette; this fixed key does not collapse four entries into a count. Other
+legend modes still have no example route codes. Checkbox behavior is unchanged.
+
+Ordinary, saved and site service rows reuse one compact left-aligned layout. At
+wide widths, nearby metro/rail metadata sits beside the service identity; below
+520px it wraps beneath it without a separate transport section. The same summary
+projection serves header and list, at most one stop per metro/rail mode, no surface
+transport or walking estimates. Bus/tram remain in full access details. This changes
+presentation only; the complete bulk projection, source identities and request count
+are unchanged. Shared chips and busy-group disclosures retain their normal behavior.
+
+Unknown opening status is hidden in rows and header cells, including timed refreshes;
+known open/closed state and actual schedule evidence remain. Empty hours sections
+and their anchors are omitted. Nearby-summary cells appear only with known eligible
+stops. Empty transport timetable placeholders are omitted while stop/line identity,
+alerts, provenance and explicit loading failures remain visible. Missing timetable
+information never implies a closed service or absence of transport.
+
+### Icons and category browsing (r0.11)
+
+Transport overlays retain only shared compact mode icons at every zoom. The scheduled
+transport owner no longer creates physical stop signs in either the custom scene or
+native extrusion fallback, and no longer fetches the entrance-sign snapshot. Station
+platform grouping, source coordinates, names, routes, keyboard selection and departure
+sheets remain; the independent shared live-vehicle scene remains available. Leaflet
+icons also retain their normal centered anchor without decorative stems.
+
+The compact list header stays visible while results scroll and contains the result count and one horizontally scrollable row of
+category badges. Multiple categories share the existing union filter with the full
+Filtri panel. Esplora/Explore clears categories and their associated offer, meal and
+level refinements; independent search, source and other filters remain. Both category
+surfaces reuse one renderer and filter state, with native pressed buttons and normal
+keyboard focus. Reconciliation retains surviving focused controls and horizontal
+scroll position. Narrow and RTL views keep the strip inside the panel.
+
+The ordinary Servizi heading remains an accessible, visually hidden focus target;
+saved-list names and return controls retain visible context. Sorting, reference-point
+selection and active-filter status are in Filtri, reached from the existing map button.
+The header has no duplicate filter button, ordering toolbar or empty status prose.
+
+### Category states and shared row actions (r0.12)
+
+Category color fills the entire choice button. With a category subset selected,
+excluded choices invert to white with category-colored border, label and SVG-mask
+icon; selected choices retain white contents on category color. Esplora keeps the
+all-category filled view and existing independent multi-select/reset semantics.
+
+Service rows omit the duplicate Oggi intervals and source-name boilerplate, while
+retaining known opening state, organizer information and saved-copy notices. Sources
+and full schedules remain in service details. Metro/rail metadata sits at the start
+beneath the address at every width, with disclosures outside the selection button.
+
+Rows reuse the detail toolbar renderer in compact mode: add to a list, independent
+quick favorite, and the same options menu; no Share. Bookmark IDs remain unique by
+surface, favorite membership is synchronized, and the collection picker preserves
+independent list membership. Delegated actions survive row reconciliation. Row menu contents are rendered on first opening through the shared options renderer, avoiding one full contact/menu subtree per result. Compact
+menus open within the scrollable list, remain keyboard-accessible and retain the
+existing contact/directions and unavailable-action behavior. Coarse-pointer targets
+remain44px. The full detail toolbar is unchanged and retains sharing.
+
+Retained copies in any named collection can supply row options and quick favorites
+when absent from the current public catalogue. Resolve them through the same saved
+projection as their visible row; unknown opening status stays unknown. Quick-favorite
+changes rerender a visible saved library and preserve independent named-list copies.
+Favorite controls await that asynchronous render before restoring keyboard focus to
+the replacement control, or to a surviving saved-row control when a quick row disappears.
+
+### Subcategories, modal actions and multi-service symbols (r0.13)
+
+Exactly one chosen category exposes a second, smaller horizontal row of its existing
+offer/prestation choices. Tutte/All is initially selected; choosing one offer excludes
+the others in that category, further choices combine by union, and Tutte restores
+the whole offer set. Removing the last included offer also restores Tutte. This uses
+the same exclusion state as full Filtri, including its existing unclassified-service
+behavior. With multiple categories the subordinate row is hidden; refinements remain
+available in Filtri and reappear when one category remains. Esplora still clears them.
+The row is omitted when no applicable offer choices exist. Independent filters remain.
+
+The compact row capsule is vertical at the logical end and centered against the entire
+row, including its nearby metadata. Full detail actions remain horizontal. Options
+from both surfaces open one native modal styled like the collection picker, with a
+service name, explicit close and shared directions/contact/unavailable actions. Modal
+contents render on demand; keyboard trapping, Escape and focus return use the native
+dialog. Directions disclosures retain their own first Escape; in-app walking closes
+the modal before navigation. Published and retained-copy lookups remain shared.
+
+A place with multiple services uses its category icon/color when every complete
+sibling shares one category; mixed categories use the approved counters icon and
+continuous rainbow frame. Both retain their total service count and the ordinary
+highlight/shadow. Filtering one category out cannot recolor a genuinely mixed place.
+Shared 2D/3D/fan markup uses the complete siblings (r0.15).
+
+### Colorful service-place markers and concise rows (r0.14)
+
+The approved multi-service glyph is one shared charcoal roof/base over three
+red/yellow/blue counters with white openings, retained as a simple local SVG. Its
+neutral circle and classic continuous rainbow frame reuse the ordinary marker
+highlight and shadow, source anchor, expansion geometry and dynamic total count.
+It replaces the earlier overlapping-panels glyph without changing site grouping.
+
+The category stripe spans the entire compact row, including its transport metadata.
+Requirement/access-condition tags are omitted from ordinary/saved/site-chooser rows;
+full facts remain in service details and out-of-filter sibling context remains visible.
+Opening boundary labels use weekday and time without numeric date, retaining civil
+today/tomorrow, timezone/DST and expiry rules; complete schedules/provenance dates
+remain unchanged. Shared nearby summaries use M for metro and the train icon for
+rail, separate line chips and bold stop names, without a visible Fermate vicine
+heading. Accessible group labels remain; full access/transport cards/legend keep
+their expanded mode names and missing metadata still produces no empty block.
+
+### Shared addresses and compact interactions (r0.15)
+
+The chooser uses a title shared by all facilities, otherwise their common published
+address as the title (without repeating it below). The count follows that title and
+wraps naturally. Shared metro/rail metadata appears once beneath the heading, never
+on each chooser row; late bulk summaries update it without recreating the choices.
+Each service retains its own title, contacts, schedules and detail navigation.
+
+Options modal actions show the actual dial number, email or web URL, retaining the
+same safe targets and preferred contact selection. Preview quick actions are unchanged.
+Wrapped rail mode/line groups are centered within service summary cells. Closed
+summaries show a red dot; open summaries use brighter green text and a green dot.
+
+A vertical wheel/upward swipe over half-height results reveals the full drawer only
+when hidden results remain. Horizontal category gestures, full-height result scrolling,
+keyboard/handle controls and empty lists retain their behavior.
+
+### Clean browsing rows (r0.16)
+
+Main result rows and place chooser rows omit the vertical action capsule entirely,
+releasing its grid column. Selecting a row still opens the single-service card,
+which retains collection choice, quick favorite, Share and modal options. Dedicated
+saved-library management rows retain their controls and membership behavior.
+
+Single-category browse chips, including Tutte and excluded choices, never use
+strikethrough. Their existing pressed state, filled/outlined color and filter/reset
+semantics are unchanged. This supersedes r0.13–r0.15 browsing-row capsule styling;
+no taxonomy or data-contract change is implied.
+
+When resettable filters are active, Clear filters floats immediately above the
+compact/half drawer, centered on its width. Full results and other sheets conceal the floating
+control. It uses the existing reset policy (including query and category refinements,
+retaining the selected source), restores handle focus and hides once reset. Labels
+are localized in all five interface languages. No new filter state is introduced.
+
+### Translucent map reset (r0.17)
+
+The floating reset reuses the map control surface (background alpha0.76), keeping
+text opaque and the44px target. Full-height results contain no reset button;
+the former inline duplicate/count-row layout was removed. Reducing the drawer
+restores the floating control when resettable filters remain active. This supersedes
+the r0.16 full-height inline presentation without changing reset policy or labels.

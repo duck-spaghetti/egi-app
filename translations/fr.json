@@ -187,11 +187,18 @@
       "description": "Sources des données et licences d’utilisation"
     },
     "detail_resize": "Agrandir ou réduire la fiche du service",
+    "location_resize": "Agrandir ou réduire la fiche de position",
     "location_search": "Rechercher une adresse ou un lieu public",
     "pick_reference": "Choisir un point sur la carte",
     "clear_reference": "Supprimer le repère",
     "transit_resize": "Agrandir ou réduire la fiche des transports",
     "card": {
+      "stops": "Arrêts à proximité",
+      "stops_loading": "Chargement…",
+      "stops_none": "Aucun arrêt à proximité",
+      "rail_stops_none": "Aucune station de métro ou gare dans les données à proximité",
+      "stops_unavailable": "Données indisponibles",
+      "organizer": "Organisateur",
       "hours_today": "Aujourd’hui",
       "hours_today_weekday": "Aujourd’hui, {day} :",
       "hours_all": "Tous les horaires",
@@ -215,7 +222,29 @@
       "share": "Partager la fiche",
       "copied": "Lien copié",
       "copy": "Copiez ce lien"
-    }
+    },
+    "catalogue": {
+      "searching": "Recherche dans le catalogue ANNCSU…",
+      "stale": "Le catalogue a changé. Sélectionnez à nouveau la rue.",
+      "no_point": "Coordonnées indisponibles. Vous pouvez choisir un point sur la carte.",
+      "indicative": "Point indicatif de la rue",
+      "source": "Coordonnées ANNCSU du numéro",
+      "unavailable": "Catalogue indisponible. Réessayez ou choisissez un point sur la carte.",
+      "type": "Type de voie",
+      "street": "Rue · numéro facultatif",
+      "free": "Numéro saisi librement",
+      "civic": "Numéro répertorié",
+      "results": "{count} suggestions disponibles.",
+      "no_match": "Aucun résultat dans le catalogue.",
+      "short": "Saisissez au moins trois caractères.",
+      "label": "Chercher une adresse à Rome",
+      "placeholder": "Par exemple : Via Ostiense ou Via Ostiense 106"
+    },
+    "explore": "Explorer",
+    "category_browse": "Catégories de services",
+    "all_subcategories": "Toutes",
+    "subcategory_browse": "Types de service",
+    "reset_filters": "Réinitialiser les filtres"
   },
   "contribute": {
     "title": "Nouveau service",
@@ -277,6 +306,7 @@
       "unknown": "Inconnu"
     },
     "preview": {
+      "exit": "Revenir à la carte",
       "missing_position": "position manquante",
       "missing_category": "Catégorie",
       "new_service": "Nouveau service",

@@ -1,4 +1,4 @@
-import {placeTitle} from "../map/sites.js";
+import {placeTitle,placeAddress,orderedSiblings} from "../map/sites.js";
 import {reconcileMarkup,reconcileRows,forgetMarkup} from '../../reconcile.js';
 import {createCollections} from '../favorites/collections.js';
 import {createSavedPanel} from '../favorites/panel.js';
@@ -12,7 +12,7 @@ export function createServices({context,scope,loader,sites,transit,translate,emi
 let state={pois:[],categories:[],languages:[],categoryTranslations:[],taxonomy:{course_levels:[]},filters:{cats:new Set(),offersOff:new Set()},lang:context.languageCode||'it',matchedIds:new Set()};
 const model=createPresentation({snapshot:()=>state,context,translate});
 const {normalizePublicService,normalizeArea,normalizeCategory,mergeServiceCategories,applyCategoryLabels,categoryBadge,formatDistance,sourceOpeningStatus,renderServiceHeader,renderServiceAnchors,renderInfoSection,renderServiceEnd,renderHoursSection,renderContactsSection,renderSourcesSection,renderServiceBar,serviceButton,serviceTitle,SERVICE_SECTIONS,escapeHtml,t}=model;
-let descriptions=new Map(),refreshTime=null;
+let descriptions=new Map(),refreshTime=null,chooserItems=null;
 /** Memoization belongs to one coherent refresh, including its clock/reference/language context. */
 function beginRefresh(snapshot,now=new Date()){state=snapshot;refreshTime=now;descriptions=new Map();}
 function describe(poi,now=refreshTime||new Date()){
@@ -22,11 +22,11 @@ function describe(poi,now=refreshTime||new Date()){
 }
 const closeSheets=()=>emit('closeSheets');
 document.addEventListener('click',event=>{
- document.querySelectorAll('.service-more[open],.service-directions[open]').forEach(menu=>{if(!menu.contains(event.target))menu.open=false;});
+ document.querySelectorAll('.service-directions[open]').forEach(menu=>{if(!menu.contains(event.target))menu.open=false;});
 },{signal:scope.signal});
 document.addEventListener('keydown',event=>{
  if(event.key!=='Escape')return;
- const menu=document.querySelector('.service-directions[open]') || document.querySelector('.service-more[open]');
+ const menu=document.querySelector('.service-directions[open]');
  if(menu){event.preventDefault();event.stopPropagation();menu.open=false;menu.querySelector('summary')?.focus();}
 },{signal:scope.signal,capture:true});
 
@@ -39,12 +39,47 @@ let collectionEntries=new Map();
 const chooseSavedList=favorites?createCollectionPicker({favorites,collections,changed:()=>{void refreshSavedPanel();},territory,
   scope,translate,notify:message=>emit('toast',{message:!context.canonical&&message===t('lists.saved')?t('favorites.previewSaved'):message})}):null;
 const favoriteControls=favorites ? createFavoriteControls({favorites,scope,translate,
+  lookupCopy:id=>[...state.pois,...(state.catalogPois||[])].some(poi=>String(poi.id)===id)?null:savedEntry(id),
   listSaved:async()=>{const lists=await collections.list();collectionEntries=new Map(lists.map(list=>[list.id,list.entries]));return lists.flatMap(list=>list.entries.map(entry=>entry.id));},
   chooseList:(control,id,language,copy)=>chooseSavedList(control,id,language,copy || [...collectionEntries.values()].flat().find(entry=>entry.id===id && entry.status==='saved')),
-  notify:message=>emit('toast',{message:!context.canonical&&message===t('favorites.saved')?t('favorites.previewSaved'):message}),changed:()=>emit('favoritesChanged',{
-    unavailable:favoriteControls.entries().filter(entry=>entry.status==='unavailable').map(entry=>entry.id)})}) : null;
+  notify:message=>emit('toast',{message:!context.canonical&&message===t('favorites.saved')?t('favorites.previewSaved'):message}),changed:()=>{emit('favoritesChanged',{unavailable:favoriteControls.entries().filter(entry=>entry.status==='unavailable').map(entry=>entry.id)});
+    if(savedPanel?.visible())return savedPanel.render().catch(()=>emit('toast',{message:t('lists.error')}));}}) : null;
 
 const savedPanel=favorites && document.getElementById('sheet-saved')?.hasAttribute?.('aria-modal') ? createSavedPanel({favorites,collections,scope,translate,emit,changed:()=>favoriteControls.load(true),renderEntry:(entry,group)=>renderListItem(projectSavedEntry(entry,state.catalogPois || state.pois),{position:`saved-${group}`,selectAttribute:'data-saved-select'})}) : null;
+
+/** All library collections can supply an already retained copy, independently of active filters. */
+function savedEntry(id){return [...(favoriteControls?.entries()||[]),...[...collectionEntries.values()].flat()].find(entry=>entry.id===id&&entry.status==='saved');}
+/** Resolve toolbar actions through the same published/saved service models as their rows. */
+function actionService(control){
+ const id=control.closest('[data-action-service]')?.dataset.actionService;
+ const catalog=[...state.pois,...(state.catalogPois||[])],current=catalog.find(poi=>String(poi.id)===id),entry=savedEntry(id);
+ return current||(entry?projectSavedEntry(entry,catalog):null);
+}
+let optionsDialog=null;
+scope.signal.addEventListener('abort',()=>optionsDialog?.remove(),{once:true});
+/** One native modal serves published cards and retained copies on every action surface. */
+function showServiceOptions(control){
+ const poi=actionService(control);if(!poi)return;
+ optionsDialog?.remove();const dialog=document.createElement('dialog');optionsDialog=dialog;
+ dialog.className='collection-dialog service-options-dialog';dialog.dataset.actionService=String(poi.id);
+ dialog.setAttribute('aria-labelledby','service-options-title');dialog.setAttribute('aria-describedby','service-options-name');
+ dialog.innerHTML=`<header><h2 id="service-options-title">${escapeHtml(t('map.card.options',{},'Opzioni della scheda'))}</h2><button type="button" data-options-close aria-label="${escapeHtml(t('common.close',{},'Chiudi'))}">×</button></header><p id="service-options-name">${escapeHtml(serviceTitle(poi))}</p><div class="service-more-options">${model.renderServiceOptions(poi)}</div>`;
+ document.body.append(dialog);
+ dialog.querySelector('[data-options-close]').addEventListener('click',()=>dialog.close());
+ dialog.addEventListener('close',()=>{if(control.isConnected)control.focus();});
+ dialog.addEventListener('click',event=>{if(event.target!==dialog)return;const box=dialog.getBoundingClientRect();if(event.clientX<box.left||event.clientX>box.right||event.clientY<box.top||event.clientY>box.bottom)dialog.close();});
+ dialog.showModal();
+}
+document.addEventListener('click',event=>{
+ const add=event.target.closest('[data-add-to-list]');
+ if(add&&chooseSavedList){
+  const id=add.dataset.addToList;
+  void chooseSavedList(add,id,state.lang,[...favoriteControls.entries(),...[...collectionEntries.values()].flat()].find(entry=>entry.id===id&&entry.status==='saved'));
+ }
+ const options=event.target.closest('[data-service-options]');if(options)showServiceOptions(options);
+ const walk=event.target.closest('.service-options-dialog [data-walk-in-app]');
+ if(walk&&!walk.disabled){const poi=actionService(walk);if(poi){optionsDialog.close();emit('walkService',{poi});}}
+},{signal:scope.signal});
 
 /** Refresh both bookmark membership and the visible library after a committed picker action. */
 async function refreshSavedPanel() {
@@ -96,6 +131,7 @@ function savedCopyNotice(poi) {
 
 /** Remove all retained detail markup after an authoritative withdrawal. */
 function clearDetail() {
+  chooserItems=null;
   for(const id of ['detail-top','detail-anchors','detail-content','detail-bar'])document.getElementById(id).replaceChildren();
 }
 
@@ -119,6 +155,7 @@ async function shareService(poi, button) {
 }
 
 async function openDetail(id) {
+  chooserItems=null;
   const poi=[...state.pois,...(state.catalogPois || [])].find(p=>String(p.id)===String(id));
   if (!poi) return emit("toast",{message:"Servizio non disponibile"});
   const sheet=document.getElementById("sheet-detail");
@@ -131,7 +168,6 @@ async function openDetail(id) {
   document.getElementById("detail-bar").innerHTML=renderServiceBar(poi,{favorite:favoriteControls?.button(poi.id,serviceTitle(poi),'detail') || '',canSave:Boolean(chooseSavedList)});
   favoriteControls?.sync();
   document.querySelector('[data-share-service]')?.addEventListener('click',event=>void shareService(poi,event.currentTarget),{signal:scope.signal});
-  document.querySelector('[data-add-to-list]')?.addEventListener('click',event=>chooseSavedList?.(event.currentTarget,String(poi.id),state.lang,[...favoriteControls.entries(),...[...collectionEntries.values()].flat()].find(entry=>entry.id===String(poi.id) && entry.status==='saved')),{signal:scope.signal});
   bindServiceButtons();
   bindServiceSheet();
   emit("detailReady",{poi});
@@ -165,6 +201,7 @@ function renderOtherServices(poi) {
 function bindServiceSheet() {
   const anchors=document.getElementById("detail-anchors");
   const body=document.getElementById("detail-body");
+  const navigationHeight=()=>document.querySelector('#sheet-detail .sheet-nav-row')?.offsetHeight||0;
   const mark=id=>anchors.querySelectorAll("[data-jump]").forEach(b=>b.classList.toggle("on",b.dataset.jump===id));
   let jumpedAt=0;
   const jump=id=>{
@@ -174,15 +211,16 @@ function bindServiceSheet() {
     if (SERVICE_SECTIONS.some(([key])=>key===id)) mark(id);
     jumpedAt=Date.now();
     emit("expandService");
-    body.scrollTo({top:body.scrollTop+target.getBoundingClientRect().top-body.getBoundingClientRect().top-anchors.offsetHeight-8,behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth"});
+    body.scrollTo({top:body.scrollTop+target.getBoundingClientRect().top-body.getBoundingClientRect().top-anchors.offsetHeight-navigationHeight()-8,behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth"});
   };
+  anchors.querySelectorAll("[data-jump]").forEach(b=>{b.hidden=!document.getElementById(`sec-${b.dataset.jump}`);});
   anchors.querySelectorAll("[data-jump]").forEach(b=>b.addEventListener("click",()=>jump(b.dataset.jump), {signal: scope.signal}));
   body.onscroll=()=>{
     // Keep the requested section while the jump scrolls, and at the end, where a short last
     // section cannot reach the top.
     if (Date.now()-jumpedAt<1000) return;
     const atEnd=body.scrollTop+body.clientHeight>=body.scrollHeight-2;
-    const edge=atEnd ? body.scrollTop+body.clientHeight-60 : body.scrollTop+anchors.offsetHeight+40;
+    const edge=atEnd ? body.scrollTop+body.clientHeight-60 : body.scrollTop+navigationHeight()+anchors.offsetHeight+40;
     const passed=SERVICE_SECTIONS.filter(([id])=>{const el=document.getElementById(`sec-${id}`);return el && body.scrollTop+el.getBoundingClientRect().top-body.getBoundingClientRect().top<=edge;});
     mark((passed[passed.length-1] || SERVICE_SECTIONS[0])[0]);
   };
@@ -192,6 +230,11 @@ function bindServiceButtons() {
   document.querySelectorAll("[data-service-id]").forEach(button=>button.addEventListener("click",()=>emit("select",{id:button.dataset.serviceId}), {signal: scope.signal}));
 }
 
+/** Render shared address metadata once, preferring the stable representative's available summary. */
+function placeTransit(items){
+ for(const poi of orderedSiblings(items)){const badge=transit.badge(poi);if(badge)return badge;}
+ return '';
+}
 function openServiceChooser(items, matched = new Set(items.map(p=>p.id))) {
   if (items.length === 1) return emit("select",{id:items[0].id});
   document.getElementById("sheet-detail").classList.remove("service-mode");
@@ -199,39 +242,40 @@ function openServiceChooser(items, matched = new Set(items.map(p=>p.id))) {
   document.getElementById("detail-top").innerHTML = "";
   document.getElementById("detail-anchors").replaceChildren();
   document.getElementById("detail-bar").innerHTML = "";
-  const addresses=items.map(p=>(p.address || p.raw?.place?.address || '').trim());
+  chooserItems=items;
   const commonName=placeTitle(items);
-  const commonAddress=addresses.every(address=>address===addresses[0]) ? addresses[0] : '';
-  document.querySelector("#sheet-detail .sheet-head h2").textContent =
-    commonName || t('map.card.services_at_point',{},'Servizi in questo punto');
+  const commonAddress=placeAddress(items);
   const count=t('map.card.services_count',{count:items.length},`${items.length} servizi`);
+  document.querySelector("#sheet-detail .sheet-head").innerHTML =
+    `<div class="place-heading"><div><div class="place-title-row"><h2>${escapeHtml(commonName || t('map.card.services_at_point',{},'Servizi in questo punto'))}</h2><p class="place-service-count">${escapeHtml(count)}</p></div>
+     ${commonAddress&&commonAddress!==commonName?`<p class="place-service-address">${escapeHtml(commonAddress)}</p>`:''}<div class="place-transit-summary">${placeTransit(items)}</div></div></div>`;
   document.getElementById("detail-content").innerHTML =
-    `<p class="place-service-count">${escapeHtml(count)}</p>
-     ${commonAddress?`<p class="place-service-address">${escapeHtml(commonAddress)}</p>`:''}
-     <ul class="place-service-list">${items.map(p=>`<li>${serviceButton(p,matched.has(p.id),!commonAddress)}</li>`).join("")}</ul>
+    `<ul class="place-service-list">${items.map(p=>`<li>${renderListItem(p,{position:'site',selectAttribute:'data-service-id',showAddress:!commonAddress,matches:matched.has(p.id),showTransit:false})}</li>`).join("")}</ul>
      <p class="source-note">Servizi nella stessa posizione secondo le fonti; ogni servizio mantiene le proprie caratteristiche.</p>`;
   bindServiceButtons();
+  favoriteControls?.sync();
   document.querySelector("#sheet-detail .sheet-body").scrollTop=0;
   emit("openSheet",{id:"sheet-detail"});
 }
-function renderListItem(poi,{position='list',selectAttribute='data-id'}={}) {
+function renderListItem(poi,{position='list',selectAttribute='data-id',showAddress=true,matches=true,showTransit=true}={}) {
     const raw=poi.raw || {};
     const siblings=sites.siblings(poi).length;
     const distance=state.userLoc ? (poi._dist==null ? "Distanza non disponibile" : formatDistance(poi._dist)) : "";
     // Same hierarchy as the service sheet header (layout r3): category, title, place, hours, who.
     const display=describe(poi);
-    const status=display.status,today=display.today;
-    const who=[display.organiser,...display.sources].filter(Boolean);
-    return `<div class="service-list-item" data-id="${escapeHtml(poi.id)}"><button type="button" class="poi-item" ${selectAttribute}="${escapeHtml(poi.id)}"><span class="marker-stripe" style="background:${poi.category_color}"></span><span class="info">
+    const status=display.status;
+    const inSite=position==='site';
+    const kind=display.kind!==display.title?escapeHtml(display.kind):'';
+    return `<div class="service-list-item" data-id="${escapeHtml(poi.id)}"><span class="marker-stripe" aria-hidden="true" style="background:${escapeHtml(poi.category_color || display.category?.color || '#555')}"></span><button type="button" class="poi-item${matches?'':' outside-search'}" ${selectAttribute}="${escapeHtml(poi.id)}"><span class="info">
       <span class="meta">${display.categoryBadge}${distance?`<span class="dist">${escapeHtml(distance)}</span>`:""}${raw.itinerant_source?'<span class="dist">Itinerante</span>':""}</span>
-      <span class="service-list-title"><span class="name">${escapeHtml(display.title)}</span></span>
-      <span class="service-kind">${escapeHtml(display.kind)}${siblings>1?` <span class="service-key">· ${siblings} servizi qui</span>`:""}</span>
-      <span class="facility-name">${escapeHtml(poi.address || "")}</span>
-      <span class="service-status ${status.kind}" data-opening-service="${escapeHtml(poi.id)}"><strong>${escapeHtml(status.label)}</strong>${today ? `<span class="service-today">${escapeHtml(today)}</span>` : ""}<small hidden></small></span>
-      ${transit.badge(poi)}
-      <span class="list-who">${escapeHtml(who.join(" · "))} · <span class="list-flag">da verificare</span></span>
+      <span class="service-list-title"><span class="name${inSite?' related-service-title':''}">${escapeHtml(display.title)}</span></span>
+      ${kind||!inSite&&siblings>1?`<span class="service-kind">${kind}${!inSite&&siblings>1?` <span class="service-key">${kind?'· ':''}${siblings} servizi qui</span>`:""}</span>`:''}
+      ${showAddress?`<span class="facility-name">${escapeHtml(poi.address || "")}</span>`:''}
+      <span class="service-status ${status.kind}"${status.kind==='unknown'?' hidden':''} data-opening-service="${escapeHtml(poi.id)}"><strong>${escapeHtml(status.label)}</strong><small hidden></small></span>
+      ${display.organiser?`<span class="list-organiser">${escapeHtml(display.organiser)}</span>`:''}
       ${savedCopyNotice(poi)}
-    </span></button>${favoriteControls?.button(poi.id,display.title,position) || ''}</div>`;
+      ${matches?'':'<em>Altro servizio nel punto · fuori dai filtri attivi</em>'}
+    </span></button>${position.startsWith('saved-')?renderServiceBar(poi,{favorite:favoriteControls?.button(poi.id,display.title,position,{quick:true})||'',canSave:Boolean(chooseSavedList),compact:true}):''}${showTransit?transit.badge(poi):''}</div>`;
 }
 function renderList(list) {
   document.getElementById("list-count").textContent=String(list.length);
@@ -275,6 +319,8 @@ function updateOpeningBadges() {
     const status=sourceOpeningStatus(poi.raw?.hours_display);
     el.className=`${el.classList.contains("service-status") ? "service-status" : "source-opening"} ${status.kind}`;
     el.querySelector("strong").textContent=el.hasAttribute('data-opening-summary')?model.openingSummary(status):status.label;
+    el.hidden=status.kind==='unknown';
+    const cell=el.closest('[data-opening-cell]');if(cell)cell.hidden=el.hidden;
     el.querySelector("strong").title=status.label;
     el.querySelector("small").textContent=status.note;
   });
@@ -295,8 +341,8 @@ async function load(language, targetTranslate=translate) {
  return {categories,pois:bundle.rows.map(projection.normalizePublicService).filter(Boolean),languages:bundle.languages,
   cityOptions:bundle.areas.map(projection.normalizeArea),categoryTranslations:bundle.categoryTranslations,taxonomy:{...bundle.taxonomy,needs:(bundle.taxonomy.needs||[]).map(projection.displayCategory)}};
 }
-const listHost=document.getElementById('poi-list');listHost.addEventListener('click',event=>{if(event.target.closest('[data-favorites-empty-all]')){emit('allServices');return;}if(event.target.closest('[data-favorite-id]'))return;const row=event.target.closest('.poi-item[data-id]');if(row&&listHost.contains(row))emit('select',{id:row.dataset.id});},{signal:scope.signal});
-function update(snapshot,list) {state=snapshot;if(list){document.getElementById('list-count').textContent=String(list.length);if(state.view==='list')renderList(list);else if(listHost.childNodes.length){listHost.replaceChildren();forgetMarkup(listHost);}}}
+const listHost=document.getElementById('poi-list');listHost.addEventListener('click',event=>{if(event.target.closest('[data-favorites-empty-all]')){emit('allServices');return;}if(event.target.closest('[data-favorite-id]'))return;const row=event.target.closest('.poi-item[data-id]');if(row&&listHost.contains(row))emit('select',{id:row.dataset.id,origin:'list'});},{signal:scope.signal});
+function update(snapshot,list) {state=snapshot;const shared=document.querySelector('.place-transit-summary');if(chooserItems&&shared)reconcileMarkup(shared,placeTransit(chooserItems));if(list){document.getElementById('list-count').textContent=String(list.length);if(state.view==='list')renderList(list);else if(listHost.childNodes.length){listHost.replaceChildren();forgetMarkup(listHost);}}}
 function dispose(){descriptions.clear();refreshTime=null;state={pois:[]};listHost.replaceChildren();forgetMarkup(listHost);document.getElementById('detail-body').onscroll=null;}
 
 return {openSaved:()=>savedPanel?.open(),load,update,beginRefresh,show:openDetail,choose:openServiceChooser,refreshHours:updateOpeningBadges,describe,savedServices,reloadFavorites,clearDetail,dispose};

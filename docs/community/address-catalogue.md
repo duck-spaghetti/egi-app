@@ -1,5 +1,36 @@
 # Local Rome address catalogue API
 
+The canonical map consumes this catalogue through a dedicated reader, independent
+of its service directory database. Derived builds add display_label/display_address
+while retaining original label/address/point semantics; the display spelling is
+prepared by the importer and attributed to the active build's normalization version.
+
+POST `/api/address-catalog/v1/map-point` accepts exactly the address request model.
+It returns the attributable address result and a separate map_point: null or named
+latitude/longitude with crs EPSG:4326 and source_crs EPSG:6706. Original point/kind,
+method, membership, snapshot and build metadata remain unchanged. The restricted
+database map_address operation resolves and transforms in a single pinned read
+transaction. Existing body limits, no-store, safe errors and privilege limits apply.
+No arbitrary SRID, provider or SQL is accepted. An absent point stays absent;
+transformation failure is not a no-match.
+
+## Canonical map search
+
+The origin catalogue feature owns the attached accessible combobox and literal
+inline completion. General search starts at three trimmed characters after 220 ms;
+choosing a street allows civic refinement from its first digit. Tab/Right accepts
+only a literal suffix at the caret end; fuzzy suggestions remain explicit choices.
+Selection uses pinned catalogue IDs, never a formatted label. Enter submits a
+selected address; a street-only submission explicitly requests an indicative point.
+Civic interpolation is not enabled by this map UI. Missing coordinates and failures
+retain the previous reference; stale snapshots require renewed selection.
+
+The canonical address flow makes no external geocoding call or fallback. Manual
+map choice and geolocation remain available when the catalogue is unavailable.
+The reference coordinates and source/indicative description use the existing
+one-use same-tab handoff on 2D/3D switches. Suggestions and their typed query are
+not persisted. Both map modes use the same selected point for distances/walking.
+
 The anonymous read-only API uses only the independently configured PostgreSQL
 ANNCSU catalogue. Set `EGI_ADDRESS_CATALOG_DATABASE_URL` to a dedicated login in
 `egi_catalog_reader`. Do not reuse the owner, loader, editorial or directory login.
@@ -47,3 +78,24 @@ ranking, civic equivalence and point classification remain database responsibili
 
 The full Rome acceptance measurements and their limits are recorded in the
 [performance report](address-catalogue-performance.md).
+
+The location sheet can expand using the shared sheet handle. Canonical-map
+suggestions now occupy their own layout space and are limited to five displayed
+candidates; the API limit remains ten. Remaining manual reference controls follow
+the results in the scrollable body rather than being covered by a floating menu.
+
+The five-result menu shares the address input's grid column and starts flush below
+it. Actual wrapped row heights determine its size; the surrounding sheet scrolls
+when viewport/keyboard space is insufficient. Result counts are announced through
+the visually hidden live status rather than displayed between field and results.
+Errors and action-required messages remain visible. Ranking, the API's ten-result
+limit and ambiguity checks over the complete response are unchanged.
+
+
+During replacement searches, the last result set is inert and the location panel
+retains its largest recent size. After two seconds without replacement results it
+can shrink; current results determine natural height once that interval ends.
+Escape, explicit selection and dismissal release the reservation immediately.
+Viewport/keyboard resizing clamps the held size. Manual reference buttons retain
+space below the scrollable results when available; very short viewports scroll
+the body so those actions remain reachable. Actionable errors stay visible.

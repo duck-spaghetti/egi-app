@@ -501,8 +501,8 @@
 
 .service-status strong::before { content:"";display:inline-block;width:9px;height:9px;border-radius:50%;background:#8a8a8a;margin-inline-end:7px; }
 
-.service-status.open strong { color:#266044; }
- .service-status.open strong::before { background:#28784c; }
+.service-status.open strong { color:#087a32; }
+ .service-status.open strong::before { background:#16a34a; }
 
 .service-status.lessons strong { color:#1e4f7a; }
  .service-status.lessons strong::before { background:#2b6cb0; }
@@ -638,8 +638,10 @@
 .contact-row-go { color:var(--ink-faint);font-size: 1.25rem;line-height: 1; }
 
 /* One bookmark affordance across the PWA's service list, detail header and menu. */
-.service-list-item{display:flex;align-items:flex-start;border-bottom:1px solid var(--line)}
-.service-list-item>.poi-item{flex:1;min-width:0;border-bottom:0;padding-inline-end:8px}
+.service-list-item{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;border-bottom:1px solid var(--line)}
+.service-list-item>.poi-item{grid-column:1;grid-row:1;min-width:0;border-bottom:0;padding-inline-end:8px}
+.service-list-item>.favorite-toggle{grid-column:2;grid-row:1}
+.service-list-item>.transit-badge{grid-column:1/-1;margin:0;padding:0 12px 12px}
 .bookmark-icon{display:block;width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8}
 .favorite-toggle{display:inline-flex;align-items:center;justify-content:center;flex:0 0 44px;width:44px;height:44px;min-width:44px;min-height:44px;padding:10px;margin:10px 10px 0 0;border:1px solid transparent;border-radius:10px;background:transparent;color:var(--ink-soft);cursor:pointer;touch-action:manipulation}
 .favorite-toggle:hover{background:var(--control-surface)}
@@ -723,24 +725,21 @@ table.hours-table th[aria-current="date"] { font-weight:700; }
 .service-list-add > span:first-child { font-size:26px;line-height:1; }
 .service-bar .favorite-toggle { position:static;flex:none;margin:0;width:44px;height:44px; }
 .service-more { flex:none; }
-.service-more > summary { list-style:none;cursor:pointer;font-size:20px; }
-.service-more > summary::-webkit-details-marker { display:none; }
-.service-more-options { position:absolute;bottom:calc(100% + 6px);inset-inline-end:12px;width:min(280px,calc(100% - 24px));max-height:min(55dvh,calc(50dvh - 90px));overflow-y:auto;overscroll-behavior:contain;padding:8px;border:1px solid var(--line);border-radius:18px;background:var(--paper);box-shadow:0 4px 20px #0003; }
+.service-more-options {overscroll-behavior:contain}
 .service-more-options > :is(a,button),.service-more-options summary { display:flex;align-items:center;justify-content:flex-start;gap:10px;box-sizing:border-box;width:100%;min-height:44px;padding:10px;border:0;border-radius:10px;background:transparent;font:500 .875rem/1.3 system-ui;text-align:start;color:var(--ink); }
 .service-more-options .service-directions-options { position:static;min-width:0;box-shadow:none;margin:0 0 6px; }
 .service-more-options button:disabled { opacity:.5;cursor:default; }
 .service-more-options small { margin-inline-start:auto; }
 .service-more-options :is(a,button,summary):hover { background:#ede7d9; }
-.service-list-add:focus-visible,.service-more summary:focus-visible { outline:2px solid #0570b5;outline-offset:2px; }
+.service-list-add:focus-visible,.service-more:focus-visible { outline:2px solid #0570b5;outline-offset:2px; }
 
-#sheet-detail.detail-expanded .service-more-options { max-height:55dvh; }
 
 /* A labelled summary strip follows the primary actions, as in the reference card. */
 .service-summary { display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:10px;margin:16px 0; }
 .service-summary-cell { display:flex;flex-direction:column;align-items:flex-start;gap:6px;min-width:0;font-size:.8125rem;font-weight:600;overflow-wrap:anywhere; }
 .service-summary-label { color:var(--ink-faint);font-size:.6875rem;font-weight:400; }
 .service-summary .service-status { margin:0;font:inherit; }
-.service-summary .service-status strong::before { display:none; }
+.service-summary .service-status strong::before { display:inline-block; }
 .service-summary .category-badge { padding:0;border:0;border-radius:0;background:transparent;color:var(--ink);font:inherit;white-space:normal; }
 .service-summary .category-badge img { display:none; }
 .service-summary .service-distance { margin:0;font:inherit;color:var(--ink);text-align:center; }
@@ -767,8 +766,8 @@ table.hours-table th[aria-current="date"] { font-weight:700; }
 /* A single compact capsule groups the four footer actions. */
 .service-bar { border-top:0;background:transparent; }
 .service-toolbar { display:flex;align-items:center;justify-content:center;gap:6px;width:max-content;max-width:100%;margin-inline:auto;padding:6px 10px;border:1px solid var(--line);border-radius:999px;background:var(--control-surface,var(--paper));box-shadow:0 3px 12px #0001; }
-.service-toolbar > button,.service-toolbar > .service-more > summary { border:0;background:transparent;border-radius:0; }
-.service-toolbar > button:hover,.service-toolbar > .service-more > summary:hover { background:rgb(0 0 0 / .05);border-radius:50%; }
+.service-toolbar > button { border:0;background:transparent;border-radius:0; }
+.service-toolbar > button:hover { background:rgb(0 0 0 / .05);border-radius:50%; }
 .service-toolbar > .favorite-toggle[aria-pressed="true"] { color:var(--accent); }
 
 /* The shared list/share dialog uses the same surfaces and type as map sheets. */
@@ -793,7 +792,7 @@ table.hours-table th[aria-current="date"] { font-weight:700; }
 .service-toolbar .bookmark-icon { width:20px;height:20px; }
 .service-toolbar .service-share svg { width:18px;height:18px; }
 .service-toolbar .service-list-add > span { font-size:22px; }
-.service-toolbar .service-more > summary { font-size:16px; }
+.service-toolbar .service-more { font-size:16px; }
 
 
 .taxonomy-separator { margin-inline-end:4px;color:var(--ink-faint); }
@@ -801,10 +800,16 @@ table.hours-table th[aria-current="date"] { font-weight:700; }
 
 /* The first viewport shows the place and as many service choices as fit. */
 #sheet-detail:not(.service-mode) #detail-body .detail-content { padding-top:8px; }
-.place-service-count { margin:0 0 4px; }
-.place-service-address { margin:0 0 8px;overflow-wrap:anywhere; }
+.place-heading {display:flex;align-items:center;gap:12px;width:100%;min-width:0}
+.place-heading>div {flex:1;min-width:0;overflow-wrap:anywhere}
+.place-title-row {display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 10px}
+.place-title-row h2 {margin:0;min-width:0}
+.place-service-count {margin:0;text-align:start;flex-shrink:0;font-size:.875rem}
+.place-transit-summary .transit-badge {justify-content:flex-start;text-align:start;margin-top:8px}
+.place-transit-summary .summary-stop {justify-content:flex-start;text-align:start}
+.place-service-address {margin:4px 0 0;overflow-wrap:anywhere;font-size:.875rem;color:var(--ink-soft)}
 .place-service-list { display:grid;list-style:none;padding:0;gap:10px;margin:10px 0; }
-.place-service-list .related-service { margin:0;min-width:0;text-align:start;overflow-wrap:anywhere; }
+.place-service-list .poi-item { margin:0;min-width:0;text-align:start;overflow-wrap:anywhere; }
 .place-service-list .category-badge { max-width:100%;white-space:normal; }
 #detail-top .service-head { text-align:center; }
 #detail-top .service-identity { justify-content:center; }
@@ -818,3 +823,54 @@ table.hours-table th[aria-current="date"] { font-weight:700; }
  #sheet-detail.service-mode:not(.detail-expanded) #detail-body { touch-action:pan-x pinch-zoom; }
  #sheet-detail.service-mode:not(.detail-expanded) .service-title { font-size:1.125rem; }
 }
+
+/* Summary values share a vertical centre, including multi-stop cells. */
+.service-summary {align-items:center}
+
+.related-service-title {font-family:"Fraunces",serif;font-weight:900}
+.related-service-offers,.related-service-access {font-size:.8125rem;line-height:1.4}
+
+/* Solid top navigation; the footer masks preview anchors only in reduced mode. */
+#sheet-detail.service-mode {--detail-nav-height:60px;--detail-bar-height:64px}
+#sheet-detail.service-mode>.sheet-nav-row {position:absolute;inset:0 0 auto;z-index:10;background:var(--paper);pointer-events:none}
+#sheet-detail.service-mode>.sheet-nav-row :is(button,.sheet-head-actions) {pointer-events:auto}
+#sheet-detail.service-mode>#detail-body {padding-block:var(--detail-nav-height) var(--detail-bar-height);box-sizing:border-box}
+#sheet-detail.service-mode>#detail-bar {position:absolute;inset:auto 0 0;z-index:10;background:transparent;pointer-events:none}
+#sheet-detail.service-mode:not(.detail-expanded)>#detail-bar {background:var(--paper)}
+#sheet-detail.service-mode>#detail-bar>.service-toolbar {pointer-events:auto}
+
+/* Compact rows keep identity, concise opening state and nearby metadata at the start. */
+.service-list-item {grid-template-columns:minmax(0,1fr);column-gap:8px;padding:12px 12px 12px 16px;align-items:start;position:relative}
+.service-list-item>.poi-item {padding:0;gap:10px;text-align:start;contain-intrinsic-block-size:auto 155px}
+.poi-item .info {gap:3px;overflow-wrap:anywhere}
+.poi-item .meta {margin:0;gap:4px 8px}
+.poi-item .category-badge {font-size:.6875rem;padding:3px 8px;gap:5px}
+.poi-item .category-badge img {width:15px;height:15px}
+.poi-item .name {font-size:1.0625rem;line-height:1.2}
+.poi-item .service-kind {font-size:.8125rem;margin:0;font-weight:500}
+.poi-item .facility-name {font-size:.75rem;margin:0}
+.poi-item .service-status {font-size:.75rem;margin:2px 0 0}
+.poi-item .list-organiser {font-size:.6875rem;margin:0}
+.service-list-item>.transit-badge {grid-column:1/-1;grid-row:2;display:flex;flex-direction:row;flex-wrap:wrap;align-items:center;gap:4px 10px;margin:6px 0 0;margin-inline-start:14px;padding:0;min-width:0}
+.service-list-item .summary-stop {justify-content:flex-start;text-align:start;font-size:.6875rem;margin:0;gap:2px 4px;max-width:100%}
+.service-list-item .transport-group {font-size:.6875rem}
+:is(.service-status,.service-summary-cell)[hidden],#detail-anchors [hidden] {display:none}
+.service-summary:not(:has(>.service-summary-cell:not([hidden]))) {display:none}
+.service-list-item:has(>.service-toolbar-compact) {grid-template-columns:minmax(0,1fr) auto}
+.service-list-item>.service-toolbar-compact {grid-column:2;grid-row:1/3;align-self:center;flex-direction:column;margin:0;position:relative}
+.service-list-item>.transit-badge {grid-column:1}
+.service-list-item>.marker-stripe {position:absolute;inset-block:12px;inset-inline-start:16px;width:4px;height:auto;border-radius:4px;pointer-events:none}
+.service-list-item>.poi-item {padding-inline-start:14px}
+.service-toolbar-compact :is(.service-list-add,.favorite-toggle,.service-more) {width:36px;height:36px;min-width:36px;min-height:36px;padding:7px;margin:0;box-sizing:border-box}
+@media(pointer:coarse){.service-toolbar-compact :is(.service-list-add,.favorite-toggle,.service-more){width:44px;height:44px;min-width:44px;min-height:44px}}
+.service-options-dialog>header {display:flex;align-items:start;gap:12px}
+.service-options-dialog h2 {flex:1;margin:0}
+.service-options-dialog [data-options-close] {flex:none;display:grid;place-items:center;min-width:44px;width:44px;height:44px;padding:0;border:0;border-radius:50%;font-size:28px;line-height:1}
+.service-options-dialog #service-options-name {margin:8px 0 16px;font-weight:600}
+.service-options-dialog .service-more-options {position:static;width:auto;max-height:none;overflow:visible;margin:0;padding:0;border:0;box-shadow:none;background:transparent}
+.service-options-dialog .service-directions-options {position:static;min-width:0;box-shadow:none}
+.service-options-dialog button:disabled {cursor:default}
+
+/* Wrapped line groups share the summary cell centre, including long rail names. */
+.service-transit-summary .transport-group,.service-transit-summary .transport-line-items {justify-content:center}
+.service-options-dialog .service-bar-btn {overflow-wrap:anywhere;min-width:0}

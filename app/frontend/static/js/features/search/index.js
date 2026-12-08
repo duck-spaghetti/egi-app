@@ -25,14 +25,30 @@ function activeFilterLabels(withSource = true) {
   ].filter(Boolean);
 }
 
+/** Both category surfaces use the same badges and selected filter state. */
+function categoryChoice(category,count=false){
+  const slug=category.slug,n=facets?.cats.get(slug)||0,on=state.filters.cats.has(slug);
+  return `<button type="button" class="cat-tile${on?' active':''}${n?'':' empty'}" data-need="${escapeHtml(slug)}" style="--category-color:${escapeHtml(category.color||'#555')}" aria-pressed="${on}">${describe({category,category_id:category.id,raw:{}}).categoryBadge}${count?`<span class="cat-count" aria-label="${n} servizi">${n}</span>`:''}</button>`;
+}
 function renderCatGrid() {
   const wrap = document.getElementById("cat-grid");
-  const html=state.categories.map(category=>{
-    const slug=category.slug,n=facets?.cats.get(slug)||0,on=state.filters.cats.has(slug);
-    return `<button type="button" class="cat-tile${on?' active':''}${n?'':' empty'}" data-need="${escapeHtml(slug)}" aria-pressed="${on}">${describe({category,category_id:category.id,raw:{}}).categoryBadge}<span class="cat-count" aria-label="${n} servizi">${n}</span></button>`;
-  }).join('');
-  reconcileMarkup(wrap,html,{fallback:()=>document.querySelector('#sheet-filters.shown [data-close]')||document.getElementById('view-toggle')});
+  reconcileMarkup(wrap,state.categories.map(category=>categoryChoice(category,true)).join(''),{fallback:()=>document.querySelector('#sheet-filters.shown [data-close]')||document.getElementById('view-toggle')});
+  const browse=document.getElementById('list-categories');
+  if(browse)reconcileMarkup(browse,`<button type="button" class="category-explore" id="explore-categories" aria-pressed="${!state.filters.cats.size}">${escapeHtml(translate('map.explore',{},'Esplora'))}</button>${state.categories.map(category=>categoryChoice(category)).join('')}`);
   renderOfferGroups();
+  renderOfferBrowse();
+}
+
+/** A single category exposes the same offer exclusions as the full filter panel. */
+function renderOfferBrowse(){
+ const host=document.getElementById('list-offers');if(!host)return;
+ const category=state.filters.cats.size===1?state.categories.find(c=>state.filters.cats.has(c.slug)):null;
+ const offers=category?(state.taxonomy.offers||[]).filter(o=>o.need===category.slug&&(facets?.offer.get(o.code)||state.filters.offersOff.has(o.code))):[];
+ const all=category&&!(state.taxonomy.offers||[]).some(o=>o.need===category.slug&&state.filters.offersOff.has(o.code));
+ const button=(code,label,on)=>`<button type="button" id="browse-offer-${escapeHtml(category.slug)}-${escapeHtml(code||'all')}" class="offer-chip" data-browse-offer="${escapeHtml(code)}" data-need="${escapeHtml(category.slug)}" aria-pressed="${on}">${escapeHtml(label)}</button>`;
+ host.style.setProperty('--category-color',category?.color||'#555');
+ reconcileMarkup(host,offers.length?button('',translate('map.all_subcategories',{},'Tutte'),all)+offers.map(o=>button(o.code,o.label,!all&&!state.filters.offersOff.has(o.code))).join(''):'',{fallback:()=>document.querySelector('#list-categories [aria-pressed="true"]')||document.getElementById('explore-categories')});
+ host.hidden=!offers.length;
 }
 
 /** For each chosen need, its offers as chips (all on at first) and, for Mangiare, the meal. */
@@ -68,19 +84,19 @@ function selectedLabel(id, fallback) {
   return (document.getElementById(id)?.selectedOptions?.[0]?.textContent || fallback).replace(/ \(\d+\)$/, "");
 }
 
-/** Active filters as compact chips under the list toolbar, plus a count on its Filtri button. */
+/** Describe active filters in the full filter panel. */
 
 function renderActiveFilters() {
   const chips = activeFilterLabels();
+  const resettable=activeFilterLabels(false).length>0;
+  document.querySelectorAll("[data-reset-browse]").forEach(button=>{button.hidden=!resettable;});
   const reset = document.getElementById("reset-filters");
-  if (reset) reset.hidden = !activeFilterLabels(false).length;  // the source survives a reset
+  if (reset) reset.hidden = !resettable;  // the source survives a reset
   const summary = document.getElementById("active-filter-summary");
   if (!summary) return;
   summary.innerHTML = chips.length
     ? chips.map(c => `<span class="filter-chip">${escapeHtml(c)}</span>`).join("")
     : `<span class="filter-none">${state.filters.favoritesOnly ? escapeHtml(translate('favorites.onDevice',{},'Servizi salvati sul dispositivo')) : "Nessun filtro attivo · tutti i servizi"}</span>`;
-  const count = document.getElementById("list-filter-count");
-  if (count) { count.hidden = !chips.length; count.textContent = String(chips.length); }
 }
 
 function searchTerms() {
@@ -225,11 +241,12 @@ function renderFacets(now=new Date()) {
 
 // Delegate once: removed controls never leave one AbortSignal listener per refresh.
 const grid=document.getElementById('cat-grid'),offers=document.getElementById('offer-groups');
-grid.addEventListener('click',event=>{const tile=event.target.closest('[data-need]');if(tile&&grid.contains(tile))emit('toggleNeed',{slug:tile.dataset.need});},{signal:scope.signal});
+for(const host of [grid,document.getElementById('list-categories')].filter(Boolean))host.addEventListener('click',event=>{const tile=event.target.closest('[data-need]');if(tile&&host.contains(tile))emit('toggleNeed',{slug:tile.dataset.need});else if(event.target.closest('#explore-categories'))emit('clearNeeds');},{signal:scope.signal});
+document.getElementById('list-offers')?.addEventListener('click',event=>{const chip=event.target.closest('[data-browse-offer]');if(chip)emit('chooseOffer',{need:chip.dataset.need,code:chip.dataset.browseOffer});},{signal:scope.signal});
 offers?.addEventListener('click',event=>{const chip=event.target.closest('[data-offer]');if(chip&&offers.contains(chip))emit('toggleOffer',{code:chip.dataset.offer});},{signal:scope.signal});
 offers?.addEventListener('change',event=>{if(event.target.matches('[data-meal]'))emit('filter',{key:'meal',value:event.target.value});else if(event.target.matches('[data-level]'))emit('filter',{key:'level',value:event.target.value});},{signal:scope.signal});
 function update(snapshot,now=new Date()){state=snapshot;renderFacets(now);renderActiveFilters();}
 function select(snapshot,now=new Date()){state=snapshot;return filteredPois(now);}
 
-return {update,select,matches:(poi,now)=>passesFilters(poi,null,now),dispose(){state={pois:[],categories:[],filters:{cats:new Set(),offersOff:new Set()},taxonomy:{}};facets=null;for(const id of ['cat-grid','offer-groups','access-filter','audience-filter','source-filter','issue-filter'])forgetMarkup(document.getElementById(id));}};
+return {update,select,matches:(poi,now)=>passesFilters(poi,null,now),dispose(){state={pois:[],categories:[],filters:{cats:new Set(),offersOff:new Set()},taxonomy:{}};facets=null;for(const id of ['list-categories','list-offers','cat-grid','offer-groups','access-filter','audience-filter','source-filter','issue-filter'])forgetMarkup(document.getElementById(id));}};
 }

@@ -114,6 +114,9 @@ def cards(snapshot: dict, policy=None) -> list[dict]:
             "access_tags": groups["access"], "meal_times": groups["meal"],
             "course_levels": [row["code"] for row in groups["level"]], "contacts": contacts,
             "conditions": conditions, "linked_sources": supplements[service["service_id"]],
+            "organizers": [{"id": row["organization_id"], "name": text(row["name"])}
+                           for row in service.get("organizations", [])
+                           if row.get("role") == "organizer" and text(row.get("name"))],
             "cost_tag": service["cost"]["state"], "cost_note": text(service["cost"]["note"]),
             "delivery_mode": service["delivery_mode"], "operational_status": service["operational_status"],
             "verification": service.get("verification", {}),

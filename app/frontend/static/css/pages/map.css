@@ -5,9 +5,11 @@
 @import url("../components/panels.css");
 @import url("../components/services.css");
 @import url("../components/transport.css");
+@import url("../components/transport-badges.css");
 @import url("../components/cycleways.css");
 @import url("../components/map-markers.css");
 @import url("../components/map3d.css");
 @import url("../pages/preview-debug.css");
 
 @import url("../components/service-drawer.css");
+@import url("../components/address-catalogue.css");

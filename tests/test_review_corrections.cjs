@@ -24,7 +24,7 @@ const settle=()=>new Promise(setImmediate);
   scope.dispose();
  }
 
- const env=environment();const {createMapPage}=await env.load('pages/map.js');
+ const env=environment({requestAnimationFrame:callback=>setTimeout(callback,16),cancelAnimationFrame:clearTimeout});const {createMapPage}=await env.load('pages/map.js');
  const calls=[];let emit;
  const page=createMapPage({canonical:true,languageCode:'it',localLayers:false,cityName:'Roma'},
   {i18n:{setLanguage:async()=>{},t:()=>''},http:{post:(url,body,signal)=>{

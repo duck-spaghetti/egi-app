@@ -17,7 +17,7 @@ export function createPlaceMarker({onExpand,onChoose,fan}) {
  return {el,dot,name,stem,ground,
   update(value){
    site=value;
-   const ink=site.categories?.length===1?(site.categories[0].color||'#555'):'#17252c';
+   const ink=!(site.serviceCount>1)&&site.categories?.length===1?(site.categories[0].color||'#555'):'#17252c';
    el.style.setProperty?.('--place-name-ink',ink);el.style.setProperty?.('--place-pin-color',ink);
    if(dot.innerHTML!==site.html)dot.innerHTML=site.html;
    dot.setAttribute('aria-label',[site.label,...((site.detail||site).statuses||[]).map(s=>s?.label)].filter(Boolean).join(' · '));

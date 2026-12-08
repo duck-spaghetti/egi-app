@@ -12,7 +12,7 @@
 
 {% block data_status %}
 <header class="preview-banner map-topbar">
-  <span class="map-wordmark"><strong>egi</strong><small class="map-topbar-pill">v0.2.0</small></span>
+  <span class="map-wordmark"><img src="/static/assets/icons/egi-wordmark.svg" alt="EGI" class="brand-logo" /><small class="map-topbar-pill">v0.2.0</small></span>
   <div class="map-topbar-controls map-topbar-pill">
     <details id="map-city-picker">
       <summary><span id="city-label">{{ city.name if city else "Territorio" }}</span><span class="map-city-chevron" aria-hidden="true"></span></summary>
@@ -29,6 +29,7 @@
 <div id="app">
   <div class="stage" id="stage">
     <div id="map"></div>
+    <div class="drawer-reset-slot"><button type="button" class="drawer-reset" data-reset-browse data-i18n="map.reset_filters" hidden>Azzera filtri</button></div>
     <section class="service-drawer" id="service-drawer" data-snap="compact" aria-label="Ricerca e lista servizi" data-i18n-aria-label="map.drawer.region">
       <button type="button" class="drawer-handle" id="view-toggle" aria-expanded="false" aria-controls="list-view" aria-label="Apri la lista servizi" data-i18n-aria-label="map.drawer.open">
         <span class="drawer-grip" aria-hidden="true"></span><span class="sr-only" id="view-toggle-label">Lista</span>
@@ -46,16 +47,11 @@
       <div class="list-view" id="list-view" inert aria-hidden="true">
       <div class="list-header">
         <button type="button" id="saved-list-back" class="favorites-show-all" hidden data-i18n="lists.back">Torna alle liste</button>
-        <h2 id="list-title" tabindex="-1" data-i18n="map.nearby_places">Luoghi vicini</h2>
+        <h2 class="sr-only" id="list-title" tabindex="-1" data-i18n="map.nearby_places">Luoghi vicini</h2>
         <button type="button" id="favorites-show-all" class="favorites-show-all" hidden data-i18n="favorites.showAll">Tutti i servizi</button>
         <div class="sub"><span id="list-count">0</span> <span data-i18n="map.results_count_label">risultati</span></div>
-        <div class="list-toolbar" role="toolbar" aria-label="Filtri e ordinamento">
-          <button type="button" class="list-filter-btn" data-sheet-open="filters" aria-controls="sheet-filters"><img src="/static/assets/icons/ui/filters.svg" alt="" aria-hidden="true" /><span data-i18n="map.filters">Filtri</span><span class="list-filter-count" id="list-filter-count" hidden></span></button>
-          <label class="list-order"><span>Ordina</span><select id="sort-services"><option value="name">Nome</option><option value="distance">Distanza</option></select></label>
-          <button type="button" id="pick-reference" class="list-pick">Scegli punto</button>
-        </div>
-        <p class="source-note" id="reference-status">Scegli una posizione per ordinare per distanza</p>
-        <p id="active-filter-summary" class="active-filter-summary" role="status"></p>
+        <div id="list-categories" class="list-categories" role="group" aria-label="Categorie dei servizi" data-i18n-aria-label="map.category_browse"></div>
+        <div id="list-offers" class="list-offers" role="group" aria-label="Tipi di servizio" data-i18n-aria-label="map.subcategory_browse" hidden></div>
       </div>
       <div class="list-content"><div id="poi-list"></div></div>
     </div>
@@ -114,17 +110,11 @@
         <span class="dot"></span>
         <span>Tutti i trasporti</span>
       </button>
-      <div id="transport-modes" class="transport-modes">
-        <label><input type="checkbox" id="transport-metro"> Metro</label>
-        <label><input type="checkbox" id="transport-rail"> Treni</label>
-        <label><input type="checkbox" id="transport-tram"> Tram</label>
-        <label><input type="checkbox" id="transport-bus"> Autobus</label>
-      </div>
-      <ul class="transport-legend" aria-label="Legenda trasporti">
-        <li><span class="tl-station"><span class="tl-roundel">M</span><span class="tl-chip" style="--line-color:#E27439">A</span><span class="tl-chip" style="--line-color:#0570B5">B</span><span class="tl-chip" style="--line-color:#008456">C</span></span> Stazione metro da zoom 14; sigle delle linee da zoom 16 o al passaggio del mouse</li>
-        <li><span class="tl-station tl-rail"><span class="tl-roundel tl-train">FS</span><span class="tl-chip" style="--line-color:#00704A">REG</span></span> Stazioni dei treni regionali e metropolitani da zoom 14</li>
-        <li><span class="tl-stop tl-tram">T</span> Fermata tram da zoom 15; linee da zoom 12</li>
-        <li><span class="tl-stop tl-bus"><svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M4 1.5h8a2 2 0 0 1 2 2V12a1 1 0 0 1-1 1v1.25a.75.75 0 0 1-1.5 0V13h-7v1.25a.75.75 0 0 1-1.5 0V13a1 1 0 0 1-1-1V3.5a2 2 0 0 1 2-2Zm0 2v4h8v-4Zm.75 6.25a1 1 0 1 0 0 2 1 1 0 0 0 0-2Zm6.5 0a1 1 0 1 0 0 2 1 1 0 0 0 0-2Z"/></svg></span> Fermata autobus da zoom 16; percorsi solo selezionando una linea</li>
+      <ul id="transport-modes" class="transport-legend transport-modes" aria-label="Legenda trasporti">
+        <li><label class="transport-mode-choice"><input type="checkbox" id="transport-metro" aria-label="Metro"><span data-transport-legend="metro"></span></label></li>
+        <li><label class="transport-mode-choice"><input type="checkbox" id="transport-rail" aria-label="Treni"><span data-transport-legend="rail"></span></label></li>
+        <li><label class="transport-mode-choice"><input type="checkbox" id="transport-tram" aria-label="Tram"><span data-transport-legend="tram"></span></label></li>
+        <li><label class="transport-mode-choice"><input type="checkbox" id="transport-bus" aria-label="Autobus"><span data-transport-legend="bus"></span></label></li>
       </ul>
       <div id="live-buses-controls" hidden></div>
       <p id="transport-status" class="source-note" role="status">Verifica dati trasporti…</p>
@@ -154,7 +144,7 @@
 </section>
 
 <div class="sheet" id="sheet-location">
-  <div class="sheet-nav-row"><span aria-hidden="true"></span><div class="grabber" aria-hidden="true"></div>{% include 'components/sheet_actions.html' %}</div>
+  <div class="sheet-nav-row"><span aria-hidden="true"></span><button type="button" class="detail-handle" id="location-toggle" aria-label="Espandi o riduci la scheda posizione" data-i18n-aria-label="map.location_resize" aria-expanded="false"><span class="grabber" aria-hidden="true"></span></button>{% include 'components/sheet_actions.html' %}</div>
   <div class="sheet-head"><h2 data-i18n="map.your_location">La tua posizione</h2></div>
   <div class="sheet-body location-body">
     <div class="location-current">
@@ -163,9 +153,10 @@
     </div>
     <form id="address-search-form" class="location-search service-search">
       <label for="addr-input" data-i18n="map.location_search">Cerca indirizzo o luogo pubblico</label>
-      <div class="location-search-row"><input id="addr-input" type="search" minlength="3" maxlength="200" autocomplete="off" required><button class="btn" type="submit" id="address-submit" data-i18n="map.search">Cerca</button></div>
+      <div class="location-search-row"><span id="address-input-anchor" class="catalogue-anchor"><input id="addr-input" type="search" minlength="3" maxlength="200" autocomplete="off" required><span id="address-completion" class="catalogue-completion" aria-hidden="true"><span data-prefix></span><span data-suffix></span></span></span><button class="btn" type="submit" id="address-submit" data-i18n="map.search">Cerca</button></div>
+      <div id="address-results"></div>
     </form>
-    <p id="address-search-status" role="status"></p><div id="address-results"></div>
+    <p id="address-search-status" role="status"></p>
     <div class="location-reference-actions"><button class="btn" type="button" id="pick-reference-location" data-i18n="map.pick_reference">Scegli un punto sulla mappa</button><button class="btn" type="button" id="clear-reference" data-i18n="map.clear_reference">Rimuovi riferimento</button></div>
     <div class="suggestions" id="suggestions"></div>
   </div>
@@ -263,7 +254,7 @@
       </div>
       <div class="app-meta-block">
         <div class="logo">
-          <img src="/static/assets/icons/egi-logo.svg" alt="EGI" class="brand-logo" />
+          <img src="/static/assets/icons/egi-wordmark.svg" alt="EGI" class="brand-logo" />
         </div>
         <p class="app-credit">made with love by <a href="https://github.com/duck-spaghetti" target="_blank" rel="noopener noreferrer">duck-spaghetti</a></p>
         <div class="v">v0.2 preview — {{ city.name if city else "Territorio" }}</div>

@@ -75,6 +75,86 @@ def identity(path):
     return subprocess.check_output(['git','-C',str(path),'rev-parse','HEAD'],text=True).strip()
 
 
+def baseline_measure(args, environment, corpus, output):
+    """Measure the unchanged provider/importer/API stack on the same source release and corpus."""
+    manifests = [json.loads((package / 'run.json').read_text()) for package in (args.package, args.baseline_package)]
+    source_identities = [{'release_date': value['release_date'],
+                         'source_hashes': {kind: value['receipts'][kind]['sha256'] for kind in ('streets', 'accesses')}}
+                         for value in manifests]
+    if source_identities[0] != source_identities[1]:
+        raise ValueError('Baseline and candidate source releases differ')
+    if identity(args.baseline_database_repo) != '31e60f1d0c266d43b8ebc3245cccc1cca473e627':
+        raise ValueError('Baseline database identity mismatch')
+    baseline_importer = ROOT.parent / 'egi-importer-rome-anncsu-autocomplete'
+    if identity(baseline_importer) != '50376f9cd9a758901f92673fa91624e25369337c':
+        raise ValueError('Baseline importer source identity mismatch')
+    for path in baseline_importer.rglob('*.py'):
+        relative = path.relative_to(baseline_importer)
+        if relative.parts[0] in ('importers', 'sync') and (args.baseline_importer_installed / relative).read_bytes() != path.read_bytes():
+            raise ValueError('Baseline installed importer differs from source')
+    with psycopg.connect(host=environment['PGHOST'], port=environment['PGPORT'],
+                         dbname='egi_anncsu_http', user=getpass.getuser(), autocommit=True) as owner:
+        owner.execute('CREATE DATABASE egi_anncsu_baseline')
+    baseline_env = {**environment, 'PGDATABASE': 'egi_anncsu_baseline'}
+    with (output / 'baseline-deploy.log').open('w') as log:
+        subprocess.run([os.environ['EGI_SQITCH'], 'deploy', '--db-client',
+                        str(Path(os.environ.get('EGI_PG_BIN', '/Library/PostgreSQL/18/bin')) / 'psql'),
+                        'db:pg:egi_anncsu_baseline'], cwd=args.baseline_database_repo,
+                       env=baseline_env, stdout=log, stderr=subprocess.STDOUT, check=True, timeout=180)
+    loaded = subprocess.run([str(args.importer_python), '-m', 'sync.cli', 'catalogue',
+        '--package', str(args.baseline_package), '--root', str(output / 'baseline-loader-runtime'),
+        '--database', 'egi_anncsu_baseline', '--user', 'anncsu_loader'], cwd=output,
+        env={**baseline_env, 'PYTHONPATH': str(args.baseline_importer_installed)},
+        capture_output=True, text=True, check=True, timeout=300)
+    receipt = json.loads(loaded.stdout)
+    (output / 'baseline-loader.json').write_text(json.dumps(receipt, indent=2))
+    assert (receipt['active']['street_count'], receipt['active']['access_count']) == (16216, 516536)
+    corpus = [(category, endpoint, {**body, **({'snapshot_id': receipt['active']['snapshot_id']}
+               if 'snapshot_id' in body else {})}) for category, endpoint, body in corpus]
+    with psycopg.connect(host=environment['PGHOST'], port=environment['PGPORT'],
+                         dbname='egi_anncsu_baseline', user=getpass.getuser(), autocommit=True) as owner:
+        owner.execute('ANALYZE address_catalog.streets; ANALYZE address_catalog.accesses')
+    source = subprocess.check_output(['git', '-C', str(ROOT), 'archive', args.baseline_revision,
+                                      'app', 'translations'])
+    baseline = output / 'baseline-source'
+    baseline.mkdir()
+    with tarfile.open(fileobj=io.BytesIO(source)) as archive:
+        archive.extractall(baseline, filter='data')
+    with socket.socket() as listener:
+        listener.bind(('127.0.0.1', 0)); listener.listen()
+        url = 'http://127.0.0.1:' + str(listener.getsockname()[1])
+        env = {**baseline_env, 'PYTHONPATH': str(baseline),
+               'EGI_ADDRESS_CATALOG_DATABASE_URL': environment['EGI_ADDRESS_CATALOG_DATABASE_URL'].replace(
+                   'dbname=egi_anncsu_http', 'dbname=egi_anncsu_baseline')}
+        with (output / 'baseline-server.log').open('w') as log:
+            server = subprocess.Popen([sys.executable, '-m', 'uvicorn', 'app.backend.main:app',
+                '--fd', str(listener.fileno()), '--no-access-log'], cwd=output, env=env,
+                pass_fds=(listener.fileno(),), stdout=log, stderr=subprocess.STDOUT)
+            try:
+                with httpx.Client(base_url=url, trust_env=False, timeout=1) as client:
+                    deadline = time.monotonic() + 15
+                    while True:
+                        if server.poll() is not None or time.monotonic() > deadline:
+                            raise RuntimeError('Baseline did not start')
+                        try:
+                            if client.post('/api/address-catalog/v1/suggest', json={'query': 'via'}).status_code == 200:
+                                break
+                        except httpx.HTTPError:
+                            pass
+                        time.sleep(.05)
+                measured = {name: asyncio.run(measure(url, [row for row in corpus if row[1] == name], args.requests))
+                            for name in ('suggest', 'address')}
+                return {**measured, 'identity': {**source_identities[0], 'app_revision': args.baseline_revision,
+                        'database_revision': identity(args.baseline_database_repo), 'importer_revision': identity(baseline_importer)}}
+            finally:
+                if server.poll() is None:
+                    server.terminate()
+                    try:
+                        server.wait(timeout=10)
+                    except subprocess.TimeoutExpired:
+                        server.kill(); server.wait(timeout=5)
+
+
 def run(args):
     """Load full Rome, verify real contracts and benchmark the installed application."""
     output = args.output.resolve()
@@ -169,6 +249,9 @@ def run(args):
                   ('free','address',{'street_id':road,'snapshot_id':snapshot,'civic':'99999 Z'}),
                   ('representative','address',{'street_id':road,'snapshot_id':snapshot,'allow_approximate_coordinates':True})]
         corpus.append(('free_estimate','address',free_estimate))
+        corpus.extend([('map_source','map-point',{'street_id':road,'snapshot_id':snapshot,'civic':civic}),
+                       ('map_free','map-point',{'street_id':road,'snapshot_id':snapshot,'civic':'99999 Z'}),
+                       ('map_street','map-point',{'street_id':road,'snapshot_id':snapshot,'allow_approximate_coordinates':True})])
         with socket.socket() as listener:
             listener.bind(('127.0.0.1',0));listener.listen()
             url = 'http://127.0.0.1:'+str(listener.getsockname()[1])
@@ -190,7 +273,12 @@ def run(args):
                             except httpx.HTTPError:
                                 pass
                             time.sleep(.05)
-                        measured=asyncio.run(measure(url,corpus,args.requests))
+                        baseline=baseline_measure(args,web_env,corpus,output)
+                        operations={name:asyncio.run(measure(url,[row for row in corpus if row[1]==name],args.requests))
+                                    for name in ('suggest','address','map-point')}
+                        measured={'operations':operations,'baseline_revision':args.baseline_revision,'baseline':baseline,
+                                  'p95_ms':max(value['p95_ms'] for value in operations.values()),
+                                  'errors':[error for value in operations.values() for error in value['errors']]}
                         print(json.dumps({'stage':'measured','p95_ms':measured['p95_ms']}),flush=True)
                         evidence = []
                         for category,endpoint,body in corpus:
@@ -203,6 +291,11 @@ def run(args):
                             if category=='free': assert result['membership']=='free' and result['point_kind']=='absent'
                             if category=='free_estimate': assert result['membership']=='free' and result['point_kind']=='interpolated_civic'
                             if category=='representative': assert result['point_kind']=='street_representative'
+                            if category=='map_source':
+                                assert result['point']['crs']=='EPSG:6706' and result['map_point']['crs']=='EPSG:4326'
+                                assert result['display_address']['street'] and result['catalogue']['normalization_version']=='italian/1'
+                            if category=='map_free': assert result['map_point'] is None
+                            if category=='map_street': assert result['point_kind']=='street_representative' and result['map_point']
                             assert response.headers['cache-control']=='no-store'
                             evidence.append({'category':category,'response':result})
                         assert client.post('/api/address-catalog/v1/address',json={'street_id':road,'snapshot_id':'00000000-0000-0000-0000-000000000000'}).status_code==409
@@ -243,6 +336,10 @@ def main():
     for name in ('database-revision','importer-revision'):
         parser.add_argument('--'+name,required=True)
     parser.add_argument('--requests',type=int,default=1100)
+    parser.add_argument('--baseline-revision',default='d3f5be6446da9fdcdf20df1c84ee3d9ad02eadc0')
+    parser.add_argument('--baseline-database-repo',type=Path,default=ROOT.parent/'egi_database-rome-anncsu-autocomplete')
+    parser.add_argument('--baseline-importer-installed',type=Path,default=ROOT.parent/'egi-importer-rome-anncsu-autocomplete/.local/anncsu-installed-r2')
+    parser.add_argument('--baseline-package',type=Path,default=ROOT.parents[2]/'.scratch/datasets/anncsu-block2-runtime/catalogues/anncsu/104f0fd75db34fd7ad695430ca320a08')
     args=parser.parse_args()
     if args.requests<1000: parser.error('At least 1000 measured requests are required')
     return run(args)

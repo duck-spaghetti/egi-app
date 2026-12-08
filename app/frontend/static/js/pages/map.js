@@ -1,3 +1,4 @@
+import {createPreviewNavigation} from './preview-navigation.js';
 import {normalizeLang} from "../format.js";
 /** Compose one map page; this Module alone owns shared application state. */
 import {Lifecycle,startPage} from '../lifecycle.js';
@@ -46,13 +47,14 @@ export function createMapPage(context, dependencies={}) {
  const browser=dependencies.browser||{location:globalThis.location,local:storage('localStorage'),session:storage('sessionStorage')};
  state.walkingPace=readPace(browser.local);
  const getWalkingPace=()=>state.walkingPace;
- const transit=factories.transport({scope,http,sites,emit,getWalkingPace});
+ const preview=createPreviewNavigation({scope,translate:i18n.t});
+ const transit=factories.transport({scope,http,sites,emit,getWalkingPace,translate:i18n.t,preview});
  const services=factories.services({context,scope,loader,sites,transit,translate:i18n.t,emit});
  const map=factories.map({context,sites,describe:services.describe,emit,leaflet:dependencies.leaflet||globalThis.L,translate:i18n.t});
  const search=factories.search({scope,describe:services.describe,emit,debug,translate:i18n.t});
  const origin=factories.origin({context,scope,http,contains:map.contains,translate:i18n.t,emit});
  const cycle=factories.cycleways();
- const walking=context.view?.mode==='3d'&&factories.walking?factories.walking({context,scope,translate:i18n.t,getWalkingPace}):null;
+ const walking=context.view?.mode==='3d'&&factories.walking?factories.walking({context,scope,translate:i18n.t,getWalkingPace,preview}):null;
  const buses=context.view?.mode==='3d'&&context.localLayers!==false&&factories.buses?factories.buses({scope,http,translate:i18n.t,container:document.getElementById("live-buses-controls")}):null;
  let mounted=false, loading=null, languageGeneration=0, rendering=false, refreshAgain=false;
  let serviceChooser=null;const serviceHistory=[];
@@ -141,11 +143,11 @@ export function createMapPage(context, dependencies={}) {
   document.getElementById('service-query').value='';document.getElementById('open-now-filter').checked=false;
   document.getElementById('section-filter').value='all';refresh();
  }
- function select(id,remember=true){
+ function select(id,remember=true,origin=null){
   if(scope.signal.aborted)return;
   if(remember){
    const sheet=document.getElementById('sheet-detail');
-   if(!sheet.classList.contains('shown'))serviceHistory.length=0;
+   if(!sheet.classList.contains('shown')){serviceHistory.length=0;if(origin)serviceHistory.push({origin});}
    else if(!sheet.classList.contains('service-mode')&&serviceChooser)serviceHistory.push({chooser:serviceChooser});
    else if(state.selectedId&&String(state.selectedId)!==String(id))serviceHistory.push({id:state.selectedId});
    if(serviceHistory.length>20)serviceHistory.shift();
@@ -202,10 +204,11 @@ export function createMapPage(context, dependencies={}) {
    case 'savedMap':resetFilters();state.filters.favoritesOnly=true;state.filters.savedCollection=payload.id;
     state.savedEntries=payload.entries;state.savedListName=payload.name;state.focusSiteKey=null;
     shell.close();if(state.view!=='map')shell.toggle();refresh();
-    if(payload.selectId)select(payload.selectId);break;
+    if(payload.selectId)select(payload.selectId,true,'saved');break;
    case 'allServices':shell.close();resetFilters();
     document.getElementById(state.view==='list' ? 'list-title' : 'view-toggle')?.focus();break;
    case 'filter':state.filters[payload.key]=payload.value;refresh();break;
+   case 'clearNeeds':state.filters.cats.clear();state.filters.offersOff.clear();state.filters.meal='';state.filters.level='';refresh();break;
    case 'toggleNeed':{
     const slug=payload.slug;
     if(state.filters.cats.has(slug)){
@@ -214,13 +217,23 @@ export function createMapPage(context, dependencies={}) {
     }else state.filters.cats.add(slug);
     refresh();break;}
    case 'toggleOffer':if(state.filters.offersOff.has(payload.code))state.filters.offersOff.delete(payload.code);else state.filters.offersOff.add(payload.code);refresh();break;
-   case 'select':select(payload.id);break;
+   case 'chooseOffer':{
+    const offers=(state.taxonomy.offers||[]).filter(o=>o.need===payload.need),off=state.filters.offersOff;
+    if(!state.filters.cats.has(payload.need)||payload.code&&!offers.some(o=>o.code===payload.code))break;
+    const all=offers.every(o=>!off.has(o.code));
+    if(!payload.code)offers.forEach(o=>off.delete(o.code));
+    else if(all)offers.forEach(o=>{if(o.code!==payload.code)off.add(o.code);});
+    else if(off.has(payload.code))off.delete(payload.code);else off.add(payload.code);
+    if(offers.every(o=>off.has(o.code)))offers.forEach(o=>off.delete(o.code));
+    refresh();break;}
+   case 'select':select(payload.id,true,payload.origin);break;
    case 'choose':serviceHistory.length=0;serviceChooser=payload;if(payload.items.length>1){const p=payload.items[0];map.focusService?.(p.latitude,p.longitude);}services.choose(payload.items,payload.matched);break;
    case 'backService':{
     const previous=serviceHistory.pop();
     if(previous?.id)select(previous.id,false);
     else if(previous?.chooser){state.selectedId=null;refresh();serviceChooser=previous.chooser;services.choose(serviceChooser.items,serviceChooser.matched);}
-    else {state.selectedId=null;map.clearSelection?.();shell.close();refresh();}
+    else if(previous?.origin){state.selectedId=null;map.clearSelection?.();shell.close();refresh();if(previous.origin==='saved')void services.openSaved?.();}
+    else if(!shell.collapseDetail?.()){state.selectedId=null;map.clearSelection?.();shell.close();refresh();}
     break;}
 
    case 'map3dVersionConflict':
@@ -232,6 +245,7 @@ export function createMapPage(context, dependencies={}) {
     if(button){button.dataset.warning='true';button.title=text;}
     shell.toast(text);break;}
    case 'detailReady':detailReady(payload.poi);break;
+   case 'walkService':walkTo(payload.poi);break;
    case 'openSheet':shell.open(payload.id);break;
    case 'expandService':shell.expandDetail();break;
    case 'closeService':state.selectedId=null;serviceHistory.length=0;map.clearSelection?.();shell.close();refresh();break;
@@ -247,7 +261,7 @@ export function createMapPage(context, dependencies={}) {
    case 'previewVisibility':map.servicesVisible(payload.visible);break;
    case 'reference':walking?.clear();state.choosingReference=false;state.userLoc=payload;state.filters.order='distance';refresh();transit.referenceChanged();map.center(payload.lat,payload.lng);{const poi=state.pendingWalkId&&state.pois.find(p=>String(p.id)===state.pendingWalkId);if(poi)walkTo(poi);}break;
    case 'chooseReference':state.choosingReference=true;refresh();shell.close();if(state.view!=='map')shell.toggle();break;
-   case 'referenceCleared':walking?.clear();cancelReference();refresh();break;
+   case 'referenceCleared':origin.cancel?.();walking?.clear();cancelReference();refresh();break;
    case 'originTransit':void transit.origin();break;
    case 'transit':state.transitByPlace=payload.places;state.transitAvailability=payload.availability;refresh();break;
    case 'focus':state.focusSiteKey=payload.key;refresh();break;

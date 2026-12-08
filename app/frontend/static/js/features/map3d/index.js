@@ -147,6 +147,7 @@ export function createMap3d({context,sites,describe,emit,maplibre,pmtiles,transl
  function queueNameLayout(){if(!disposed&&visible)namesDirty=true;}
  function flushNameLayout(){if(namesDirty){namesDirty=false;layoutNames();}}
  function layoutNames(){
+ fan.reconcile(state.selectedId);
   if(!runtime.map)return;
   const box=runtime.map.getContainer?.();
   const names=[];
@@ -197,7 +198,7 @@ export function createMap3d({context,sites,describe,emit,maplibre,pmtiles,transl
    }
   }
   for(const [key,entry] of runtime.markers)if(!next.has(key))entry.marker.remove();
-  runtime.markers=next;fan.reconcile();layoutNames();
+  runtime.markers=next;fan.reconcile(state.selectedId);layoutNames();
   runtime.user?.remove();runtime.user=null;
   if(state.userLoc){
    const dot=document.createElement('div');dot.innerHTML=USER_DOT_HTML;dot.setAttribute('role','img');dot.setAttribute('aria-label',USER_DOT_LABEL);
@@ -230,7 +231,7 @@ export function createMap3d({context,sites,describe,emit,maplibre,pmtiles,transl
  }
  function servicesVisible(value){fan.close();visible=Boolean(value);render();}
  function dispose(){
-  fan.close();
+  fan.dispose();
   disposed=true;
   for(const clean of runtime.cleanups.splice(0))clean();
   for(const entry of runtime.markers.values())entry.marker.remove();
