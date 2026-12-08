@@ -231,7 +231,7 @@ function renderServiceHeader(poi, {notice=""} = {}) {
     <div class="service-summary">
       <div class="service-summary-cell" data-opening-cell${status.kind==='unknown'?' hidden':''}><span class="service-summary-label">${escapeHtml(t('map.card.hours',{},'Orario'))}</span><p class="service-status ${status.kind}" data-opening-summary data-opening-service="${escapeHtml(poi.id)}"><strong title="${escapeHtml(status.label)}">${escapeHtml(openingSummary(status))}</strong><small hidden></small></p></div>
       ${distance?`<div class="service-summary-cell"><span class="service-summary-label">${escapeHtml(t('map.card.distance',{},'Distanza'))}</span><span class="service-distance">${escapeHtml(distance)}</span></div>`:''}
-      <div class="service-summary-cell service-transit-summary" hidden><span class="service-summary-label">${escapeHtml(t('map.card.stops',{},'Fermate vicine'))}</span><div data-summary-transit-service="${escapeHtml(poi.id)}" aria-live="polite">${escapeHtml(t('map.card.stops_loading',{},'Caricamento…'))}</div></div>
+      <div class="service-summary-cell service-transit-summary" hidden><div data-summary-transit-service="${escapeHtml(poi.id)}" role="group" aria-label="${escapeHtml(t('map.card.stops',{},'Fermate vicine'))}" aria-live="polite">${escapeHtml(t('map.card.stops_loading',{},'Caricamento…'))}</div></div>
       ${raw.organizers?.length?`<div class="service-summary-cell service-organizers"><span class="service-summary-label">${escapeHtml(t('map.card.organizer',{},'Organizzatore'))}</span><span>${raw.organizers.map(o=>escapeHtml(o.name)).join(', ')}</span></div>`:''}
     </div>
     ${notice}
@@ -818,7 +818,7 @@ const openingFormats=new Map();
 function openingFormatters(timezone){
  if(!openingFormats.has(timezone))openingFormats.set(timezone,{
   civil:new Intl.DateTimeFormat('en-CA',{timeZone:timezone,year:'numeric',month:'2-digit',day:'2-digit'}),
-  day:new Intl.DateTimeFormat('it-IT',{timeZone:timezone,weekday:'long',day:'numeric',month:'numeric'}),
+  day:new Intl.DateTimeFormat('it-IT',{timeZone:timezone,weekday:'long'}),
   time:new Intl.DateTimeFormat('it-IT',{timeZone:timezone,hour:'2-digit',minute:'2-digit'})});
  return openingFormats.get(timezone);
 }

@@ -462,3 +462,34 @@ on demand; no new per-service requests or data acquisition were introduced.
 No backend/provider/dependency/schema change. Composed Integration was not rerun;
 prior211-pass evidence applies to unchanged provider inputs. Local commit and owned
 4348 update only; authorized Linear reporting. No push, PR update or merge.
+
+### Approved colorful marker and concise service blocks — r0.14
+
+Verified 8 December2026 against fd8fc69. Complete passes210 checks,
+0 failed/blocked/skipped,142.705s, including all72 browser journeys without skips,
+unexpected results or retries. Report: `.local/transport-standard/r014/complete-final.json`.
+Eight focused browser journeys also pass: full-block stripe geometry at320px Arabic,
+675px Italian and1024px English; compact M/train symbols, bold stop names and absent
+visible summary heading; chooser access-tag omission; unchanged full details and
+shared marker count/filter behavior. Canonical and source opening tests retain
+today/tomorrow, timezone/DST, expiry and full-fact checks with weekday-only labels.
+
+Independent Spec0/Standards0 unresolved against the12-file
+`.local/transport-standard/r014/review` snapshot; hashes match the final product,
+tests and guides. This evidence-only append is self-checked. Actual4348 inspection
+of Centro Sociale Vincenziano confirms the approved charcoal shared roof/base and
+red/yellow/blue counters, ordinary highlight/shadow, rainbow frame and dynamic count2.
+Its chooser has a stripe extending below the compact transit metadata, no compact
+access-condition tags, weekday/time without numeric date, M/train icon, bold stop
+names and no visible Fermate vicine heading. Full service facts remain available.
+Developer verification does not imply user visual acceptance.
+
+Actual shared summary renderer vsfd8fc69, controlled DOM fixture,2 modes/3 lines,
+100 warmups/1000 batches of594: mean2.436→2.345ms,p952.532→2.413ms;
+summary HTML1560→1474bytes. Opening-boundary evaluation,100 warmups/5000 calls:
+mean5.519→5.333µs,p955.917→5.667µs. These exclude layout/GPU/network and make no
+end-user latency claim. Report: `.local/transport-standard/r014/performance.json`.
+
+No backend/provider/dependency/schema change. Composed Integration was not rerun;
+prior211-pass evidence applies to unchanged provider inputs. Local commit/owned4348
+and authorized Linear reporting only; no push, PR update or merge.

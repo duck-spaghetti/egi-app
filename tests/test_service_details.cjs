@@ -53,7 +53,7 @@ const assert=require('node:assert/strict');const {environment}=require('./module
  assert.match(status({status:'closed',next_status:'open',next_transition_at:'2026-11-28T08:00:00Z'}).label,/apre domani alle 09:00/);
  assert.match(status({status:'open',closes_at:'2026-11-28T01:00:00Z'}).label,/chiude domani alle 02:00/);
  assert.match(status({status:'closed',next_status:'open',next_transition_at:'2026-10-25T08:00:00Z'},'2026-10-24T21:30:00Z').label,/domani alle 09:00/,'civil tomorrow across DST');
- assert.match(status({status:'closed',next_status:'open',next_transition_at:'2026-11-30T08:00:00Z'}).label,/lunedì 30\/11 alle 09:00/);
+ assert.match(status({status:'closed',next_status:'open',next_transition_at:'2026-11-30T08:00:00Z'}).label,/lunedì alle 09:00/);
  assert(!status({status:'closed',next_status:'unknown',next_transition_at:'2026-11-27T17:00:00Z'}).label.includes('apre'));
  assert(!status({status:'open',closes_at:'invalid'}).label.includes('chiude'));
  assert(!status({status:'open'}).label.includes('chiude'),'24h without boundary has no invented closing');

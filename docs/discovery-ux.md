@@ -60,8 +60,8 @@ Open-now membership includes both open and closing states. The source disclaimer
 remains visible, and labels/filter membership refresh at the existing 30 s cadence.
 
 Single-service pins use solid category color and a contrasting icon. A multi-service
-place uses a neutral fill, dedicated overlapping-panels icon, fixed continuous
-multicolor frame and total service count, stable under filters (r0.13; see
+place uses a neutral fill, colorful shared-roof/counters icon, fixed continuous
+rainbow frame and total service count, stable under filters (r0.14; see
 [map sheet behavior](map-bottom-sheet.md#subcategories-modal-actions-and-multi-service-symbols-r013)). Geographic
 clusters retain distinct styling/meaning. Existing colocated-source-site/filter
 membership is preserved. Transit chips use a white outer background, colored code

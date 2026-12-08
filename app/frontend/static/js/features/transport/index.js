@@ -48,7 +48,7 @@ function transitBadge(poi) {
   if(!summary)return '';
   const groups=summary.mode_groups||[summary.metro,summary.rail,summary.surface].filter(Boolean).map(row=>({...row,lines:[row]}));
   const rows=summaryStops(groups.map(group=>({...group,modes:[group.mode]})));
-  return rows?`<span class="transit-badge" aria-label="${escapeHtml(translate('map.card.stops',{},'Fermate vicine'))}"><span class="service-summary-label">${escapeHtml(translate('map.card.stops',{},'Fermate vicine'))}</span>${rows}</span>`:'';
+  return rows?`<span class="transit-badge" role="group" aria-label="${escapeHtml(translate('map.card.stops',{},'Fermate vicine'))}">${rows}</span>`:'';
 }
 
 function transitSectionShell(poi) {
@@ -148,7 +148,7 @@ function summaryStops(stops){
   return shown.map(({stop,mode})=>{
     const name=stop.stop_name===stop.stop_name.toLocaleUpperCase('it')
       ?stop.stop_name.toLocaleLowerCase('it').replace(/(^|[\s/])\p{L}/gu,part=>part.toLocaleUpperCase('it')):stop.stop_name;
-    return `<span class="summary-stop">${transportGroup(mode,stop.lines.filter(line=>line.mode===mode))} <span>${escapeHtml(name)}</span></span>`;
+    return `<span class="summary-stop">${transportGroup(mode,stop.lines.filter(line=>line.mode===mode),{expanded:false})} <strong>${escapeHtml(name)}</strong></span>`;
   }).join('');
 }
 

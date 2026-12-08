@@ -600,3 +600,21 @@ same symbol applies to multiple services within one category, and remains stable
 filters expose only one sibling. Single-service symbols retain category color/icon;
 geographic clusters remain distinct. Shared 2D/3D/fan/selected markup uses the complete
 known siblings without changing grouping evidence, identifiers or source coordinates.
+
+### Colorful service-place markers and concise rows (r0.14)
+
+The approved multi-service glyph is one shared charcoal roof/base over three
+red/yellow/blue counters with white openings, retained as a simple local SVG. Its
+neutral circle and classic continuous rainbow frame reuse the ordinary marker
+highlight and shadow, source anchor, expansion geometry and dynamic total count.
+It replaces the earlier overlapping-panels glyph without changing site grouping.
+
+The category stripe spans the entire compact row, including its transport metadata.
+Requirement/access-condition tags are omitted from ordinary/saved/site-chooser rows;
+full facts remain in service details and out-of-filter sibling context remains visible.
+Opening boundary labels use weekday and time without numeric date, retaining civil
+today/tomorrow, timezone/DST and expiry rules; complete schedules/provenance dates
+remain unchanged. Shared nearby summaries use M for metro and the train icon for
+rail, separate line chips and bold stop names, without a visible Fermate vicine
+heading. Accessible group labels remain; full access/transport cards/legend keep
+their expanded mode names and missing metadata still produces no empty block.

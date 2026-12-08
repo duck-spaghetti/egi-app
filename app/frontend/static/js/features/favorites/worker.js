@@ -1,5 +1,5 @@
 /** Dedicated, versioned offline shell: no API, private page, map or transport caching. */
-const CACHE = 'egi-favorites-shell-v14';
+const CACHE = 'egi-favorites-shell-v15';
 const ASSETS = [
   "/preferiti",
   "/preferiti/liste",

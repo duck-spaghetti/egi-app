@@ -258,15 +258,14 @@ function renderListItem(poi,{position='list',selectAttribute='data-id',showAddre
     // Same hierarchy as the service sheet header (layout r3): category, title, place, hours, who.
     const display=describe(poi);
     const status=display.status;
-    const inSite=position==='site',access=inSite?model.serviceAccess(poi):[];
+    const inSite=position==='site';
     const kind=display.kind!==display.title?escapeHtml(display.kind):'';
-    return `<div class="service-list-item" data-id="${escapeHtml(poi.id)}"><button type="button" class="poi-item${matches?'':' outside-search'}" ${selectAttribute}="${escapeHtml(poi.id)}"><span class="marker-stripe" style="background:${escapeHtml(poi.category_color || display.category?.color || '#555')}"></span><span class="info">
+    return `<div class="service-list-item" data-id="${escapeHtml(poi.id)}"><span class="marker-stripe" aria-hidden="true" style="background:${escapeHtml(poi.category_color || display.category?.color || '#555')}"></span><button type="button" class="poi-item${matches?'':' outside-search'}" ${selectAttribute}="${escapeHtml(poi.id)}"><span class="info">
       <span class="meta">${display.categoryBadge}${distance?`<span class="dist">${escapeHtml(distance)}</span>`:""}${raw.itinerant_source?'<span class="dist">Itinerante</span>':""}</span>
       <span class="service-list-title"><span class="name${inSite?' related-service-title':''}">${escapeHtml(display.title)}</span></span>
       ${kind||!inSite&&siblings>1?`<span class="service-kind">${kind}${!inSite&&siblings>1?` <span class="service-key">${kind?'· ':''}${siblings} servizi qui</span>`:""}</span>`:''}
       ${showAddress?`<span class="facility-name">${escapeHtml(poi.address || "")}</span>`:''}
       <span class="service-status ${status.kind}"${status.kind==='unknown'?' hidden':''} data-opening-service="${escapeHtml(poi.id)}"><strong>${escapeHtml(status.label)}</strong><small hidden></small></span>
-      ${access.length?`<span class="related-service-access">${access.map(escapeHtml).join(' · ')}</span>`:''}
       ${display.organiser?`<span class="list-organiser">${escapeHtml(display.organiser)}</span>`:''}
       ${savedCopyNotice(poi)}
       ${matches?'':'<em>Altro servizio nel punto · fuori dai filtri attivi</em>'}

@@ -685,7 +685,7 @@ test('service preview prioritizes contacts and footer separates lists from quick
  await expect(menu.locator('.website')).toHaveAttribute('href','https://example.org');
  await expect(panel.locator('.service-end-actions .report-error')).toHaveAttribute('href',/issue=error/);
  await expect(menu.getByRole('button',{name:'Gestisci questo servizio In arrivo'})).toBeDisabled();
- await expect(panel.locator('.service-summary-label')).toHaveText(['Orario','Fermate vicine']);
+ await expect(panel.locator('.service-summary-label')).toHaveText(['Orario']);
  await expect(menu.getByRole('button',{name:'Aggiungi foto In arrivo'})).toBeDisabled();
  await page.screenshot({path:info.outputPath('service-options-mobile.png')});
  await page.keyboard.press('Escape');await expect(menu).not.toBeVisible();await expect(panel).toHaveClass(/shown/);
@@ -714,7 +714,7 @@ test('service hides missing actions and distance, shares a clean link and opens 
  const toolbar=panel.locator('.service-toolbar'),barBox=await toolbar.boundingBox(),sheetBox=await panel.boundingBox();
  expect(barBox.width).toBeLessThan(sheetBox.width-32);expect(Math.abs(barBox.x+barBox.width/2-sheetBox.x-sheetBox.width/2)).toBeLessThan(1);
  await expect(panel.locator('.service-list-add')).toHaveCSS('border-top-width','0px');
- await expect(panel.locator('.service-summary-label')).toHaveText(['Orario','Fermate vicine']);
+ await expect(panel.locator('.service-summary-label')).toHaveText(['Orario']);
  for(const width of [320,390,675,996]){
   await page.setViewportSize({width,height:844});
   await expect(panel).toHaveCSS('transform','matrix(1, 0, 0, 1, 0, 0)');
@@ -878,12 +878,12 @@ test('different canonical IDs with identical fixed-site evidence reuse service l
  });
  await page.route('https://**/*',route=>route.abort());await page.goto('/map?vista=2d&lang=it');
  await page.locator('.place-target').first().click();await expect(page.locator('.place-service-count')).toHaveText('2 servizi');
-  await expect(page.locator('.place-service-list').first()).toContainText('Orientamento al lavoro');await expect(page.locator('.place-service-list').first()).toContainText('Accesso libero');await expect(page.locator('.place-service-list .service-status')).toHaveCount(2);
+  await expect(page.locator('.place-service-list').first()).toContainText('Orientamento al lavoro');await expect(page.locator('.place-service-list').first()).not.toContainText('Accesso libero');await expect(page.locator('.place-service-list .service-status')).toHaveCount(2);
  const choices=page.locator('.place-service-list');await expect(choices.locator('.poi-item')).toHaveCount(2);
  await expect(choices.locator('.poi-item').first()).toHaveCSS('display','flex');await expect(choices.locator('.poi-item .info').first()).toHaveCSS('display','flex');
  await expect(choices.locator('.marker-stripe').first()).not.toHaveCSS('background-color','rgba(0, 0, 0, 0)');
  await expect(choices.locator('.related-service-title').first()).toHaveCSS('font-family','Fraunces, serif');
- await expect(choices.locator('.related-service-access').first()).toHaveText('Accesso libero');
+ await expect(choices.locator('.related-service-access')).toHaveCount(0);
  for(const width of [320,675,1024]){
   await page.setViewportSize({width,height:662});
   const header=await page.locator('#sheet-detail .place-heading').evaluate(el=>{
@@ -1097,11 +1097,12 @@ for(const [width,language] of [[320,'ar'],[675,'it'],[1024,'en']]){
   await page.route('**/api/preview/transit/places',route=>route.fulfill({json:{availability:'available',places:{'compact-place':{mode_groups:stops}}}}));
   await page.route('**/api/preview/transit/places/*',route=>route.fulfill({json:{availability:'available',stops,lines,alerts:[]}}));
   await openMap(page,language);await page.locator('#view-toggle').press('End');const row=page.locator('#poi-list .service-list-item').first(),metadata=row.locator('.transit-badge');await row.scrollIntoViewIfNeeded();
-  await expect(metadata.locator('.summary-stop')).toHaveCount(2);await expect(metadata).not.toContainText('Tuscolana');await expect(metadata.locator('[data-walk-distance]')).toHaveCount(0);
+  await expect(metadata.locator('.summary-stop')).toHaveCount(2);await expect(metadata.locator('.service-summary-label')).toHaveCount(0);await expect(metadata.locator('.summary-stop>strong')).toHaveCount(2);await expect(metadata.locator('.transport-mode')).toHaveText(['M','']);await expect(metadata).not.toContainText('Tuscolana');await expect(metadata.locator('[data-walk-distance]')).toHaveCount(0);
   await expect(row.locator('.service-status')).toBeHidden();await expect(row.locator('.poi-item')).toHaveCSS('text-align','start');
   const bounds=await row.evaluate(el=>({width:el.clientWidth,scroll:el.scrollWidth}));expect(bounds.scroll).toBeLessThanOrEqual(bounds.width+1);
   const address=await row.locator('.facility-name').boundingBox(),transport=await metadata.boundingBox();expect(transport.y).toBeGreaterThanOrEqual(address.y+address.height);expect(Math.abs(language==='ar'?transport.x+transport.width-address.x-address.width:transport.x-address.x)).toBeLessThan(2);
   await expect(row.locator('.service-today,.list-who,[data-share-service]')).toHaveCount(0);await expect(row.locator('.service-toolbar-compact')).toHaveCount(1);
+  const stripe=await row.locator(':scope>.marker-stripe').boundingBox(),card=await row.boundingBox();expect(Math.abs(stripe.y-card.y-12)).toBeLessThan(1);expect(stripe.y+stripe.height).toBeGreaterThanOrEqual(transport.y+transport.height-1);expect(Math.abs(card.y+card.height-stripe.y-stripe.height-13)).toBeLessThan(1);await expect(row.locator('.poi-item .marker-stripe')).toHaveCount(0);
   await page.screenshot({path:info.outputPath('compact-results-'+width+'.png')});
   await row.locator('.poi-item').click();const sheet=page.locator('#sheet-detail');
   await expect(sheet.locator('[data-opening-cell]')).toBeHidden();await expect(sheet.locator('#sec-orari')).toHaveCount(0);await expect(sheet.locator('[data-jump="orari"]')).toBeHidden();
@@ -1207,7 +1208,7 @@ for(const [width,language] of [[320,'ar'],[675,'it'],[1024,'en']]){
 test('multi-service place icon and total stay stable with one filtered category',async({page})=>{
  await page.route(/\/api\/public\/services\?/,async route=>{const response=await route.fetch(),first=(await response.json())[0];await route.fulfill({response,json:['mangiare','dormire'].map((slug,i)=>({...structuredClone(first),id:'00000000-0000-0000-0000-'+String(i+1).padStart(12,'0'),needs:[slug],category:{...first.category,id:i+101,slug,label:slug,color:i?'#2d5f3f':'#d4691a'}}))});});
  await openMap(page);const pin=page.locator('.place-dot.multi');await expect(pin).toHaveCount(1);await expect(pin.locator('.site-total')).toHaveText('2');await expect(pin.locator('img')).toHaveAttribute('src','/static/assets/icons/ui/multiple-services.svg');
- const before=await pin.evaluate(el=>window.getComputedStyle(el).backgroundImage);expect(before).toContain('linear-gradient');expect(before).not.toContain('conic-gradient');
+ const before=await pin.evaluate(el=>window.getComputedStyle(el).backgroundImage);expect(before).toContain('linear-gradient');expect(before).not.toContain('conic-gradient');expect(await pin.evaluate(el=>window.getComputedStyle(el,'::before').backgroundImage)).toContain('linear-gradient');await expect(pin).not.toHaveCSS('box-shadow','none');
  await page.locator('#list-categories [data-need="mangiare"]').click();await expect(page.locator('#list-count')).toHaveText('1');await expect(pin).toHaveCount(1);await expect(pin.locator('.site-total')).toHaveText('2');expect(await pin.evaluate(el=>window.getComputedStyle(el).backgroundImage)).toBe(before);
  await page.locator('#view-toggle').press('Home');await page.locator('.place-target').click();await expect(page.locator('#detail-content .place-service-list .service-list-item')).toHaveCount(2);
 });

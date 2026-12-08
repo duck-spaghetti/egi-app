@@ -854,6 +854,8 @@ table.hours-table th[aria-current="date"] { font-weight:700; }
 .service-summary:not(:has(>.service-summary-cell:not([hidden]))) {display:none}
 .service-list-item>.service-toolbar-compact {grid-column:2;grid-row:1/3;align-self:center;flex-direction:column;margin:0;position:relative}
 .service-list-item>.transit-badge {grid-column:1}
+.service-list-item>.marker-stripe {position:absolute;inset-block:12px;inset-inline-start:16px;width:4px;height:auto;border-radius:4px;pointer-events:none}
+.service-list-item>.poi-item {padding-inline-start:14px}
 .service-toolbar-compact :is(.service-list-add,.favorite-toggle,.service-more) {width:36px;height:36px;min-width:36px;min-height:36px;padding:7px;margin:0;box-sizing:border-box}
 @media(pointer:coarse){.service-toolbar-compact :is(.service-list-add,.favorite-toggle,.service-more){width:44px;height:44px;min-width:44px;min-height:44px}}
 .service-options-dialog>header {display:flex;align-items:start;gap:12px}

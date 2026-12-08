@@ -42,9 +42,8 @@
 .place-dot::before { content:"";position:absolute;inset:0;border-radius:inherit;background:linear-gradient(145deg,#fff4,transparent 48%,#0002);pointer-events:none; }
 .site-total { position:absolute;inset-inline-end:-8px;top:-7px;min-width:15px;height:15px;padding:0 2px;box-sizing:border-box;border:1px solid #fff;border-radius:10px;background:#26343c;color:#fff;font:700 10px/13px system-ui;text-align:center; }
 /* A fixed continuous frame means multiple services, independently of their categories. */
-.place-dot.multi {border:2.5px solid transparent;background:linear-gradient(#fbf9f2,#fbf9f2) padding-box,linear-gradient(135deg,#d4691a,#2d5f3f,#1e6091,#4a3b8c,#b91c47) border-box}
+.place-dot.multi {border:2.5px solid transparent;background:linear-gradient(#fbf9f2,#fbf9f2) padding-box,linear-gradient(135deg,#e53935,#ff9800,#fbc02d,#43a047,#1976d2,#7b1fa2) border-box}
 .place-marker[data-expanded="true"] .place-dot.multi {border:3px solid transparent}
-.place-dot.multi::before {background:none}
 .place-dot.multi .place-glyph img {filter:none}
 .place-name { position:absolute;width:max-content;max-width:180px;color:var(--place-name-ink,var(--map-label-ink));font:700 15px/22px system-ui;text-align:start;overflow-wrap:anywhere;pointer-events:none;text-shadow:var(--map-label-halo); }
 .place-marker[data-expanded="true"] .place-name { text-align:center; }
