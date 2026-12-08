@@ -501,8 +501,8 @@
 
 .service-status strong::before { content:"";display:inline-block;width:9px;height:9px;border-radius:50%;background:#8a8a8a;margin-inline-end:7px; }
 
-.service-status.open strong { color:#266044; }
- .service-status.open strong::before { background:#28784c; }
+.service-status.open strong { color:#087a32; }
+ .service-status.open strong::before { background:#16a34a; }
 
 .service-status.lessons strong { color:#1e4f7a; }
  .service-status.lessons strong::before { background:#2b6cb0; }
@@ -739,7 +739,7 @@ table.hours-table th[aria-current="date"] { font-weight:700; }
 .service-summary-cell { display:flex;flex-direction:column;align-items:flex-start;gap:6px;min-width:0;font-size:.8125rem;font-weight:600;overflow-wrap:anywhere; }
 .service-summary-label { color:var(--ink-faint);font-size:.6875rem;font-weight:400; }
 .service-summary .service-status { margin:0;font:inherit; }
-.service-summary .service-status strong::before { display:none; }
+.service-summary .service-status strong::before { display:inline-block; }
 .service-summary .category-badge { padding:0;border:0;border-radius:0;background:transparent;color:var(--ink);font:inherit;white-space:normal; }
 .service-summary .category-badge img { display:none; }
 .service-summary .service-distance { margin:0;font:inherit;color:var(--ink);text-align:center; }
@@ -802,7 +802,11 @@ table.hours-table th[aria-current="date"] { font-weight:700; }
 #sheet-detail:not(.service-mode) #detail-body .detail-content { padding-top:8px; }
 .place-heading {display:flex;align-items:center;gap:12px;width:100%;min-width:0}
 .place-heading>div {flex:1;min-width:0;overflow-wrap:anywhere}
-.place-service-count {margin:0;text-align:end;flex-shrink:0;font-size:.875rem}
+.place-title-row {display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 10px}
+.place-title-row h2 {margin:0;min-width:0}
+.place-service-count {margin:0;text-align:start;flex-shrink:0;font-size:.875rem}
+.place-transit-summary .transit-badge {justify-content:flex-start;text-align:start;margin-top:8px}
+.place-transit-summary .summary-stop {justify-content:flex-start;text-align:start}
 .place-service-address {margin:4px 0 0;overflow-wrap:anywhere;font-size:.875rem;color:var(--ink-soft)}
 .place-service-list { display:grid;list-style:none;padding:0;gap:10px;margin:10px 0; }
 .place-service-list .poi-item { margin:0;min-width:0;text-align:start;overflow-wrap:anywhere; }
@@ -865,3 +869,7 @@ table.hours-table th[aria-current="date"] { font-weight:700; }
 .service-options-dialog .service-more-options {position:static;width:auto;max-height:none;overflow:visible;margin:0;padding:0;border:0;box-shadow:none;background:transparent}
 .service-options-dialog .service-directions-options {position:static;min-width:0;box-shadow:none}
 .service-options-dialog button:disabled {cursor:default}
+
+/* Wrapped line groups share the summary cell centre, including long rail names. */
+.service-transit-summary .transport-group,.service-transit-summary .transport-line-items {justify-content:center}
+.service-options-dialog .service-bar-btn {overflow-wrap:anywhere;min-width:0}

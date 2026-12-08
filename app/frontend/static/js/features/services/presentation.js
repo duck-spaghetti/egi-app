@@ -330,8 +330,8 @@ function actionLabel(kind) {
 }
 
 /** Render the same contact target wherever its action is offered. */
-function actionLink(action) {
- return `<a class="service-bar-btn ${action.kind}" href="${escapeHtml(action.href)}"${action.external?' target="_blank" rel="noopener noreferrer"':''}><span class="contact-action-icon">${contactActionIcon(action)}</span>${escapeHtml(actionLabel(action.kind))}</a>`;
+function actionLink(action,{value=false}={}) {
+ return `<a class="service-bar-btn ${action.kind}" href="${escapeHtml(action.href)}"${action.external?' target="_blank" rel="noopener noreferrer"':''}><span class="contact-action-icon">${contactActionIcon(action)}</span>${escapeHtml(value?contactValue(action):actionLabel(action.kind))}</a>`;
 }
 
 /** Keep Google and in-app directions available from either action surface. */
@@ -351,10 +351,18 @@ function renderServiceBar(poi, {favorite='',canSave=Boolean(favorite),compact=fa
  <button type="button" class="icon-action service-more" data-service-options aria-haspopup="dialog" aria-label="${escapeHtml(t('map.card.options',{},'Opzioni della scheda'))}"><span aria-hidden="true">•••</span></button></div>`;
 }
 
+/** Name the actual dial/mail/web destination even when the source provides a generic label. */
+function contactValue(action){
+ if(action.kind==='phone')return action.href.replace(/^tel:/,'');
+ if(action.kind==='email')return action.href.replace(/^mailto:/,'').split('?')[0];
+ if(action.kind==='website')return action.href;
+ return action.label;
+}
+
 /** Detail and row dialogs share their actions, rendered only when opened. */
 function renderServiceOptions(poi){
  const contacts=preferredContacts(poi);
- return ` ${renderDirections(poi)}${contacts.map(actionLink).join('')}
+ return ` ${renderDirections(poi)}${contacts.map(action=>actionLink(action,{value:true})).join('')}
  <button type="button" disabled>${escapeHtml(t('map.card.claim',{},'Gestisci questo servizio'))}<small>${escapeHtml(t('map.card.coming',{},'In arrivo'))}</small></button><button type="button" disabled>${escapeHtml(t('map.card.photo',{},'Aggiungi foto'))}<small>${escapeHtml(t('map.card.coming',{},'In arrivo'))}</small></button>`;
 }
 

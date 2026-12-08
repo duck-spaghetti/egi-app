@@ -361,11 +361,14 @@ reference points, service links and the one-use view handoff retain precedence.
 Back reduces an expanded standalone service to its preview; a service opened from
 a list/site chooser returns to that recorded origin. Close dismisses the sheet.
 
-Canonical place IDs still group services authoritatively. Fixed in-person records
-with different IDs may additionally share a visual site only when source, stated
-site/name, address and exact coordinates agree. Missing/protected evidence and
-itinerant services do not use that fallback. IDs and database records are unchanged;
-separate sites continue to use separate fan targets in both map renderers.
+Canonical place IDs still group services authoritatively. The r0.15 visual fallback
+also groups published in-person or itinerant meeting points by the same complete
+address in the selected area, across names/providers/coordinates. Postal codes and
+punctuation do not distinguish an otherwise identical address; civic numbers and
+municipality remain part of the key. Protected, remote/directory and unlocated
+records cannot acquire an address-based group. IDs, source coordinates and database
+records remain unchanged. Markers use a stable existing sibling's point. Distinct
+addresses continue to have distinct fan targets even at identical coordinates.
 
 Transport mode hierarchy applies to eligible stops within 500 m: metro, rail,
 tram, bus. Within each mode, nearer stops come first. Beyond that common window,
@@ -594,12 +597,11 @@ contents render on demand; keyboard trapping, Escape and focus return use the na
 dialog. Directions disclosures retain their own first Escape; in-app walking closes
 the modal before navigation. Published and retained-copy lookups remain shared.
 
-An actual place containing multiple services uses a neutral dot, dedicated overlapping
-rounded-panels icon, fixed continuous multicolor frame and total service count. The
-same symbol applies to multiple services within one category, and remains stable when
-filters expose only one sibling. Single-service symbols retain category color/icon;
-geographic clusters remain distinct. Shared 2D/3D/fan/selected markup uses the complete
-known siblings without changing grouping evidence, identifiers or source coordinates.
+A place with multiple services uses its category icon/color when every complete
+sibling shares one category; mixed categories use the approved counters icon and
+continuous rainbow frame. Both retain their total service count and the ordinary
+highlight/shadow. Filtering one category out cannot recolor a genuinely mixed place.
+Shared 2D/3D/fan markup uses the complete siblings (r0.15).
 
 ### Colorful service-place markers and concise rows (r0.14)
 
@@ -618,3 +620,20 @@ remain unchanged. Shared nearby summaries use M for metro and the train icon for
 rail, separate line chips and bold stop names, without a visible Fermate vicine
 heading. Accessible group labels remain; full access/transport cards/legend keep
 their expanded mode names and missing metadata still produces no empty block.
+
+### Shared addresses and compact interactions (r0.15)
+
+The chooser uses a title shared by all facilities, otherwise their common published
+address as the title (without repeating it below). The count follows that title and
+wraps naturally. Shared metro/rail metadata appears once beneath the heading, never
+on each chooser row; late bulk summaries update it without recreating the choices.
+Each service retains its own title, contacts, schedules and detail navigation.
+
+Options modal actions show the actual dial number, email or web URL, retaining the
+same safe targets and preferred contact selection. Preview quick actions are unchanged.
+Wrapped rail mode/line groups are centered within service summary cells. Closed
+summaries show a red dot; open summaries use brighter green text and a green dot.
+
+A vertical wheel/upward swipe over half-height results reveals the full drawer only
+when hidden results remain. Horizontal category gestures, full-height result scrolling,
+keyboard/handle controls and empty lists retain their behavior.

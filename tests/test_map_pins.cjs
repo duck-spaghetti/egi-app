@@ -17,11 +17,15 @@ const assert=require('node:assert/strict');const {environment}=require('./module
  assert.match(site.html,/icons\/ui\/multiple-services.svg/);assert(!site.html.includes('conic-gradient'),'no category sectors');
  const mono=siteMarkers(pois.slice(0,2),{sites,describe})[0];assert.equal(mono.html,site.html,'fixed icon/frame and total remain stable when filtering categories');
  const filtered=siteMarkers(pois.slice(0,1),{sites,describe})[0];assert.equal(filtered.html,site.html);assert.equal(filtered.serviceCount,3);assert.match(filtered.label,/: 3 servizi/);
- assert.match(site.label,/^Casa: 3 servizi · /);
+ assert.match(site.label,/^Mangiare · Dormire: 3 servizi · /);
  const chosen=site.choose();assert.equal(chosen.items.length,3);assert.deepEqual([...chosen.matched],[1,2,3]);
  const unnamed=pois.map(p=>({...p,raw:{}}));
  assert.equal(siteMarkers(unnamed,{sites,describe})[0].name,'Mangiare · Dormire');
  const singleSite=siteMarkers([unnamed[0]],{sites,describe})[0];assert.equal(singleSite.name,'A');
+ const sameCategorySites={groups:list=>[list],siblings:()=>pois.slice(0,2)};
+ const sameCategory=siteMarkers(pois.slice(0,2),{sites:sameCategorySites,describe})[0];
+ assert.match(sameCategory.html,/place-dot single/);assert.match(sameCategory.html,/icons\/food.svg/);assert.match(sameCategory.html,/site-total">2</);
+ assert(!sameCategory.html.includes('multiple-services.svg'));
  const translated=siteMarkers(unnamed,{sites,describe,translate:(key,p,f)=>key==='map.places.several'?'خدمات متعددة':f})[0];assert.equal(translated.compactName,'خدمات متعددة');
  console.log('PASS: shared pin markup, labels and selection payload');
 })().catch(error=>{console.error(error);process.exitCode=1;});

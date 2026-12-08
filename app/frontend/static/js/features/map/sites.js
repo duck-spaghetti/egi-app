@@ -32,14 +32,14 @@ function siteGroups(list) {
 }
 
 let indexed=null,bySite=new Map(),canonicalKeys=new Map();
-/** Evidence-only presentation key; never changes authoritative place or service IDs. */
+/** Presentation grouping uses a complete published address, never protected or remote locations. */
 function fixedSite(poi){
- const raw=poi.raw, name=folded(raw?.place?.name||raw?.name),address=folded(poi.address);
- if(raw?.delivery_mode!=='in_person'||raw?.place?.is_protected_address||!raw?.source_code||!name||!address)return null;
- if(!Number.isFinite(poi.latitude)||!Number.isFinite(poi.longitude))return null;
- return JSON.stringify([raw.source_code,name,address,poi.latitude,poi.longitude]);
+ const raw=poi.raw,address=addressKey(poi.address);
+ if(!['in_person','itinerant'].includes(raw?.delivery_mode)||raw?.place?.is_protected_address||!address)return null;
+ if(!Number.isFinite(poi.latitude)||!Number.isFinite(poi.longitude)||raw?.placement?.section==='directory')return null;
+ return JSON.stringify(['address',raw.area_id||poi.area_id||context.cityId||'',address]);
 }
-/** Union explicit place identity with conservative fixed-site evidence, deterministically. */
+/** Union explicit place identity with published address evidence, deterministically. */
 function indexCanonical(){
  canonicalKeys=new Map();const parent=new Map(),identities=new Map();
  const find=id=>{let root=id;while(parent.get(root)!==root)root=parent.get(root);return root;};
@@ -74,12 +74,28 @@ return {key:sourceSiteKey,groups:siteGroups,siblings,reset,dispose(){indexed=nul
 }
 
 
-/** Find the common facility name, or the organisation stated by every member of a source preview site. */
+/** Normalize postal formatting without dropping a street, civic number or municipality. */
+export function addressKey(address){
+ return folded(address).replace(/(^|,)\s*\d{5}\s+(?=\p{L})/gu,'$1').replace(/[.,]/g,' ').replace(/\s+/g,' ').trim();
+}
+
+/** All place surfaces choose the same existing representative, independent of filters. */
+export function orderedSiblings(items){
+ return items.slice().sort((a,b)=>String(a.id).localeCompare(String(b.id)));
+}
+
+/** A stable published address shared by every member, including postal-format variants. */
+export function placeAddress(items){
+ const ordered=orderedSiblings(items);
+ const address=ordered[0]?.address?.trim()||'';
+ return address&&items.every(p=>addressKey(p.address)===addressKey(address))?address:'';
+}
+
+/** A shared facility title wins; distinct facilities at one address use that address. */
 export function placeTitle(items){
- const names=items.map(p=>(p.raw?.facility_name||p.raw?.place?.name||'').trim()).filter(Boolean);
- if(names[0]&&names.every(name=>name===names[0]))return names[0];
- const canonicalName=items[0]?.raw?.name;
- if(canonicalName&&items.every(p=>p.raw?.name===canonicalName))return canonicalName;
- const organisation=items[0]?.raw?.organization_raw?.trim();
- return organisation&&items.every(p=>folded(p.raw?.organization_raw)===folded(organisation))?organisation:'';
+ for(const read of [p=>p.raw?.facility_name||p.raw?.place?.name||p.raw?.name,p=>p.raw?.organization_raw]){
+  const names=items.map(p=>(read(p)||'').trim());
+  if(names[0]&&names.every(name=>folded(name)===folded(names[0])))return names[0];
+ }
+ return placeAddress(items);
 }

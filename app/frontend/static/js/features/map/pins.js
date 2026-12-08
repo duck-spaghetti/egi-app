@@ -1,4 +1,4 @@
-import {placeTitle} from "./sites.js";
+import {placeTitle,orderedSiblings} from "./sites.js";
 import {escapeHtml,categoryCaption} from "../../format.js";
 /** Site pin markup shared by the map modules (Leaflet and 3D).
  *
@@ -21,12 +21,12 @@ export function iconPath(iconPath) {
 
 export function pinHtml(poi, describe) {
   const categories = poi.site_categories || [describe(poi).category || {label:poi.category_label,color:poi.category_color,icon_path:poi.category_icon_path}];
-  const multi=poi.group_count>1;
+  const multi=poi.group_count>1, mixed=multi&&categories.length>1;
   const category=categories[0]||{};
-  const icon=iconPath(multi?'icons/ui/multiple-services.svg':category.icon_path);
+  const icon=iconPath(mixed?'icons/ui/multiple-services.svg':category.icon_path);
   const glyph=icon?`<img src="${escapeHtml(icon)}" alt="">`:escapeHtml(String(category.label||category.slug||'•').trim().charAt(0).toUpperCase());
   const content=`<span class="place-glyph">${glyph}</span>`+(multi?`<span class="site-total">${poi.group_count}</span>`:'');
-  return `<span class="site-pin place-dot ${multi ? "multi" : "single"}"${multi?'':` style="background:${escapeHtml(category.color||'#555')}"`} aria-hidden="true">${content}</span>`;
+  return `<span class="site-pin place-dot ${mixed ? "multi" : "single"}"${mixed?'':` style="background:${escapeHtml(category.color||'#555')}"`} aria-hidden="true">${content}</span>`;
 }
 
 export const PIN_SIZE=[44,44], PIN_ANCHOR=[22,22];
@@ -40,8 +40,10 @@ export function siteMarkers(list,{sites,describe,selectedId,translate=(key,param
   return sites.groups(list).map(items => {
     const siblings=sites.siblings(items[0]);
     const categories = [...new Map(items.map(p => {const c=presentation(p).category; return [c?.slug,c];})).values()].filter(Boolean);
-    const poi = {...items[0], group_count:siblings.length, site_categories:categories};
-    const placeName=placeTitle(items);
+    const completeCategories=[...new Map(siblings.map(p=>{const c=presentation(p).category;return [c?.slug,c];})).values()].filter(Boolean);
+    const representative=orderedSiblings(siblings)[0];
+    const poi = {...representative, group_count:siblings.length, site_categories:completeCategories};
+    const placeName=placeTitle(siblings);
     const categoryNames=categories.map(c=>categoryCaption(c.label||c.slug));
     const extra=Math.max(0,categoryNames.length-2);
     const categoryName=categoryNames.slice(0,2).join(' · ')+(extra?` +${extra}`:'');

@@ -493,3 +493,34 @@ end-user latency claim. Report: `.local/transport-standard/r014/performance.json
 No backend/provider/dependency/schema change. Composed Integration was not rerun;
 prior211-pass evidence applies to unchanged provider inputs. Local commit/owned4348
 and authorized Linear reporting only; no push, PR update or merge.
+
+
+## Shared-address places and compact interactions — r0.15 (8 December 2026)
+
+Base3d92fd129d4becfe973eeae85883816fdafd9f94, ms/anncsu-canonical-integration;
+local-only, owned4348, no push/PR update/merge. Final Complete passed **210 checks**,
+0 failed/blocked/skipped, **146.679 s**, including **74 browser journeys**
+(0 unexpected/flaky/skipped), offline and generated-PDF stages. Report retained
+at `.local/transport-standard/r015/complete-reviewed.json`. Independent Spec and
+Standards review of the same captured final13 files returned0 unresolved findings;
+this evidence-only append was self-checked. Product snapshot stayed unchanged.
+
+New regression evidence covers one marker/4services at a shared address across
+provider names/IDs; address-title/no duplicate line; count beside title; one common
+transport summary and no chooser-row copies; centered wrapped train lines; actual
+modal contact destinations; red closed/bright green open dots; vertical wheel/touch
+expansion, horizontal gestures and no empty-list expansion. Existing narrow/RTL,
+filter, saved/detail and distinct-address fan journeys passed. Unit tests retain
+civic/municipality/protected/remote boundaries, ambiguous five-digit civic segments,
+numeric streets, original service data, complete-sibling category symbols and
+filter stability. Current owned4348 Mazzini and Piazza dei Cinquecento each showed
+one group of4 services; Mazzini screenshot retained outside Git. User visual
+acceptance remains pending. No new native Integration run for frontend-only changes;
+unchanged provider evidence remains historical211-pass evidence.
+
+Controlled actual createSites reset+groups measurement on the same594 retained
+public cards,100 warmups/1000 samples: base mean1.083619 ms/p951.169000 ms;
+current mean1.298553 ms/p951.398875 ms. Visual groups418→366, Mazzini2→4,
+Cinquecento1→4, original IDs unchanged. This measures a broader grouping contract,
+not DOM/layout/network/GPU or user latency. Raw reports/scripts remain under
+`.local/transport-standard/r015/`.

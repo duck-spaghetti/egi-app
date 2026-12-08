@@ -76,6 +76,22 @@ export function createServiceDrawer({scope,onChange,translate}) {
  search.addEventListener('keydown',event=>{
   if(event.key==='Enter'){event.preventDefault();set('full');search.blur();}
  },{signal:scope.signal});
+ // Upward content gestures reveal hidden results before scrolling the full drawer.
+ function canReveal(){return snap==='half'&&list.scrollHeight>list.clientHeight+1;}
+ list.addEventListener('wheel',event=>{
+  if(event.ctrlKey||event.deltaY<=0||Math.abs(event.deltaX)>=Math.abs(event.deltaY)||!canReveal())return;
+  event.preventDefault();set('full');
+ },{passive:false,signal:scope.signal});
+ let touchStart=null;
+ list.addEventListener('touchstart',event=>{const p=event.touches[0];touchStart=event.touches.length===1&&canReveal()?{x:p.clientX,y:p.clientY}:null;},{passive:true,signal:scope.signal});
+ list.addEventListener('touchmove',event=>{
+  if(!touchStart||event.touches.length!==1)return;
+  const p=event.touches[0],dx=p.clientX-touchStart.x,dy=touchStart.y-p.clientY;
+  if(Math.max(Math.abs(dx),Math.abs(dy))<=6)return;
+  touchStart=null;
+  if(dy<=Math.abs(dx)||!canReveal())return;
+  if(event.cancelable)event.preventDefault();set('full');
+ },{passive:false,signal:scope.signal});
  window.addEventListener('resize',()=>set(snap),{signal:scope.signal});
  // Text zoom can resize the search row without changing the window viewport.
  if(typeof ResizeObserver==='function'){

@@ -1,4 +1,4 @@
-import {placeTitle} from "../map/sites.js";
+import {placeTitle,placeAddress,orderedSiblings} from "../map/sites.js";
 import {reconcileMarkup,reconcileRows,forgetMarkup} from '../../reconcile.js';
 import {createCollections} from '../favorites/collections.js';
 import {createSavedPanel} from '../favorites/panel.js';
@@ -12,7 +12,7 @@ export function createServices({context,scope,loader,sites,transit,translate,emi
 let state={pois:[],categories:[],languages:[],categoryTranslations:[],taxonomy:{course_levels:[]},filters:{cats:new Set(),offersOff:new Set()},lang:context.languageCode||'it',matchedIds:new Set()};
 const model=createPresentation({snapshot:()=>state,context,translate});
 const {normalizePublicService,normalizeArea,normalizeCategory,mergeServiceCategories,applyCategoryLabels,categoryBadge,formatDistance,sourceOpeningStatus,renderServiceHeader,renderServiceAnchors,renderInfoSection,renderServiceEnd,renderHoursSection,renderContactsSection,renderSourcesSection,renderServiceBar,serviceButton,serviceTitle,SERVICE_SECTIONS,escapeHtml,t}=model;
-let descriptions=new Map(),refreshTime=null;
+let descriptions=new Map(),refreshTime=null,chooserItems=null;
 /** Memoization belongs to one coherent refresh, including its clock/reference/language context. */
 function beginRefresh(snapshot,now=new Date()){state=snapshot;refreshTime=now;descriptions=new Map();}
 function describe(poi,now=refreshTime||new Date()){
@@ -131,6 +131,7 @@ function savedCopyNotice(poi) {
 
 /** Remove all retained detail markup after an authoritative withdrawal. */
 function clearDetail() {
+  chooserItems=null;
   for(const id of ['detail-top','detail-anchors','detail-content','detail-bar'])document.getElementById(id).replaceChildren();
 }
 
@@ -154,6 +155,7 @@ async function shareService(poi, button) {
 }
 
 async function openDetail(id) {
+  chooserItems=null;
   const poi=[...state.pois,...(state.catalogPois || [])].find(p=>String(p.id)===String(id));
   if (!poi) return emit("toast",{message:"Servizio non disponibile"});
   const sheet=document.getElementById("sheet-detail");
@@ -228,6 +230,11 @@ function bindServiceButtons() {
   document.querySelectorAll("[data-service-id]").forEach(button=>button.addEventListener("click",()=>emit("select",{id:button.dataset.serviceId}), {signal: scope.signal}));
 }
 
+/** Render shared address metadata once, preferring the stable representative's available summary. */
+function placeTransit(items){
+ for(const poi of orderedSiblings(items)){const badge=transit.badge(poi);if(badge)return badge;}
+ return '';
+}
 function openServiceChooser(items, matched = new Set(items.map(p=>p.id))) {
   if (items.length === 1) return emit("select",{id:items[0].id});
   document.getElementById("sheet-detail").classList.remove("service-mode");
@@ -235,23 +242,22 @@ function openServiceChooser(items, matched = new Set(items.map(p=>p.id))) {
   document.getElementById("detail-top").innerHTML = "";
   document.getElementById("detail-anchors").replaceChildren();
   document.getElementById("detail-bar").innerHTML = "";
-  const addresses=items.map(p=>(p.address || p.raw?.place?.address || '').trim());
+  chooserItems=items;
   const commonName=placeTitle(items);
-  const commonAddress=addresses.every(address=>address===addresses[0]) ? addresses[0] : '';
+  const commonAddress=placeAddress(items);
   const count=t('map.card.services_count',{count:items.length},`${items.length} servizi`);
   document.querySelector("#sheet-detail .sheet-head").innerHTML =
-    `<div class="place-heading"><div><h2>${escapeHtml(commonName || t('map.card.services_at_point',{},'Servizi in questo punto'))}</h2>
-     ${commonAddress?`<p class="place-service-address">${escapeHtml(commonAddress)}</p>`:''}</div>
-     <p class="place-service-count">${escapeHtml(count)}</p></div>`;
+    `<div class="place-heading"><div><div class="place-title-row"><h2>${escapeHtml(commonName || t('map.card.services_at_point',{},'Servizi in questo punto'))}</h2><p class="place-service-count">${escapeHtml(count)}</p></div>
+     ${commonAddress&&commonAddress!==commonName?`<p class="place-service-address">${escapeHtml(commonAddress)}</p>`:''}<div class="place-transit-summary">${placeTransit(items)}</div></div></div>`;
   document.getElementById("detail-content").innerHTML =
-    `<ul class="place-service-list">${items.map(p=>`<li>${renderListItem(p,{position:'site',selectAttribute:'data-service-id',showAddress:!commonAddress,matches:matched.has(p.id)})}</li>`).join("")}</ul>
+    `<ul class="place-service-list">${items.map(p=>`<li>${renderListItem(p,{position:'site',selectAttribute:'data-service-id',showAddress:!commonAddress,matches:matched.has(p.id),showTransit:false})}</li>`).join("")}</ul>
      <p class="source-note">Servizi nella stessa posizione secondo le fonti; ogni servizio mantiene le proprie caratteristiche.</p>`;
   bindServiceButtons();
   favoriteControls?.sync();
   document.querySelector("#sheet-detail .sheet-body").scrollTop=0;
   emit("openSheet",{id:"sheet-detail"});
 }
-function renderListItem(poi,{position='list',selectAttribute='data-id',showAddress=true,matches=true}={}) {
+function renderListItem(poi,{position='list',selectAttribute='data-id',showAddress=true,matches=true,showTransit=true}={}) {
     const raw=poi.raw || {};
     const siblings=sites.siblings(poi).length;
     const distance=state.userLoc ? (poi._dist==null ? "Distanza non disponibile" : formatDistance(poi._dist)) : "";
@@ -269,7 +275,7 @@ function renderListItem(poi,{position='list',selectAttribute='data-id',showAddre
       ${display.organiser?`<span class="list-organiser">${escapeHtml(display.organiser)}</span>`:''}
       ${savedCopyNotice(poi)}
       ${matches?'':'<em>Altro servizio nel punto · fuori dai filtri attivi</em>'}
-    </span></button>${renderServiceBar(poi,{favorite:favoriteControls?.button(poi.id,display.title,position,{quick:true})||'',canSave:Boolean(chooseSavedList),compact:true})}${transit.badge(poi)}</div>`;
+    </span></button>${renderServiceBar(poi,{favorite:favoriteControls?.button(poi.id,display.title,position,{quick:true})||'',canSave:Boolean(chooseSavedList),compact:true})}${showTransit?transit.badge(poi):''}</div>`;
 }
 function renderList(list) {
   document.getElementById("list-count").textContent=String(list.length);
@@ -336,7 +342,7 @@ async function load(language, targetTranslate=translate) {
   cityOptions:bundle.areas.map(projection.normalizeArea),categoryTranslations:bundle.categoryTranslations,taxonomy:{...bundle.taxonomy,needs:(bundle.taxonomy.needs||[]).map(projection.displayCategory)}};
 }
 const listHost=document.getElementById('poi-list');listHost.addEventListener('click',event=>{if(event.target.closest('[data-favorites-empty-all]')){emit('allServices');return;}if(event.target.closest('[data-favorite-id]'))return;const row=event.target.closest('.poi-item[data-id]');if(row&&listHost.contains(row))emit('select',{id:row.dataset.id,origin:'list'});},{signal:scope.signal});
-function update(snapshot,list) {state=snapshot;if(list){document.getElementById('list-count').textContent=String(list.length);if(state.view==='list')renderList(list);else if(listHost.childNodes.length){listHost.replaceChildren();forgetMarkup(listHost);}}}
+function update(snapshot,list) {state=snapshot;const shared=document.querySelector('.place-transit-summary');if(chooserItems&&shared)reconcileMarkup(shared,placeTransit(chooserItems));if(list){document.getElementById('list-count').textContent=String(list.length);if(state.view==='list')renderList(list);else if(listHost.childNodes.length){listHost.replaceChildren();forgetMarkup(listHost);}}}
 function dispose(){descriptions.clear();refreshTime=null;state={pois:[]};listHost.replaceChildren();forgetMarkup(listHost);document.getElementById('detail-body').onscroll=null;}
 
 return {openSaved:()=>savedPanel?.open(),load,update,beginRefresh,show:openDetail,choose:openServiceChooser,refreshHours:updateOpeningBadges,describe,savedServices,reloadFavorites,clearDetail,dispose};
