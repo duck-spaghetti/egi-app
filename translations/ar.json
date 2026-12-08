@@ -239,7 +239,9 @@
       "short": "أدخل ثلاثة أحرف على الأقل.",
       "label": "ابحث عن عنوان في روما",
       "placeholder": "مثال: Via Ostiense أو Via Ostiense 106"
-    }
+    },
+    "explore": "استكشف",
+    "category_browse": "فئات الخدمات"
   },
   "contribute": {
     "title": "خدمة جديدة",

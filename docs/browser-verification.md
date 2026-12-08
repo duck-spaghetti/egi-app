@@ -381,3 +381,43 @@ not browser layout, network, GPU or end-user latency. Report:
 No backend/provider/dependency/schema change. Composed Integration was not rerun;
 prior211-pass evidence still applies to unchanged provider inputs. Local commit and
 owned4348 update only; no push, PR update or merge.
+
+### Mode icons, category browsing and compact row actions — r0.11/r0.12
+
+Verified 8 December2026 against local base cba4108. The final combined working
+state passes Complete:210 checks,0 failed/blocked/skipped,138.124s, including all67
+browser journeys without skips, unexpected results or retries. Report:
+`.local/transport-standard/r012/complete-final.json`. Coverage includes horizontal
+multi-category browsing at320px Arabic/675px Italian/1024px English, shared full-filter
+state, independent query preservation, Esplora reset, full/inverted category colors,
+under-address metro/rail metadata, omission of duplicate intervals/source boilerplate,
+and the shared compact add/quick-favorite/options capsule without Share. Saved-copy
+menus and independent collection membership remain available outside the public
+catalogue. The retained-copy keyboard regression fails before the focus correction
+and passes afterwards for addition and removal, after the library has rerendered.
+
+Independent final Standards and Spec reviews have0 unresolved findings against
+`.local/transport-standard/r012/review-focus-final`; all25 captured file hashes match.
+Initial retained-copy lookup, library refresh and asynchronous focus findings were
+resolved before final checks. This evidence-only append is self-checked. In-app4348
+inspection confirmed the real594-service list and filtered22 Dormire rows: complete
+category fills, white/color excluded choices, metadata beneath the address, compact
+toolbar and usable contact/directions menu with Escape dismissal. Developer inspection
+does not imply user visual acceptance.
+
+Transport overlays use only compact mode icons, without physical signs, entrance-sign
+requests or decorative stems. Existing tests verify stable/grouped markers, source
+coordinates, routes/departure selection and the independent live-vehicle scene owner.
+Actual GL transport reload-loop measurements vs cba4108, controlled fake map/DOM,
+10 reloads per run,3 warmup and15 measured processes: mean1.443→0.956ms,
+median1.323→0.829ms. Search.update on594 synthetic services/7 needs, controlled DOM
+and descriptor fixture,100 warmups/500 alternating category updates: mean0.518→0.592ms,
+p950.999→1.313ms; category HTML1328→2827bytes. These measure module/renderer work,
+exclude layout/GPU/network and make no end-user speed or search improvement claim.
+Reports: `.local/transport-standard/r011/transport-performance.json` and
+`.local/transport-standard/r012/search-performance.json`. Row options render lazily
+through the shared renderer instead of creating full contact menus for every result.
+
+No backend/provider/dependency/schema change. Composed Integration was not rerun;
+prior211-pass evidence applies to unchanged provider inputs. Local commit and owned
+4348 update only; Linear reporting authorized. No push, PR update or merge.

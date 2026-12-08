@@ -244,7 +244,7 @@ function mount(attach,openInfo){
   if(node)node.innerHTML=transportGroup(mode,mode==='metro'?['A','B','B1','C'].map(code=>({code})):[],{collapse:false});
  }
 
- runtime.transport=attach((map,engine)=>(engine?.maplibre?(m,e)=>TransportLayerGL.create(m,e,engine.maplibre,engine.transportScene):TransportLayer.create)(map,{
+ runtime.transport=attach((map,engine)=>(engine?.maplibre?(m,e)=>TransportLayerGL.create(m,e,engine.maplibre):TransportLayer.create)(map,{
  preview,openInfo,toggle:document.getElementById('transport-toggle'),status:document.getElementById('transport-status'),
  modes:Object.fromEntries(MODES.map(mode=>[mode,document.getElementById('transport-'+mode)]))}));}
 function update(snapshot){state=snapshot;}

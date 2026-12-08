@@ -2,6 +2,12 @@
   <div class="sheet-nav-row"><span aria-hidden="true"></span><div class="grabber" aria-hidden="true"></div>{% include 'components/sheet_actions.html' %}</div>
   <div class="sheet-head"><h2 data-i18n="map.filters">Filtri</h2></div>
   <div class="sheet-body" id="filter-sheet-host"><div id="filter-controls">
+        <div class="list-toolbar" role="toolbar" aria-label="Filtri e ordinamento">
+          <label class="list-order"><span>Ordina</span><select id="sort-services"><option value="name">Nome</option><option value="distance">Distanza</option></select></label>
+          <button type="button" id="pick-reference" class="list-pick">Scegli punto</button>
+        </div>
+        <p class="source-note" id="reference-status">Scegli una posizione per ordinare per distanza</p>
+        <p id="active-filter-summary" class="active-filter-summary" role="status"></p>
     <p class="filter-total" id="filter-total" role="status" aria-live="polite"></p>
     <div class="filter-group service-search">
       <label for="section-filter">Sezione</label>

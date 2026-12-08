@@ -39,12 +39,36 @@ let collectionEntries=new Map();
 const chooseSavedList=favorites?createCollectionPicker({favorites,collections,changed:()=>{void refreshSavedPanel();},territory,
   scope,translate,notify:message=>emit('toast',{message:!context.canonical&&message===t('lists.saved')?t('favorites.previewSaved'):message})}):null;
 const favoriteControls=favorites ? createFavoriteControls({favorites,scope,translate,
+  lookupCopy:id=>[...state.pois,...(state.catalogPois||[])].some(poi=>String(poi.id)===id)?null:savedEntry(id),
   listSaved:async()=>{const lists=await collections.list();collectionEntries=new Map(lists.map(list=>[list.id,list.entries]));return lists.flatMap(list=>list.entries.map(entry=>entry.id));},
   chooseList:(control,id,language,copy)=>chooseSavedList(control,id,language,copy || [...collectionEntries.values()].flat().find(entry=>entry.id===id && entry.status==='saved')),
-  notify:message=>emit('toast',{message:!context.canonical&&message===t('favorites.saved')?t('favorites.previewSaved'):message}),changed:()=>emit('favoritesChanged',{
-    unavailable:favoriteControls.entries().filter(entry=>entry.status==='unavailable').map(entry=>entry.id)})}) : null;
+  notify:message=>emit('toast',{message:!context.canonical&&message===t('favorites.saved')?t('favorites.previewSaved'):message}),changed:()=>{emit('favoritesChanged',{unavailable:favoriteControls.entries().filter(entry=>entry.status==='unavailable').map(entry=>entry.id)});
+    if(savedPanel?.visible())return savedPanel.render().catch(()=>emit('toast',{message:t('lists.error')}));}}) : null;
 
 const savedPanel=favorites && document.getElementById('sheet-saved')?.hasAttribute?.('aria-modal') ? createSavedPanel({favorites,collections,scope,translate,emit,changed:()=>favoriteControls.load(true),renderEntry:(entry,group)=>renderListItem(projectSavedEntry(entry,state.catalogPois || state.pois),{position:`saved-${group}`,selectAttribute:'data-saved-select'})}) : null;
+
+/** All library collections can supply an already retained copy, independently of active filters. */
+function savedEntry(id){return [...(favoriteControls?.entries()||[]),...[...collectionEntries.values()].flat()].find(entry=>entry.id===id&&entry.status==='saved');}
+/** Resolve toolbar actions through the same published/saved service models as their rows. */
+function actionService(control){
+ const id=control.closest('[data-action-service]')?.dataset.actionService;
+ const catalog=[...state.pois,...(state.catalogPois||[])],current=catalog.find(poi=>String(poi.id)===id),entry=savedEntry(id);
+ return current||(entry?projectSavedEntry(entry,catalog):null);
+}
+document.addEventListener('click',event=>{
+ const add=event.target.closest('[data-add-to-list]');
+ if(add&&chooseSavedList){
+  const id=add.dataset.addToList;
+  void chooseSavedList(add,id,state.lang,[...favoriteControls.entries(),...[...collectionEntries.values()].flat()].find(entry=>entry.id===id&&entry.status==='saved'));
+ }
+ const walk=event.target.closest('.service-toolbar-compact [data-walk-in-app]');
+ if(walk&&!walk.disabled){const poi=actionService(walk);if(poi)emit('walkService',{poi});}
+},{signal:scope.signal});
+document.addEventListener('toggle',event=>{
+ if(!event.target.matches?.('.service-toolbar-compact .service-more')||!event.target.open)return;
+ const options=event.target.querySelector('.service-more-options'),poi=actionService(event.target);
+ if(options&&poi){if(!options.dataset.ready){options.innerHTML=model.renderServiceOptions(poi);options.dataset.ready='true';}options.scrollIntoView?.({block:'nearest'});}
+},{signal:scope.signal,capture:true});
 
 /** Refresh both bookmark membership and the visible library after a committed picker action. */
 async function refreshSavedPanel() {
@@ -131,7 +155,6 @@ async function openDetail(id) {
   document.getElementById("detail-bar").innerHTML=renderServiceBar(poi,{favorite:favoriteControls?.button(poi.id,serviceTitle(poi),'detail') || '',canSave:Boolean(chooseSavedList)});
   favoriteControls?.sync();
   document.querySelector('[data-share-service]')?.addEventListener('click',event=>void shareService(poi,event.currentTarget),{signal:scope.signal});
-  document.querySelector('[data-add-to-list]')?.addEventListener('click',event=>chooseSavedList?.(event.currentTarget,String(poi.id),state.lang,[...favoriteControls.entries(),...[...collectionEntries.values()].flat()].find(entry=>entry.id===String(poi.id) && entry.status==='saved')),{signal:scope.signal});
   bindServiceButtons();
   bindServiceSheet();
   emit("detailReady",{poi});
@@ -223,8 +246,7 @@ function renderListItem(poi,{position='list',selectAttribute='data-id',showAddre
     const distance=state.userLoc ? (poi._dist==null ? "Distanza non disponibile" : formatDistance(poi._dist)) : "";
     // Same hierarchy as the service sheet header (layout r3): category, title, place, hours, who.
     const display=describe(poi);
-    const status=display.status,today=display.today;
-    const who=[display.organiser,...display.sources].filter(Boolean);
+    const status=display.status;
     const inSite=position==='site',access=inSite?model.serviceAccess(poi):[];
     const kind=display.kind!==display.title?escapeHtml(display.kind):'';
     return `<div class="service-list-item" data-id="${escapeHtml(poi.id)}"><button type="button" class="poi-item${matches?'':' outside-search'}" ${selectAttribute}="${escapeHtml(poi.id)}"><span class="marker-stripe" style="background:${escapeHtml(poi.category_color || display.category?.color || '#555')}"></span><span class="info">
@@ -232,12 +254,12 @@ function renderListItem(poi,{position='list',selectAttribute='data-id',showAddre
       <span class="service-list-title"><span class="name${inSite?' related-service-title':''}">${escapeHtml(display.title)}</span></span>
       ${kind||!inSite&&siblings>1?`<span class="service-kind">${kind}${!inSite&&siblings>1?` <span class="service-key">${kind?'· ':''}${siblings} servizi qui</span>`:""}</span>`:''}
       ${showAddress?`<span class="facility-name">${escapeHtml(poi.address || "")}</span>`:''}
-      <span class="service-status ${status.kind}"${status.kind==='unknown'?' hidden':''} data-opening-service="${escapeHtml(poi.id)}"><strong>${escapeHtml(status.label)}</strong>${today ? `<span class="service-today">${escapeHtml(today)}</span>` : ""}<small hidden></small></span>
+      <span class="service-status ${status.kind}"${status.kind==='unknown'?' hidden':''} data-opening-service="${escapeHtml(poi.id)}"><strong>${escapeHtml(status.label)}</strong><small hidden></small></span>
       ${access.length?`<span class="related-service-access">${access.map(escapeHtml).join(' · ')}</span>`:''}
-      <span class="list-who">${escapeHtml(who.join(" · "))} · <span class="list-flag">da verificare</span></span>
+      ${display.organiser?`<span class="list-organiser">${escapeHtml(display.organiser)}</span>`:''}
       ${savedCopyNotice(poi)}
       ${matches?'':'<em>Altro servizio nel punto · fuori dai filtri attivi</em>'}
-    </span></button>${favoriteControls?.button(poi.id,display.title,position) || ''}${transit.badge(poi)}</div>`;
+    </span></button>${renderServiceBar(poi,{favorite:favoriteControls?.button(poi.id,display.title,position,{quick:true})||'',canSave:Boolean(chooseSavedList),compact:true})}${transit.badge(poi)}</div>`;
 }
 function renderList(list) {
   document.getElementById("list-count").textContent=String(list.length);

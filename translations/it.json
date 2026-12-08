@@ -240,7 +240,9 @@
       "short": "Digita almeno tre caratteri.",
       "label": "Cerca un indirizzo a Roma",
       "placeholder": "Per esempio: Via Ostiense o Via Ostiense 106"
-    }
+    },
+    "explore": "Esplora",
+    "category_browse": "Categorie dei servizi"
   },
   "contribute": {
     "title": "Nuovo servizio",

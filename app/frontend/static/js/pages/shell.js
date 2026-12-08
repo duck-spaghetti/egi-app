@@ -271,7 +271,7 @@ function renderCityList() {
 
 function renderSettings() {
   const title=document.getElementById('list-title');
-  if(title){title.textContent=state.filters.favoritesOnly ? state.savedListName || t('favorites.title') : t('map.nearby_places');
+  if(title){title.classList.toggle('sr-only',!state.filters.favoritesOnly);title.textContent=state.filters.favoritesOnly ? state.savedListName || t('favorites.title') : t('map.nearby_places');
     if(state.filters.savedCollection && state.filters.savedCollection!=='favorites')delete title.dataset.i18n;
     else title.dataset.i18n=state.filters.favoritesOnly ? 'favorites.title' : 'map.nearby_places';}
   const all=document.getElementById('favorites-show-all');if(all)all.hidden=!state.filters.favoritesOnly;

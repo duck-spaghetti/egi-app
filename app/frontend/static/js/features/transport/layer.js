@@ -211,8 +211,6 @@ const TransportLayer = (() => {
     const layer = L.layerGroup().addTo(map);
     const names=createStopNames(map.getContainer());
     const refreshNames=()=>names.refresh(map.getZoom());
-    const scale=()=>scalePaline(map.getContainer(),map.getZoom(),map.getMaxZoom?.()||19);
-    ownMap("zoom",scale);
     const syncDetail = () => {
       map.getContainer().classList.toggle("tl-detail", map.getZoom() >= DETAIL_ZOOM || Boolean(focused));
       map.getContainer().classList.toggle("tl-focused", Boolean(focused));
@@ -244,7 +242,7 @@ const TransportLayer = (() => {
       popupOpen = false;
       held = null;
       info?.remove();info=null;names.clear();layer.clearLayers();
-      syncDetail();scale();
+      syncDetail();
       if (disposed || !visible) return;
       const stops=[];
       for (const feature of features) {
@@ -255,9 +253,8 @@ const TransportLayer = (() => {
           const station = props.kind === "station" || props.transport_type === "metro" || props.transport_type === "rail";
           const ids = props.stop_ids || [props.stop_id];
           const near = Boolean(focused && ids.some(id => focused.stopIds.has(id)));
-          const anchored=pointDetail(props,map.getZoom());
           const marker=L.marker([lat, lng], {
-            icon: L.divIcon({className: `tl-icon${anchored?" tl-point-detail":""}`, html: stopIconHtml(props, near, anchored), iconSize: null, ...(anchored?{iconAnchor:[0,0]}:{})}),
+            icon: L.divIcon({className: "tl-icon", html: stopIconHtml(props, near), iconSize: null}),
             keyboard: true,
             title: props.name,
             zIndexOffset: near ? 1000 : station ? 500 : 0,

@@ -525,3 +525,52 @@ and their anchors are omitted. Nearby-summary cells appear only with known eligi
 stops. Empty transport timetable placeholders are omitted while stop/line identity,
 alerts, provenance and explicit loading failures remain visible. Missing timetable
 information never implies a closed service or absence of transport.
+
+### Icons and category browsing (r0.11)
+
+Transport overlays retain only shared compact mode icons at every zoom. The scheduled
+transport owner no longer creates physical stop signs in either the custom scene or
+native extrusion fallback, and no longer fetches the entrance-sign snapshot. Station
+platform grouping, source coordinates, names, routes, keyboard selection and departure
+sheets remain; the independent shared live-vehicle scene remains available. Leaflet
+icons also retain their normal centered anchor without decorative stems.
+
+The compact list header stays visible while results scroll and contains the result count and one horizontally scrollable row of
+category badges. Multiple categories share the existing union filter with the full
+Filtri panel. Esplora/Explore clears categories and their associated offer, meal and
+level refinements; independent search, source and other filters remain. Both category
+surfaces reuse one renderer and filter state, with native pressed buttons and normal
+keyboard focus. Reconciliation retains surviving focused controls and horizontal
+scroll position. Narrow and RTL views keep the strip inside the panel.
+
+The ordinary Servizi heading remains an accessible, visually hidden focus target;
+saved-list names and return controls retain visible context. Sorting, reference-point
+selection and active-filter status are in Filtri, reached from the existing map button.
+The header has no duplicate filter button, ordering toolbar or empty status prose.
+
+### Category states and shared row actions (r0.12)
+
+Category color fills the entire choice button. With a category subset selected,
+excluded choices invert to white with category-colored border, label and SVG-mask
+icon; selected choices retain white contents on category color. Esplora keeps the
+all-category filled view and existing independent multi-select/reset semantics.
+
+Service rows omit the duplicate Oggi intervals and source-name boilerplate, while
+retaining known opening state, organizer information and saved-copy notices. Sources
+and full schedules remain in service details. Metro/rail metadata sits at the start
+beneath the address at every width, with disclosures outside the selection button.
+
+Rows reuse the detail toolbar renderer in compact mode: add to a list, independent
+quick favorite, and the same options menu; no Share. Bookmark IDs remain unique by
+surface, favorite membership is synchronized, and the collection picker preserves
+independent list membership. Delegated actions survive row reconciliation. Row menu contents are rendered on first opening through the shared options renderer, avoiding one full contact/menu subtree per result. Compact
+menus open within the scrollable list, remain keyboard-accessible and retain the
+existing contact/directions and unavailable-action behavior. Coarse-pointer targets
+remain44px. The full detail toolbar is unchanged and retains sharing.
+
+Retained copies in any named collection can supply row options and quick favorites
+when absent from the current public catalogue. Resolve them through the same saved
+projection as their visible row; unknown opening status stays unknown. Quick-favorite
+changes rerender a visible saved library and preserve independent named-list copies.
+Favorite controls await that asynchronous render before restoring keyboard focus to
+the replacement control, or to a surviving saved-row control when a quick row disappears.

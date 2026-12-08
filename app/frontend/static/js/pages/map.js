@@ -208,6 +208,7 @@ export function createMapPage(context, dependencies={}) {
    case 'allServices':shell.close();resetFilters();
     document.getElementById(state.view==='list' ? 'list-title' : 'view-toggle')?.focus();break;
    case 'filter':state.filters[payload.key]=payload.value;refresh();break;
+   case 'clearNeeds':state.filters.cats.clear();state.filters.offersOff.clear();state.filters.meal='';state.filters.level='';refresh();break;
    case 'toggleNeed':{
     const slug=payload.slug;
     if(state.filters.cats.has(slug)){
@@ -235,6 +236,7 @@ export function createMapPage(context, dependencies={}) {
     if(button){button.dataset.warning='true';button.title=text;}
     shell.toast(text);break;}
    case 'detailReady':detailReady(payload.poi);break;
+   case 'walkService':walkTo(payload.poi);break;
    case 'openSheet':shell.open(payload.id);break;
    case 'expandService':shell.expandDetail();break;
    case 'closeService':state.selectedId=null;serviceHistory.length=0;map.clearSelection?.();shell.close();refresh();break;

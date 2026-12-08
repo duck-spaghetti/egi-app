@@ -46,16 +46,10 @@
       <div class="list-view" id="list-view" inert aria-hidden="true">
       <div class="list-header">
         <button type="button" id="saved-list-back" class="favorites-show-all" hidden data-i18n="lists.back">Torna alle liste</button>
-        <h2 id="list-title" tabindex="-1" data-i18n="map.nearby_places">Luoghi vicini</h2>
+        <h2 class="sr-only" id="list-title" tabindex="-1" data-i18n="map.nearby_places">Luoghi vicini</h2>
         <button type="button" id="favorites-show-all" class="favorites-show-all" hidden data-i18n="favorites.showAll">Tutti i servizi</button>
         <div class="sub"><span id="list-count">0</span> <span data-i18n="map.results_count_label">risultati</span></div>
-        <div class="list-toolbar" role="toolbar" aria-label="Filtri e ordinamento">
-          <button type="button" class="list-filter-btn" data-sheet-open="filters" aria-controls="sheet-filters"><img src="/static/assets/icons/ui/filters.svg" alt="" aria-hidden="true" /><span data-i18n="map.filters">Filtri</span><span class="list-filter-count" id="list-filter-count" hidden></span></button>
-          <label class="list-order"><span>Ordina</span><select id="sort-services"><option value="name">Nome</option><option value="distance">Distanza</option></select></label>
-          <button type="button" id="pick-reference" class="list-pick">Scegli punto</button>
-        </div>
-        <p class="source-note" id="reference-status">Scegli una posizione per ordinare per distanza</p>
-        <p id="active-filter-summary" class="active-filter-summary" role="status"></p>
+        <div id="list-categories" class="list-categories" role="group" aria-label="Categorie dei servizi" data-i18n-aria-label="map.category_browse"></div>
       </div>
       <div class="list-content"><div id="poi-list"></div></div>
     </div>

@@ -457,7 +457,7 @@
  .list-header { position:relative; }
 }
 
-.list-header #reference-status { margin:8px 0 0;font-size: 0.75rem; }
+#sheet-filters #reference-status { margin:8px 0 0;font-size: 0.75rem; }
 
 
 .layers-trigger .control-icon img { width:22px;height:22px; }

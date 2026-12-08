@@ -346,13 +346,18 @@ function renderQuickActions(poi) {
 }
 
 /** Collection choice, independent quick favorite and the complete action menu. */
-function renderServiceBar(poi, {favorite='',canSave=Boolean(favorite)} = {}) {
- const contacts=preferredContacts(poi);
- return `<div class="service-toolbar">${canSave?`<button type="button" class="service-list-add" data-add-to-list="${escapeHtml(poi.id)}" aria-label="${escapeHtml(t('lists.add',{},'Aggiungi a una lista'))}"><span aria-hidden="true">＋</span></button>`:''}${favorite}<button type="button" class="icon-action service-share" data-share-service aria-label="${escapeHtml(t('map.card.share',{},'Condividi la scheda'))}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M12 16V3m-4 4 4-4 4 4M6 10H4v11h16V10h-2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+function renderServiceBar(poi, {favorite='',canSave=Boolean(favorite),compact=false} = {}) {
+ return `<div class="service-toolbar${compact?' service-toolbar-compact':''}" data-action-service="${escapeHtml(poi.id)}">${canSave?`<button type="button" class="service-list-add" data-add-to-list="${escapeHtml(poi.id)}" aria-label="${escapeHtml(t('lists.add',{},'Aggiungi a una lista'))}"><span aria-hidden="true">＋</span></button>`:''}${favorite}${compact?'':`<button type="button" class="icon-action service-share" data-share-service aria-label="${escapeHtml(t('map.card.share',{},'Condividi la scheda'))}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M12 16V3m-4 4 4-4 4 4M6 10H4v11h16V10h-2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>`}
  <details class="service-more"><summary class="icon-action" aria-label="${escapeHtml(t('map.card.options',{},'Opzioni della scheda'))}"><span aria-hidden="true">•••</span></summary><div class="service-more-options">
- ${renderDirections(poi)}${contacts.map(actionLink).join('')}
- <button type="button" disabled>${escapeHtml(t('map.card.claim',{},'Gestisci questo servizio'))}<small>${escapeHtml(t('map.card.coming',{},'In arrivo'))}</small></button><button type="button" disabled>${escapeHtml(t('map.card.photo',{},'Aggiungi foto'))}<small>${escapeHtml(t('map.card.coming',{},'In arrivo'))}</small></button>
+ ${compact?'':renderServiceOptions(poi)}
  </div></details></div>`;
+}
+
+/** Detail and row menus share their actions; row menus render only when opened. */
+function renderServiceOptions(poi){
+ const contacts=preferredContacts(poi);
+ return ` ${renderDirections(poi)}${contacts.map(actionLink).join('')}
+ <button type="button" disabled>${escapeHtml(t('map.card.claim',{},'Gestisci questo servizio'))}<small>${escapeHtml(t('map.card.coming',{},'In arrivo'))}</small></button><button type="button" disabled>${escapeHtml(t('map.card.photo',{},'Aggiungi foto'))}<small>${escapeHtml(t('map.card.coming',{},'In arrivo'))}</small></button>`;
 }
 
 /** Put the existing report flow at the end of the service content. */
@@ -613,7 +618,7 @@ function serviceButton(poi, matches = true, showAddress = true) {
 function categoryBadge(category, plain=false) {
   const c=displayCategory(category) || {};
   const url=normalizeCategoryIconPath(c.icon_path);
-  return `<span class="category-badge"${plain?'':` style="background:${escapeHtml(c.color || "#555")}"`}>${url?`<img src="${escapeHtml(url)}" alt="">`:""}<span>${escapeHtml(categoryCaption(c.label || c.slug))}</span></span>`;
+  return `<span class="category-badge"${plain?'':` style="background:${escapeHtml(c.color || "#555")}${url?`;--category-icon:url(${escapeHtml(JSON.stringify(url))})`:''}"`}>${url?`<img src="${escapeHtml(url)}" alt="">`:""}<span>${escapeHtml(categoryCaption(c.label || c.slug))}</span></span>`;
 }
 
 function renderCanonicalInfo(poi) {
@@ -878,5 +883,5 @@ function describe(poi, now=new Date()) {
   status:sourceOpeningStatus(poi.raw?.hours_display,now),today:todayHours(poi.raw?.hours_display,now)};
 }
 
-return {localDayKey,displayCategory,describe,normalizePublicService,normalizeArea,normalizeCategory,mergeServiceCategories,applyCategoryLabels,normalizeCategoryIconPath,resolveCategory,categoryBadge,serviceTitle,serviceKind,serviceOrganiser,sourceNames,formatDistance,sourceOpeningStatus,todayHours,openingSummary,renderServiceEnd,renderServiceHeader,renderServiceAnchors,renderInfoSection,renderHoursSection,renderDirections,renderContactsSection,renderSourcesSection,renderServiceBar,serviceButton,serviceAccess,SERVICE_SECTIONS,escapeHtml,t};
+return {localDayKey,displayCategory,describe,normalizePublicService,normalizeArea,normalizeCategory,mergeServiceCategories,applyCategoryLabels,normalizeCategoryIconPath,resolveCategory,categoryBadge,serviceTitle,serviceKind,serviceOrganiser,sourceNames,formatDistance,sourceOpeningStatus,todayHours,openingSummary,renderServiceEnd,renderServiceHeader,renderServiceAnchors,renderInfoSection,renderHoursSection,renderDirections,renderContactsSection,renderSourcesSection,renderServiceBar,renderServiceOptions,serviceButton,serviceAccess,SERVICE_SECTIONS,escapeHtml,t};
 }

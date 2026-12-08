@@ -106,7 +106,9 @@
       "short": "Escriu almenys tres caràcters.",
       "label": "Cerca una adreça a Roma",
       "placeholder": "Per exemple: Via Ostiense o Via Ostiense 106"
-    }
+    },
+    "explore": "Explora",
+    "category_browse": "Categories de serveis"
   },
   "favorites": {
     "menuDescription": "Llistes i preferits",

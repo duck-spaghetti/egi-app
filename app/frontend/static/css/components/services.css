@@ -838,9 +838,8 @@ table.hours-table th[aria-current="date"] { font-weight:700; }
 #sheet-detail.service-mode:not(.detail-expanded)>#detail-bar {background:var(--paper)}
 #sheet-detail.service-mode>#detail-bar>.service-toolbar {pointer-events:auto}
 
-/* Compact result cards share their hierarchy with the reduced service header. */
-.service-list-item {grid-template-columns:minmax(0,1fr) 44px;column-gap:8px;padding:12px 12px 12px 16px;align-items:center}
-.service-list-item:has(>.transit-badge) {grid-template-columns:minmax(0,1fr) minmax(0,34%) 44px}
+/* Compact rows keep identity, concise opening state and nearby metadata at the start. */
+.service-list-item {grid-template-columns:minmax(0,1fr) auto;column-gap:8px;padding:12px 12px 12px 16px;align-items:start;position:relative}
 .service-list-item>.poi-item {padding:0;gap:10px;text-align:start;contain-intrinsic-block-size:auto 155px}
 .poi-item .info {gap:3px;overflow-wrap:anywhere}
 .poi-item .meta {margin:0;gap:4px 8px}
@@ -850,15 +849,14 @@ table.hours-table th[aria-current="date"] { font-weight:700; }
 .poi-item .service-kind {font-size:.8125rem;margin:0;font-weight:500}
 .poi-item .facility-name {font-size:.75rem;margin:0}
 .poi-item .service-status {font-size:.75rem;margin:2px 0 0}
-.poi-item .list-who {font-size:.6875rem;margin:0}
-.service-list-item>.favorite-toggle {grid-column:-2;align-self:start;margin:0}
-.service-list-item>.transit-badge {grid-column:2;grid-row:1;align-self:center;display:flex;flex-direction:column;align-items:flex-start;gap:4px;margin:0;padding:0;min-width:0}
+.poi-item .list-organiser {font-size:.6875rem;margin:0}
+.service-list-item>.transit-badge {grid-column:1/-1;grid-row:2;display:flex;flex-direction:row;flex-wrap:wrap;align-items:center;gap:4px 10px;margin:6px 0 0;margin-inline-start:14px;padding:0;min-width:0}
 .service-list-item .summary-stop {justify-content:flex-start;text-align:start;font-size:.6875rem;margin:0;gap:2px 4px;max-width:100%}
 .service-list-item .transport-group {font-size:.6875rem}
 :is(.service-status,.service-summary-cell)[hidden],#detail-anchors [hidden] {display:none}
 .service-summary:not(:has(>.service-summary-cell:not([hidden]))) {display:none}
-@media(max-width:520px) {
- .service-list-item:has(>.transit-badge) {grid-template-columns:minmax(0,1fr) 44px}
- .service-list-item>.transit-badge {grid-column:1/-1;grid-row:2;margin:6px 0 0 14px;flex-direction:row;flex-wrap:wrap;gap:4px 10px}
- .service-list-item>.transit-badge>.service-summary-label {display:none}
-}
+.service-list-item>.service-toolbar-compact {grid-column:2;grid-row:1;align-self:start;margin:0;position:relative;overflow:visible}
+.service-toolbar-compact :is(.service-list-add,.favorite-toggle,.service-more>summary) {width:36px;height:36px;min-width:36px;min-height:36px;padding:7px;margin:0;box-sizing:border-box}
+.service-toolbar-compact .service-more-options {top:calc(100% + 6px);bottom:auto;inset-inline-end:0;width:min(280px,calc(100vw - 56px));max-height:40dvh;z-index:5}
+.service-toolbar-compact:has(.service-more[open]) {z-index:3}
+@media(pointer:coarse){.service-toolbar-compact :is(.service-list-add,.favorite-toggle,.service-more>summary){width:44px;height:44px;min-width:44px;min-height:44px}}

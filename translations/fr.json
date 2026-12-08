@@ -239,7 +239,9 @@
       "short": "Saisissez au moins trois caractères.",
       "label": "Chercher une adresse à Rome",
       "placeholder": "Par exemple : Via Ostiense ou Via Ostiense 106"
-    }
+    },
+    "explore": "Explorer",
+    "category_browse": "Catégories de services"
   },
   "contribute": {
     "title": "Nouveau service",

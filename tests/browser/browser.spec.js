@@ -1,6 +1,6 @@
 /** Visible app journeys, controlled navigation faults and unchanged synthetic snapshots. */
 import {test,expect} from '@playwright/test';
-import {openMap,openSaved,saveTo,SERVICE} from './helpers.js';
+import {openMap,openSaved,saveTo,seedCollection,SERVICE} from './helpers.js';
 
 /** Use real HTTP/DOM boundaries with explicit catalogue identities and request revisions. */
 async function catalogueFixture(page){
@@ -89,7 +89,7 @@ test('list/detail bookmarks, independent memberships and map/catalog round trip'
   await openMap(page);
   await expect(page.locator('#poi-list [data-favorite-id]')).toHaveCount(2);
   const listBookmark=page.locator('#poi-list [data-favorite-id]').first();
-  await listBookmark.click();await saveTo(page);
+  await page.locator('#poi-list [data-add-to-list]').first().click();await saveTo(page);
   await expect(listBookmark).toHaveAttribute('aria-pressed','true');
   await expect(page.locator('#sheet-detail')).not.toHaveClass(/shown/);
   await page.locator('#poi-list .poi-item').first().click();
@@ -99,8 +99,8 @@ test('list/detail bookmarks, independent memberships and map/catalog round trip'
   await openSaved(page);
   await expect(page.locator('#saved-groups .service-list-item')).toHaveCount(2);
   await expect(page.locator('#saved-groups')).toContainText('Via Esempio');
-  await expect(page.locator('#saved-groups')).toContainText('Associazione Alfa');
-  await page.locator('[data-saved-group="favorites"] [data-favorite-id]').click();
+  await expect(page.locator('#saved-groups .list-who')).toHaveCount(0);
+  await page.locator('[data-saved-group="favorites"] [data-add-to-list]').click();
   await page.locator('dialog[open] [data-remove]').click();
   await expect(page.locator('dialog[open]')).toHaveCount(0);
   await expect(page.locator('#saved-groups .service-list-item')).toHaveCount(1);
@@ -136,7 +136,7 @@ test('storage denial keeps navigation usable without a false saved state',async(
 test('network failure reports failed save and leaves the dialog dismissible',async({page})=>{
   await openMap(page);
   await page.route('**/api/public/services/'+SERVICE+'?**',route=>route.abort());
-  await page.locator('#poi-list [data-favorite-id]').click();
+  await page.locator('#poi-list [data-add-to-list]').click();
   const dialog=page.locator('dialog[open]');await dialog.locator('[type="submit"]').click();
   await expect(dialog.locator('[role="status"]')).not.toBeEmpty();
   await expect(page.locator('#poi-list [data-favorite-id]')).toHaveAttribute('aria-pressed','false');
@@ -928,7 +928,7 @@ for(const [mode,kind] of [['metro','Metro'],['rail','Treno'],['tram','Tram'],['b
 test('saved-library service back restores its saved origin',async({page})=>{
  await openMap(page);await openSaved(page);
  // Create a saved entry through the existing visible controls.
- await page.locator('#sheet-saved [data-close]').click();await page.locator('#poi-list [data-id="'+SERVICE+'"] [data-favorite-id]').click();await saveTo(page);
+ await page.locator('#sheet-saved [data-close]').click();await page.locator('#poi-list [data-id="'+SERVICE+'"] [data-add-to-list]').click();await saveTo(page);
  await openSaved(page);await page.locator('#sheet-saved [data-saved-select]').first().click();
  const panel=page.locator('#sheet-detail');await expect(panel).toHaveClass(/shown/);
  await panel.locator('[data-back-service]').click();await expect(panel).not.toHaveClass(/shown/);await expect(page.locator('#sheet-saved')).toHaveClass(/shown/);
@@ -1100,7 +1100,8 @@ for(const [width,language] of [[320,'ar'],[675,'it'],[1024,'en']]){
   await expect(metadata.locator('.summary-stop')).toHaveCount(2);await expect(metadata).not.toContainText('Tuscolana');await expect(metadata.locator('[data-walk-distance]')).toHaveCount(0);
   await expect(row.locator('.service-status')).toBeHidden();await expect(row.locator('.poi-item')).toHaveCSS('text-align','start');
   const bounds=await row.evaluate(el=>({width:el.clientWidth,scroll:el.scrollWidth}));expect(bounds.scroll).toBeLessThanOrEqual(bounds.width+1);
-  if(width>=675){await expect.poll(async()=>{const text=await row.locator('.poi-item').boundingBox(),transport=await metadata.boundingBox();return Math.abs(transport.y+transport.height/2-text.y-text.height/2);}).toBeLessThan(2);expect((await row.locator('.poi-item').boundingBox()).height).toBeLessThan(180);}
+  const address=await row.locator('.facility-name').boundingBox(),transport=await metadata.boundingBox();expect(transport.y).toBeGreaterThanOrEqual(address.y+address.height);expect(Math.abs(language==='ar'?transport.x+transport.width-address.x-address.width:transport.x-address.x)).toBeLessThan(2);
+  await expect(row.locator('.service-today,.list-who,[data-share-service]')).toHaveCount(0);await expect(row.locator('.service-toolbar-compact')).toHaveCount(1);
   await page.screenshot({path:info.outputPath('compact-results-'+width+'.png')});
   await row.locator('.poi-item').click();const sheet=page.locator('#sheet-detail');
   await expect(sheet.locator('[data-opening-cell]')).toBeHidden();await expect(sheet.locator('#sec-orari')).toHaveCount(0);await expect(sheet.locator('[data-jump="orari"]')).toBeHidden();
@@ -1108,3 +1109,71 @@ for(const [width,language] of [[320,'ar'],[675,'it'],[1024,'en']]){
   await expect(sheet.locator('#sec-arrivare .line-chip.bus')).toHaveCount(1);
  });
 }
+
+for(const [width,language] of [[320,'ar'],[675,'it'],[1024,'en']]){
+ test('compact category strip shares multi-selection and Explore reset '+language,async({page},info)=>{
+  await page.setViewportSize({width,height:662});
+  const choices=[['orientamento','Orientamento','#466b70'],['salute','Salute','#b51947'],['mangiare','Mangiare','#dc6907'],['dormire','Dormire','#245987'],['istruzione','Istruzione','#317980'],['documenti','Documenti e diritti','#503b94'],['vestiti','Vestiti e coperte','#347d92']];
+  await page.route(/\/api\/public\/services\?/,async route=>{
+   const response=await route.fetch(),rows=await response.json(),first=rows[0];
+   await route.fulfill({response,json:choices.map(([slug,label,color],i)=>({...structuredClone(first),id:'00000000-0000-0000-0000-'+String(i+1).padStart(12,'0'),service_title:'Servizio '+i,needs:[slug],offers:[],category:{...first.category,id:i+1,slug,label,color}}))});
+  });
+  await openMap(page,language);await page.locator('#view-toggle').press('End');
+  const bar=page.locator('#list-categories'),explore=bar.locator('#explore-categories'),tags=bar.locator('[data-need]');
+  await expect(explore).toHaveAttribute('aria-pressed','true');await expect(tags).toHaveCount(7);await expect(page.locator('#list-count')).toHaveText('7');
+  await expect(page.locator('#list-title')).toHaveClass(/sr-only/);await expect(page.locator('.list-header .list-toolbar,.list-header .list-filter-btn,.list-header #reference-status')).toHaveCount(0);
+  expect((await page.locator('.list-header').boundingBox()).height).toBeLessThan(110);
+  expect(await bar.evaluate(el=>el.scrollWidth>el.clientWidth)).toBe(true);
+  const selected=bar.locator('[data-need="salute"]');await selected.press('Enter');await expect(selected).toBeFocused();await expect(selected).toHaveAttribute('aria-pressed','true');await expect(explore).toHaveAttribute('aria-pressed','false');await expect(page.locator('#list-count')).toHaveText('1');
+  const excluded=bar.locator('[data-need="dormire"]');await expect(excluded).toHaveCSS('background-color','rgb(255, 255, 255)');await expect(excluded).toHaveCSS('color','rgb(36, 89, 135)');await expect(excluded).toHaveCSS('border-top-color','rgb(36, 89, 135)');
+  await expect(selected).toHaveCSS('background-color','rgb(181, 25, 71)');await expect(selected).toHaveCSS('color','rgb(255, 255, 255)');
+  expect(await excluded.locator('.category-badge').evaluate(el=>window.getComputedStyle(el,'::before').backgroundColor)).toBe('rgb(36, 89, 135)');
+  await bar.locator('[data-need="mangiare"]').press('Space');await expect(page.locator('#list-count')).toHaveText('2');
+  await expect(page.locator('#cat-grid [data-need="salute"]')).toHaveAttribute('aria-pressed','true');await expect(page.locator('#cat-grid [data-need="mangiare"]')).toHaveAttribute('aria-pressed','true');
+  await tags.last().press('Enter');await expect(page.locator('#list-count')).toHaveText('3');expect(Math.abs(await bar.evaluate(el=>el.scrollLeft))).toBeGreaterThan(0);
+  const bounds=await page.locator('.list-header').evaluate(el=>({width:el.clientWidth,scroll:el.scrollWidth}));expect(bounds.scroll).toBeLessThanOrEqual(bounds.width+1);
+  await explore.press('Enter');await expect(explore).toBeFocused();await expect(explore).toHaveAttribute('aria-pressed','true');await expect(page.locator('#list-count')).toHaveText('7');
+  await expect.poll(async()=>{const count=await page.locator('#list-count').boundingBox(),search=await page.locator('.drawer-search-row').boundingBox();return count.y-search.y-search.height;}).toBeGreaterThanOrEqual(0);
+  await page.screenshot({path:info.outputPath('category-strip-'+language+'.png')});
+  await page.locator('#view-toggle').press('Home');await page.locator('.map-side-left [data-sheet="filters"]').click();
+  await expect(page.locator('#sort-services')).toBeVisible();await expect(page.locator('#pick-reference')).toBeVisible();
+  await page.locator('#cat-grid [data-need="salute"]').click();await page.locator('#filters-search').click();
+  await expect(selected).toHaveAttribute('aria-pressed','true');await expect(explore).toHaveAttribute('aria-pressed','false');await expect(page.locator('#list-count')).toHaveText('1');
+  await page.locator('#service-query').fill('nessun-risultato');await expect(page.locator('#list-count')).toHaveText('0');
+  await explore.press('Enter');await expect(explore).toHaveAttribute('aria-pressed','true');await expect(page.locator('#service-query')).toHaveValue('nessun-risultato');await expect(page.locator('#list-count')).toHaveText('0');
+  await page.locator('#service-query-clear').click();await expect(page.locator('#list-count')).toHaveText('7');
+ });
+}
+
+test('compact row actions keep quick favorites, collection choice and menus independent',async({page},info)=>{
+ await page.setViewportSize({width:675,height:662});
+ await page.route(/\/api\/public\/services\?/,async route=>{
+  const response=await route.fetch(),rows=await response.json();
+  rows[0].hours_display.canonical_opening={status:'closed'};rows[0].hours_display.days=['lun','mar','mer','gio','ven','sab','dom'].map(day=>({day,label:day,intervals:[{opens_raw:'09:00',closes_raw:'18:00',label:'09:00–18:00'}]}));
+  rows[0].contacts=[{type:'phone',value:'06123456'}];await route.fulfill({response,json:rows});
+ });
+ await openMap(page);await page.locator('#view-toggle').press('End');const row=page.locator('#poi-list .service-list-item').first(),bar=row.locator('.service-toolbar-compact'),favorite=bar.locator('[data-favorite-quick]');
+ await expect(bar.locator('[data-share-service]')).toHaveCount(0);await expect(row.locator('.service-today,.list-who')).toHaveCount(0);await expect(row.locator('.service-status')).toContainText('Chiuso');
+ await favorite.click();await expect(favorite).toHaveAttribute('aria-pressed','true');await expect(page.locator('dialog[open]')).toHaveCount(0);await expect(page.locator('#sheet-detail')).not.toHaveClass(/shown/);
+ await bar.locator('[data-add-to-list]').click();await saveTo(page,'new','Lista azioni');await expect(favorite).toHaveAttribute('aria-pressed','true');
+ await bar.locator('.service-more>summary').click();await expect(bar.locator('.service-more-options')).toBeVisible();await expect(bar.locator('.service-more-options .phone')).toHaveAttribute('href','tel:06123456');
+ await bar.locator('.service-more-options .service-directions>summary').click();await expect(bar.locator('.service-directions-options a')).toHaveAttribute('href',/google.com\/maps/);
+ await page.keyboard.press('Escape');await page.keyboard.press('Escape');await expect(bar.locator('.service-more-options')).not.toBeVisible();await expect(page.locator('#sheet-detail')).not.toHaveClass(/shown/);
+ await row.locator('.poi-item').click();await expect(page.locator('#sheet-detail [data-favorite-quick]')).toHaveAttribute('aria-pressed','true');await page.locator('#sheet-detail [data-favorite-quick]').click();await expect(page.locator('#sheet-detail [data-favorite-quick]')).toHaveAttribute('aria-pressed','false');
+ await page.locator('#sheet-detail [data-close-service]').click();await expect(row.locator('[data-favorite-quick]')).toHaveAttribute('aria-pressed','false');
+ await row.locator('[data-add-to-list]').click();await expect(page.locator('dialog[open] select option').filter({hasText:'Lista azioni'})).toHaveCount(1);await page.locator('dialog[open] [data-cancel]').click();
+ await page.screenshot({path:info.outputPath('compact-action-row.png')});
+});
+
+
+test('retained named-list copies resolve row options and quick favorites refresh the visible library',async({page})=>{
+ await openMap(page);await page.route('**/api/public/services/'+SERVICE+'?**',async route=>{const response=await route.fetch(),card=await response.json();card.contacts=[{type:'phone',value:'06999999'}];await route.fulfill({response,json:card});});const collection=await seedCollection(page);
+ const retained=await page.evaluate(async collection=>{
+  const {createCollections}=await import('/static/js/features/favorites/collections.js');const cards=createCollections({territory:'roma'}).cards(collection);return (await cards.list())[0].id;
+ },collection);
+ await openSaved(page);const group=page.locator('[data-saved-group="'+collection+'"]'),row=group.locator('.service-list-item');await expect(row).toHaveCount(1);
+ await row.locator('.service-more>summary').click();await expect(row.locator('.service-more-options .phone')).toHaveAttribute('href','tel:06999999');await page.keyboard.press('Escape');
+ await row.locator('[data-favorite-quick]').press('Enter');await expect(row.locator('[data-favorite-quick]')).toHaveAttribute('aria-pressed','true');await expect(page.locator('[data-saved-group="favorites"] .service-list-item')).toHaveCount(1);await expect(row.locator('[data-favorite-quick]')).toBeFocused();
+ await page.locator('[data-saved-group="favorites"] [data-favorite-quick]').press('Enter');await expect(page.locator('[data-saved-group="favorites"] .service-list-item')).toHaveCount(0);await expect(group.locator('.service-list-item')).toHaveCount(1);await expect(row.locator('[data-favorite-quick]')).toHaveAttribute('aria-pressed','false');await expect(row.locator('[data-favorite-quick]')).toBeFocused();
+ expect(await row.locator('[data-favorite-id]').getAttribute('data-favorite-id')).toBe(retained);await expect(page.locator('#sheet-saved')).toHaveClass(/shown/);
+});
