@@ -651,8 +651,15 @@ semantics are unchanged. This supersedes r0.13–r0.15 browsing-row capsule styl
 no taxonomy or data-contract change is implied.
 
 When resettable filters are active, Clear filters floats immediately above the
-compact/half drawer, centered on its width. Full results move the same action into
-the count row to avoid covering map navigation; other sheets conceal the floating
+compact/half drawer, centered on its width. Full results and other sheets conceal the floating
 control. It uses the existing reset policy (including query and category refinements,
 retaining the selected source), restores handle focus and hides once reset. Labels
 are localized in all five interface languages. No new filter state is introduced.
+
+### Translucent map reset (r0.17)
+
+The floating reset reuses the map control surface (background alpha0.76), keeping
+text opaque and the44px target. Full-height results contain no reset button;
+the former inline duplicate/count-row layout was removed. Reducing the drawer
+restores the floating control when resettable filters remain active. This supersedes
+the r0.16 full-height inline presentation without changing reset policy or labels.

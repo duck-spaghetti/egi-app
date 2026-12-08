@@ -162,12 +162,11 @@
 .list-offers .offer-chip:focus-visible {outline:3px solid var(--accent);outline-offset:-2px}
 @media(pointer:coarse){.list-offers .offer-chip{min-height:44px}}
 
-/* Reset stays above the drawer while map space is available; full results keep it by the count. */
+/* Reset uses the translucent map-control surface and disappears in full results. */
 .drawer-reset-slot {position:absolute;z-index:651;inset-inline:12px;bottom:calc(var(--drawer-height) + 24px + var(--safe-bottom));max-width:880px;margin-inline:auto;display:flex;justify-content:center;pointer-events:none;transition:bottom .25s ease}
-.drawer-reset {pointer-events:auto;min-height:44px;padding:8px 16px;border:1px solid var(--line);border-radius:999px;background:var(--paper);color:var(--ink);box-shadow:0 3px 12px #0002;font:600 .8125rem/1.2 "IBM Plex Sans",sans-serif;letter-spacing:normal;text-transform:none;cursor:pointer}
+.drawer-reset {pointer-events:auto;min-height:44px;padding:8px 16px;border:1px solid var(--line);border-radius:999px;background:var(--control-surface);color:var(--ink);box-shadow:0 3px 12px #0002;font:600 .8125rem/1.2 "IBM Plex Sans",sans-serif;letter-spacing:normal;text-transform:none;cursor:pointer}
 .drawer-reset[hidden] {display:none}
-.list-count-row {display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
-.stage:not([data-drawer="full"]) .drawer-reset-inline,.stage[data-drawer="full"] .drawer-reset-slot,.stage:has(.sheet.shown) .drawer-reset-slot {display:none}
+.stage[data-drawer="full"] .drawer-reset-slot,.stage:has(.sheet.shown) .drawer-reset-slot {display:none}
 @media(min-width:960px){.drawer-reset-slot {inset-inline-start:24px;inset-inline-end:auto;width:var(--desktop-drawer-width);bottom:calc(var(--drawer-height) + 20px + var(--safe-bottom));margin:0}}
 @media(prefers-reduced-motion:reduce){.drawer-reset-slot {transition:none}}
 

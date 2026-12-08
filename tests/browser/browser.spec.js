@@ -1248,15 +1248,16 @@ test('results expand on vertical wheel and swipe while horizontal categories sta
 
 
 for(const width of [320,981]){
-test('active filters expose reset above the drawer and beside the full count '+width,async({page})=>{
+test('active filters expose translucent map reset but none in full results '+width,async({page})=>{
  await page.setViewportSize({width,height:662});await openMap(page,width===320?'ar':'it');
  await expect(page.locator('[data-reset-browse]:visible')).toHaveCount(0);
  await page.locator('#service-query').fill('nessun-risultato');await expect(page.locator('#list-count')).toHaveText('0');
  const floating=page.locator('.drawer-reset-slot [data-reset-browse]');await expect(floating).toBeVisible();
  await expect.poll(async()=>{const button=await floating.boundingBox(),drawer=await page.locator('#service-drawer').boundingBox();return button.y+button.height-drawer.y;}).toBeLessThanOrEqual(0);
  const button=await floating.boundingBox(),drawer=await page.locator('#service-drawer').boundingBox();expect(Math.abs(button.x+button.width/2-drawer.x-drawer.width/2)).toBeLessThan(2);
- await page.locator('#view-toggle').press('End');const inline=page.locator('.drawer-reset-inline');await expect(inline).toBeVisible();await expect(floating).not.toBeVisible();
- await inline.press('Enter');await expect(page.locator('#service-query')).toHaveValue('');await expect(page.locator('#list-count')).toHaveText('1');await expect(page.locator('[data-reset-browse]:visible')).toHaveCount(0);await expect(page.locator('#view-toggle')).toBeFocused();
+ const alpha=await floating.evaluate(el=>Number(window.getComputedStyle(el).backgroundColor.split(',').pop().replace(')','')));expect(alpha).toBeGreaterThan(0);expect(alpha).toBeLessThan(1);await expect(floating).toHaveCSS('opacity','1');
+ await page.locator('#view-toggle').press('End');await expect(page.locator('[data-reset-browse]:visible')).toHaveCount(0);await expect(page.locator('.drawer-reset-inline')).toHaveCount(0);
+ await page.locator('#view-toggle').press('ArrowDown');await expect(floating).toBeVisible();await floating.press('Enter');await expect(page.locator('#service-query')).toHaveValue('');await expect(page.locator('#list-count')).toHaveText('1');await expect(page.locator('[data-reset-browse]:visible')).toHaveCount(0);await expect(page.locator('#view-toggle')).toBeFocused();
 });
 
 }

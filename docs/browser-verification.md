@@ -555,3 +555,27 @@ base mean77.376703ms/p95109.874125ms, current mean65.447363ms/p9599.801666ms;
 markup732464→554264bytes. Minimal DOM fixture excludes favorites-store/network,
 layout/GPU; this is a row-rendering measurement, not end-user latency or a reset-path
 performance claim. Raw script/results under `.local/transport-standard/r016/`.
+
+
+## Translucent map reset — r0.17 (9 December 2026)
+
+Base1576c9c2b71aff921258a3353a48ad76687d406e. Full-height results no longer
+contain an inline reset. Compact/half drawer reset reuses the map control surface
+(background alpha0.76, element/text opacity1), retaining the44px target and existing
+reset/filter/localization/focus behavior. Full results and other sheets hide it.
+
+Complete passed210 checks,0 failed/blocked/skipped,149.953s, including76 browser
+journeys and offline/PDF stages (`.local/transport-standard/r017/complete.json`).
+The320px Arabic/981px Italian reset regressions verify alpha/opacity, full-height
+absence, reduction/restoration and reset focus. Final lint/diff checks passed.
+Independent Spec/Standards review of the same4 captured files returned0 unresolved;
+this evidence-only append was self-checked. No fresh native Integration run for
+frontend-only template/CSS changes; prior provider211-pass evidence remains historical.
+
+Actual4348 confirmedrgba(251,249,243,0.76),opacity1, zero visible full-height resets
+and one restored floating reset after reduction. Screenshot retained outsideGit at
+workspace `.scratch/prototypes/transport-badge-standard/translucent-reset-4348.jpg`.
+Same Jinja source reset markup count2→1; template25195→25027bytes. This is a surface
+size measurement, with no rendering/network/layout latency claim. Raw receipt in
+`.local/transport-standard/r017/surface-measurement.json`. User visual acceptance
+pending; local-only/no push, PR update or merge.
