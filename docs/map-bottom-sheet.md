@@ -637,3 +637,22 @@ summaries show a red dot; open summaries use brighter green text and a green dot
 A vertical wheel/upward swipe over half-height results reveals the full drawer only
 when hidden results remain. Horizontal category gestures, full-height result scrolling,
 keyboard/handle controls and empty lists retain their behavior.
+
+### Clean browsing rows (r0.16)
+
+Main result rows and place chooser rows omit the vertical action capsule entirely,
+releasing its grid column. Selecting a row still opens the single-service card,
+which retains collection choice, quick favorite, Share and modal options. Dedicated
+saved-library management rows retain their controls and membership behavior.
+
+Single-category browse chips, including Tutte and excluded choices, never use
+strikethrough. Their existing pressed state, filled/outlined color and filter/reset
+semantics are unchanged. This supersedes r0.13–r0.15 browsing-row capsule styling;
+no taxonomy or data-contract change is implied.
+
+When resettable filters are active, Clear filters floats immediately above the
+compact/half drawer, centered on its width. Full results move the same action into
+the count row to avoid covering map navigation; other sheets conceal the floating
+control. It uses the existing reset policy (including query and category refinements,
+retaining the selected source), restores handle focus and hides once reset. Labels
+are localized in all five interface languages. No new filter state is introduced.

@@ -138,6 +138,7 @@ function bindUi() {
 
   scope.later(()=>document.getElementById('map').classList.add('credits-collapsed'),5000);
   updateViewToggle();
+  document.querySelectorAll('[data-reset-browse]').forEach(button=>button.addEventListener('click',()=>{resetFilters();viewToggle.focus({preventScroll:true});},{signal:scope.signal}));
   document.getElementById("reset-filters").addEventListener("click", resetFilters, {signal: scope.signal});
   document.getElementById("filters-search").addEventListener("click", () => {
     closeSheets();

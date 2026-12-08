@@ -110,7 +110,8 @@
     "explore": "Explora",
     "category_browse": "Categories de serveis",
     "all_subcategories": "Totes",
-    "subcategory_browse": "Tipus de servei"
+    "subcategory_browse": "Tipus de servei",
+    "reset_filters": "Neteja els filtres"
   },
   "favorites": {
     "menuDescription": "Llistes i preferits",

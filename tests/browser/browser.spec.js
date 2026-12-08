@@ -87,12 +87,11 @@ test('list/detail bookmarks, independent memberships and map/catalog round trip'
     await route.fulfill({response,json:[...services,extra]});
   });
   await openMap(page);
-  await expect(page.locator('#poi-list [data-favorite-id]')).toHaveCount(2);
-  const listBookmark=page.locator('#poi-list [data-favorite-id]').first();
-  await page.locator('#poi-list [data-add-to-list]').first().click();await saveTo(page);
-  await expect(listBookmark).toHaveAttribute('aria-pressed','true');
-  await expect(page.locator('#sheet-detail')).not.toHaveClass(/shown/);
+  await expect(page.locator('#poi-list [data-favorite-id]')).toHaveCount(0);
   await page.locator('#poi-list .poi-item').first().click();
+  const detailBookmark=page.locator('#sheet-detail [data-favorite-id]');
+  await page.locator('#sheet-detail [data-add-to-list]').click();await saveTo(page);
+  await expect(detailBookmark).toHaveAttribute('aria-pressed','true');
   await expect(page.locator('#sheet-detail')).toHaveClass(/shown/);
   await page.locator('#sheet-detail [data-add-to-list]').click();await saveTo(page,'new','Operatori');
   await page.locator('#sheet-detail .service-close').click();
@@ -110,24 +109,24 @@ test('list/detail bookmarks, independent memberships and map/catalog round trip'
   await expect(page.locator('#sheet-saved')).toHaveClass(/shown/);
   await page.locator('[data-saved-map]:not([disabled])').click();
   await page.locator('#view-toggle').click();
-  const secondary=page.locator('#poi-list [data-favorite-id="'+unsaved+'"]');
-  await expect(page.locator('#poi-list [data-favorite-id]')).toHaveCount(1);
+  const secondary=page.locator('#poi-list .service-list-item[data-id="'+unsaved+'"]');
+  await expect(page.locator('#poi-list .service-list-item')).toHaveCount(1);
   await expect(secondary).toHaveCount(0);
   await page.locator('#favorites-show-all').click();
   await expect(page.locator('#saved-map-nav')).not.toBeVisible();
-  await expect(page.locator('#poi-list [data-favorite-id]')).toHaveCount(2);
+  await expect(page.locator('#poi-list .service-list-item')).toHaveCount(2);
   await expect(secondary).toBeVisible();
   // An equivalent retained-filter result must fail this exact restoration assertion.
-  await secondary.evaluate(button=>{button.closest('.service-list-item').style.display='none';});
+  await secondary.evaluate(button=>{button.style.display='none';});
   let rejected=false;try{await expect(secondary).toBeVisible({timeout:250});}catch{rejected=true;}
   expect(rejected).toBe(true);
-  await secondary.evaluate(button=>{button.closest('.service-list-item').style.removeProperty('display');});
+  await secondary.evaluate(button=>{button.style.removeProperty('display');});
   await expect(secondary).toBeVisible();
 });
 
 test('storage denial keeps navigation usable without a false saved state',async({page})=>{
   await page.addInitScript(()=>{Object.defineProperty(indexedDB,'open',{value:()=>{throw new DOMException('Denied','SecurityError');}});});
-  await openMap(page);await expect(page.locator('#poi-list [data-favorite-id]')).toBeDisabled();
+  await openMap(page);await page.locator('#poi-list .poi-item').first().click();await expect(page.locator('#sheet-detail [data-favorite-id]')).toBeDisabled();await page.locator('#sheet-detail [data-close-service]').click();
   await openSaved(page);await expect(page.locator('#saved-status')).not.toBeEmpty();
   await page.locator('#sheet-saved [data-close]').click();
   await expect(page.locator('#view-toggle')).toBeVisible();
@@ -135,11 +134,12 @@ test('storage denial keeps navigation usable without a false saved state',async(
 
 test('network failure reports failed save and leaves the dialog dismissible',async({page})=>{
   await openMap(page);
+  await page.locator('#poi-list .poi-item').first().click();
   await page.route('**/api/public/services/'+SERVICE+'?**',route=>route.abort());
-  await page.locator('#poi-list [data-add-to-list]').click();
+  await page.locator('#sheet-detail [data-add-to-list]').click();
   const dialog=page.locator('dialog[open]');await dialog.locator('[type="submit"]').click();
   await expect(dialog.locator('[role="status"]')).not.toBeEmpty();
-  await expect(page.locator('#poi-list [data-favorite-id]')).toHaveAttribute('aria-pressed','false');
+  await expect(page.locator('#sheet-detail [data-favorite-id]')).toHaveAttribute('aria-pressed','false');
   await dialog.locator('[data-cancel]').click();await expect(dialog).not.toBeVisible();
 });
 
@@ -880,7 +880,7 @@ test('different canonical IDs with identical fixed-site evidence reuse service l
  await page.route('https://**/*',route=>route.abort());await page.goto('/map?vista=2d&lang=it');
  await page.locator('.place-target').first().click();await expect(page.locator('.place-service-count')).toHaveText('2 servizi');
   await expect(page.locator('.place-service-list').first()).toContainText('Orientamento al lavoro');await expect(page.locator('.place-service-list').first()).not.toContainText('Accesso libero');await expect(page.locator('.place-service-list .service-status')).toHaveCount(2);
- const choices=page.locator('.place-service-list');await expect(choices.locator('.poi-item')).toHaveCount(2);
+ const choices=page.locator('.place-service-list');await expect(choices.locator('.poi-item')).toHaveCount(2);await expect(choices.locator('.service-toolbar')).toHaveCount(0);
  await expect(choices.locator('.poi-item').first()).toHaveCSS('display','flex');await expect(choices.locator('.poi-item .info').first()).toHaveCSS('display','flex');
  await expect(choices.locator('.marker-stripe').first()).not.toHaveCSS('background-color','rgba(0, 0, 0, 0)');
  await expect(choices.locator('.related-service-title').first()).toHaveCSS('font-family','Fraunces, serif');
@@ -929,7 +929,7 @@ for(const [mode,kind] of [['metro','Metro'],['rail','Treno'],['tram','Tram'],['b
 test('saved-library service back restores its saved origin',async({page})=>{
  await openMap(page);await openSaved(page);
  // Create a saved entry through the existing visible controls.
- await page.locator('#sheet-saved [data-close]').click();await page.locator('#poi-list [data-id="'+SERVICE+'"] [data-add-to-list]').click();await saveTo(page);
+ await page.locator('#sheet-saved [data-close]').click();await page.locator('#poi-list [data-id="'+SERVICE+'"] .poi-item').click();await page.locator('#sheet-detail [data-add-to-list]').click();await saveTo(page);await page.locator('#sheet-detail [data-close-service]').click();
  await openSaved(page);await page.locator('#sheet-saved [data-saved-select]').first().click();
  const panel=page.locator('#sheet-detail');await expect(panel).toHaveClass(/shown/);
  await panel.locator('[data-back-service]').click();await expect(panel).not.toHaveClass(/shown/);await expect(page.locator('#sheet-saved')).toHaveClass(/shown/);
@@ -1102,7 +1102,7 @@ for(const [width,language] of [[320,'ar'],[675,'it'],[1024,'en']]){
   await expect(row.locator('.service-status')).toBeHidden();await expect(row.locator('.poi-item')).toHaveCSS('text-align','start');
   const bounds=await row.evaluate(el=>({width:el.clientWidth,scroll:el.scrollWidth}));expect(bounds.scroll).toBeLessThanOrEqual(bounds.width+1);
   const address=await row.locator('.facility-name').boundingBox(),transport=await metadata.boundingBox();expect(transport.y).toBeGreaterThanOrEqual(address.y+address.height);expect(Math.abs(language==='ar'?transport.x+transport.width-address.x-address.width:transport.x-address.x)).toBeLessThan(2);
-  await expect(row.locator('.service-today,.list-who,[data-share-service]')).toHaveCount(0);await expect(row.locator('.service-toolbar-compact')).toHaveCount(1);
+  await expect(row.locator('.service-today,.list-who,[data-share-service]')).toHaveCount(0);await expect(row.locator('.service-toolbar-compact')).toHaveCount(0);
   const stripe=await row.locator(':scope>.marker-stripe').boundingBox(),card=await row.boundingBox();expect(Math.abs(stripe.y-card.y-12)).toBeLessThan(1);expect(stripe.y+stripe.height).toBeGreaterThanOrEqual(transport.y+transport.height-1);expect(Math.abs(card.y+card.height-stripe.y-stripe.height-13)).toBeLessThan(1);await expect(row.locator('.poi-item .marker-stripe')).toHaveCount(0);
   await page.screenshot({path:info.outputPath('compact-results-'+width+'.png')});
   await row.locator('.poi-item').click();const sheet=page.locator('#sheet-detail');
@@ -1147,26 +1147,13 @@ for(const [width,language] of [[320,'ar'],[675,'it'],[1024,'en']]){
  });
 }
 
-test('compact row actions keep quick favorites, collection choice and menus independent',async({page},info)=>{
- await page.setViewportSize({width:675,height:662});
- await page.route(/\/api\/public\/services\?/,async route=>{
-  const response=await route.fetch(),rows=await response.json();
-  rows[0].hours_display.canonical_opening={status:'closed'};rows[0].hours_display.days=['lun','mar','mer','gio','ven','sab','dom'].map(day=>({day,label:day,intervals:[{opens_raw:'09:00',closes_raw:'18:00',label:'09:00–18:00'}]}));
-  rows[0].contacts=[{type:'phone',value:'06123456'}];await route.fulfill({response,json:rows});
- });
- await openMap(page);await page.locator('#view-toggle').press('End');const row=page.locator('#poi-list .service-list-item').first(),bar=row.locator('.service-toolbar-compact'),favorite=bar.locator('[data-favorite-quick]');
- await expect(bar.locator('[data-share-service]')).toHaveCount(0);await expect(row.locator('.service-today,.list-who')).toHaveCount(0);await expect(row.locator('.service-status')).toContainText('Chiuso');
- await favorite.click();await expect(favorite).toHaveAttribute('aria-pressed','true');await expect(page.locator('dialog[open]')).toHaveCount(0);await expect(page.locator('#sheet-detail')).not.toHaveClass(/shown/);
- await bar.locator('[data-add-to-list]').click();await saveTo(page,'new','Lista azioni');await expect(favorite).toHaveAttribute('aria-pressed','true');
- await bar.locator('[data-service-options]').click();await expect(page.locator('.service-options-dialog .service-more-options')).toBeVisible();await expect(page.locator('.service-options-dialog .service-more-options .phone')).toHaveAttribute('href','tel:06123456');
- await page.locator('.service-options-dialog .service-more-options .service-directions>summary').click();await expect(page.locator('.service-options-dialog .service-directions-options a')).toHaveAttribute('href',/google.com\/maps/);
- await page.keyboard.press('Escape');await page.keyboard.press('Escape');await expect(page.locator('.service-options-dialog .service-more-options')).not.toBeVisible();await expect(page.locator('#sheet-detail')).not.toHaveClass(/shown/);
- await row.locator('.poi-item').click();await expect(page.locator('#sheet-detail [data-favorite-quick]')).toHaveAttribute('aria-pressed','true');await page.locator('#sheet-detail [data-favorite-quick]').click();await expect(page.locator('#sheet-detail [data-favorite-quick]')).toHaveAttribute('aria-pressed','false');
- await page.locator('#sheet-detail [data-close-service]').click();await expect(row.locator('[data-favorite-quick]')).toHaveAttribute('aria-pressed','false');
- await row.locator('[data-add-to-list]').click();await expect(page.locator('dialog[open] select option').filter({hasText:'Lista azioni'})).toHaveCount(1);await page.locator('dialog[open] [data-cancel]').click();
- await page.screenshot({path:info.outputPath('compact-action-row.png')});
+test('result and place rows omit actions while the internal service card retains its toolbar',async({page},info)=>{
+ await openMap(page);await page.locator('#view-toggle').press('End');const row=page.locator('#poi-list .service-list-item').first();
+ await expect(row.locator('.service-toolbar')).toHaveCount(0);await row.locator('.poi-item').press('Enter');
+ const bar=page.locator('#detail-bar .service-toolbar');await expect(bar).toBeVisible();await expect(bar.locator(':scope>button')).toHaveCount(4);
+ await bar.locator('[data-service-options]').press('Enter');await expect(page.locator('.service-options-dialog[open]')).toBeVisible();await page.keyboard.press('Escape');await expect(bar.locator('[data-service-options]')).toBeFocused();
+ await page.screenshot({path:info.outputPath('detail-actions-retained.png')});
 });
-
 
 test('retained named-list copies resolve row options and quick favorites refresh the visible library',async({page})=>{
  await openMap(page);await page.route('**/api/public/services/'+SERVICE+'?**',async route=>{const response=await route.fetch(),card=await response.json();card.contacts=[{type:'phone',value:'06999999'}];await route.fulfill({response,json:card});});const collection=await seedCollection(page);
@@ -1193,7 +1180,7 @@ for(const [width,language] of [[320,'ar'],[675,'it'],[1024,'en']]){
   });
   await openMap(page,language);await page.locator('#view-toggle').press('End');const bar=page.locator('#list-offers');await expect(bar).not.toBeVisible();
   await page.locator('#list-categories [data-need="mangiare"]').press('Enter');await expect(page.locator('#list-count')).toHaveText('5');await expect(bar).toBeVisible();
-  const all=bar.locator('[data-browse-offer=""]'),mensa=bar.locator('[data-browse-offer="mensa"]');await expect(all).toHaveAttribute('aria-pressed','true');
+  const all=bar.locator('[data-browse-offer=""]'),mensa=bar.locator('[data-browse-offer="mensa"]');await expect(all).toHaveAttribute('aria-pressed','true');await expect(all).toHaveCSS('text-decoration-line','none');await expect(mensa).toHaveCSS('text-decoration-line','none');
   await mensa.press('Enter');await expect(mensa).toBeFocused();await expect(mensa).toHaveAttribute('aria-pressed','true');await expect(page.locator('#list-count')).toHaveText('3');
   await bar.locator('[data-browse-offer="asporto"]').press('Space');await expect(page.locator('#list-count')).toHaveText('4');
   await expect(page.locator('#offer-groups [data-offer="viveri"]')).toHaveAttribute('aria-pressed','false');
@@ -1214,14 +1201,12 @@ test('multi-service place icon and total stay stable with one filtered category'
  await page.locator('#view-toggle').press('Home');await page.locator('.place-target').click();await expect(page.locator('#detail-content .place-service-list .service-list-item')).toHaveCount(2);
 });
 
-test('vertical row capsule opens a native options dialog with keyboard return on narrow RTL',async({page},info)=>{
- await page.setViewportSize({width:320,height:662});await openMap(page,'ar');await page.locator('#view-toggle').press('End');const row=page.locator('#poi-list .service-list-item').first(),bar=row.locator('.service-toolbar-compact'),options=bar.locator('[data-service-options]');
- const boxes=await bar.locator(':scope>button').evaluateAll(nodes=>nodes.map(el=>{const r=el.getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height};}));expect(boxes).toHaveLength(3);expect(boxes[0].y).toBeLessThan(boxes[1].y);expect(boxes[1].y).toBeLessThan(boxes[2].y);expect(Math.abs(boxes[0].x-boxes[2].x)).toBeLessThan(1);
- const rowBox=await row.boundingBox(),barBox=await bar.boundingBox();expect(Math.abs(barBox.y+barBox.height/2-rowBox.y-rowBox.height/2)).toBeLessThan(2);
- await options.press('Enter');const dialog=page.locator('.service-options-dialog[open]');await expect(dialog).toBeVisible();await expect(dialog.locator('#service-options-name')).not.toBeEmpty();await expect(dialog.locator('[data-options-close]')).toBeFocused();
+test('internal card options retain modal keyboard return on narrow RTL',async({page},info)=>{
+ await page.setViewportSize({width:320,height:662});await openMap(page,'ar');await page.locator('#view-toggle').press('End');const row=page.locator('#poi-list .service-list-item').first();
+ await expect(row.locator('.service-toolbar')).toHaveCount(0);await row.locator('.poi-item').press('Enter');
+ const options=page.locator('#detail-bar [data-service-options]');await options.press('Enter');const dialog=page.locator('.service-options-dialog[open]');await expect(dialog).toBeVisible();await expect(dialog.locator('#service-options-name')).not.toBeEmpty();await expect(dialog.locator('[data-options-close]')).toBeFocused();
  const modal=await dialog.boundingBox();expect(modal.x).toBeGreaterThanOrEqual(0);expect(modal.x+modal.width).toBeLessThanOrEqual(320);await page.keyboard.press('Tab');expect(await page.evaluate(()=>document.activeElement.closest('dialog')?.classList.contains('service-options-dialog'))).toBe(true);
- await page.screenshot({path:info.outputPath('options-dialog-ar.png')});await page.keyboard.press('Escape');await expect(dialog).not.toBeVisible();await expect(options).toBeFocused();await expect(page.locator('#sheet-detail')).not.toHaveClass(/shown/);
-
+ await page.screenshot({path:info.outputPath('options-dialog-ar.png')});await page.keyboard.press('Escape');await expect(dialog).not.toBeVisible();await expect(options).toBeFocused();
 });
 
 test('shared-address place uses address heading, adjacent count and one transport summary',async({page},info)=>{
@@ -1260,3 +1245,18 @@ test('results expand on vertical wheel and swipe while horizontal categories sta
  await page.locator('#service-query').fill('nessun-risultato-inesistente');await page.locator('#view-toggle').press('ArrowDown');await expect(page.locator('#list-count')).toHaveText('0');
  await list.hover();await page.mouse.wheel(0,200);await expect(drawer).toHaveAttribute('data-snap','half');
 });
+
+
+for(const width of [320,981]){
+test('active filters expose reset above the drawer and beside the full count '+width,async({page})=>{
+ await page.setViewportSize({width,height:662});await openMap(page,width===320?'ar':'it');
+ await expect(page.locator('[data-reset-browse]:visible')).toHaveCount(0);
+ await page.locator('#service-query').fill('nessun-risultato');await expect(page.locator('#list-count')).toHaveText('0');
+ const floating=page.locator('.drawer-reset-slot [data-reset-browse]');await expect(floating).toBeVisible();
+ await expect.poll(async()=>{const button=await floating.boundingBox(),drawer=await page.locator('#service-drawer').boundingBox();return button.y+button.height-drawer.y;}).toBeLessThanOrEqual(0);
+ const button=await floating.boundingBox(),drawer=await page.locator('#service-drawer').boundingBox();expect(Math.abs(button.x+button.width/2-drawer.x-drawer.width/2)).toBeLessThan(2);
+ await page.locator('#view-toggle').press('End');const inline=page.locator('.drawer-reset-inline');await expect(inline).toBeVisible();await expect(floating).not.toBeVisible();
+ await inline.press('Enter');await expect(page.locator('#service-query')).toHaveValue('');await expect(page.locator('#list-count')).toHaveText('1');await expect(page.locator('[data-reset-browse]:visible')).toHaveCount(0);await expect(page.locator('#view-toggle')).toBeFocused();
+});
+
+}

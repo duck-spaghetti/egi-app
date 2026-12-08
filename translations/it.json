@@ -244,7 +244,8 @@
     "explore": "Esplora",
     "category_browse": "Categorie dei servizi",
     "all_subcategories": "Tutte",
-    "subcategory_browse": "Tipi di servizio"
+    "subcategory_browse": "Tipi di servizio",
+    "reset_filters": "Azzera filtri"
   },
   "contribute": {
     "title": "Nuovo servizio",

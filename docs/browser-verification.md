@@ -524,3 +524,34 @@ current mean1.298553 ms/p951.398875 ms. Visual groups418→366, Mazzini2→4,
 Cinquecento1→4, original IDs unchanged. This measures a broader grouping contract,
 not DOM/layout/network/GPU or user latency. Raw reports/scripts remain under
 `.local/transport-standard/r015/`.
+
+
+## Clean result rows and reset action — r0.16 (9 December 2026)
+
+Base1fb65bdcae8cf44f55881c575f84ace55f2d57b7. Main results and place chooser
+rows omit action capsules, preserving single-service card and dedicated saved-library
+actions. Browse subcategories are never struck. Reset floats above compact/half
+results, moves beside count in full results, localizes five languages, follows the
+existing reset/source policy, hides when inactive and restores handle focus.
+
+Complete passed210 checks,0 failed/blocked/skipped,148.741s, including75 browser
+journeys and the offline/PDF stages (`.local/transport-standard/r016/complete-final.json`).
+The first run's offline stage still targeted the removed row save button; both
+journeys now save through the internal card and passed. After the narrow2px overlap
+was found in review, final reset geometry/focus was rerun on320px Arabic and981px
+Italian:2passed,1.6s. The final CSS offset and parameterized geometry test are covered
+by that focused rerun; other Complete inputs remain unchanged. Final lint/diff checks
+passed. Independent Spec/Standards review of15 captured files:0 unresolved;
+this evidence-only append was self-checked. No fresh native Integration run for
+frontend-only changes; prior211-pass provider evidence remains historical.
+
+Actual4348 confirmed clean place/results rows, internal toolbar and no-strike chips;
+reset restored62→594 results and disappeared. Screenshot retained outsideGit at
+`scratch/prototypes/transport-badge-standard/clean-results-reset-4348.jpg` under the
+workspace's `.scratch/` directory. User visual acceptance remains pending.
+
+Controlled real result renderer on594 retained public cards,20warmups/100samples:
+base mean77.376703ms/p95109.874125ms, current mean65.447363ms/p9599.801666ms;
+markup732464→554264bytes. Minimal DOM fixture excludes favorites-store/network,
+layout/GPU; this is a row-rendering measurement, not end-user latency or a reset-path
+performance claim. Raw script/results under `.local/transport-standard/r016/`.

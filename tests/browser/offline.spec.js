@@ -3,7 +3,7 @@ import {test,expect} from '@playwright/test';
 import {openMap,saveTo} from './helpers.js';
 
 test('saved shell reopens offline, preserves data and never caches private/API/map material',async({page,context})=>{
-  await openMap(page);await page.locator('#poi-list [data-add-to-list]').click();await saveTo(page);
+  await openMap(page);await page.locator('#poi-list .poi-item').first().click();await page.locator('#sheet-detail [data-add-to-list]').click();await saveTo(page);
   await page.goto('/preferiti');
   await expect(page.locator('.favorite-card')).toContainText('Sportello orientamento');
   const urls=await page.evaluate(async()=>{
@@ -27,9 +27,9 @@ test('saved shell reopens offline, preserves data and never caches private/API/m
 test('failed offline-shell preparation cannot report a successful save',async({page})=>{
   // This real network fault is seen by the service worker's allowlist install.
   await page.context().route('**/translations/fr.json',route=>route.fulfill({status:503,body:'fixture unavailable'}));
-  await openMap(page);await page.locator('#poi-list [data-add-to-list]').click();
+  await openMap(page);await page.locator('#poi-list .poi-item').first().click();await page.locator('#sheet-detail [data-add-to-list]').click();
   const dialog=page.locator('dialog[open]');await dialog.locator('[type="submit"]').click();
   await expect(dialog.locator('[role="status"]')).not.toBeEmpty();
-  await expect(page.locator('#poi-list [data-favorite-id]')).toHaveAttribute('aria-pressed','false');
+  await expect(page.locator('#sheet-detail [data-favorite-id]')).toHaveAttribute('aria-pressed','false');
   await dialog.locator('[data-cancel]').click();await expect(dialog).not.toBeVisible();
 });

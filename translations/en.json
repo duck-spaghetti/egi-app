@@ -243,7 +243,8 @@
     "explore": "Explore",
     "category_browse": "Service categories",
     "all_subcategories": "All",
-    "subcategory_browse": "Service types"
+    "subcategory_browse": "Service types",
+    "reset_filters": "Clear filters"
   },
   "contribute": {
     "title": "New service",

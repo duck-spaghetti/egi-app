@@ -88,8 +88,10 @@ function selectedLabel(id, fallback) {
 
 function renderActiveFilters() {
   const chips = activeFilterLabels();
+  const resettable=activeFilterLabels(false).length>0;
+  document.querySelectorAll("[data-reset-browse]").forEach(button=>{button.hidden=!resettable;});
   const reset = document.getElementById("reset-filters");
-  if (reset) reset.hidden = !activeFilterLabels(false).length;  // the source survives a reset
+  if (reset) reset.hidden = !resettable;  // the source survives a reset
   const summary = document.getElementById("active-filter-summary");
   if (!summary) return;
   summary.innerHTML = chips.length

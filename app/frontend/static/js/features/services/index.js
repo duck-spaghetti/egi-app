@@ -275,7 +275,7 @@ function renderListItem(poi,{position='list',selectAttribute='data-id',showAddre
       ${display.organiser?`<span class="list-organiser">${escapeHtml(display.organiser)}</span>`:''}
       ${savedCopyNotice(poi)}
       ${matches?'':'<em>Altro servizio nel punto · fuori dai filtri attivi</em>'}
-    </span></button>${renderServiceBar(poi,{favorite:favoriteControls?.button(poi.id,display.title,position,{quick:true})||'',canSave:Boolean(chooseSavedList),compact:true})}${showTransit?transit.badge(poi):''}</div>`;
+    </span></button>${position.startsWith('saved-')?renderServiceBar(poi,{favorite:favoriteControls?.button(poi.id,display.title,position,{quick:true})||'',canSave:Boolean(chooseSavedList),compact:true}):''}${showTransit?transit.badge(poi):''}</div>`;
 }
 function renderList(list) {
   document.getElementById("list-count").textContent=String(list.length);
