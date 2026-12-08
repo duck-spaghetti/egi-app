@@ -155,3 +155,9 @@
 .list-categories :is(.cat-tile,.category-explore):focus-visible {outline:3px solid var(--accent);outline-offset:-2px}
 .list-header :is(#favorites-show-all,#saved-list-back)[hidden] {display:none}
 .list-view>.list-header {position:sticky;top:0;z-index:2}
+.list-offers {display:flex;gap:6px;max-width:100%;overflow-x:auto;overscroll-behavior-x:contain;padding:2px 2px 5px}
+.list-offers[hidden] {display:none}
+.list-offers .offer-chip {flex:none;white-space:nowrap;min-height:36px;margin:0;padding:6px 10px;border:1px solid var(--category-color);border-radius:999px;background:#fff;color:var(--category-color);font:500 .6875rem/1.3 "IBM Plex Sans",sans-serif;cursor:pointer}
+.list-offers .offer-chip[aria-pressed="true"] {background:var(--category-color);color:#fff}
+.list-offers .offer-chip:focus-visible {outline:3px solid var(--accent);outline-offset:-2px}
+@media(pointer:coarse){.list-offers .offer-chip{min-height:44px}}

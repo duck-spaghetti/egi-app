@@ -22,11 +22,11 @@ function describe(poi,now=refreshTime||new Date()){
 }
 const closeSheets=()=>emit('closeSheets');
 document.addEventListener('click',event=>{
- document.querySelectorAll('.service-more[open],.service-directions[open]').forEach(menu=>{if(!menu.contains(event.target))menu.open=false;});
+ document.querySelectorAll('.service-directions[open]').forEach(menu=>{if(!menu.contains(event.target))menu.open=false;});
 },{signal:scope.signal});
 document.addEventListener('keydown',event=>{
  if(event.key!=='Escape')return;
- const menu=document.querySelector('.service-directions[open]') || document.querySelector('.service-more[open]');
+ const menu=document.querySelector('.service-directions[open]');
  if(menu){event.preventDefault();event.stopPropagation();menu.open=false;menu.querySelector('summary')?.focus();}
 },{signal:scope.signal,capture:true});
 
@@ -55,20 +55,31 @@ function actionService(control){
  const catalog=[...state.pois,...(state.catalogPois||[])],current=catalog.find(poi=>String(poi.id)===id),entry=savedEntry(id);
  return current||(entry?projectSavedEntry(entry,catalog):null);
 }
+let optionsDialog=null;
+scope.signal.addEventListener('abort',()=>optionsDialog?.remove(),{once:true});
+/** One native modal serves published cards and retained copies on every action surface. */
+function showServiceOptions(control){
+ const poi=actionService(control);if(!poi)return;
+ optionsDialog?.remove();const dialog=document.createElement('dialog');optionsDialog=dialog;
+ dialog.className='collection-dialog service-options-dialog';dialog.dataset.actionService=String(poi.id);
+ dialog.setAttribute('aria-labelledby','service-options-title');dialog.setAttribute('aria-describedby','service-options-name');
+ dialog.innerHTML=`<header><h2 id="service-options-title">${escapeHtml(t('map.card.options',{},'Opzioni della scheda'))}</h2><button type="button" data-options-close aria-label="${escapeHtml(t('common.close',{},'Chiudi'))}">×</button></header><p id="service-options-name">${escapeHtml(serviceTitle(poi))}</p><div class="service-more-options">${model.renderServiceOptions(poi)}</div>`;
+ document.body.append(dialog);
+ dialog.querySelector('[data-options-close]').addEventListener('click',()=>dialog.close());
+ dialog.addEventListener('close',()=>{if(control.isConnected)control.focus();});
+ dialog.addEventListener('click',event=>{if(event.target!==dialog)return;const box=dialog.getBoundingClientRect();if(event.clientX<box.left||event.clientX>box.right||event.clientY<box.top||event.clientY>box.bottom)dialog.close();});
+ dialog.showModal();
+}
 document.addEventListener('click',event=>{
  const add=event.target.closest('[data-add-to-list]');
  if(add&&chooseSavedList){
   const id=add.dataset.addToList;
   void chooseSavedList(add,id,state.lang,[...favoriteControls.entries(),...[...collectionEntries.values()].flat()].find(entry=>entry.id===id&&entry.status==='saved'));
  }
- const walk=event.target.closest('.service-toolbar-compact [data-walk-in-app]');
- if(walk&&!walk.disabled){const poi=actionService(walk);if(poi)emit('walkService',{poi});}
+ const options=event.target.closest('[data-service-options]');if(options)showServiceOptions(options);
+ const walk=event.target.closest('.service-options-dialog [data-walk-in-app]');
+ if(walk&&!walk.disabled){const poi=actionService(walk);if(poi){optionsDialog.close();emit('walkService',{poi});}}
 },{signal:scope.signal});
-document.addEventListener('toggle',event=>{
- if(!event.target.matches?.('.service-toolbar-compact .service-more')||!event.target.open)return;
- const options=event.target.querySelector('.service-more-options'),poi=actionService(event.target);
- if(options&&poi){if(!options.dataset.ready){options.innerHTML=model.renderServiceOptions(poi);options.dataset.ready='true';}options.scrollIntoView?.({block:'nearest'});}
-},{signal:scope.signal,capture:true});
 
 /** Refresh both bookmark membership and the visible library after a committed picker action. */
 async function refreshSavedPanel() {

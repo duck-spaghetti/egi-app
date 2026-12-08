@@ -9,6 +9,12 @@ infrastructure. Building palette/geometry, landmarks and canonical DB remain int
 
 Specification: https://linear.app/aquaradja/document/map-style-daytime-streets-rounded-sidewalks-and-refined-markers-r03-7ee0c7c31957
 
+Later canonical-map presentation supersedes the historical multi-category sector/no-glyph
+rule below: approved r0.13 uses a dedicated multi-service icon, neutral fill, fixed
+continuous multicolor frame and total sibling count. See the current
+[map sheet guide](map-bottom-sheet.md#subcategories-modal-actions-and-multi-service-symbols-r013).
+The original daytime execution and its measured evidence remain historical.
+
 ## Work and ownership
 
 Separate app/importer worktrees `egi_app-map-style-roads` and

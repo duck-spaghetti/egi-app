@@ -108,7 +108,9 @@
       "placeholder": "Per exemple: Via Ostiense o Via Ostiense 106"
     },
     "explore": "Explora",
-    "category_browse": "Categories de serveis"
+    "category_browse": "Categories de serveis",
+    "all_subcategories": "Totes",
+    "subcategory_browse": "Tipus de servei"
   },
   "favorites": {
     "menuDescription": "Llistes i preferits",

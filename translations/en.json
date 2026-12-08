@@ -241,7 +241,9 @@
       "placeholder": "For example: Via Ostiense or Via Ostiense 106"
     },
     "explore": "Explore",
-    "category_browse": "Service categories"
+    "category_browse": "Service categories",
+    "all_subcategories": "All",
+    "subcategory_browse": "Service types"
   },
   "contribute": {
     "title": "New service",

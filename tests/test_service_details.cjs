@@ -29,9 +29,10 @@ const assert=require('node:assert/strict');const {environment}=require('./module
  assert.equal(model.renderHoursSection({...missing,raw:{...missing.raw,hours_display:{days:days.map(day=>({...day,state:'unknown',intervals:[]}))}}}),'','canonical seven unknown days also omit the empty section');
  assert.match(model.renderServiceHeader(missing),/data-opening-cell hidden/,'unknown header cell is hidden');
  assert(!model.renderServiceHeader({...missing,raw:{hours_display:{canonical_opening:{status:'open'}}}}).includes('data-opening-cell hidden'),'known opening state is shown');
- const bar=model.renderServiceBar(poi);assert(bar.includes('Indicazioni'));assert(bar.includes('Apri Google Maps'));assert(bar.includes('data-walk-in-app'));assert(bar.includes('target="_blank" rel="noopener noreferrer"'));assert(!bar.includes('data-walk-in-app disabled'));
- const addressOnly=model.renderServiceBar({...poi,address:'Via Roma 1',latitude:null,longitude:null});assert(addressOnly.includes('Apri Google Maps'));assert(addressOnly.includes('data-walk-in-app disabled'),'address-only Google fallback must not enable in-app routing');
- const unavailable=createPresentation({snapshot:()=>({categories:[]}),context:{view:{mode:'2d',available:false}},translate:(k,p,f)=>f||k});assert(unavailable.renderServiceBar(poi).includes('data-walk-in-app disabled'),'no dead route action without 3D');
+ const bar=model.renderServiceBar(poi);assert(bar.includes('data-service-options aria-haspopup="dialog"'));assert(!bar.includes('service-more-options'),'menu contents stay lazy on every surface');
+ const options=model.renderServiceOptions(poi);assert(options.includes('Indicazioni'));assert(options.includes('Apri Google Maps'));assert(options.includes('data-walk-in-app'));assert(options.includes('target="_blank" rel="noopener noreferrer"'));assert(!options.includes('data-walk-in-app disabled'));
+ const addressOnly=model.renderServiceOptions({...poi,address:'Via Roma 1',latitude:null,longitude:null});assert(addressOnly.includes('Apri Google Maps'));assert(addressOnly.includes('data-walk-in-app disabled'),'address-only Google fallback must not enable in-app routing');
+ const unavailable=createPresentation({snapshot:()=>({categories:[]}),context:{view:{mode:'2d',available:false}},translate:(k,p,f)=>f||k});assert(unavailable.renderServiceOptions(poi).includes('data-walk-in-app disabled'),'no dead route action without 3D');
  const contacts=[{type:'website',value:'https://example.org'},{type:'email',value:'a@example.org'},{type:'phone',value:'06123'},{type:'phone',value:'06456'}];
  const preview=model.renderServiceHeader({...poi,contacts});
  const quick=preview.split('<div class="service-quick-actions">')[1].split('<p class="service-status')[0];

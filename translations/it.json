@@ -242,7 +242,9 @@
       "placeholder": "Per esempio: Via Ostiense o Via Ostiense 106"
     },
     "explore": "Esplora",
-    "category_browse": "Categorie dei servizi"
+    "category_browse": "Categorie dei servizi",
+    "all_subcategories": "Tutte",
+    "subcategory_browse": "Tipi di servizio"
   },
   "contribute": {
     "title": "Nuovo servizio",

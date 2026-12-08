@@ -348,12 +348,10 @@ function renderQuickActions(poi) {
 /** Collection choice, independent quick favorite and the complete action menu. */
 function renderServiceBar(poi, {favorite='',canSave=Boolean(favorite),compact=false} = {}) {
  return `<div class="service-toolbar${compact?' service-toolbar-compact':''}" data-action-service="${escapeHtml(poi.id)}">${canSave?`<button type="button" class="service-list-add" data-add-to-list="${escapeHtml(poi.id)}" aria-label="${escapeHtml(t('lists.add',{},'Aggiungi a una lista'))}"><span aria-hidden="true">＋</span></button>`:''}${favorite}${compact?'':`<button type="button" class="icon-action service-share" data-share-service aria-label="${escapeHtml(t('map.card.share',{},'Condividi la scheda'))}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M12 16V3m-4 4 4-4 4 4M6 10H4v11h16V10h-2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>`}
- <details class="service-more"><summary class="icon-action" aria-label="${escapeHtml(t('map.card.options',{},'Opzioni della scheda'))}"><span aria-hidden="true">•••</span></summary><div class="service-more-options">
- ${compact?'':renderServiceOptions(poi)}
- </div></details></div>`;
+ <button type="button" class="icon-action service-more" data-service-options aria-haspopup="dialog" aria-label="${escapeHtml(t('map.card.options',{},'Opzioni della scheda'))}"><span aria-hidden="true">•••</span></button></div>`;
 }
 
-/** Detail and row menus share their actions; row menus render only when opened. */
+/** Detail and row dialogs share their actions, rendered only when opened. */
 function renderServiceOptions(poi){
  const contacts=preferredContacts(poi);
  return ` ${renderDirections(poi)}${contacts.map(actionLink).join('')}

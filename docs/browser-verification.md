@@ -421,3 +421,44 @@ through the shared renderer instead of creating full contact menus for every res
 No backend/provider/dependency/schema change. Composed Integration was not rerun;
 prior211-pass evidence applies to unchanged provider inputs. Local commit and owned
 4348 update only; Linear reporting authorized. No push, PR update or merge.
+
+### Subcategory browsing, modal options and multi-service symbols — r0.13
+
+Verified 8 December2026 against local base5ad361c. Complete passes210 checks,
+0 failed/blocked/skipped,142.859s, including all72 browser journeys without skips,
+unexpected results or retries. Report: `.local/transport-standard/r013/complete-final.json`.
+The final canonical-module check preserves the preferred phone assertion in the
+header and verifies the lazy modal trigger, replacing the obsolete inline-menu
+expectation. No product files changed after the final captured reviews.
+
+New browser coverage verifies shared subordinate offer filters, Tutte/All reset,
+union selection, retained refinements after multi-category browsing and synchronization
+with full Filtri at320px Arabic/675px Italian/1024px English. Existing unclassified
+services remain visible under the established exclusion semantics. A failing focus
+assertion exposed duplicate reconciliation keys; stable chip IDs corrected it before
+the final checks. Further coverage verifies vertical centering, native modal containment,
+keyboard trapping/return, retained-copy contacts and independent saved memberships,
+and the fixed multi-service icon/frame/total under a single matching category. Shared
+pin tests cover multiple categories, same-category siblings and one filtered sibling;
+existing 2D/3D/fan/grouping/selection journeys remain passing.
+
+Independent final Standards and Spec reviews have0 unresolved findings against the
+24-file `.local/transport-standard/r013/review-docs-final` snapshot; hashes match the
+working product/tests/guides. This evidence-only append is self-checked. Actual675×662
+in-app4348 inspection confirmed62 Mangiare results and34 after meal-on-site selection,
+the subordinate row, vertical actions and modal with service identity/contacts/close.
+In-app directions close the modal and enter reference-point selection. The neutral
+multi-service icon/frame and total counts are visible. User visual acceptance remains
+pending; this is developer verification.
+
+Actual module measurements vs5ad361c use594 synthetic services/7 needs/3 offers each
+with a controlled DOM/descriptor fixture: search.update,100 warmups/500 updates,
+mean0.499→0.608ms,p951.119→1.334ms; subordinate HTML adds610bytes in this fixture.
+Pin generation,100 warmups/1000 batches of594, mean0.261→0.167ms,p950.282→0.182ms.
+These exclude browser layout, GPU and network and make no end-user speed claim.
+Report: `.local/transport-standard/r013/performance.json`. Options remain rendered
+on demand; no new per-service requests or data acquisition were introduced.
+
+No backend/provider/dependency/schema change. Composed Integration was not rerun;
+prior211-pass evidence applies to unchanged provider inputs. Local commit and owned
+4348 update only; authorized Linear reporting. No push, PR update or merge.

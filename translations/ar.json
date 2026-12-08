@@ -241,7 +241,9 @@
       "placeholder": "مثال: Via Ostiense أو Via Ostiense 106"
     },
     "explore": "استكشف",
-    "category_browse": "فئات الخدمات"
+    "category_browse": "فئات الخدمات",
+    "all_subcategories": "الكل",
+    "subcategory_browse": "أنواع الخدمات"
   },
   "contribute": {
     "title": "خدمة جديدة",

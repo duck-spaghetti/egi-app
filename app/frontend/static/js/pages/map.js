@@ -217,6 +217,15 @@ export function createMapPage(context, dependencies={}) {
     }else state.filters.cats.add(slug);
     refresh();break;}
    case 'toggleOffer':if(state.filters.offersOff.has(payload.code))state.filters.offersOff.delete(payload.code);else state.filters.offersOff.add(payload.code);refresh();break;
+   case 'chooseOffer':{
+    const offers=(state.taxonomy.offers||[]).filter(o=>o.need===payload.need),off=state.filters.offersOff;
+    if(!state.filters.cats.has(payload.need)||payload.code&&!offers.some(o=>o.code===payload.code))break;
+    const all=offers.every(o=>!off.has(o.code));
+    if(!payload.code)offers.forEach(o=>off.delete(o.code));
+    else if(all)offers.forEach(o=>{if(o.code!==payload.code)off.add(o.code);});
+    else if(off.has(payload.code))off.delete(payload.code);else off.add(payload.code);
+    if(offers.every(o=>off.has(o.code)))offers.forEach(o=>off.delete(o.code));
+    refresh();break;}
    case 'select':select(payload.id,true,payload.origin);break;
    case 'choose':serviceHistory.length=0;serviceChooser=payload;if(payload.items.length>1){const p=payload.items[0];map.focusService?.(p.latitude,p.longitude);}services.choose(payload.items,payload.matched);break;
    case 'backService':{

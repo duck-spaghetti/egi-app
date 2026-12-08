@@ -36,6 +36,19 @@ function renderCatGrid() {
   const browse=document.getElementById('list-categories');
   if(browse)reconcileMarkup(browse,`<button type="button" class="category-explore" id="explore-categories" aria-pressed="${!state.filters.cats.size}">${escapeHtml(translate('map.explore',{},'Esplora'))}</button>${state.categories.map(category=>categoryChoice(category)).join('')}`);
   renderOfferGroups();
+  renderOfferBrowse();
+}
+
+/** A single category exposes the same offer exclusions as the full filter panel. */
+function renderOfferBrowse(){
+ const host=document.getElementById('list-offers');if(!host)return;
+ const category=state.filters.cats.size===1?state.categories.find(c=>state.filters.cats.has(c.slug)):null;
+ const offers=category?(state.taxonomy.offers||[]).filter(o=>o.need===category.slug&&(facets?.offer.get(o.code)||state.filters.offersOff.has(o.code))):[];
+ const all=category&&!(state.taxonomy.offers||[]).some(o=>o.need===category.slug&&state.filters.offersOff.has(o.code));
+ const button=(code,label,on)=>`<button type="button" id="browse-offer-${escapeHtml(category.slug)}-${escapeHtml(code||'all')}" class="offer-chip" data-browse-offer="${escapeHtml(code)}" data-need="${escapeHtml(category.slug)}" aria-pressed="${on}">${escapeHtml(label)}</button>`;
+ host.style.setProperty('--category-color',category?.color||'#555');
+ reconcileMarkup(host,offers.length?button('',translate('map.all_subcategories',{},'Tutte'),all)+offers.map(o=>button(o.code,o.label,!all&&!state.filters.offersOff.has(o.code))).join(''):'',{fallback:()=>document.querySelector('#list-categories [aria-pressed="true"]')||document.getElementById('explore-categories')});
+ host.hidden=!offers.length;
 }
 
 /** For each chosen need, its offers as chips (all on at first) and, for Mangiare, the meal. */
@@ -227,10 +240,11 @@ function renderFacets(now=new Date()) {
 // Delegate once: removed controls never leave one AbortSignal listener per refresh.
 const grid=document.getElementById('cat-grid'),offers=document.getElementById('offer-groups');
 for(const host of [grid,document.getElementById('list-categories')].filter(Boolean))host.addEventListener('click',event=>{const tile=event.target.closest('[data-need]');if(tile&&host.contains(tile))emit('toggleNeed',{slug:tile.dataset.need});else if(event.target.closest('#explore-categories'))emit('clearNeeds');},{signal:scope.signal});
+document.getElementById('list-offers')?.addEventListener('click',event=>{const chip=event.target.closest('[data-browse-offer]');if(chip)emit('chooseOffer',{need:chip.dataset.need,code:chip.dataset.browseOffer});},{signal:scope.signal});
 offers?.addEventListener('click',event=>{const chip=event.target.closest('[data-offer]');if(chip&&offers.contains(chip))emit('toggleOffer',{code:chip.dataset.offer});},{signal:scope.signal});
 offers?.addEventListener('change',event=>{if(event.target.matches('[data-meal]'))emit('filter',{key:'meal',value:event.target.value});else if(event.target.matches('[data-level]'))emit('filter',{key:'level',value:event.target.value});},{signal:scope.signal});
 function update(snapshot,now=new Date()){state=snapshot;renderFacets(now);renderActiveFilters();}
 function select(snapshot,now=new Date()){state=snapshot;return filteredPois(now);}
 
-return {update,select,matches:(poi,now)=>passesFilters(poi,null,now),dispose(){state={pois:[],categories:[],filters:{cats:new Set(),offersOff:new Set()},taxonomy:{}};facets=null;for(const id of ['list-categories','cat-grid','offer-groups','access-filter','audience-filter','source-filter','issue-filter'])forgetMarkup(document.getElementById(id));}};
+return {update,select,matches:(poi,now)=>passesFilters(poi,null,now),dispose(){state={pois:[],categories:[],filters:{cats:new Set(),offersOff:new Set()},taxonomy:{}};facets=null;for(const id of ['list-categories','list-offers','cat-grid','offer-groups','access-filter','audience-filter','source-filter','issue-filter'])forgetMarkup(document.getElementById(id));}};
 }

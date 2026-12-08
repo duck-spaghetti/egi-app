@@ -574,3 +574,29 @@ projection as their visible row; unknown opening status stays unknown. Quick-fav
 changes rerender a visible saved library and preserve independent named-list copies.
 Favorite controls await that asynchronous render before restoring keyboard focus to
 the replacement control, or to a surviving saved-row control when a quick row disappears.
+
+### Subcategories, modal actions and multi-service symbols (r0.13)
+
+Exactly one chosen category exposes a second, smaller horizontal row of its existing
+offer/prestation choices. Tutte/All is initially selected; choosing one offer excludes
+the others in that category, further choices combine by union, and Tutte restores
+the whole offer set. Removing the last included offer also restores Tutte. This uses
+the same exclusion state as full Filtri, including its existing unclassified-service
+behavior. With multiple categories the subordinate row is hidden; refinements remain
+available in Filtri and reappear when one category remains. Esplora still clears them.
+The row is omitted when no applicable offer choices exist. Independent filters remain.
+
+The compact row capsule is vertical at the logical end and centered against the entire
+row, including its nearby metadata. Full detail actions remain horizontal. Options
+from both surfaces open one native modal styled like the collection picker, with a
+service name, explicit close and shared directions/contact/unavailable actions. Modal
+contents render on demand; keyboard trapping, Escape and focus return use the native
+dialog. Directions disclosures retain their own first Escape; in-app walking closes
+the modal before navigation. Published and retained-copy lookups remain shared.
+
+An actual place containing multiple services uses a neutral dot, dedicated overlapping
+rounded-panels icon, fixed continuous multicolor frame and total service count. The
+same symbol applies to multiple services within one category, and remains stable when
+filters expose only one sibling. Single-service symbols retain category color/icon;
+geographic clusters remain distinct. Shared 2D/3D/fan/selected markup uses the complete
+known siblings without changing grouping evidence, identifiers or source coordinates.

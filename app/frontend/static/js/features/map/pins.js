@@ -4,7 +4,7 @@ import {escapeHtml,categoryCaption} from "../../format.js";
  *
  * siteMarkers(list,{sites,describe}) turns the filtered services into one marker
  * description per site: position, pin HTML, accessible label and the services to
- * open on selection. pinHtml draws the anchored conic-gradient dot; USER_DOT_HTML the chosen
+ * open on selection. pinHtml draws the anchored category or multi-service dot; USER_DOT_HTML the chosen
  * reference point. Map modules only wrap this markup in their own marker type.
  */
 
@@ -21,15 +21,12 @@ export function iconPath(iconPath) {
 
 export function pinHtml(poi, describe) {
   const categories = poi.site_categories || [describe(poi).category || {label:poi.category_label,color:poi.category_color,icon_path:poi.category_icon_path}];
-  const weights = poi.site_weights || categories.map(()=>1);
-  const total = weights.reduce((a,b)=>a+b,0);
-  let position=0;
-  const colorStops=categories.map((c,i)=>{const start=position; position+=weights[i]/total*100; return `${c.color || "#555"} ${start}% ${position}%`;}).join(",");
+  const multi=poi.group_count>1;
   const category=categories[0]||{};
-  const icon=iconPath(categories.length>1?'icons/categories/multiservizi.svg':category.icon_path);
+  const icon=iconPath(multi?'icons/ui/multiple-services.svg':category.icon_path);
   const glyph=icon?`<img src="${escapeHtml(icon)}" alt="">`:escapeHtml(String(category.label||category.slug||'•').trim().charAt(0).toUpperCase());
-  const content=(categories.length>1?'':`<span class="place-glyph">${glyph}</span>`)+(poi.group_count>1?`<span class="site-total">${poi.group_count}</span>`:'');
-  return `<span class="site-pin place-dot ${poi.group_count>1 ? "multi" : "single"}" style="background:conic-gradient(${colorStops})" aria-hidden="true">${content}</span>`;
+  const content=`<span class="place-glyph">${glyph}</span>`+(multi?`<span class="site-total">${poi.group_count}</span>`:'');
+  return `<span class="site-pin place-dot ${multi ? "multi" : "single"}"${multi?'':` style="background:${escapeHtml(category.color||'#555')}"`} aria-hidden="true">${content}</span>`;
 }
 
 export const PIN_SIZE=[44,44], PIN_ANCHOR=[22,22];
@@ -41,22 +38,22 @@ export function siteMarkers(list,{sites,describe,selectedId,translate=(key,param
   const matched = new Set(list.map(p => p.id)),descriptions=new Map();
   const presentation=poi=>{const key=poi.id??poi;if(!descriptions.has(key))descriptions.set(key,describe(poi));return descriptions.get(key);};
   return sites.groups(list).map(items => {
+    const siblings=sites.siblings(items[0]);
     const categories = [...new Map(items.map(p => {const c=presentation(p).category; return [c?.slug,c];})).values()].filter(Boolean);
-    const poi = {...items[0], group_count:items.length, site_categories:categories, site_weights:categories.map(c=>items.filter(item=>presentation(item).category?.slug===c.slug).length)};
+    const poi = {...items[0], group_count:siblings.length, site_categories:categories};
     const placeName=placeTitle(items);
     const categoryNames=categories.map(c=>categoryCaption(c.label||c.slug));
     const extra=Math.max(0,categoryNames.length-2);
     const categoryName=categoryNames.slice(0,2).join(' · ')+(extra?` +${extra}`:'');
     const compactName=translate('map.places.several',{},'Diversi servizi');
     const name=placeName?.trim()||(items.length===1?(presentation(items[0]).title||poi.title):categoryName||compactName);
-    const label=translate('map.places.accessible',{name,count:items.length,categories:categoryNames.join(', ')},`${name}: ${items.length} servizi · ${categoryNames.join(', ')}`);
-    const siblings=sites.siblings(poi);
+    const label=translate('map.places.accessible',{name,count:siblings.length,categories:categoryNames.join(', ')},`${name}: ${siblings.length} servizi · ${categoryNames.join(', ')}`);
     const allCategories=[...new Map(siblings.map(p=>{const c=presentation(p).category;return [c?.slug,c];})).values()].filter(Boolean)
       .map(c=>({...c,matched:categories.some(m=>m.slug===c.slug)}));
     const selected=siblings.find(p=>String(p.id)===String(selectedId));
     const view=selected?presentation(selected):null;
     const detail=view?{name:view.title||selected.title,kinds:[view.kind].filter(Boolean),statuses:[view.status],allCategories}:null;
-    return {detail,lat:poi.latitude,lng:poi.longitude,html:pinHtml(poi,presentation),label,
+    return {detail,lat:poi.latitude,lng:poi.longitude,html:pinHtml(poi,presentation),label,serviceCount:siblings.length,
       name,compactName:!placeName&&items.length>1?compactName:name,kinds:[...new Set(items.map(p=>presentation(p).kind).filter(Boolean))],items,serviceIds:siblings.map(p=>String(p.id)),categories,allCategories,
       statuses:items.map(p=>presentation(p).status),choose:()=>({items:siblings,matched})};
   });
