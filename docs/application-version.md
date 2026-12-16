@@ -14,10 +14,21 @@ silently reverting to development. Installed artifacts need no Git executable.
 A source checkout cannot mask dirty or changed code with copied release metadata.
 
 The metadata file is generated only in the isolated artifact preparation directory;
-it is not a committed source-version file. The packaging bridge and installed-wheel
-verification are still pending the explicit M4 toolchain decision. Until that work is
-complete, the old static pyproject version remains a known packaging limitation:
-runtime/UI coherence alone is not evidence that distribution metadata is fixed.
+it is not a committed source-version file. Setuptools reads its dynamic version from
+`app._version`, which delegates to the same runtime resolver. The approved bridge
+exports tracked source and supplies the metadata before building wheel and sdist.
+Ordinary development is an editable/source checkout, with a visibly development
+version including SHA and dirty state; it is not a stable artifact. Copying an
+unprepared source tree without Git or release metadata fails explicitly. Do not
+publish an ordinary source `pip wheel` as a release: use the guarded prepare path.
+Prepared development metadata additionally requires a boolean `dirty` consistent
+with its explicit development version; it never becomes a stable identity.
+
+The local rehearsal installs stable/rc wheels outside checkout and verifies Python
+metadata, cached runtime, OpenAPI and rendered map identity against the same
+artifact. This uses synthetic in-process readers, without catalogue databases.
+See [release rehearsal and future activation](releasing.md) for the precise guards,
+baseline, selected tools, receipt and remaining provider compatibility limitation.
 
 `tests/test_release_identity.py` verifies the resolver, validation, stable/rc mapping,
 source state and API/rendered-page identity using temporary metadata. No tag or

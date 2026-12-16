@@ -39,6 +39,21 @@ class ReleaseIdentityTests(unittest.TestCase):
                              (version, normalized, channel, REVISION))
             self.assertFalse(value.dirty)
 
+    def test_development_artifact_is_explicit_and_needs_no_git(self):
+        """An explicitly prepared development identity cannot masquerade as stable."""
+        data = dict(format='egi-app-release/1', version='0.2.0-dev.0+gaaaaaaaaaaaa.dirty',
+                    python_version='0.2.0.dev0+gaaaaaaaaaaaa.dirty', channel='development',
+                    revision=REVISION, dirty=True)
+        self.metadata.write_text(json.dumps(data))
+        with patch('app.backend.release.subprocess.run', side_effect=AssertionError('No Git')):
+            value = resolve_release(self.folder)
+        self.assertTrue(value.dirty)
+        self.assertIn('sviluppo', value.label)
+        data['dirty'] = False
+        self.metadata.write_text(json.dumps(data))
+        with self.assertRaises(RuntimeError):
+            resolve_release(self.folder)
+
     def test_malformed_metadata_never_falls_back_to_development(self):
         """Invalid shape, duplicate fields and contradictory versions fail closed."""
         self.write()

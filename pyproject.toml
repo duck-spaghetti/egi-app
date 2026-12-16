@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "egi-app"
-version = "0.1.0"
+dynamic = ["version"]
 description = "Local EGI preview of imported, unreviewed Helpinet evidence"
 requires-python = ">=3.12"
 dependencies = [
@@ -30,3 +30,6 @@ include = ["app", "app.*", "translations"]
 [tool.setuptools.package-data]
 "*" = ["*.yaml", "*.json"]
 "app" = ["frontend/static/**/*", "frontend/templates/**/*"]
+
+[tool.setuptools.dynamic]
+version = {attr = "app._version.__version__"}

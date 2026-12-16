@@ -55,11 +55,21 @@ def artifact_release(path: Path) -> Release:
         if path.stat().st_size > 8192:
             raise ValueError('oversized')
         data = json.loads(path.read_text(encoding='utf-8'), object_pairs_hook=unique_fields)
-        if not isinstance(data, dict) or set(data) != {'format', 'version', 'python_version', 'channel', 'revision'}:
+        required = {'format', 'version', 'python_version', 'channel', 'revision'}
+        if not isinstance(data, dict) or set(data) != required | ({'dirty'} if data.get('channel') == 'development' else set()):
             raise ValueError('shape')
         version, revision = data['version'], data['revision']
         if not isinstance(version, str) or not isinstance(revision, str) or not REVISION.fullmatch(revision):
             raise ValueError('identity')
+        if data['format'] != FORMAT:
+            raise ValueError('format')
+        if data['channel'] == 'development':
+            if not isinstance(data['dirty'], bool):
+                raise ValueError('development state')
+            expected = development_release(revision, data['dirty'])
+            if (version, data['python_version']) != (expected.version, expected.python_version):
+                raise ValueError('development identity')
+            return expected
         normalized = python_version(version)
         channel = 'rc' if '-rc.' in version else 'stable'
         if data['format'] != FORMAT or data['channel'] != channel or data['python_version'] != normalized:
@@ -84,9 +94,14 @@ def source_release(root: Path) -> Release:
             raise ValueError('revision')
     except (OSError, ValueError, subprocess.SubprocessError) as error:
         raise RuntimeError('Application source identity unavailable') from error
-    suffix = f'g{revision[:12]}' + ('.dirty' if status else '')
+    return development_release(revision, bool(status))
+
+
+def development_release(revision: str, dirty: bool) -> Release:
+    """Use the declared development representation without calculating a next release."""
+    suffix = f'g{revision[:12]}' + ('.dirty' if dirty else '')
     return Release(f'{BASE_VERSION}-dev.0+{suffix}', f'{BASE_VERSION}.dev0+{suffix}',
-                   'development', revision, bool(status))
+                   'development', revision, dirty)
 
 
 def resolve_release(root: Path) -> Release:

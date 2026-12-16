@@ -29,6 +29,13 @@ See [owned preview lifecycle](docs/preview-lifecycle.md) for the durable
 prerequisites and bounded browser recovery. Existing origins 4328/4335 are preserved;
 synthetic milestone preview 4340 and automated checks 4341 are separate.
 
+# Software version and local release rehearsal
+
+Source/editable builds show an explicit development identity; prepared artifacts share
+one version between Python metadata, API and pages. See [application identity](docs/application-version.md)
+and [guarded local release rehearsal](docs/releasing.md). External publication, the
+real baseline tag, data publication and deployment remain separate authorizations.
+
 # Current development checks — EGI-130
 
 The environment milestone adds one discovered check interface:
