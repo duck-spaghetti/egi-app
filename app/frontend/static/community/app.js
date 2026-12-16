@@ -604,7 +604,14 @@ try{
  $('queue-loading').textContent='Caricamento delle segnalazioni…';
  queueReady.then(()=>{
   $('queue-loading').textContent='';
-  const entity=new URLSearchParams(location.search).get('servizio');
+  const params=new URLSearchParams(location.search);
+  const entity=params.get('servizio');
+  if(['#catalogo','#enti','#luoghi'].includes(location.hash)){
+   $('dup-state').value='';
+   const kind=location.hash==='#enti'?'organization':location.hash==='#luoghi'?'address':'service';
+   document.querySelector('[data-kind="'+kind+'"]').click();
+  }
+  if(params.has('scheda')&&rows.some(r=>r.id===params.get('scheda')))queues.showService(params.get('scheda'));
   const current=entity&&rows.find(r=>agent.saved(r.id).entity===entity&&agent.saved(r.id).public_revision);
   if(current){
    document.querySelectorAll('a[href="/community"]').forEach(a=>a.href+='?servizio='+encodeURIComponent(entity));

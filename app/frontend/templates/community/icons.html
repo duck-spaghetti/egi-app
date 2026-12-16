@@ -1,0 +1,4 @@
+{% macro icon(key) %}
+{% set paths = {'home': 'm3 10 9-7 9 7v11H3Z M9 21v-8h6v8', 'plus': 'M12 4v16M4 12h16', 'catalog': 'M4 4h16v17H4ZM8 8h8M8 12h8M8 16h5', 'review': 'm9 12 2 2 4-5M5 4h14v17H5ZM9 4V2h6v2', 'source': 'M4 5h6l2 2h8v13H4Z', 'org': 'M3 21h18M5 21V7l7-4 7 4v14M9 8h1m4 0h1M9 12h1m4 0h1M9 16h1m4 0h1', 'upload': 'M12 16V3m-5 5 5-5 5 5M4 15v6h16v-6', 'arrow': 'M4 12h16m-6-6 6 6-6 6', 'pin': 'M12 22S4 14 4 9a8 8 0 1 1 16 0c0 5-8 13-8 13Zm0-16a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z', 'clock': 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Zm0 4v6l4 2', 'menu': 'M4 6h16M4 12h16M4 18h16', 'file': 'M5 3h9l5 5v13H5ZM14 3v6h5M8 13h8m-8 4h6'} %}
+<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="{{ paths[key] }}"/></svg>
+{% endmacro %}

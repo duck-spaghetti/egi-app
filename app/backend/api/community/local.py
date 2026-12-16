@@ -136,7 +136,19 @@ def build():
     @app.get('/community',response_class=HTMLResponse)
     def community(request: Request):
         """Open the local workspace without a login."""
-        return request.app.state.resources.templates.TemplateResponse(request=request,name='community/home.html',context={})
+        with connect() as db:
+            stats = db.execute('''SELECT count(*),count(DISTINCT nullif(summary->>'organization','')),
+                (SELECT count(*) FROM editorial.catalogue_queue),
+                (SELECT count(*) FROM editorial.catalogue_captures),
+                (SELECT count(*) FROM editorial.catalogue_jobs WHERE stage='pending')
+                FROM editorial.catalogue_cards''').fetchone()
+            recent = db.execute('''SELECT c.source_key,coalesce(h.draft#>>'{edits,name}',c.summary->>'name'),
+                c.summary->>'organization',c.summary#>>'{category,label}'
+                FROM editorial.catalogue_cards c JOIN editorial.catalogue_heads h USING(source_key)
+                ORDER BY EXISTS(SELECT FROM editorial.catalogue_queue q WHERE q.source_key=c.source_key) DESC,
+                c.summary->>'name',c.source_key LIMIT 4''').fetchall()
+        return request.app.state.resources.templates.TemplateResponse(request=request,name='community/home.html',
+            context=dict(stats=stats,recent=recent))
 
     @app.get('/community/acquisizioni')
     def acquisitions(request: Request, page: int=1):

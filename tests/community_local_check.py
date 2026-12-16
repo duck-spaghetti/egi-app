@@ -8,6 +8,10 @@ with TestClient(build(),raise_server_exceptions=True) as client:
         print(endpoint,result.status_code,len(result.content),flush=True)
         assert result.status_code==200, result.text[:180]
     assert '/community' in client.get('/map').text
+    home = client.get('/community').text
+    assert '1.785' in home and 'Proposte da moderare · 16' in home
+    assert 'ingresso=gruppo' in home and '/community/catalogo#enti' in home
+    assert 'Dati di esempio' not in home
     assert client.post('/api/queue/draft',json={}).status_code==403
     assert client.get('/community/geocoding').status_code==200
     assert len(client.get('/api/queue').json()['findings'])==16

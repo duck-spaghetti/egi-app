@@ -77,3 +77,17 @@ prototype, reuses its IndexedDB document store and preserves EGI imports plus
 append-only working decisions. Its browser-local persistence does not establish
 SC07/SC09 database acceptance; native DB fit currently identifies unsupported
 markup/partial-intake contracts. No side store is used to bypass that gap.
+
+## Community landing page
+
+The Map menu opens /community. The overview reads counts from the active database.
+Organisation counts cover distinct retained names. Source counts cover captures.
+The card shortcuts favour services with pending proposals. The catalogue links
+use #catalogo, #luoghi and #enti for browsing without the pending filter.
+
+The local preparation tools still require community-platform on localhost:4332
+and community-ai-connected on localhost:4331. Use the same browser profile and
+host spelling to retain access to existing sheets. The platform recognises
+?ingresso=scelta, ?ingresso=singolo and ?ingresso=gruppo and returns to
+127.0.0.1:4420/community. Preparation data stays in browser storage and does
+not enter the canonical review queue. The original #home remains available.
