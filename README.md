@@ -1407,3 +1407,8 @@ The map reads published governance heads. /community opens the operator workspac
 Community catalogue summaries include the retained EGI fields. Full records,
 web quotations and original downloads load on demand. Only the selected
 reviewer's open options feed the queue. Archived findings remain in history.
+
+Saved decisions require the displayed draft version and a unique request token.
+Run tests/community_transaction_check.py with PYTHONPATH=. on the isolated
+pilot to exercise the school decision, replay, location resolution and restore
+in a transaction that rolls back.

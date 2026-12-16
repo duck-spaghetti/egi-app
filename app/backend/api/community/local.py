@@ -125,5 +125,7 @@ def build():
         return request.app.state.resources.templates.TemplateResponse(request=request,name='community/sources.html',context={'rows':rows})
 
     from .catalogue import router
+    from .decisions import router as decisions
     app.include_router(router)
+    app.include_router(decisions)
     return app
