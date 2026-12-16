@@ -1,6 +1,7 @@
 """Prepare safe page context and selected-reader health."""
 from types import SimpleNamespace
 from ...config import resolved
+from ...release import current_release
 from ...presentation.languages import PREVIEW_LANGUAGES, PUBLIC_LANGUAGES
 from .exceptions import PageError
 from .schemas import Health, PageSelection
@@ -16,7 +17,8 @@ class Pages:
         """Return safe initial page values without a database read."""
         config = self.configuration
         return {'canonical': config.canonical, 'api_base': '/api/public' if config.canonical else '/api/preview',
-                'profile': resolved(policy=config.policy), 'local_catalogues': self.local_catalogues}
+                'profile': resolved(policy=config.policy), 'local_catalogues': self.local_catalogues,
+                'app_version': current_release().version, 'app_version_label': current_release().label}
 
     def map(self, selection: PageSelection):
         """Resolve one map's public territory, language and bootstrap values."""

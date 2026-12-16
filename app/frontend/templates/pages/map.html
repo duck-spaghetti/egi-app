@@ -12,7 +12,7 @@
 
 {% block data_status %}
 <header class="preview-banner map-topbar{{ ' local-catalogue-topbar' if local_catalogues else '' }}">
-  <span class="map-wordmark"><img src="/static/assets/icons/egi-wordmark.svg" alt="EGI" class="brand-logo" /><small class="map-topbar-pill">v0.2.0</small></span>
+  <span class="map-wordmark"><img src="/static/assets/icons/egi-wordmark.svg" alt="EGI" class="brand-logo" /><small class="map-topbar-pill">v{{ app_version_label }}</small></span>
   {% if local_catalogues %}<label class="local-catalogue-control">Catalogo
     <select id="local-catalogue"><option value="legacy">Precedente</option><option value="provisional">Provvisorio · non approvato</option></select>
     <small id="local-catalogue-status" role="status"></small>
