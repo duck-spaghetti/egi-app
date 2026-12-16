@@ -1433,3 +1433,6 @@ follows the edited offerings when the previous primary category is removed.
 For Helpinet criteria recovery only, set EGI_HELPINET_SOURCE to the retained
 helpinet-estratto-originale.json outside the static tree. The local workspace
 checks the source hash and returns just the matching columns without caching.
+
+Preparation library integration components and their current mounting/verification
+limits are documented in [preparation-library](docs/preparation-library.md).
