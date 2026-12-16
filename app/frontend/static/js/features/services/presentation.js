@@ -1,3 +1,4 @@
+import {serviceGeographyPresentation} from '../community/geography-presentation.js';
 import {r2Info,r2Hours,r2Contacts,r2Sources} from './r2-card.js';
 import {renderUnitAssessment} from './unit-readiness.js';
 import {renderSourceInformation,renderSourceContacts,renderSourceHours as renderEgiSourceHours} from './source-facts.js';
@@ -233,6 +234,7 @@ function renderServiceHeader(poi, {notice=""} = {}) {
     <div class="service-identity">${badges}${serviceKind(poi)!==serviceTitle(poi)&&folded(serviceKind(poi))!==folded(cat.label || '')?`<span class="service-kind service-subtitle"><span class="taxonomy-separator" aria-hidden="true">›</span> ${escapeHtml(serviceKind(poi))}</span>`:''}</div>
     <h2 class="service-title">${escapeHtml(serviceTitle(poi))}</h2>
     <p class="service-where">${escapeHtml(poi.address || raw.placement?.label || "")}</p>
+    ${serviceGeographyPresentation(raw, {translate}).html}
     <div class="service-quick-actions">${renderQuickActions(poi)}</div>
     <div class="service-summary">
       ${poi.place_id?`<div class="service-summary-cell service-transit-summary" role="group" aria-label="${escapeHtml(t('map.card.stops',{},'Fermate vicine'))}" data-summary-transit-service="${escapeHtml(String(poi.id))}" hidden></div>`:''}
@@ -640,7 +642,8 @@ function serviceButton(poi, matches = true, showAddress = true) {
   const raw=poi.raw||{},status=sourceOpeningStatus(raw.hours_display);
   const offers=uniqueLabels([...(raw.offers||[]).map(row=>row.label),...(raw.native_classifications?.prestazioni||[]).map(row=>row.nome)]);
   const access=serviceAccess(poi);
-  return `<button type="button" class="related-service${matches ? "" : " outside-search"}" data-service-id="${escapeHtml(poi.id)}">${cardBadge(poi)}<span class="related-service-title">${escapeHtml(poi.title)}</span>${offers.length?`<span class="related-service-offers">${offers.map(escapeHtml).join(' · ')}</span>`:''}${status.kind!=='unknown'?`<span class="service-status ${status.kind}">${escapeHtml(status.label)}</span>`:''}${access.length?`<span class="related-service-access">${access.map(escapeHtml).join(' · ')}</span>`:''}${showAddress&&(poi.address||raw.place?.address)?`<small>${escapeHtml(poi.address||raw.place.address)}</small>`:''}${matches?"":'<em>Altro servizio nel punto · fuori dai filtri attivi</em>'}</button>`;
+  const geography=serviceGeographyPresentation(raw, {translate});
+  return `<button type="button" class="related-service${matches ? "" : " outside-search"}" data-service-id="${escapeHtml(poi.id)}">${cardBadge(poi)}<span class="related-service-title">${escapeHtml(poi.title)}</span>${offers.length?`<span class="related-service-offers">${offers.map(escapeHtml).join(' · ')}</span>`:''}${status.kind!=='unknown'?`<span class="service-status ${status.kind}">${escapeHtml(status.label)}</span>`:''}${access.length?`<span class="related-service-access">${access.map(escapeHtml).join(' · ')}</span>`:''}${showAddress&&(poi.address||raw.place?.address)?`<small>${escapeHtml(poi.address||raw.place.address)}</small>`:''}${geography.labels.map(label=>`<small class="geography-warning">${escapeHtml(label)}</small>`).join('')}${matches?"":'<em>Altro servizio nel punto · fuori dai filtri attivi</em>'}</button>`;
 }
 
 /** A source unit without an offering category is not labeled as a service. */

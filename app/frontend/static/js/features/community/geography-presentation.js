@@ -30,3 +30,22 @@ export function geographyMarkerHint(geography, options) {
   if (!display.markerLabel) return '';
   return `<span class="geography-marker-hint" role="img" aria-label="${escapeHtml(display.markerLabel)}" title="${escapeHtml(display.markerLabel)}">${display.approximate ? '≈' : '?'}</span>`;
 }
+
+/** Keep per-place facts separate when B does not identify a unique principal place. */
+export function serviceGeographyPresentation(service, {availabilityError = false, ...options} = {}) {
+  const t = (key, fallback) => options.translate?.(`map.geography.${key}`, {}, fallback) || fallback;
+  if (availabilityError) {
+    const label = t('unavailable', 'Posizione temporaneamente non disponibile');
+    return {state: 'unavailable', entries: [], labels: [label], html: `<p class="geography-warning" role="status">${escapeHtml(label)}</p>`};
+  }
+  if (service?.geography) {
+    const display = geographyPresentation(service.geography, options);
+    return {...display, entries: [display], labels: display.label ? [display.label] : []};
+  }
+  const places = Array.isArray(service?.places) ? service.places : [];
+  const entries = places.map((place, index) => ({...geographyPresentation(place.geography, options),
+    placeLabel: String(place.name || place.address || `${t('place', 'Sede')} ${index + 1}`)}));
+  const html = entries.length ? `<div class="geography-places">${entries.map(entry => `<section><h3>${escapeHtml(entry.placeLabel)}</h3>${entry.html || (entry.state === 'unknown' ? `<p>${escapeHtml(t('unavailable', 'Posizione temporaneamente non disponibile'))}</p>` : '')}</section>`).join('')}</div>` : '';
+  return {state: entries.length ? 'places' : 'unknown', entries,
+    labels: [...new Set(entries.map(entry => entry.label).filter(Boolean))], html};
+}

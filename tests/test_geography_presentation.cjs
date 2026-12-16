@@ -2,7 +2,7 @@
 const assert = require('node:assert/strict');
 const {environment} = require('./module_fixture.cjs');
 (async () => {
-  const {geographyPresentation, geographyMarkerHint} = await environment().load('features/community/geography-presentation.js');
+  const {geographyPresentation, geographyMarkerHint, serviceGeographyPresentation} = await environment().load('features/community/geography-presentation.js');
   const exact = {state: 'accepted_exact', valid: true, latitude: 41.9, longitude: 12.5};
   assert.equal(geographyPresentation(exact).html, '');
   assert.equal(geographyMarkerHint(exact), '');
@@ -26,5 +26,32 @@ const {environment} = require('./module_fixture.cjs');
     assert(!('publish' in display));
   }
   assert.equal(geographyMarkerHint({state: 'missing'}), '', 'no invented missing-point marker');
+  const multiple = {geography: null, places: [
+    {name: '<Sede A>', geography: {...exact, state: 'accepted_approximate', banner: 'app. sulla via'}},
+    {name: 'Sede B', geography: {state: 'missing', valid: false, latitude: null, longitude: null}},
+  ]};
+  const before = JSON.stringify(multiple), display = serviceGeographyPresentation(multiple);
+  assert.equal(display.state, 'places');
+  assert.equal(display.entries.length, 2);
+  assert.match(display.html, /&lt;Sede A&gt;/);
+  assert.match(display.html, /app. sulla via/);
+  assert.match(display.html, /Posizione non disponibile/);
+  assert.equal(JSON.stringify(multiple), before);
+  assert(!('latitude' in display), 'no first-place coordinate fallback');
+  const unavailable = serviceGeographyPresentation({geography: null}, {availabilityError: true});
+  assert.equal(unavailable.state, 'unavailable');
+  assert.doesNotMatch(unavailable.html, /data-geography-state="missing"/);
+  assert.equal(serviceGeographyPresentation({geography: null}).state, 'unknown');
+  assert.equal(serviceGeographyPresentation({geography: exact, places: multiple.places}).entries.length, 1);
+  const {createPresentation} = await environment().load('features/services/presentation.js');
+  const presentation = createPresentation({snapshot: () => ({categories: []}), context: {}, translate: (key, values, fallback) => fallback || key});
+  const poi = {id: 'public', title: 'Servizio', raw: {...multiple, data_status: 'canonical_public'}, latitude: null, longitude: null};
+  assert.match(presentation.renderServiceHeader(poi), /app. sulla via/);
+  assert.match(presentation.serviceButton(poi), /Posizione non disponibile/);
+  const {pinHtml} = await environment().load('features/map/pins.js');
+  const pin = pinHtml({...poi, raw: {geography: {...exact, state: 'accepted_approximate', banner: 'app. sulla via'}}}, () => ({category: {}}));
+  assert.match(pin, /geography-marker-hint/);
+  assert.match(pin, /app. sulla via/);
+  assert.doesNotMatch(pinHtml({...poi, raw: {}}, () => ({category: {}})), /geography-marker-hint/);
   console.log('PASS: exact/approximate/unresolved states, specific public banners, escaped directions and unchanged geometry');
 })().catch(error => {console.error(error); process.exitCode = 1;});

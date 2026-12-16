@@ -209,3 +209,30 @@ for (const route of ['/community/catalogo', '/community/foglio']) {
     await expect(page.locator('[data-nav-toggle]')).toBeFocused();
   });
 }
+
+test('public and trial geographic warnings retain separate places on mobile', async ({page}) => {
+  await page.setViewportSize({width: 390, height: 844});
+  await page.goto('/__fixtures/catalogue');
+  await page.evaluate(async () => {
+    const {createPresentation} = await import('/static/js/features/services/presentation.js');
+    const presentation = createPresentation({snapshot: () => ({categories: []}), context: {}, translate: (key, values, fallback) => fallback || key});
+    const region = document.createElement('main'); region.id = 'geography-proof';
+    region.style.cssText = 'position:fixed;inset:0;background:white;z-index:20000;padding:16px;overflow:auto';
+    const geography = {state: 'accepted_approximate', valid: true, banner: 'app. sulla via', directions: 'Ingresso dal cancello laterale', latitude: 41.9, longitude: 12.5};
+    const raw = {data_status: 'canonical_public', geography: null, places: [
+      {name: 'Sede sulla via', geography},
+      {name: 'Sede senza punto', geography: {state: 'missing', valid: false, latitude: null, longitude: null}},
+    ]};
+    const poi = {id: 'public', title: 'Servizio con due sedi', raw, latitude: null, longitude: null};
+    region.innerHTML = presentation.renderServiceHeader(poi) + presentation.serviceButton(poi);
+    document.body.append(region);
+  });
+  const proof = page.locator('#geography-proof');
+  await expect(proof.getByText('app. sulla via', {exact: false}).first()).toBeVisible();
+  await expect(proof.getByRole('heading', {name: 'Sede senza punto', exact: true})).toBeVisible();
+  await expect(proof.getByText('Ingresso dal cancello laterale', {exact: true})).toBeVisible();
+  await expect(proof.getByText('Posizione non disponibile', {exact: false}).first()).toBeVisible();
+  await expect(proof.locator('[data-walk-in-app]')).toHaveCount(0);
+  expect(await proof.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
+  await page.screenshot({path: '.local/egi_lane_c/geography-mobile.png'});
+});

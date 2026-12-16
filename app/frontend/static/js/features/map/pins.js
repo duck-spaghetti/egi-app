@@ -1,3 +1,4 @@
+import {geographyPresentation, geographyMarkerHint} from '../community/geography-presentation.js';
 import {placeTitle,orderedSiblings} from "./sites.js";
 import {escapeHtml,categoryCaption} from "../../format.js";
 /** Site pin markup shared by the map modules (Leaflet and 3D).
@@ -19,14 +20,14 @@ export function iconPath(iconPath) {
   return null;
 }
 
-export function pinHtml(poi, describe) {
+export function pinHtml(poi, describe, geographies = [poi.raw?.geography]) {
   const categories = poi.site_categories || [describe(poi).category || {label:poi.category_label,color:poi.category_color,icon_path:poi.category_icon_path}];
   const multi=poi.group_count>1, mixed=categories.length>1&&(multi||poi.raw?.data_status==='unreviewed_operator_export');
   const category=categories[0]||{};
   const icon=iconPath(mixed?'icons/ui/multiple-services.svg':category.icon_path);
   const glyph=icon?`<img src="${escapeHtml(icon)}" alt="">`:escapeHtml(String(category.label||category.slug||'•').trim().charAt(0).toUpperCase());
   const content=`<span class="place-glyph">${glyph}</span>`+(multi?`<span class="site-total">${poi.group_count}</span>`:'');
-  return `<span class="site-pin place-dot ${mixed ? "multi" : "single"}"${mixed?'':` style="background:${escapeHtml(category.color||'#555')}"`} aria-hidden="true">${content}</span>`;
+  return `<span class="site-pin place-dot ${mixed ? "multi" : "single"}"${mixed?'':` style="background:${escapeHtml(category.color||'#555')}"`} aria-hidden="true">${content}</span>${[...new Set(geographies.map(geography=>geographyMarkerHint(geography)).filter(Boolean))].join('')}`;
 }
 
 export const PIN_SIZE=[44,44], PIN_ANCHOR=[22,22];
@@ -52,12 +53,13 @@ export function siteMarkers(list,{sites,describe,selectedId,translate=(key,param
     const compactName=sourceUnits?'Più unità della fonte':translate('map.places.several',{},'Diversi servizi');
     const name=placeName?.trim()||(items.length===1?(presentation(items[0]).title||poi.title):categoryName||compactName);
     const label=sourceUnits?`${name}: ${siblings.length} unità della fonte${categoryNames.length?' · '+categoryNames.join(', '):''}`:translate('map.places.accessible',{name,count:siblings.length,categories:categoryNames.join(', ')},`${name}: ${siblings.length} servizi · ${categoryNames.join(', ')}`);
+    const geographyLabels=[...new Set(siblings.map(p=>geographyPresentation(p.raw?.geography, {translate}).markerLabel).filter(Boolean))];
     const allCategories=[...new Map(siblings.flatMap(p=>itemCategories(p).map(c=>[c.slug,c]))).values()]
       .map(c=>({...c,matched:categories.some(m=>m.slug===c.slug)}));
     const selected=siblings.find(p=>String(p.id)===String(selectedId));
     const view=selected?presentation(selected):null;
     const detail=view?{name:view.title||selected.title,kinds:[view.kind].filter(Boolean),statuses:[view.status],allCategories}:null;
-    return {detail,lat:poi.latitude,lng:poi.longitude,html:pinHtml(poi,presentation),label,serviceCount:siblings.length,
+    return {detail,lat:poi.latitude,lng:poi.longitude,html:pinHtml(poi,presentation,siblings.map(p=>p.raw?.geography)),label:[label,...geographyLabels].join(' · '),serviceCount:siblings.length,
       viewKey:items[0].preview_address_anchor_key,placeGroupKeys:items[0].preview_address_group_key?[items[0].preview_address_group_key]:null,
       suppressName:items[0].preview_label_carrier===false,anchorCount:items[0].preview_anchor_count||1,
       incompleteObservation:items[0].preview_complete_address===false,
@@ -78,8 +80,8 @@ function localObservationStacks(sites){
   first.placeGroupKeys=[...new Set([...first.placeGroupKeys,...site.placeGroupKeys])];first.serviceIds=items.map(p=>String(p.id));first.serviceCount=items.length;
   first.viewKey='incomplete-observation:'+key;first.items=items;first.choose=()=>({items,matched});
   first.categories=[...new Map([...first.categories,...site.categories].map(c=>[c.slug,c])).values()];first.allCategories=first.categories;
-  first.html=pinHtml({...items[0],group_count:items.length,site_categories:first.categories},()=>({}));
-  first.label=`${first.name}: ${items.length} schede · ${first.placeGroupKeys.length} gruppi di indirizzo incompleto, coordinate coincidenti da verificare`;
+  first.html=pinHtml({...items[0],group_count:items.length,site_categories:first.categories},()=>({}),items.map(p=>p.raw?.geography));
+  first.label=`${first.name}: ${items.length} schede · ${first.placeGroupKeys.length} gruppi di indirizzo incompleto, coordinate coincidenti da verificare${[...new Set(items.map(p=>geographyPresentation(p.raw?.geography).markerLabel).filter(Boolean))].map(label=>' · '+label).join('')}`;
  }
  return result;
 }

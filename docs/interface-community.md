@@ -104,3 +104,17 @@ rows or details: B owns the safe projection field and multiple-location adapter.
 The integrated proof must cover trial list/detail without a point, public
 telephone/online without a point, and approved public approximations. The helper
 alone does not establish those data policies or their visibility in the real map.
+
+The presentation now consumes the agreed `geography` allowlist in service headers
+and rows, and `places[].geography` when the service projection is null. It never
+chooses a first place or combines their coordinates. A container-level availability
+error can be passed explicitly to `serviceGeographyPresentation`; an absent value
+is not translated to `state=missing`. B retains envelope error handling.
+The shared 2D/3D pin markup adds a visible uncertainty symbol and accessible labels
+for the actual selected group, including mixed geographic states. It preserves all
+real anchor positions. Public and trial use the same presentation; B independently
+controls their readable membership and publication predicate.
+
+The mobile fixture renders production header/row functions with two distinct
+places; it verifies warnings and no invented route for a null principal point.
+Provider integration and actual multi-place marker projection still require M2a.
