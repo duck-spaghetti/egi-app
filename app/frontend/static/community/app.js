@@ -13,40 +13,24 @@ const $=id=>document.getElementById(id);
 const escape=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const agent=createAgentQueue({escape,inlineDiff});
 bindSourceControls(document,()=>agent.state().evidence_sources||{},escape);
-const storageKey='egi-moderation-prototype-v1';
 const viewsKey='egi-moderation-subsets-v1';
 const statuses={active:'Attivo',temporarily_closed:'Temporaneamente chiuso',inactive:'Inattivo',defunct:'Cessato',unknown:'Non noto'};
 const filterIds=['search','publication','service-status','review','proposals','category','source','problem','sort','queue-origin','review-batch','agent-origin'];
 let catalogue, rows=[], selected=null, original=null, draft=null, page=0, dirty=false, saving=false, pendingEvents=[], evidenceController;
-let saved={};
 let views=[];
 const workflow=createReviewWorkflow({escape,agent,visibleIds:()=>visibleRows().map(r=>r.id),draft:()=>draft,isDirty:()=>dirty,refresh:async()=>{await agent.load();queues.refresh();list();if(selected)await open(selected);},message:text=>{$('message').textContent=text;}});
 workflow.init();
 const identity=createIdentityReview({escape,agent,isDirty:()=>dirty,renderCards:renderIdentityCards,refresh:async()=>{await agent.load();queues.refresh();list();if(selected)await open(selected);},message:text=>{$('dup-message').textContent=text;}});
 identity.init();
-try{saved=JSON.parse(localStorage.getItem(storageKey)||'{}');}catch{saved={};}
 try{const stored=JSON.parse(localStorage.getItem(viewsKey)||'[]');if(Array.isArray(stored))views=stored.filter(v=>v&&typeof v.name==='string'&&typeof v.id==='string'&&v.filters);}catch{views=[];}
-const hash=s=>[...s].reduce((n,c)=>(n*31+c.charCodeAt(0))>>>0,0);
 const meta=row=>{
- const seed=hash(row.id),local=agent.has(row.id)?agent.saved(row.id):saved[row.id];
- if(agent.has(row.id))return {...agent.metadata(row.id),publication:local.public_revision?'Pubblicato':'Non pubblicato',status:local.edits?.operational_status??row.status,name:local.edits?.name??row.name,address:local.edits?.address??row.address};
- if(catalogue.isolated_run)return {publication:'Non collegata',review:'Nessuna revisione',hasProposals:false,pending:false,status:row.status,name:row.name,address:row.address};
- return {publication:local?.publication??(seed%4===0?'Non pubblicato':'Pubblicato'),review:local?.review || (seed%3===0?'Da esaminare':seed%7===0?'In lavorazione':'Nessuna revisione'),
-  hasProposals:seed%3===0, pending:seed%3===0 && (!local?.choices?.description||local.choices.description==='deferred'),
-  status:local?.edits?.operational_status??row.status,name:local?.edits?.name??row.name,address:local?.edits?.address??row.address};
+ const local=agent.saved(row.id);
+ return {...agent.metadata(row.id),publication:local.public_revision?'Pubblicato':'Non pubblicato',status:local.edits?.operational_status??row.status,name:local.edits?.name??row.name,address:local.edits?.address??row.address};
 };
 const renderer=createPresentation({snapshot:()=>({lang:'it',userLoc:null,categories:catalogue.categories,languages:[],categoryTranslations:[]}),context:{profile:{timezone:'Europe/Rome'},view:{mode:'2d'}},translate:(key,values,fallback)=>fallback||key});
 
-function problems(row,local=saved[row.id]){
- if(agent.has(row.id))return agent.issues(row.id,local?.agentDecisions?local:undefined);
- if(catalogue.isolated_run)return [];
- const result=[];
- const examples=[['Nome ente errato','ente'],['Numero errato','contatti'],['Prestazione non confermata','info']];
- const [label,target]=examples[hash(row.id)%examples.length];
- if(hash(row.id)%11===0&&!local?.issueDecisions?.interpretation)result.push({code:'interpretation',rank:2,label,target});
- const missing=local?.edits?!(local.edits.description||'').trim():row.description_missing;
- if(missing)result.push({code:'description',rank:1,label:'Descrizione mancante',detail:'La descrizione è vuota. La completezza editoriale ha precedenza inferiore a un errore di interpretazione.'});
- return result;
+function problems(row,local){
+ return agent.issues(row.id,local?.agentDecisions?local:undefined);
 }
 function visibleRows(ignoreProblem=false){
  const query=$('search').value.toLocaleLowerCase('it');
@@ -175,10 +159,13 @@ function badges(){
  const row=rows.find(r=>r.id===selected),m=meta(row);
  $('selected-title').textContent=draft.edits.name;
  $('badges').innerHTML=`<span class="tag">${agent.has(selected)?'Community · revisione':draft.publication+' · simulato'}</span><span class="tag">Servizio: ${escape(statuses[draft.edits.operational_status]||draft.edits.operational_status)}</span><span class="tag">Revisione: ${escape(draft.review)}</span>${row.pending?'<span class="tag proposal">Lotto locale in attesa</span>':''}`;
- const published=draft.publication==='Pubblicato'&&draft.publishedVersion===JSON.stringify(draft.edits);
- $('publish').disabled=dirty||draft.review!=='Approvata'||published;
- $('publish').textContent=published?'Già pubblicato · simulazione':draft.publication==='Pubblicato'?'Pubblica aggiornamento · simulazione':'Pubblica · simulazione';
- if(agent.has(selected)){$('publish').disabled=true;$('publish').textContent='Pubblicazione non collegata';}
+ const savedCard=agent.saved(selected);
+ if(savedCard.geocoding)$('badges').insertAdjacentHTML('beforeend',savedCard.geocoding==='pending'?'<a class="tag proposal" href="/community/geocoding">Geocoding in attesa</a>':'<span class="tag">Posizione verificata</span>');
+ const published=savedCard.revision===savedCard.public_revision&&!savedCard.position_ready;
+ $('publish').disabled=dirty||published||m.pending||draft.review==='Respinta'||!savedCard.revision;
+ $('publish').textContent=published?'Pubblicata':'Approva e pubblica';
+ $('publish').title=dirty?'Salva prima la bozza':m.pending?'Decidi prima le proposte aperte':'';
+
 }
 function serviceProblems(){
  $('review-summary').innerHTML=workflow.summary(selected);
@@ -433,7 +420,7 @@ function suggestions(){
  $('suggestion-items').innerHTML=`<article class="inline-proposal" aria-label="Confronto della descrizione"><div class="proposal-state">${state}</div>${inactive?`<p class="field-diff">${inlineDiff(baseline,draft.edits.description)}</p><details><summary>Confronta la proposta ${choice==='rejected'?'rifiutata':'rinviata'}</summary><p class="field-diff">${comparison}</p></details>`:`<p class="field-diff">${comparison}</p>`}<p class="diff-explanation">${choice==='edited'?'Modifica manuale della proposta.':escape(p.reason)}</p><div class="proposal-tools">${choice?'<button data-action="reopen">Riapri decisione</button>':'<button data-action="accept" class="primary">Accogli</button><button data-action="edit">Modifica</button><button data-action="reject">Rifiuta</button>'}${citation}<details><summary>Fonti${choice?'':' e rinvio'}</summary>${(original.sources||[]).map(s=>`<p>${escape(s.source_name||s.source_title||'Fonte')} ${/^https?:\/\//i.test(s.source_url||'')?`<a href="${escape(s.source_url)}" target="_blank" rel="noopener noreferrer">Apri fonte</a>`:''}</p>`).join('')}${!choice?`<label>Motivo del rinvio<input id="defer-reason" value="${escape(draft.deferReason)}" maxlength="300" placeholder="Es. attendo conferma dall’ente"></label><button data-action="defer">Rinvia proposta</button>`:''}${choice==='deferred'?`<p>Motivo: ${escape(draft.deferReason)}</p>`:''}</details></div></article>`;
 }
 function history(){
- const events=agent.has(selected)?agent.history(selected):[...(saved[selected]?.history||[]),...pendingEvents];
+ const events=agent.history(selected);
  $('history-items').innerHTML=events.length?events.slice().reverse().map(e=>`<p><strong>${escape(e.label)}</strong><br>${escape(e.time)}${e.from!==undefined?`<details><summary>Confronta prima e dopo</summary><p>Prima: ${escape(e.from)}</p><p>Dopo: ${escape(e.to)}</p></details>`:''}</p>`).join(''):'<p class="small">Nessuna decisione salvata in questo prototipo.</p>';
  if(agent.has(selected))$('history-items').insertAdjacentHTML('beforeend',provenanceHistory(agent.saved(selected),agent.state().evidence_sources||{},escape));
 }
@@ -449,7 +436,7 @@ async function open(id){
  selected=id;dirty=false;pendingEvents=[];$('dirty').textContent='';$('desk').hidden=true;$('message').textContent='Caricamento della scheda…';list();
  try{
   const [response]=await Promise.all([fetch('/api/service?id='+encodeURIComponent(id)),queueReady]);if(!response.ok)throw Error('detail');const data=await response.json();if(selected!==id)return;
-  original=data;const local=agent.has(id)?agent.saved(id):saved[id];draft={serviceId:id,edits:{...editsOf(original),...local?.edits},choices:{...local?.choices},issueDecisions:{...local?.issueDecisions},deferReason:local?.deferReason||'',publishedVersion:local?.publishedVersion??JSON.stringify(editsOf(original)),publication:meta(rows.find(r=>r.id===id)).publication,review:local?.review||meta(rows.find(r=>r.id===id)).review};
+  original=data;const local=agent.saved(id);draft={serviceId:id,edits:{...editsOf(original),...local?.edits},choices:{...local?.choices},issueDecisions:{...local?.issueDecisions},deferReason:local?.deferReason||'',publishedVersion:local?.publishedVersion??JSON.stringify(editsOf(original)),publication:meta(rows.find(r=>r.id===id)).publication,review:local?.review||meta(rows.find(r=>r.id===id)).review};
   if(agent.has(id))agent.hydrate(id,draft);
   $('empty').hidden=true;$('desk').hidden=false;$('selected-title').textContent=draft.edits.name;$('decision').value=draft.review;
   preview();fields();serviceProblems();history();showTab('preview');$('message').textContent='';
@@ -558,20 +545,10 @@ async function saveDraft(){
  if(agent.has(selected)){
   if(saving)return false;saving=true;$('save').disabled=true;$('save-next').disabled=true;
   const controls=[...document.querySelectorAll('#fields input,#fields textarea,#fields select,#fields button,#decision,#detail-content button,#detail-content input,#service-problems button')];controls.forEach(c=>c.disabled=true);
-  try{const receipt=await agent.save(draft);dirty=false;pendingEvents=[];draft.agentVersion=receipt.version;agent.hydrate(selected,draft);list();preview();fields();serviceProblems();history();$('dirty').textContent='Salvata nella coda locale';$('message').textContent='Bozza e decisioni salvate · ricevuta '+receipt.receipt;return true;}
+  try{const receipt=await agent.save(draft);dirty=false;pendingEvents=[];draft.agentVersion=receipt.version;agent.hydrate(selected,draft);badges();queues.refresh(false);list();preview();fields();serviceProblems();history();$('dirty').textContent='Salvata nella coda locale';$('message').textContent='Bozza e decisioni salvate · ricevuta '+receipt.receipt;return true;}
   catch(error){$('message').textContent=error.message;return false;}
   finally{saving=false;$('save').disabled=false;$('save-next').disabled=false;if(!agent.pending())controls.forEach(c=>{if(c.isConnected)c.disabled=false;});}
  }
- if(!draft.edits.name.trim()){$('message').textContent='Inserisci un nome per il servizio.';showTab('edit');return false;}
- const needsDecision=meta(rows.find(r=>r.id===selected)).hasProposals&&!draft.choices.description;
- if(['Approvata','Respinta'].includes(draft.review)&&needsDecision){$('message').textContent='Per concludere la revisione, accogli, modifica, rifiuta o rinvia esplicitamente la proposta. Puoi salvare lasciando la revisione «In lavorazione».';return false;}
- if(draft.choices.description==='deferred'&&!draft.deferReason.trim()){$('message').textContent='Serve un motivo per il rinvio della proposta.';return false;}
- const previous=saved[selected]?.edits||editsOf(original);
- const delta=Object.keys(draft.edits).filter(k=>draft.edits[k]!==previous[k]);
- const changes=delta.map(key=>({label:'Modifica del campo '+({name:'nome',description:'descrizione',address:'indirizzo',operational_status:'stato del servizio'})[key],time:new Date().toLocaleString('it-IT'),from:previous[key],to:draft.edits[key]}));
- const entry={...structuredClone(draft),history:[...(saved[selected]?.history||[]),...pendingEvents,...changes,{label:'Bozza salvata · revisione: '+draft.review,time:new Date().toLocaleString('it-IT')}]};
- try{localStorage.setItem(storageKey,JSON.stringify({...saved,[selected]:entry}));saved[selected]=entry;pendingEvents=[];dirty=false;$('dirty').textContent='Salvata in questo browser';list();history();badges();$('message').textContent='Bozza locale salvata. Pubblicazione: '+draft.publication.toLocaleLowerCase('it')+' (simulata).';return true;}
- catch{$('message').textContent='Spazio locale non disponibile: la bozza non è stata salvata. Le modifiche restano aperte.';return false;}
 }
 $('save').onclick=saveDraft;
 $('save-next').onclick=async()=>{
@@ -583,13 +560,22 @@ $('save-next').onclick=async()=>{
  if(!next){$('message').textContent=after.length?'Bozza salvata. Hai raggiunto la fine del sottoinsieme in questo ordine.':'Bozza salvata. Sottoinsieme completato: nessun servizio corrisponde più ai filtri.';return;}
  page=Math.floor(after.findIndex(r=>r.id===next)/12);await open(next);$('message').textContent='Bozza precedente salvata. Aperto il servizio successivo; filtri e ordinamento conservati.';
 };
-$('publish').onclick=()=>{
- if(dirty||draft.review!=='Approvata'){ $('message').textContent='Salva prima una revisione approvata.';return;}
- const next={...structuredClone(saved[selected]),publication:'Pubblicato',publishedVersion:JSON.stringify(draft.edits)};
- if(!next.edits)return;
- next.history.push({label:'Pubblicazione simulata della revisione approvata',time:new Date().toLocaleString('it-IT')});
- try{localStorage.setItem(storageKey,JSON.stringify({...saved,[selected]:next}));saved[selected]=next;draft.publication=next.publication;draft.publishedVersion=next.publishedVersion;badges();list();history();$('message').textContent='Pubblicazione simulata registrata solo in questo browser.';}
- catch{$('message').textContent='Pubblicazione simulata non salvata: spazio locale non disponibile.';}
+$('publish').onclick=async()=>{
+ const id=selected, current=agent.saved(id);
+ if(dirty||saving||!current.revision)return;
+ $('publish').disabled=true;
+ try{
+  const response=await fetch('/api/queue/dependencies?revision='+encodeURIComponent(current.revision));
+  if(!response.ok)throw Error('Impossibile verificare le dipendenze.');
+  const dependencies=await response.json();
+  const linked=dependencies.filter(d=>d.public!==d.revision).map(d=>d.name).join(' · ');
+  if(id!==selected||dirty||!confirm('Pubblicare «'+draft.edits.name+'» sulla mappa locale?'+(linked?'\nSaranno pubblicati anche i seguenti dati collegati\n'+linked:'')))return;
+  const post=await fetch('/api/queue/publish',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({service_id:id,revision:current.revision,version:current.version,public_revision:current.public_revision,dependencies})});
+  if(!post.ok)throw Error((await post.json()).detail||'Pubblicazione non riuscita.');
+  await agent.load();queues.refresh(false);list();
+  $('message').innerHTML='Pubblicazione completata. <a href="/map?lang=it&servizio='+encodeURIComponent(current.entity)+'">Apri sulla mappa</a>';
+ }catch(error){$('message').textContent=error.message;}finally{badges();}
+
 };
 $('discard').onclick=()=>{if(agent.pending()){$('message').textContent='Riprova prima il salvataggio incerto.';return;}if(!dirty||confirm('Scartare le modifiche non salvate?')){dirty=false;open(selected);}};
 window.addEventListener('beforeunload',event=>{if(dirty){event.preventDefault();event.returnValue='';}});
@@ -604,7 +590,7 @@ try{
   $('dup-state').querySelector('[value="sample"]').remove();
   $('dup-state').value='any';
  }
- queues=setupQueues({rows,concepts:catalogue.concepts,agent,identity,escape,open,meta,publicCopy,waitForQueue:()=>queueReady,reloadQueue:()=>{queueReady=agent.load();return queueReady;},edits:id=>(agent.has(id)?agent.saved(id):saved[id])?.edits,busy:()=>dirty||saving||agent.pending()||identity.pending(),renderCards:async id=>{
+ queues=setupQueues({rows,concepts:catalogue.concepts,agent,identity,escape,open,meta,publicCopy,waitForQueue:()=>queueReady,reloadQueue:()=>{queueReady=agent.load();return queueReady;},edits:id=>(agent.saved(id))?.edits,busy:()=>dirty||saving||agent.pending()||identity.pending(),renderCards:async id=>{
   const response=await fetch('/api/service?id='+encodeURIComponent(id));
   if(!response.ok)throw Error('service');
   const raw=await response.json(),fields={...editsOf(raw),...agent.saved(id).edits};
@@ -618,6 +604,12 @@ try{
  $('queue-loading').textContent='Caricamento delle segnalazioni…';
  queueReady.then(()=>{
   $('queue-loading').textContent='';
+  const entity=new URLSearchParams(location.search).get('servizio');
+  const current=entity&&rows.find(r=>agent.saved(r.id).entity===entity&&agent.saved(r.id).public_revision);
+  if(current){
+   document.querySelectorAll('a[href="/community"]').forEach(a=>a.href+='?servizio='+encodeURIComponent(entity));
+   queues.showService(current.id);
+  }
   if(agent.all().length){$('queue-origin').value='real';document.querySelectorAll('[data-preset]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.preset==='real')));}
   queues.refresh(false);list();
  }).catch(()=>{$('queue-loading').textContent='Segnalazioni non disponibili. Usa Aggiorna per riprovare.';});

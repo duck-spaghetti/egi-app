@@ -2,5 +2,7 @@
 {% block workspace %}
 <a href="/community">← Community</a>
 <h2>Acquisizioni del revisore</h2>
-{% for archive,key,url in rows %}<p><a href="/api/source-original?id={{ key|urlencode }}">Copia originale</a> · {{ url }}</p>{% endfor %}
+{% for archive,key,url in rows %}<p><a href="/api/source-original?archive={{ archive|urlencode }}&amp;id={{ key|urlencode }}">Copia originale</a> · {{ url or key }}</p>{% endfor %}
+{% if page>1 %}<a href="?page={{ page-1 }}">← Precedenti</a>{% endif %}
+{% if more %}<a href="?page={{ page+1 }}">Successive →</a>{% endif %}
 {% endblock %}

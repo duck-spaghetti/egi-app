@@ -1,0 +1,13 @@
+{% extends "community/home.html" %}
+{% block workspace %}
+<a href="/community">← Community</a>
+<h2>Indirizzi da geocodificare</h2>
+{% for job,address,name in rows %}
+<article><h3>{{ name }}</h3><p>{{ address }}</p>
+<form method="post"><input type="hidden" name="job" value="{{ job }}">
+<label>Latitudine <input name="lat" type="number" step="any" min="-90" max="90" required></label>
+<label>Longitudine <input name="lon" type="number" step="any" min="-180" max="180" required></label>
+<label>Prova della posizione <input name="evidence" required maxlength="1000"></label>
+<button>Conferma posizione verificata</button></form></article>
+{% else %}<p>Nessun indirizzo in attesa.</p>{% endfor %}
+{% endblock %}

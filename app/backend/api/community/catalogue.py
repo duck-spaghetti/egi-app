@@ -49,6 +49,12 @@ def queue():
                 FROM editorial.catalogue_heads h JOIN editorial.catalogue_cards c USING(source_key)
                 LEFT JOIN governance.published_heads p ON p.entity_id=c.service_id"""):
             drafts[key] = dict(draft,version=version,revision=rev,public_revision=pub,entity=entity)
+        for key,stage,changed in db.execute('''SELECT j.source_key,j.stage,w.revision_id IS DISTINCT FROM p.revision_id FROM editorial.catalogue_jobs j
+            JOIN editorial.catalogue_heads h USING(source_key) JOIN data.service_places sp USING(revision_id,location_id)
+            JOIN governance.working_heads w ON w.entity_id=j.location_id
+            LEFT JOIN governance.published_heads p ON p.entity_id=j.location_id'''):
+            drafts[key]['geocoding']=stage
+            drafts[key]['position_ready']=changed and stage=='resolved'
         active = []
         history = {}
         for key,fid,payload,decision in db.execute('SELECT source_key,finding,payload,decision FROM editorial.catalogue_queue'):
@@ -63,7 +69,11 @@ def queue():
                 WHERE NOT EXISTS (SELECT FROM editorial.catalogue_queue a WHERE
                   (a.archive,a.run,a.finding)=(f.archive,f.run,f.finding))"""):
             history.setdefault(key,[]).append(dict(label=title+' · '+action,time=when or ''))
-        return dict(drafts=drafts,history=history,findings=active,identity_proposals=[],identity_checklists={},
+        from .identity import latest
+        receipts = latest(db)
+        identities = [dict(p,decision=receipts.get(k),related=[],assertions=[],proof_scope_warnings=[])
+                      for k,p in run['identity_proposals'].items()]
+        return dict(drafts=drafts,history=history,findings=active,identity_proposals=identities,identity_checklists=run['identity_checklists'],
                     field_reviews=run['field_reviews'],review_batches=run['review_batches'],
                     evidence_sources=run['evidence_sources'],groups={},group_links={},editorial_rules={})
 
@@ -90,9 +100,3 @@ def original(id: str, archive: str=RUN):
             raise HTTPException(404)
         return Response(bytes(row[0]),media_type='application/octet-stream',
                         headers={'Content-Disposition':'attachment; filename="fonte"','X-Content-Type-Options':'nosniff'})
-
-
-@router.get('/api/queue/new-services')
-def new_services():
-    """Older new-service proposals are retained outside the active run."""
-    return []

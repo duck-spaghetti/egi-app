@@ -1412,3 +1412,30 @@ Saved decisions require the displayed draft version and a unique request token.
 Run tests/community_transaction_check.py with PYTHONPATH=. on the isolated
 pilot to exercise the school decision, replay, location resolution and restore
 in a transaction that rolls back.
+
+### Community integrata in EGI Map
+
+Per il collaudo senza login usare solo una copia PostgreSQL isolata con Sqitch
+082–084, importazione Community e operatore locale. Impostare PGHOST sul percorso
+assoluto del socket privato, PGPORT e PGDATABASE sulla copia. Per le risorse
+cartografiche impostare EGI_MAP3D_ROOT sulla cartella locale dello stile.
+Dalla radice di egi_app, con le dipendenze del progetto e psycopg disponibili,
+eseguire
+
+```sh
+python -m uvicorn app.backend.api.community.local:build --factory --host 127.0.0.1 --port 4420 --no-proxy-headers
+```
+
+Aprire /map?lang=it e scegliere Community dal menu. /community/catalogo raccoglie
+le proposte attive. /community/storico e /community/acquisizioni permettono di
+rileggere gli archivi. Le annotazioni della tabella restano separate dalla scheda.
+Le modifiche della scheda creano revisioni. Un cambio di indirizzo genera una
+sede e un lavoro in /community/geocoding. La posizione verificata richiede
+conferma prima di comparire sulla mappa. Solo «Approva e pubblica» conferma la
+versione e le dipendenze mostrate. I piani d’identità non fondono servizi.
+I sottoinsiemi dei filtri sono preferenze del singolo browser.
+
+Su una copia appena caricata, eseguire con PYTHONPATH=. i due controlli
+tests/community_transaction_check.py e tests/community_local_check.py.
+Il primo annulla tutte le scritture, il secondo presuppone 16 proposte aperte.
+Non usare questa configurazione per un server condiviso o esposto in rete.

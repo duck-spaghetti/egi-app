@@ -2,14 +2,15 @@
 {% block title %}Community · EGI{% endblock %}
 {% block head %}<link rel="stylesheet" href="/static/community/home.css">{% endblock %}
 {% block body %}
+{% set selected = request.query_params.get("servizio") %}
 <main class="community">
-<a href="/map?lang=it">← EGI Map</a>
+<a href="/map?lang=it{% if selected %}&amp;servizio={{ selected|urlencode }}{% endif %}">← EGI Map</a>
 <h1>Community</h1>
 {% block workspace %}
 <nav><a href="/community/acquisizioni">Acquisizioni</a>
-<a href="/community/catalogo">Revisione</a>
+<a href="/community/catalogo{% if selected %}?servizio={{ selected|urlencode }}{% endif %}">Revisione</a>
 <a href="/community/catalogo#dedup">Deduplicazione</a>
-<a href="/community/geocoding">Geocoding</a></nav>
+<a href="/community/geocoding">Geocoding</a><a href="/community/storico">Storico</a></nav>
 {% endblock %}
 </main>
 {% endblock %}

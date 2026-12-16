@@ -52,9 +52,9 @@ def check_decisions(db,key,decisions,before,edits,token,when):
         if old==decision:
             continue
         action = decision['action']
-        if action not in ('accepted','amended','rejected','deferred','pending'):
+        if action not in ('accepted','amended','rejected','deferred','pending','resolved'):
             raise ValueError('invalid_decision')
-        if action in ('amended','deferred') and not decision.get('note','').strip():
+        if action in ('amended','deferred','resolved') and not decision.get('note','').strip():
             raise ValueError('decision_note_required')
         if action not in ('accepted','amended'):
             continue
@@ -98,12 +98,18 @@ def save(db, data):
     before = {**baseline(row),**prior.get('edits',{})}
     edits = validate(before,data['edits'],archive(db,'metadata')['concepts'])
     when = datetime.now(timezone.utc).isoformat()
-    decisions = {k:v for k,v in data['decisions'].items() if v['action']!='pending' or v.get('note')}
+    decisions = {k:v for k,v in data['decisions'].items() if v['action']!='pending' or v.get('note') or
+                 db.execute("SELECT 1 FROM editorial.catalogue_queue WHERE source_key=%s AND finding=%s AND decision->>'action'='deferred'",(key,k)).fetchone()}
     links = check_decisions(db,key,decisions,before,edits,token,when)
     links += [{**link,'active':link['active'] and edits[link['assertion']['field']]==before[link['assertion']['field']]}
               for link in prior.get('provenance_links',[])]
     body = db.execute('SELECT editorial.revision_body(%s)',(rev,)).fetchone()[0]
     body.update({k:edits[k] for k in ('name','description','operational_status')})
+    projected = db.execute('SELECT editorial.catalogue_fields(%s)',(J(edits),)).fetchone()[0]
+    for field in ('contacts','schedules','costs'):
+        if edits[field]!=before[field]:
+            target = 'cost_state' if field=='costs' else field
+            body[target]=projected[target]
     if edits['address']!=before['address']:
         if len(row.get('preview_places',[]))>1:
             raise ValueError('select_location')
@@ -116,7 +122,7 @@ def save(db, data):
     event = dict(label='Bozza salvata · '+data['review'],time=when,receipt=str(token),
                  changes={k:dict(before=v,after=edits[k]) for k,v in before.items() if v!=edits[k]})
     draft = dict(edits=edits,review=data['review'],history=[*prior.get('history',[]),event],provenance_links=links)
-    job = db.execute("SELECT location_id FROM editorial.catalogue_jobs WHERE source_key=%s AND stage='pending'",(key,)).fetchone()
+    job = db.execute("SELECT j.location_id FROM editorial.catalogue_jobs j JOIN data.service_places sp USING(location_id) WHERE j.source_key=%s AND sp.revision_id=%s",(key,new_rev)).fetchone()
     if job:
         draft['address_id']=str(job[0])
     number = db.execute('SELECT editorial.catalogue_record(%s,%s,%s,%s,%s,%s,%s)',

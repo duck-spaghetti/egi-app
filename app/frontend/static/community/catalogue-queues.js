@@ -53,14 +53,16 @@ export function setupQueues({rows,concepts=[],agent,identity,escape,open,meta,ed
   return [['Altri servizi qui presso questo luogo',here],['Altre sedi o schede collegate da verificare',related]].map(([label,items])=>items.length?`<details class="context-list"><summary>${label} (${items.length})</summary>${items.map(item=>link(item,row)).join('')}</details>`:'').join('');
  }
  let mode='moderation',sample={items:[],services:[]},slice=[],view='table',currentId;
- const storage='egi.catalogue.local.v1.';
- const read=k=>JSON.parse(localStorage.getItem(storage+k)||'[]').at(-1);
- function record(k,value){
+ let annotations={};
+ const read=k=>annotations[k]?.value;
+ async function record(key,value){
   try{
-   const events=JSON.parse(localStorage.getItem(storage+k)||'[]');
-   localStorage.setItem(storage+k,JSON.stringify([...events,{...value,at:new Date().toISOString()}]));
+   const response=await fetch('/api/queue/table',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({key,value,version:annotations[key]?.version||0})});
+   if(!response.ok)throw Error();
+   annotations[key]=await response.json();
    return true;
-  }catch{alert('Salvataggio locale non riuscito. I dati precedenti sono conservati.');return false;}
+  }catch{alert('Bozza non salvata. Aggiorna la tabella e controlla la versione.');return false;}
  }
  const fieldNames={name:'Nome',description:'Descrizione',organization:'Ente',address:'Indirizzo',contacts:'Contatti',phones:'Telefono',costs:'Costi',conditions:'Accesso',schedules:'Orari',prestations:'Prestazioni',operational_status:'Stato'};
  const fmt=x=>Array.isArray(x)?x.map(fmt).join(' · '):x&&typeof x==='object'?x.text||x.label||x.name||[x.display||x.value,x.purpose].filter(Boolean).join(' · ')||JSON.stringify(x):String(x??'');
@@ -153,13 +155,13 @@ export function setupQueues({rows,concepts=[],agent,identity,escape,open,meta,ed
   const ps=[...g.proposals],originals=ps.filter(p=>!p.sample);
   const local=read(localKey(g));
   pane.innerHTML='<h2>'+clean(title(g))+'</h2><p>'+clean([...g.aliases])+' · '+g.rows.length+' schede collegate</p>'+
-   (kind==='service'?'':'<form id="entity-edit"><label>Nome '+(kind==='address'?'del luogo':'dell’ente')+'<input required maxlength="250" name="name" value="'+cleanText(local?.name??names(g))+'"></label><label>Nota interna<input name="note" maxlength="1000" value="'+cleanText(local?.note)+'"></label><button>Salva bozza locale</button><small>Solo in questo browser · nessuna modifica alle schede collegate</small></form>')+
+   (kind==='service'?'':'<form id="entity-edit"><label>Nome '+(kind==='address'?'del luogo':'dell’ente')+'<input required maxlength="250" name="name" value="'+cleanText(local?.name??names(g))+'"></label><label>Nota interna<input name="note" maxlength="1000" value="'+cleanText(local?.note)+'"></label><button>Salva bozza locale</button><small>Bozza della tabella in Community · nessuna modifica alle schede collegate</small></form>')+
    '<div id="native-service"></div>'+samplePanel(ps.filter(p=>p.sample))+
    (mode==='dedup'?identity.render(null,false,originals,rows):originals.map(p=>'<article class="trial"><b>'+clean(p.title)+'</b><p>'+clean(proposalText(p))+'</p><button data-card="'+escape(p.service_id)+'">Confronta e decidi nella scheda</button></article>').join(''))+
    '<h3>Servizi collegati</h3>'+g.rows.map(r=>link(r)).join('')+contractDetail(g,kind);
-  if(el('entity-edit'))el('entity-edit').onsubmit=e=>{
+  if(el('entity-edit'))el('entity-edit').onsubmit=async e=>{
    e.preventDefault();const fields=Object.fromEntries(new FormData(e.target));fields.name=fields.name.trim();
-   if(fields.name&&record(localKey(g),fields)){detail(g);el('dup-message').textContent='Bozza locale salvata.';}
+   if(fields.name&&await record(localKey(g),fields)){detail(g);el('dup-message').textContent='Bozza locale salvata.';}
   };
   if(kind==='service'){
    const row=g.rows[0];el('native-service').innerHTML=context(row)+'<div id="native-view"></div>';
@@ -175,7 +177,8 @@ export function setupQueues({rows,concepts=[],agent,identity,escape,open,meta,ed
   const results=groups.filter(g=>(!missing||missing==='*'||missing==='@'||!cellText(fieldsFor(g),missing))&&(!q||[title(g),...g.aliases,...g.rows.flatMap(r=>[r.name,r.address,r.organization,...r.offers])].join(' ').toLocaleLowerCase('it').includes(q))&&
    (!status||(status==='sample'?g.rows.some(r=>sample.services.some(s=>s.id===r.id)):status==='none'?!g.proposals.size:status==='any'?g.proposals.size:[...g.proposals].some(pending))));
   page=Math.max(0,Math.min(page,Math.ceil(results.length/20)-1));slice=results.slice(page*20,page*20+20);
-  el('dup-count').textContent=results.length+' risultati · '+new Set(results.flatMap(g=>[...g.proposals])).size+' proposte distinte';
+  const count=new Set(results.flatMap(g=>[...g.proposals])).size;
+  el('dup-count').textContent=results.length+(results.length===1?' risultato · ':' risultati · ')+count+(count===1?' proposta':' proposte distinte');
   el('dup-prev').disabled=!page;el('dup-next').disabled=(page+1)*20>=results.length;
   el('table-page').textContent=(page+1)+' / '+Math.max(1,Math.ceil(results.length/20));
   renderGrid();
@@ -233,20 +236,20 @@ export function setupQueues({rows,concepts=[],agent,identity,escape,open,meta,ed
   const g=slice[i],f=visible[i],dialog=el('field-dialog'),label=cols().find(([key])=>key===k)[1];
   dialog.innerHTML='<form><h2>'+label+'</h2><p>'+clean(g.label)+'</p><small>Valore attuale</small><p>'+clean(f.original[k])+'</p>'+
    (f.proposals[k]||[]).map(c=>'<div class="comparison">'+compare(c)+'<p>'+clean(c.reason)+'</p></div>').join('')+
-   (isLocked(k)?'':'<label>Risultato in bozza<textarea rows="4" maxlength="16000">'+cleanText(cellText(f,k))+'</textarea></label><small>Bozza testuale della tabella, solo in questo browser. Le decisioni sulle proposte si prendono nel dettaglio.</small>')+
+   (isLocked(k)?'':'<label>Risultato in bozza<textarea rows="4" maxlength="16000">'+cleanText(cellText(f,k))+'</textarea></label><small>Bozza testuale della tabella, salvata in Community. Le decisioni sulle proposte si prendono nel dettaglio.</small>')+
    '<footer><button type="button" id="close-field">Chiudi</button><button type="button" id="open-field">Dettaglio</button>'+(isLocked(k)?'':(k in f.draft?'<button type="button" id="reset-field">Ripristina</button>':'')+'<button class="primary">Salva bozza</button>')+'</footer></form>';
   const input=dialog.querySelector('textarea');
   const safeClose=()=>!input||input.value===input.defaultValue||confirm('Scartare il testo non salvato?');
   dialog.oncancel=e=>{if(!safeClose())e.preventDefault();};
   el('close-field').onclick=()=>{if(safeClose())dialog.close();};
   el('open-field').onclick=()=>{if(safeClose()){dialog.close();detail(g);}};
-  function save(reset){
+  async function save(reset){
    if(isLocked(k))return;
    const val=reset?undefined:input.value.trim();
-   const ok=k==='name'&&kind!=='service'?record(localKey(g),{...read(localKey(g)),name:val}):record(gridKey(g),{fields:{...read(gridKey(g))?.fields,[k]:val}});
+   const ok=k==='name'&&kind!=='service'?await record(localKey(g),{...read(localKey(g)),name:val}):await record(gridKey(g),{fields:{...read(gridKey(g))?.fields,[k]:val}});
    if(ok){dialog.close();list();}
   }
-  dialog.querySelector('form').onsubmit=e=>{e.preventDefault();save(false);};
+  dialog.querySelector('form').onsubmit=async e=>{e.preventDefault();save(false);};
   if(dialog.querySelector('#reset-field'))el('reset-field').onclick=()=>save(true);
   dialog.showModal();
  }
@@ -275,6 +278,9 @@ export function setupQueues({rows,concepts=[],agent,identity,escape,open,meta,ed
   return sampleRequest;
  }
  async function start(){
+  const response=await fetch('/api/queue/table');
+  if(!response.ok)throw Error('Annotazioni non disponibili');
+  annotations=await response.json();
   if(el('dup-state').value==='sample')await loadSample();
   document.querySelectorAll('[data-queue],[data-kind]').forEach(b=>{b.disabled=false;b.onclick=()=>{
    if(!safe())return;
@@ -319,5 +325,5 @@ export function setupQueues({rows,concepts=[],agent,identity,escape,open,meta,ed
   }
  });
  window.addEventListener('beforeunload',event=>{const edit=el('field-dialog').querySelector('textarea');if(unsaved()||(el('field-dialog').open&&edit&&edit.value!==edit.defaultValue)){event.preventDefault();event.returnValue='';}});
- return {context,refresh,start,serviceExtras,extraFields,concepts:()=>concepts.length?concepts:sample.concepts||[],sampleIds:()=>el("dup-state").value==="sample"?new Set(sample.services.map(s=>s.id)):null};
+ return {context,refresh,start,showService,serviceExtras,extraFields,concepts:()=>concepts.length?concepts:sample.concepts||[],sampleIds:()=>el("dup-state").value==="sample"?new Set(sample.services.map(s=>s.id)):null};
 }

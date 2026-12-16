@@ -46,6 +46,8 @@ export function createMapPage(context, dependencies={}) {
  const factories={map:createMap,services:createServices,search:createSearch,origin:createOrigin,transport:createTransport,cycleways:createCycleways,shell:createShell,...dependencies.factories};
  const loader=createLoader({context,http,scope,debug});
  const browser=dependencies.browser||{location:globalThis.location,local:storage('localStorage'),session:storage('sessionStorage')};
+ const community=globalThis.document?.getElementById?.('open-community');
+ if(community)community.onclick=()=>{community.href=state.selectedId?'/community?servizio='+encodeURIComponent(state.selectedId):'/community';};
  state.walkingPace=readPace(browser.local);
  const getWalkingPace=()=>state.walkingPace;
  const preview=createPreviewNavigation({scope,translate:i18n.t});

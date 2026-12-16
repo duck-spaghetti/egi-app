@@ -27,6 +27,7 @@ class PublishedDirectory:
         """Use the same territory profile as the map shell."""
         self.policy = policy
         with connect() as db:
+            self.web = db.execute("SELECT payload->'evidence_sources' FROM editorial.catalogue_archives WHERE archive='reviewer-tools-pilot/runtime'").fetchone()[0]
             self.categories = db.execute("SELECT payload->'categories' FROM editorial.catalogue_archives WHERE archive='metadata'").fetchone()[0]
 
     def snapshot(self, language='it'):
@@ -46,7 +47,7 @@ class PublishedDirectory:
         """Use the existing area representation."""
         return [area(self.snapshot(),self.policy)]
 
-    def services(self, selection=None):
+    def services(self, selection=None, identifier=None):
         """Read published versions only. Never return the internal draft envelope."""
         if selection and selection.area_id != 1:
             raise DirectoryError(404)
@@ -57,22 +58,27 @@ class PublishedDirectory:
               LEFT JOIN data.service_places sp ON sp.revision_id=p.revision_id
               LEFT JOIN governance.published_heads h ON h.entity_id=sp.location_id
               LEFT JOIN data.location_revisions l ON l.revision_id=h.revision_id
-              ORDER BY p.service_id LIMIT %s""",(selection.limit if selection else 5000,)).fetchall()
-        return [public_card(*record) for record in records]
+              WHERE (%s::text IS NULL OR p.service_id::text=%s) ORDER BY p.service_id LIMIT %s""",(identifier,identifier,selection.limit if selection else 5000)).fetchall()
+        return [public_card(*record,self.web) for record in records]
 
     def detail(self, identifier, language):
         """Resolve only a published UUID."""
-        for card in self.services():
+        for card in self.services(identifier=str(identifier)):
             if card['id']==str(identifier):
                 return card
         raise DirectoryError(404)
 
     def points(self):
         """Supply transport with valid published geometry only."""
-        return {r['place']['id']:tuple(r['place']['geometry']['coordinates']) for r in self.services() if r['place']['geometry']}
+        with connect() as db:
+            return {str(k):(lon,lat) for k,lon,lat in db.execute('''SELECT DISTINCT l.entity_id,l.longitude,l.latitude
+                FROM api.published_catalogue_versions p JOIN data.service_places sp USING(revision_id)
+                JOIN governance.published_heads h ON h.entity_id=sp.location_id
+                JOIN data.location_revisions l ON l.revision_id=h.revision_id
+                WHERE l.latitude IS NOT NULL AND l.longitude IS NOT NULL''')}
 
 
-def public_card(sid, original, draft, location, lon, lat):
+def public_card(sid, original, draft, location, lon, lat, web):
     """Project supported card fields, excluding private notes, original payloads and receipts."""
     values = draft.get('edits',{})
     title = values.get('name',original['name'])
@@ -80,13 +86,28 @@ def public_card(sid, original, draft, location, lon, lat):
     address = values.get('address',original.get('place',{}).get('address',''))
     result = dict(id=str(sid),name=title,service_title=title,category=original.get('category'),
                   needs=original.get('needs',[]),operational_status=values.get('operational_status',original.get('operational_status')),
-                  description=values.get('description',original.get('description','')),
+                  description=values.get('description',original.get('r2_detail',{}).get('description') or original.get('description','')),
                   place=dict(id=str(location) if location else None,address=address,geometry=point))
     detail = {}
     for key,allowed in dict(contacts='channel value display',prestations='label category code prestation_id',
-                            conditions='type text',costs='type amount currency',schedules='scope intervals appointment h24').items():
+                            conditions='type text',costs='state amount currency',schedules='scope text scope_ref prestation_refs calendar_state intervals appointment_required all_day valid_from valid_to review_state').items():
         rows = values.get(key,original.get('r2_detail',{}).get(key,[]))
         detail[key] = [{k:v for k,v in row.items() if k in allowed.split()} for row in rows]
+    for row in detail['schedules']:
+        row['intervals'] = [{k:v for k,v in interval.items() if k in ('start','end','weekday','overnight')}
+                            for interval in row.get('intervals') or []]
+        row['evidence'] = []
+    for row in detail['contacts']:
+        row['evidence'] = []
+    sources = list(original.get('r2_detail',{}).get('sources',[]))
+    for link in draft.get('provenance_links',[]):
+        if link.get('active') and link.get('integrity')=='verified':
+            for proof in link['assertion'].get('supports',[]):
+                url = web.get(proof.get('id'),{}).get('final_url')
+                if url:
+                    sources.append(dict(name=url,url=url))
+    detail['sources'] = list({s['url']:dict(name=s.get('name') or s['url'],url=s['url'])
+                              for s in sources if (s.get('url') or '').startswith(('http://','https://'))}.values())
     result['offers'] = [dict(code=r.get('code'),label=r.get('label'),need=r.get('category')) for r in detail['prestations']]
     result['contacts'] = [dict(type=r.get('channel'),value=r.get('value'),label=r.get('display') or r.get('value')) for r in detail['contacts']]
     result['r2_detail'] = dict(detail,description=result['description'])
@@ -100,6 +121,8 @@ def build():
     cfg = Configuration(policy=policy,canonical=True,map3d_root=Path(os.environ['EGI_MAP3D_ROOT']) if os.getenv('EGI_MAP3D_ROOT') else Configuration.map3d_root)
     app = create_app(cfg,overrides={'reader':reader,'directory':reader})
     app.state.community = True
+    from starlette.middleware.trustedhost import TrustedHostMiddleware
+    app.add_middleware(TrustedHostMiddleware,allowed_hosts=['localhost','127.0.0.1','testserver'])
 
     @app.middleware('http')
     async def local_only(request: Request, call_next):
@@ -116,16 +139,26 @@ def build():
         return request.app.state.resources.templates.TemplateResponse(request=request,name='community/home.html',context={})
 
     @app.get('/community/acquisizioni')
-    def acquisitions(request: Request):
+    def acquisitions(request: Request, page: int=1):
         """Browse actual retained acquisition metadata without rendering source HTML."""
         with connect() as db:
-            rows = db.execute("""SELECT c.archive,c.source_key,a.payload->'evidence_sources'->c.source_key->>'final_url'
-              FROM editorial.catalogue_captures c JOIN editorial.catalogue_archives a USING(archive)
-              WHERE c.archive='reviewer-tools-pilot/runtime' ORDER BY 2""").fetchall()
-        return request.app.state.resources.templates.TemplateResponse(request=request,name='community/sources.html',context={'rows':rows})
+            rows = db.execute("""WITH a AS MATERIALIZED (SELECT archive,payload->'evidence_sources' AS sources
+              FROM editorial.catalogue_archives WHERE archive IN ('runtime','reviewer-tools-pilot/runtime'))
+              SELECT c.archive,c.source_key,a.sources->c.source_key->>'final_url'
+              FROM editorial.catalogue_captures c JOIN a USING(archive)
+              ORDER BY 1,2 LIMIT 31 OFFSET %s""",(max(0,page-1)*30,)).fetchall()
+        return request.app.state.resources.templates.TemplateResponse(request=request,name='community/sources.html',context=dict(rows=rows[:30],page=page,more=len(rows)>30))
 
     from .catalogue import router
     from .decisions import router as decisions
     app.include_router(router)
     app.include_router(decisions)
+    from .publication import router as publication
+    app.include_router(publication)
+    from .history import router as history
+    from .candidates import router as candidates
+    app.include_router(history)
+    app.include_router(candidates)
+    from .identity import router as identity
+    app.include_router(identity)
     return app
