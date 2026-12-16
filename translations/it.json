@@ -188,11 +188,18 @@
       "description": "Fonti dei dati e licenze d’uso"
     },
     "detail_resize": "Espandi o riduci la scheda servizio",
+    "location_resize": "Espandi o riduci la scheda posizione",
     "location_search": "Cerca indirizzo o luogo pubblico",
     "pick_reference": "Scegli un punto sulla mappa",
     "clear_reference": "Rimuovi riferimento",
     "transit_resize": "Espandi o riduci la scheda trasporti",
     "card": {
+      "stops": "Fermate vicine",
+      "stops_loading": "Caricamento…",
+      "stops_none": "Nessuna fermata vicina",
+      "rail_stops_none": "Nessuna metro o stazione ferroviaria nei dati vicini",
+      "stops_unavailable": "Dati non disponibili",
+      "organizer": "Organizzatore",
       "hours_today": "Oggi",
       "hours_today_weekday": "Oggi, {day}:",
       "hours_all": "Tutti gli orari",
@@ -216,7 +223,29 @@
       "share": "Condividi la scheda",
       "copied": "Link copiato",
       "copy": "Copia questo link"
-    }
+    },
+    "catalogue": {
+      "searching": "Cerco nel catalogo ANNCSU…",
+      "stale": "Il catalogo è cambiato. Seleziona nuovamente la strada.",
+      "no_point": "Coordinate non disponibili. Puoi scegliere un punto sulla mappa.",
+      "indicative": "Punto indicativo della strada",
+      "source": "Coordinate ANNCSU del civico",
+      "unavailable": "Catalogo non disponibile. Riprova o scegli un punto sulla mappa.",
+      "type": "Tipo di strada",
+      "street": "Strada · civico facoltativo",
+      "free": "Civico libero",
+      "civic": "Civico censito",
+      "results": "{count} suggerimenti disponibili.",
+      "no_match": "Nessun risultato nel catalogo.",
+      "short": "Digita almeno tre caratteri.",
+      "label": "Cerca un indirizzo a Roma",
+      "placeholder": "Per esempio: Via Ostiense o Via Ostiense 106"
+    },
+    "explore": "Esplora",
+    "category_browse": "Categorie dei servizi",
+    "all_subcategories": "Tutte",
+    "subcategory_browse": "Tipi di servizio",
+    "reset_filters": "Azzera filtri"
   },
   "contribute": {
     "title": "Nuovo servizio",
@@ -278,6 +307,7 @@
       "unknown": "Non noto"
     },
     "preview": {
+      "exit": "Torna alla mappa",
       "missing_position": "posizione mancante",
       "missing_category": "Categoria",
       "new_service": "Nuovo servizio",

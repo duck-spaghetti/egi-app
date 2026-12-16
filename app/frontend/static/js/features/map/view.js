@@ -31,19 +31,19 @@ export function handoffState(state) {
 }
 
 /** Remember the device choice and keep the handoff for the next page in this tab. */
-export function saveHandoff({local, session}, view, state) {
+export function saveHandoff({local, session}, view, state, catalogue = null) {
   try { local?.setItem(VIEW_KEY, view); } catch { /* storage may be disabled */ }
-  try { session?.setItem(HANDOFF_KEY, JSON.stringify(handoffState(state))); } catch { /* idem */ }
+  try { session?.setItem(HANDOFF_KEY, JSON.stringify({...handoffState(state),catalogue})); } catch { /* idem */ }
 }
 
 /** Read and remove the handoff (once), or null. */
-export function takeHandoff(session) {
+export function takeHandoff(session, catalogue = null) {
   try {
     const raw = session?.getItem(HANDOFF_KEY);
     session?.removeItem(HANDOFF_KEY);
     if (!raw) return null;
     const data = JSON.parse(raw);
-    return data && typeof data === "object" ? data : null;
+    return data && typeof data === "object" && (data.catalogue||null)===(catalogue||null) ? data : null;
   } catch { return null; }
 }
 
@@ -62,12 +62,13 @@ export function applyHandoff(state, data) {
 }
 
 /** URL of the map page in the other view: only view, language, city and selected service. */
-export function switchUrl(location, {view, lang, service}) {
+export function switchUrl(location, {view, lang, service, catalogue, catalogueKeys=["provisional","legacy"]}) {
   const current = new URLSearchParams(location.search);
   const next = new URLSearchParams();
   if (current.get("city_id")) next.set("city_id", current.get("city_id"));
   if (lang) next.set("lang", lang);
   next.set("vista", view);
+  if(catalogueKeys.includes(catalogue))next.set("catalogue",catalogue);
   if (service !== null && service !== undefined && service !== "") next.set("servizio", String(service));
   return `${location.pathname}?${next}`;
 }

@@ -1,0 +1,33 @@
+.r2-prestations{display:flex;flex-wrap:wrap;gap:.5rem;margin:.5rem 0 1rem}.r2-prestation{display:inline-flex;align-items:center;gap:.35rem;background:#ede9df;border-radius:.65rem;padding:.45rem .65rem;font-weight:600}.r2-evidence{display:inline-grid;place-items:center;min-width:1.75rem;min-height:1.75rem;border:1px solid #b7b2a7;border-radius:.45rem;background:transparent;color:inherit;font:600 .8rem system-ui;cursor:pointer;vertical-align:middle}.r2-evidence:hover{background:#e2ddd1}.r2-evidence:focus-visible{outline:2px solid #1e6091;outline-offset:3px}.r2-facts{padding-left:1.1rem}.r2-facts li{margin:.65rem 0}.r2-hours-row p{line-height:1.6}.r2-contacts{padding:0;list-style:none}.r2-contacts li{display:flex;align-items:center;gap:1rem;justify-content:space-between;padding:.75rem 0;border-bottom:1px solid #dedbd4}.r2-contacts small{display:block;color:#65625b}.r2-contacts a{display:block;overflow-wrap:anywhere}.r2-evidence-dialog{box-sizing:border-box;width:min(38rem,calc(100vw - 2rem));max-height:85dvh;border:1px solid #c7c3ba;border-radius:1rem;padding:1.25rem;background:#faf9f5;color:#20221f;overflow:auto}.r2-evidence-dialog::backdrop{background:#0007}.r2-evidence-dialog header{display:flex;align-items:center;justify-content:space-between;gap:1rem}.r2-evidence-dialog h2{font-size:1.2rem;margin:0}.r2-evidence-dialog header button{font-size:1.5rem;min-width:2.5rem;min-height:2.5rem;cursor:pointer}.r2-evidence-dialog article{border-top:1px solid #ddd6c9;margin-top:1rem;padding-top:.7rem}.r2-evidence-dialog h3{font-size:1rem}.r2-evidence-dialog pre{font:inherit;white-space:pre-wrap;overflow-wrap:anywhere;margin:.5rem 0;max-height:28rem;overflow:auto}.r2-evidence-dialog code{overflow-wrap:anywhere;white-space:pre-wrap}.service-summary [data-declared-hours]{color:inherit}.service-summary [data-declared-hours] strong{white-space:normal}.service-summary .service-organizers{grid-column:1/-1}
+/* Summary cells wrap as a group and retain native hidden-state semantics. */
+.service-summary{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:.75rem 1.5rem;text-align:center}
+.service-summary>.service-summary-cell{flex:0 1 auto;min-width:0;max-width:100%;align-self:center;display:flex;flex-direction:column;justify-content:center;align-items:center}
+.service-summary>.service-summary-cell[hidden]{display:none}
+.service-summary .service-organizers{grid-column:auto}
+.r2-contact-row{display:flex;align-items:center;gap:.6rem;min-width:0;margin:.35rem 0}
+.r2-contact-row>.contact-list{flex:1;min-width:0;margin:0;padding:0;list-style:none}
+.r2-contact-row .contact-list>li{margin:0;padding:0}
+.r2-contact-row>.r2-evidence{flex:none}
+.r2-contact-row .contact-row{display:grid;grid-template-columns:1.15rem minmax(0,1fr) auto;align-items:center;column-gap:.6rem;width:100%;box-sizing:border-box;padding:.6rem .75rem;min-height:0}
+.r2-contact-row .contact-action-icon{display:inline-flex;align-items:center;justify-content:center;align-self:start;margin-top:.15rem;width:1.15rem;height:1.15rem}
+.r2-contact-row .contact-row-text{display:flex;flex-direction:column;min-width:0;gap:.1rem}
+.r2-contact-row .contact-row-value{overflow-wrap:anywhere;line-height:1.3}
+.r2-contact-row .contact-row-text small{display:block;line-height:1.3}
+.r2-contact-row .contact-row-go{align-self:center}
+
+/* Card hierarchy: section title > subsection title > ordinary body/offerings. */
+#detail-content{--r2-text-unit:.875rem}
+#detail-content .service-section{font-size:var(--r2-text-unit);line-height:1.55}
+#detail-content .service-section>h3{font-size:1.4em;line-height:1.25;font-weight:750;margin:0 0 calc(var(--r2-text-unit)*1.15)}
+#detail-content .service-section h4{font-size:1.15em;line-height:1.35;font-weight:650;margin:calc(var(--r2-text-unit)*1.3) 0 calc(var(--r2-text-unit)*.55)}
+#detail-content .service-section p,#detail-content .service-section li{font-size:1em;line-height:1.55}
+#detail-content .r2-prestation{display:inline-block;font-size:1em;line-height:1.55;font-weight:400;padding:calc(var(--r2-text-unit)*.3) calc(var(--r2-text-unit)*.55)}
+#detail-content .r2-prestations{gap:calc(var(--r2-text-unit)*.5);margin:calc(var(--r2-text-unit)*.5) 0 var(--r2-text-unit)}
+#detail-content .contact-row,#detail-content .contact-row-text,#detail-content .contact-row-value{font-size:inherit}
+#detail-content .r2-facts li{margin:calc(var(--r2-text-unit)*.65) 0}
+/* Compact citation indices retain a keyboard focus ring and a larger hit area. */
+.r2-reference{display:inline;font-size:.7em;line-height:0;vertical-align:super;margin-left:.1em;white-space:nowrap}
+.r2-reference>.r2-evidence{display:inline-block;position:relative;min-width:0;min-height:0;padding:.1em .15em;border:0;border-radius:.15rem;background:transparent;color:#245a82;font:inherit;line-height:1;vertical-align:baseline;cursor:pointer}
+.r2-reference>.r2-evidence::after{content:"";position:absolute;left:50%;top:50%;width:max(100%,24px);height:max(100%,24px);transform:translate(-50%,-50%)}
+.r2-reference>.r2-evidence:hover{background:transparent;text-decoration:underline}
+.r2-contact-row>.r2-reference{flex:none;line-height:1}

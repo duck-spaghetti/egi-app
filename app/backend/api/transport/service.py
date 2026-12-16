@@ -42,19 +42,22 @@ class Transport:
     def transit_places(self):
         """List badges for located places, including explicitly untimed nearby rail."""
         result = self.nearby_transit(self.points())
-        result['places'] = {k: transit_summary(v) for k, v in result['places'].items()}
+        stop_lines = result.pop('stop_lines', {})
+        result['places'] = {k: transit_summary(v, stop_lines.get(k)) for k, v in result['places'].items()}
         return result
 
     def nearby_transit(self, points: dict[str, tuple[float, float]]) -> dict:
-        """Merge timed nearby lines with OSM station rows, preserving source availability."""
+        """Merge nearest rows and internal complete calls, preserving source availability."""
         result = lines_near_places_all(points, self.roots)
         osm = osm_nearby_places(points, self.osm_root)
-        result['sources'].append({k: v for k, v in osm.items() if k not in {'places', 'method'}})
+        result['sources'].append({k: v for k, v in osm.items() if k not in {'places', 'stop_lines', 'method'}})
         if osm['availability'] == 'available':
             result['availability'] = 'available'
         for place_id, rows in osm['places'].items():
             result['places'].setdefault(place_id, []).extend(rows)
             result['places'][place_id].sort(key=line_sort_key)
+        for place_id, rows in osm.get('stop_lines', {}).items():
+            result.setdefault('stop_lines', {}).setdefault(place_id, []).extend(rows)
         return result
 
     @staticmethod
@@ -81,7 +84,7 @@ class Transport:
             raise TransportError(404, 'Luogo senza coordinate nella preview')
         result = self.nearby_transit({place_id: points[place_id]})
         result['lines'] = result.pop('places').get(place_id, [])
-        result['stops'] = group_by_stop(result['lines'])
+        result['stops'] = group_by_stop(result['lines'], result.pop('stop_lines', {}).get(place_id))
         return result
 
     def transit_origin(self, body: Origin):
@@ -90,12 +93,14 @@ class Transport:
         lat, lon = (body.lat, body.lon)
         result = self.nearby_transit({'origin': (lon, lat)})
         result['lines'] = lines = result.pop('places').get('origin', [])
-        timed = [row for row in lines if not row.get('untimed')]
+        stop_lines = result.pop('stop_lines', {}).get('origin', [])
+        scheduled_rows = lines + stop_lines
+        timed = [row for row in scheduled_rows if not row.get('untimed')]
         schedule = next_departures_all(sorted({stop for row in timed for stop in row['stop_ids']}), {row['route_id'] for row in timed}, 2, self.roots)
         by_stop_route: dict[tuple, list] = {}
         for departure in schedule['departures']:
             by_stop_route.setdefault((departure['stop_id'], departure['route_id']), []).append(departure)
-        for row in lines:
+        for row in scheduled_rows:
             directions: dict[tuple, dict] = {}
             for stop in row['stop_ids']:
                 for departure in by_stop_route.get((stop, row['route_id']), []):
@@ -105,7 +110,7 @@ class Transport:
                     elif departure['realtime'] and (not directions[key]['realtime']):
                         directions[key]['realtime'] = departure['realtime']
             row['next'] = self.upcoming_directions(list(directions.values()))
-        result['stops'] = group_by_stop(lines)
+        result['stops'] = group_by_stop(lines, stop_lines)
         result['schedule_availability'] = schedule['availability']
         result['realtime'] = schedule['realtime']
         result['alerts'] = schedule['alerts']

@@ -5,9 +5,28 @@
 @import url("../components/panels.css");
 @import url("../components/services.css");
 @import url("../components/transport.css");
+@import url("../components/transport-badges.css");
 @import url("../components/cycleways.css");
 @import url("../components/map-markers.css");
 @import url("../components/map3d.css");
 @import url("../pages/preview-debug.css");
 
 @import url("../components/service-drawer.css");
+@import url("../components/address-catalogue.css");
+
+/* Explicit local comparison only; the ordinary app does not mount this control. */
+.local-catalogue-control{pointer-events:auto;display:flex;flex-wrap:wrap;align-items:center;gap:.4rem;font-size:.8rem;max-width:60vw;background:#fff;border-radius:1rem;padding:.3rem .6rem}
+.local-catalogue-control select{max-width:100%;font:inherit;border:1px solid #bac9c6;border-radius:.5rem;padding:.3rem}
+.local-catalogue-control small{flex-basis:100%;font-size:.65rem;line-height:1.2}
+@media(max-width:960px){
+ .local-catalogue-topbar{display:grid!important;grid-template-columns:auto minmax(0,1fr)}
+ .local-catalogue-topbar .local-catalogue-control{grid-row:2;grid-column:1/-1;max-width:none;flex-wrap:wrap}
+ .local-catalogue-topbar .local-catalogue-control select{min-width:0;flex:1}
+ .local-catalogue-topbar .map-topbar-controls{grid-row:1;grid-column:2;max-width:none}
+ .local-catalogue-topbar #city-label{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ .local-catalogue-topbar .local-catalogue-control small{display:block;flex-basis:100%}
+ .local-catalogue-topbar .map-topbar-controls{white-space:nowrap}
+}
+
+/* Desktop display:contents removes the rail stacking context; keep local map tools above geographic markers. */
+.local-catalogue-topbar ~ #app .map-side-left > .nav-btn{z-index:620}

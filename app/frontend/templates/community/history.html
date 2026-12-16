@@ -1,0 +1,13 @@
+{% extends "community/home.html" %}
+{% block workspace %}
+<a href="/community">← Community</a>
+<a href="/community/contributi?storico=true">Salvataggi dei prototipi</a><h2>Storico delle proposte</h2>
+<nav><a href="?section=revisioni">Revisioni</a><a href="?section=identita">Identità</a><a href="?section=nuove">Nuove schede</a></nav>
+{% for key,item in rows %}
+<details><summary>{{ item.title or item.get('draft',{}).get('name') or key }}</summary>
+<small>{{ key }}</small><p>{{ item.reason or item.why_new }}</p>
+<pre style="white-space:pre-wrap;overflow-wrap:anywhere">{{ item|tojson(indent=2) }}</pre></details>
+{% endfor %}
+{% if page>1 %}<a href="?section={{ section|urlencode }}&page={{ page-1 }}">← Precedenti</a>{% endif %}
+{% if more %}<a href="?section={{ section|urlencode }}&page={{ page+1 }}">Successive →</a>{% endif %}
+{% endblock %}

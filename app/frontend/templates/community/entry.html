@@ -1,0 +1,26 @@
+{% extends "community/home.html" %}
+{% block workspace %}
+<div class="pagehead"><div><div class="eyebrow">Community / Roma</div><h1>Inserimento</h1></div><a class="button" href="/community/contributi">Contributi da moderare →</a></div>
+<nav class="switcher"><a class="button {{ 'primary' if tipo!='gruppo' }}" href="?tipo=singolo">Singolo</a><a class="button {{ 'primary' if tipo=='gruppo' }}" href="?tipo=gruppo">Di gruppo</a></nav>
+{% if tipo=='gruppo' %}
+<section class="entry-card"><h2>Nuovo foglio</h2>
+<form id="new-sheet" class="org-search"><input aria-label="Titolo" name="title" placeholder="Titolo della preparazione" required><input type="file" aria-label="File CSV" accept=".csv,text/csv" required><button class="button primary">Apri CSV</button></form></section>
+<h2>Preparazioni in corso</h2><div id="local-sheets"></div>
+{% for key,hash,name,count in sheets %}
+<a class="line" data-sheet="{{ key }}" href="/community/foglio?copia={{ hash }}{% if '-qa-' in key %}&amp;qa={{ key.split('-qa-')[1]|urlencode }}{% endif %}"><span>{{ name }}<small>{{ count }} righe · Copia recuperata</small></span>Riprendi →</a>
+{% endfor %}
+{% else %}
+<section class="entry-card">
+<h2>Nuova scheda</h2>
+{% if drafts %}<label>Riprendi bozza<select id="previous"><option value="">Scegli una bozza recuperata</option>{% for d in drafts %}<option value="{{ loop.index0 }}">{{ d.name }}</option>{% endfor %}</select></label>{% endif %}
+<script type="application/json" id="old-drafts">{{ drafts|tojson }}</script>
+<form id="single" class="entry-fields">
+<label>Nome del servizio *<input name="name" required></label>
+<label>Categoria *<select name="cat" required><option value="">Seleziona</option>{% for category in categories %}<option>{{ category[0] }}</option>{% endfor %}</select></label>
+<label>Organizzazione<input name="org"></label><label>Indirizzo *<input name="address" required></label>
+{% for k,label in [('description','Descrizione'),('hours','Orari'),('access','Indicazioni di accesso'),('contact','Contatti'),('source','Fonte o URL'),('text','Testo originale')] %}<label>{{ label }}<textarea rows="3" name="{{ k }}"></textarea></label>{% endfor %}
+<button class="button primary">Anteprima invio →</button><button type="button" class="button" id="save-single">Salva bozza</button>
+</form></section>
+{% endif %}
+<p id="entry-message" role="status"></p><script type="module" src="/static/community/entry.js"></script>
+{% endblock %}

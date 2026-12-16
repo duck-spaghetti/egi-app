@@ -1,0 +1,47 @@
+{% extends 'moderation/base.html' %}
+{% block title %}Acquisizioni{% endblock %}
+{% block breadcrumb %}Acquisizioni{% endblock %}
+{% block head %}<link rel="stylesheet" href="/static/css/moderation/native-catalogue.css" />{% endblock %}
+{% macro controls(capture, artifact='', pointer='', offset=0, label='Apri', search='') %}
+<form method="post" action="/moderazione/acquisizioni" class="native-inline">
+  <input type="hidden" name="form_token" value="{{ form_token }}" />
+  <input type="hidden" name="capture" value="{{ capture }}" />
+  <input type="hidden" name="artifact" value="{{ artifact }}" />
+  <input type="hidden" name="pointer" value="{{ pointer }}" />
+  <input type="hidden" name="offset" value="{{ offset }}" />
+  <input type="hidden" name="search" value="{{ search }}" />
+  <button type="submit">{{ label }}</button>
+</form>
+{% endmacro %}
+{% block body %}
+<h1>Catalogo delle acquisizioni</h1>
+<p>Originali conservati · sola lettura. Elaborazione EGI non avviata. Nessuna verifica operativa dei servizi.</p>
+{% if not captures %}<p>Nessuna acquisizione disponibile per il tuo accesso. I percorsi e gli accessi devono essere configurati esplicitamente dall’operatore.</p>{% endif %}
+<nav aria-label="Acquisizioni">{% for capture in captures %}{{ controls(capture.key, label=capture.title) }}{% endfor %}</nav>
+{% if selected %}
+<h2>{{ selected.title }}</h2>
+{% if notice %}<p role="status">{{ notice }}</p>{% endif %}
+{% if manifest_text %}<details><summary>Ambito, conteggi e completezza dichiarati dalla cattura</summary><pre>{{ manifest_text }}</pre></details>{% endif %}
+<p>{{ inventory|length }} originali nel manifest. Il numero di originali non è il numero di servizi.</p>
+<details{% if not artifact %} open{% endif %}><summary>Originali e provenienza</summary>
+<ul class="native-files">{% for item in inventory %}<li>{{ controls(selected.key, item.key, label=item.path) }}<small>{{ item.bytes }} byte · HTTP {{ item.http_status if item.http_status is not none else 'non dichiarato' }} · SHA-256 dichiarato {{ item.sha256 }}{% if not item.metadata_available %} · Metadati della risposta non disponibili{% endif %}</small></li>{% endfor %}</ul>
+</details>
+{% if artifact and page %}
+<h3>{{ artifact.path }}</h3>
+<p>SHA-256 {{ artifact.sha256 }} · {{ artifact.bytes }} byte · {{ artifact.acquired_at or 'Data nel manifest della cattura' }}</p>
+{% if artifact.url is string and artifact.url.startswith('https://') %}<a href="{{ artifact.url }}" rel="noopener noreferrer" target="_blank">Apri URL della fonte (contenuto live separato)</a>{% endif %}
+<form method="post" action="/moderazione/acquisizioni">
+<input type="hidden" name="form_token" value="{{ form_token }}" /><input type="hidden" name="capture" value="{{ selected.key }}" /><input type="hidden" name="artifact" value="{{ artifact.key }}" /><button name="download" value="1">Scarica i byte originali verificati</button>
+</form>
+<p>Vista strutturale dell’originale, senza normalizzazione. Percorso JSON: <code>{{ values.get('pointer', '') or '/' }}</code></p>
+{% if not notice %}<form method="post" action="/moderazione/acquisizioni">
+<input type="hidden" name="form_token" value="{{ form_token }}" /><input type="hidden" name="capture" value="{{ selected.key }}" /><input type="hidden" name="artifact" value="{{ artifact.key }}" /><input type="hidden" name="pointer" value="{{ values.get('pointer', '') }}" />
+<label>Cerca nei valori originali di questa collezione <input name="search" maxlength="500" value="{{ values.get('search', '') }}" /></label><button>Cerca</button>
+</form>{% endif %}
+{% if page.parent is not none %}{{ controls(selected.key, artifact.key, page.parent, label='Livello superiore') }}{% endif %}
+{% if page.rows %}<p>{{ page.total }} elementi strutturali corrispondenti. Non sono offerte normalizzate.</p><ol start="{{ page.offset + 1 }}">{% for row in page.rows %}<li>{{ controls(selected.key, artifact.key, row.pointer, label=row.key) }}<code>{{ row.pointer }}</code><p>{{ row.summary }}</p></li>{% endfor %}</ol>{% endif %}
+<nav aria-label="Pagine originali">{% if page.previous is not none %}{{ controls(selected.key, artifact.key, values.get('pointer', ''), page.previous, 'Precedenti', values.get('search', '')) }}{% endif %}{% if page.next is not none %}{{ controls(selected.key, artifact.key, values.get('pointer', ''), page.next, 'Successivi', values.get('search', '')) }}{% endif %}</nav>
+<details open><summary>Originale testuale (markup inattivo)</summary><pre>{{ page.excerpt }}</pre>{% if not page.excerpt_complete %}<p>Anteprima parziale esplicita: gli originali completi restano nel download. Per i testi non JSON, continua con Successivi.</p>{% endif %}</details>
+<p>Valori estratti/proposti/corretti: non elaborati. Questo lettore non crea preparazioni né sostituisce il percorso persistente Community.</p>
+{% endif %}{% endif %}
+{% endblock %}

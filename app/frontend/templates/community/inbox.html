@@ -1,0 +1,49 @@
+{% extends "community/home.html" %}
+{% block workspace %}
+<a href="/community/catalogo">← Moderazione</a>
+{% if packet is defined %}
+{% set recovery = packet.mode=='storico' %}
+<h1>{{ 'Recupero salvataggi' if recovery else 'Anteprima invio' }}</h1>
+<p>{{ packet.origin if recovery else "Inserimento " ~ packet.mode }} · {{ packet.rows|length }} {{ 'documenti' if recovery else 'schede' }}</p>
+<p>{{ 'Copia privata nello storico. Le prove e le bozze restano separate dalla coda.' if recovery else 'Ogni scheda selezionata entrerà in moderazione. Nessuna pubblicazione automatica.' }}</p>
+{% if packet.excluded %}<p>Righe escluse · {{ packet.excluded }}. Verifica nel foglio le righe unite, incomplete o senza nome o indirizzo.</p>{% endif %}
+{% if packet.rows %}
+<form id="transfer">
+{% if packet.mode=='gruppo' %}<div class="batch-actions"><b id="selection-count"></b><button type="button" class="button" id="toggle-rows">Seleziona tutte</button><button type="submit" class="button primary">Invia selezione</button></div>{% endif %}
+{% for row in packet.rows %}
+<label class="line"><span><input type="checkbox" {% if recovery or packet.mode=="singolo" or row.ready %}checked{% endif %} value="{{ loop.index0 }}"> {{ row.key if recovery else row.fields.name }}
+{% if not recovery %}<small>{{ row.fields.address }} · {{ row.fields.cat or "Categoria mancante" }}</small>{% endif %}</span></label>
+{% if packet.mode=='gruppo' %}
+{% if not row.ready %}<small>Da verificare · {{ (row.source or {}).get('checks',[])|join(' · ') }}. Seleziona la riga per proporla comunque alla moderazione.</small>{% endif %}
+{% if not row.fields.cat %}<select data-category="{{ loop.index0 }}" aria-label="Categoria per {{ row.fields.name }}"><option value="">Scegli categoria</option>{% for label in labels %}<option>{{ label[0] }}</option>{% endfor %}</select>{% endif %}
+{% endif %}
+{% if not recovery %}<details><summary>Campi e fonte</summary><pre style="white-space:pre-wrap;overflow-wrap:anywhere">{{ row|tojson(indent=2) }}</pre></details>{% endif %}
+{% endfor %}
+<p><button type="submit" class="button primary">{{ 'Copia nello storico' if recovery else 'Invia in moderazione' }}</button></p>
+</form>
+<p id="receipt" role="status"></p>
+<script type="application/json" id="packet">{{ packet|tojson }}</script>
+<script src="/static/community/transfer.js" defer></script>
+{% else %}<p>Nessun salvataggio da recuperare.</p>{% endif %}
+<a class="button" href="/community/contributi{{ '?storico=true' if recovery else '' }}">Apri {{ 'lo storico dei salvataggi' if recovery else 'la coda dei contributi' }}</a>
+{% elif storico %}
+<h1>Salvataggi dei prototipi</h1>
+<p>Le bozze recuperate sono consultabili nelle schede. I fogli si aprono da <a href="/community/inserimento?tipo=gruppo">Inserimento di gruppo</a>.</p>
+{% for key,name in restored %}<a class="line" href="/community/catalogo?scheda={{ key|urlencode }}">{{ name }}<small>Bozza recuperata →</small></a>{% endfor %}
+<h2>Copie conservate · {{ copies|length }}</h2>
+{% for archive,origin,key,stamp in copies %}<a class="line" href="/community/recuperati/{{ archive.split('/')[-1] }}"><span>{{ key }}<small>{{ origin }} · {{ stamp.strftime('%d/%m/%Y %H:%M') }}</small></span>Scarica JSON</a>{% endfor %}
+{% else %}
+<h1>Contributi {{ "valutati" if valutati else "da moderare" }} · {{ records|length }}</h1>
+<a class="button" href="?valutati={{ "false" if valutati else "true" }}">{{ "Torna alla coda" if valutati else "Bozze e rifiuti" }}</a><script type="module" src="/static/community/inbox.js"></script><p>Inserimenti singoli e di gruppo. Le proposte del revisore sono nella sezione <a href="/community/catalogo">Revisione</a>.</p>
+{% for cid,meta,stamp,state,values,evidence in records %}
+<details><summary class="line"><span>{{ meta.fields.name }}<small>{{ meta.fields.address }} · {{ meta.fields.cat }}</small></span>{{ {'claimed':'In bozza','closed':'Rifiutata','waiting':'Rinviata','new':'Da valutare'}[state] }} · {{ meta.channel }} · {{ stamp.strftime('%d/%m/%Y') }}</summary>
+{% for key,value in meta.fields.items() if value %}<p><b>{{ {'name':'Nome','address':'Indirizzo','org':'Organizzazione','organization':'Organizzazione','cat':'Categoria','hours':'Orari','description':'Descrizione','access':'Accesso','contact':'Contatti','phone':'Contatti','source':'Fonte'}.get(key,key) }}</b>　{{ value }}</p>{% endfor %}
+<details><summary>Fonte e prove</summary><pre style="white-space:pre-wrap;overflow-wrap:anywhere">{{ [meta.source,evidence]|tojson(indent=2) }}</pre></details>
+{% if not valutati %}<form class="actions" data-contribution="{{ cid }}" data-state="{{ state }}">
+<button value="draft" class="button primary">Accogli in bozza</button>
+{% if state=='new' %}<button value="defer" class="button">Rinvia</button>{% endif %}
+<button value="reject" class="button">Rifiuta</button><output></output></form>{% endif %}
+</details>
+{% else %}<p>Nessun contributo in attesa.</p>{% endfor %}
+{% endif %}
+{% endblock %}

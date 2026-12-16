@@ -1,0 +1,15 @@
+{% set route = request.url.path %}
+{% set follow = '?servizio=' ~ (request.query_params.servizio|urlencode) if request.query_params.get('servizio') else '' %}
+<link rel="stylesheet" href="/static/community/navigation.css">
+<div class="egi-nav">
+<a class="egi-mark" href="/community{{ follow }}"><img src="/static/assets/icons/egi-wordmark.svg" alt="EGI">Community</a>
+<nav aria-label="Spazio di lavoro">
+{% for label,url in [('Panoramica','/community'),('Inserimento','/community/inserimento'),('Catalogo dati','/community/catalogo?vista=dati#catalogo'),('Moderazione','/community/catalogo'),('Deduplicazione','/community/catalogo?vista=dedup#dedup'),('Organizzazioni','/community/organizzazioni')] %}
+<a href="{{ url }}{{ follow if '#' not in url else '' }}" {% if (route==url and not request.query_params.get('vista')) or (request.query_params.get('vista')=='dati' and label=='Catalogo dati') or (request.query_params.get('vista')=='dedup' and label=='Deduplicazione') or (label=='Inserimento' and route=='/community/foglio') or (label=='Moderazione' and route=='/community/contributi') %}aria-current="page"{% endif %}>{{ label }}</a>
+{% endfor %}
+</nav>
+<details><summary>Altro</summary><div>
+{% for label,url in [('Contributi','contributi'),('Luoghi','catalogo#luoghi'),('Fonti','acquisizioni'),('Geocoding','geocoding'),('Storico','storico')] %}<a href="/community/{{ url }}">{{ label }}</a>{% endfor %}
+</div></details>
+<a class="map-return" href="/map?lang=it{% if request.query_params.get('servizio') %}&amp;servizio={{ request.query_params.servizio|urlencode }}{% endif %}">EGI Map ↗</a>
+</div>

@@ -3,9 +3,9 @@ fallback:
   name: Roma e dintorni
   country_code: IT
   timezone: Europe/Rome
-  center: [12.4964, 41.9028]
+  center: [12.4823, 41.8955]
   bounds: [11.5, 41.0, 13.7, 42.7]
-  zoom: 11
+  zoom: 13
 search_extent: [11.5, 41.0, 13.7, 42.7]
 public_origin: https://egi.cat
 emergencies:

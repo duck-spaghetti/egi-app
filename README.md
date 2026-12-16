@@ -1396,3 +1396,40 @@ command; local sibling defaults do not identify CI checkouts. Reviewer tooling
 remains pinned separately because its accepted source uses that shared interface.
 Private importer and retained pilot access still requires the dedicated
 `EGI_IMPORTER_READ_TOKEN`; provider setup never makes that input optional.
+
+### Community in EGI Map (local)
+
+Use an isolated PostgreSQL copy with Sqitch changes 082–085, imported cards,
+a local operator and psycopg. Set PGHOST to the absolute private socket directory,
+PGPORT and PGDATABASE to that copy, and EGI_MAP3D_ROOT to the local map style.
+From the application root run
+
+```sh
+python -m uvicorn app.backend.api.community.local:build --factory --host 127.0.0.1 --port 4420 --no-proxy-headers
+```
+
+Open /map?lang=it and choose Community. This opt-in workspace has no login.
+Do not expose it on a shared server. Normal startup retains its access controls.
+See [the catalogue guide](docs/community/native-catalogue.md) for the worksheet
+and submission flow. /community/catalogo shows actionable proposals, with
+original evidence loaded on demand. /community/storico and /community/acquisizioni
+retain history and sources. Filter preferences are local to the browser.
+
+Table annotations are separate from draft revisions. Saving requires the
+displayed version and a unique request token. Address changes queue a new
+location at /community/geocoding. Only explicit approval publishes the selected
+revision and displayed dependencies, including a subsequently verified point.
+Identity plans never merge services.
+
+Run tests/community_transaction_check.py, tests/community_inbox_check.py and
+tests/community_local_check.py with PYTHONPATH=. on an isolated pilot copy.
+The write probes roll back. The smoke check expects 16 open proposals.
+
+Geocoding uses the verified local civic registry on request. Only an unambiguous
+match pre-fills the coordinates. Confirmation and supporting evidence are still
+required. Public citations include source names and links only. The category
+follows the edited offerings when the previous primary category is removed.
+
+For Helpinet criteria recovery only, set EGI_HELPINET_SOURCE to the retained
+helpinet-estratto-originale.json outside the static tree. The local workspace
+checks the source hash and returns just the matching columns without caching.

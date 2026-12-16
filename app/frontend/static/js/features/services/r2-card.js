@@ -1,0 +1,140 @@
+import {escapeHtml} from '../../format.js';
+
+/** Shared clean card presentation over normalized r2 values; evidence stays separate. */
+const days=['Lun','Mar','Mer','Gio','Ven','Sab','Dom'];
+const unique=values=>[...new Map(values.map(value=>[value.id,value])).values()];
+const evidence=(key,values=[])=>values.length?`<sup class="r2-reference"><button type="button" class="r2-evidence" data-r2-evidence="${escapeHtml(key)}" aria-label="Mostra ${unique(values).length} ${unique(values).length===1?'osservazione originale':'osservazioni originali'}">[${unique(values).length}]</button></sup>`:'';
+const section=(id,title,content)=>`<section class="detail-section service-section" id="sec-${id}"><h3>${title}</h3>${content}</section>`;
+const clock=v=>`${v.start}–${v.end}${v.overnight?' (+1 giorno)':''}`;
+
+/** Show offerings and source prose once; category/provider/attribution have dedicated places. */
+export function r2Info(raw){
+ const d=raw.r2_detail||{},items=d.prestations||[];
+ const activities=(d.activities||[]).map((a,i)=>({...a,index:i}));
+ const extra=activities.filter(a=>a.role!=='course'&&!items.some(p=>p.label.toLocaleLowerCase('it')===a.label.toLocaleLowerCase('it')));
+ const grouped=new Map();
+ items.forEach((p,i)=>{
+  const breakfast=raw.moderationPresentation&&p.category==='cibo'&&p.label==='Pasti pronti'&&
+   p.search_terms?.length===1&&p.search_terms[0]==='Colazione';
+  const caption=breakfast?'Colazione':p.label;
+  const key=p.category+'|'+caption,old=grouped.get(key);
+  if(old){old.indexes.push(i);old.evidence.push(...(p.evidence||[]));}
+  else grouped.set(key,{...p,caption,indexes:[i],evidence:[...(p.evidence||[])]});
+ });
+ const caption=p=>{
+   if(raw.moderationPresentation)return p.caption;
+   const details=[...new Set(p.indexes.flatMap(i=>items[i].search_terms||[]))];
+   return ['Pasti pronti','Generi alimentari','Consulenza e assistenza legale'].includes(p.label)&&details.length
+     ? p.label+' · '+details.join(', ') : p.label;
+ };
+ const prestationBody=[...grouped.values()].map(p=>`<span class="r2-prestation">${escapeHtml(caption(p))} ${evidence('prestation:'+p.indexes.join(','),p.evidence)}</span>`).join('')+extra.map(a=>`<span class="r2-prestation">${escapeHtml(a.label)} ${evidence('activity:'+a.index,a.evidence)}</span>`).join('');
+ const prestations=prestationBody?`<h4>Prestazioni</h4><div class="r2-prestations">${prestationBody}</div>`:'';
+ const descriptions=[...(d.description?[{text:d.description,key:'description',evidence:d.description_evidence}]:[]),...activities.filter(a=>a.role==='course'&&a.label!==d.description).map(a=>({text:a.label,key:'activity:'+a.index,evidence:a.evidence}))];
+ const prose=descriptions.length?`<h4>Descrizione</h4>${descriptions.map(item=>`<p class="source-hours-text">${escapeHtml(item.text)} ${evidence(item.key,item.evidence)}</p>`).join('')}`:'';
+ const conditions=(d.conditions||[]).map((c,i)=>({...c,index:i}));
+ const conditionList=values=>values.length?`<ul class="r2-facts">${values.map(c=>`<li>${c.scope==='unknown'&&['booking','referral'].includes(c.type)?'Ambito da chiarire · ':''}${escapeHtml(c.text||'')} ${evidence('condition:'+c.index,c.evidence)}</li>`).join('')}</ul>`:'';
+ const access=conditionList(conditions.filter(c=>c.type!=='audience'));
+ const audience=conditionList(conditions.filter(c=>c.type==='audience'));
+ const costs=(d.costs||[]).map((c,i)=>`<p><strong>Costi:</strong> ${c.scope==='unknown'&&c.text?.startsWith('Ambito da chiarire')?'Applicabilità da chiarire · ':''}${escapeHtml(({free:'Gratuito',paid:'A pagamento',contribution:'Con contributo',variable:'Variabile',unknown:'Da verificare'})[c.state]||c.text||'Da verificare')} ${evidence('cost:'+i,c.evidence)}</p>`).join('');
+ const admission=access||costs?`<h4>Indicazioni di accesso</h4>${access}${costs}`:'';
+ const variants=(d.variants||[]).filter(v=>v.field==='/service/description').map((v,i)=>`<details class="r2-variants"><summary>Altre descrizioni conservate dalle fonti</summary>${v.values.filter(text=>text!==d.description).map(text=>`<p>${escapeHtml(text)}</p>`).join('')}${evidence('variant:'+d.variants.indexOf(v),v.evidence)}</details>`).join('');
+ const sites=(d.directory_sites||[]).length?`<h4>Sedi indicate dalla fonte</h4><ul class="r2-facts">${d.directory_sites.map((site,i)=>`<li>${escapeHtml(site.address||'Indirizzo non indicato')} ${evidence('site:'+i,site.evidence)}${site.contacts.length?`<ul>${site.contacts.map(c=>`<li>${escapeHtml(c.display||c.literal||c.value)}</li>`).join('')}</ul>`:''}</li>`).join('')}</ul><p>Le sedi conservano i recapiti locali; non attestano da sole servizi attivi.</p>`:'';
+ return section('info','Informazioni',prestations+prose+variants+sites+admission+(audience?`<h4>Destinatari</h4>${audience}`:'')||'<p>La fonte non fornisce altre informazioni.</p>');
+}
+
+/** Describe only the purpose explicitly bound by the canonical timetable. */
+function scheduleTitle(d,s){
+ if(s.calendar_state)return 'Ricorrenze e condizioni';
+ if(s.scope==='access'&&s.mode_label)return s.mode_label;
+ if(s.scope==='access')return 'Colloquio di accesso'+(s.access_location?' · '+s.access_location:'');
+ if(s.scope==='contact')return s.contact_refs?.length?'Contatto · '+s.contact_refs.map(ref=>d.contacts?.[Number(ref.split('/').pop())]?.display||d.contacts?.[Number(ref.split('/').pop())]?.value||'').join(', '):'Segreteria e contatti';
+ const targets=s.prestation_refs||[s.scope_ref];
+ const names=s.scope==='prestation'?targets.map(id=>d.prestations?.find(p=>p.prestation_id===id)?.label).filter(Boolean):[];
+ return [s.audience,names.join(' e '),s.all_day?'Disponibilità H24 · ambito indicato dalla fonte':s.mode_label,s.shift,s.appointment_scope?'Appuntamento · ambito da chiarire':s.appointment_required===true?'Su appuntamento':s.appointment_required===false?'Senza appuntamento':null,s.scope==='enrolment'?'Iscrizioni':s.scope==='activity'?'Corso o percorso':null].filter(Boolean).join(' · ')||null;
+}
+
+/** Group equal slots only within identical purpose, recipients, turns and modes. */
+export function r2Hours(raw){
+ const d=raw.r2_detail||{},schedules=d.schedules||[],groups=new Map();
+ for(const [i,s] of schedules.entries()){
+  const title=scheduleTitle(d,s);
+  if(['delivery','service','prestation'].includes(s.scope)&&s.intervals?.length&&!s.calendar_state&&(!s.review_state||d.identity_resolved)&&!s.valid_from&&!s.valid_to){
+   for(const v of s.intervals){
+    const key=JSON.stringify([s.scope,s.scope_ref,s.prestation_refs,title,clock(v)]);
+    if(!groups.has(key))groups.set(key,{text:clock(v),title,days:[],evidence:[],keys:[]});
+    const group=groups.get(key);group.days.push(v.weekday);group.evidence.push(...s.evidence);group.keys.push(i);
+   }
+  }else groups.set('text:'+i,{text:s.text||s.intervals?.map(v=>`${days[v.weekday-1]} ${clock(v)}`).join('; ')||'Orario non indicato',title,days:[],evidence:s.evidence,keys:[i]});
+ }
+ const unassigned=['mixed_parent_timetable_unassigned','source_timetable_attribution_pending'].some(code=>raw.normalization?.pending?.includes(code));
+ const warning=schedules.some(s=>s.review_state)?'<h4>Orari discordanti</h4><p>Sono presenti indicazioni diverse. Verifica gli orari con il servizio.</p>':'';
+ const variants=(d.variants||[]).filter(v=>v.field==='/schedules').map(v=>`<details class="r2-variants"><summary>Altri orari conservati dalle fonti</summary>${v.values.map(slots=>`<p>${escapeHtml(Array.isArray(slots)?[...new Set(slots.map(slot=>slot.text||''))].join('; '):typeof slots==='string'?slots:JSON.stringify(slots))}</p>`).join('')}${evidence('variant:'+d.variants.indexOf(v),v.evidence)}</details>`).join('');
+ const preference=d.source_preference?`<p>Orari di riferimento: ${escapeHtml(d.source_preference.source)}.</p>`:'';
+ return section('orari','Orari',preference+variants+warning+(groups.size?[...groups.values()].map(g=>`<div class="r2-hours-row">${g.title?`<h4>${escapeHtml(g.title)}</h4>`:''}<p>${g.days.length?`<strong>${[...new Set(g.days)].sort().map(n=>days[n-1]).join(' · ')}</strong> `:''}${escapeHtml(g.text)} ${evidence('schedule:'+g.keys.join(','),g.evidence)}</p></div>`).join(''):unassigned?'<p>Orari presenti nella fonte, da attribuire a questo servizio.</p>':'<p>Orari non indicati.</p>'));
+}
+
+// A service may list both its own page and its provider's home page.
+// A path alone is insufficient to identify a service on a directory or social site.
+function websiteLabel(c, contacts) {
+ if (c.channel !== 'website') return;
+ let url;
+ try { url = new URL(c.value); } catch { return; }
+ const host = url.hostname.replace(/^www\./, '');
+ if (!/^https?:$/.test(url.protocol) || /(^|\.)(facebook\.com|instagram\.com|wa\.me|youtube\.com|scuolemigranti\.org)$/.test(host)) return;
+ if (url.pathname === '/' && !url.search && !url.hash) {
+  const hasServicePage = contacts.some(other => {
+   if (other.channel !== 'website' || other.owner !== 'service') return false;
+   try {
+    const page = new URL(other.value);
+    return page.hostname.replace(/^www\./, '') === host && page.pathname !== '/';
+   } catch { return false; }
+  });
+  if (c.owner === 'organization' || hasServicePage) return 'Sito dell’ente';
+ } else if (c.owner === 'service' && /\/(?:pagina-|servizi?\/|services\/|attivita\/|corso-|corsi-|scuola-|sportell[oi]|centro-di-|progetto\/)/i.test(url.pathname) && !/\.pdf$/i.test(url.pathname)) {
+  return 'Pagina del servizio';
+ }
+}
+
+/** Equal direct contact representations share one action and retain all quotations. */
+export function r2Contacts(raw,renderContact){
+ const groups=new Map();
+ for(const [i,c] of (raw.r2_detail?.contacts||[]).entries()){
+  const key=JSON.stringify([c.channel,c.value]);if(!groups.has(key))groups.set(key,{...c,keys:[],evidence:[],purposes:[]});groups.get(key).keys.push(i);groups.get(key).evidence.push(...c.evidence);if(c.purpose&&!['unknown','narrative owner unresolved','source organization page'].includes(c.purpose))groups.get(key).purposes.push(c.purpose);
+ }
+ const labels={phone:'Telefono',email:'E-mail',website:'Sito web',other:'Contatto'};
+ return section('contatti','Contatti',groups.size?`<div class="r2-contacts">${[...groups.values()].map(c=>{
+  const value=c.display||c.literal||c.value,href=c.channel==='phone'&&/^\+?[0-9]{6,15}$/.test(c.value)?'tel:'+c.value:c.channel==='email'&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c.value)?'mailto:'+c.value:c.channel==='website'&&/^https?:\/\//i.test(c.value)?c.value:null;
+  const contact={type:c.channel,value,label:value,source_note:[...new Set(c.purposes)].join(' · '),dial:c.channel==='phone'&&href?c.value:null};
+  return `<div class="r2-contact-row">${href&&renderContact?renderContact(contact, websiteLabel(c, raw.r2_detail.contacts)):`<p>${escapeHtml(value)}<small>${labels[c.channel]||'Contatto'}</small></p>`}${evidence('contact:'+c.keys.join(','),c.evidence)}</div>`;
+ }).join('')}</div>`:'<p>Contatti non indicati.</p>');
+}
+
+/** Attribution appears once, with evidence available through the adjacent controls. */
+export function r2Sources(raw){
+ return section('fonti','Fonti',`<ul>${(raw.r2_detail?.sources||[]).map(source=>`<li><a href="${escapeHtml(source.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(source.name)}</a>${source.scope==='organization'?' · dati dell’ente':''}</li>`).join('')}</ul><p class="source-note">Catalogo provvisorio. Orari e posizioni derivano dalle fonti; verifica con chi eroga il servizio.</p>`);
+}
+
+/** Resolve a compact evidence button to literal source quotations, not debug identifiers. */
+function observations(raw,key){
+ const d=raw.r2_detail||{};
+ if(key==='description')return d.description_evidence||[];
+ if(key.startsWith('variant:'))return d.variants?.[Number(key.split(':')[1])]?.evidence||[];
+ if(key.startsWith('site:'))return d.directory_sites?.[Number(key.split(':')[1])]?.evidence||[];
+ const [kind,indexes]=key.split(':'),sectionKey={prestation:'prestations',activity:'activities',condition:'conditions',cost:'costs',contact:'contacts',schedule:'schedules'}[kind];
+ return unique(indexes.split(',').flatMap(i=>d[sectionKey]?.[Number(i)]?.evidence||[]));
+}
+
+/** Native dialog provides keyboard/Escape/focus return and follows the service lifecycle. */
+export function bindR2Evidence(root,raw,signal){
+ root.querySelectorAll('dialog.r2-evidence-dialog').forEach(node=>node.remove());
+ for(const button of root.querySelectorAll('[data-r2-evidence]'))button.addEventListener('click',()=>{
+  const items=observations(raw,button.dataset.r2Evidence),dialog=document.createElement('dialog');dialog.className='r2-evidence-dialog';dialog.setAttribute('aria-labelledby','r2-evidence-title');
+  const note=button.dataset.moderationSourceNote;
+  dialog.innerHTML=`<header><h2 id="r2-evidence-title">Osservazioni originali</h2><button type="button" aria-label="Chiudi osservazioni">×</button></header>${note?`<p><strong>Nota redazionale</strong> · ${escapeHtml(note)}</p>`:''}${items.map((item,i)=>/^https?:\/\//.test(item.url||'')?
+    `<article><a href="${escapeHtml(item.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(item.source)}</a></article>`:
+    `<article><h3>${i+1}. ${escapeHtml(item.source)}</h3><pre>${escapeHtml(item.text)}</pre>${item.truncated?'<p>Estratto abbreviato; il riferimento conserva l’originale completo.</p>':''}<details><summary>Riferimento originale</summary><p>${escapeHtml(item.artifact)}</p><code>${escapeHtml(item.locator)}</code></details></article>`).join('')}`;
+  document.body.append(dialog);dialog.querySelector('button').onclick=()=>dialog.close();dialog.addEventListener('click',event=>{if(event.target===dialog)dialog.close();});
+  dialog.addEventListener('close',()=>{dialog.remove();if(button.isConnected)button.focus();},{once:true});
+  signal?.addEventListener('abort',()=>dialog.remove(),{once:true});dialog.showModal();dialog.querySelector('button').focus();
+ },{signal});
+}

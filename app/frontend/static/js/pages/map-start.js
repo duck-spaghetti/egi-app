@@ -1,7 +1,9 @@
 import {startMapPage} from './map.js';
+import {selectLocalCatalogue} from '../features/services/local-catalogue.js';
 import {viewMode,hasWebGL2} from '../features/map/view.js';
 /** Start the map page in the current map or, when chosen and available, in 3D mode. */
 const context=window.EGI_MAP_CONTEXT;
+selectLocalCatalogue(context,document,window.location);
 let local=null;try{local=window.localStorage;}catch{local=null;}
 const view=viewMode({search:location.search,storage:local,context,webgl2:hasWebGL2(document)});
 context.view=view;

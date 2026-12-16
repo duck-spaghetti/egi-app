@@ -45,7 +45,7 @@ async function main() {
   await new Promise(setImmediate);
   assert.equal(requests.filter(url=>url.startsWith('/api/preview/transit/departures?')).length,1,'Timed popup must still load departures');
   markers.at(-1).handlers.popupclose();map.zoom=19;extra.push({type:'Feature',geometry:{type:'LineString',coordinates:[[12.5,41.9],[12.51,41.91]]},properties:{transport_type:'rail',route_id:'line',code:'REG'}});await layer.reload();
-  const anchored=markers.at(-1);assert(anchored.options.icon.html.includes('tl-ground'));assert(!anchored.options.icon.html.includes('tl-palina'),'rail fixture retains its existing symbol'); assert.equal(JSON.stringify(anchored.ll),JSON.stringify([41.9,12.5]));assert.equal(JSON.stringify(anchored.options.icon.iconAnchor),'[0,0]');
+  const anchored=markers.at(-1);assert(!anchored.options.icon.html.includes('tl-ground'));assert(!anchored.options.icon.html.includes('tl-palina'),'rail fixture retains its existing symbol'); assert.equal(JSON.stringify(anchored.ll),JSON.stringify([41.9,12.5]));assert.equal(anchored.options.icon.iconAnchor,undefined,'compact icons use their normal centered anchor');
   const before=frameId;routes.at(-1).handlers.popupopen();assert(frameId>before,'line popup without auto-pan refreshes name collisions');
   await layer.reload();layer.dispose();assert.equal(frames.size,0,'Leaflet child popup teardown cannot restart label work');
   console.log('PASS: untimed popup skips departures; timed popup still fetches them');

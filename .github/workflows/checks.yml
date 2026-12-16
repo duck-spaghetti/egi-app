@@ -64,6 +64,8 @@ jobs:
           repository: duck-spaghetti/egi-app
           ref: ${{ steps.inputs.outputs.reviewer_devtools }}
           path: .local/providers/reviewer-devtools
+          # Reviewer checks its six tool files against an earlier pinned commit.
+          fetch-depth: 0
           persist-credentials: false
       - name: Require explicitly configured private importer access
         if: github.event.pull_request.head.repo.full_name == github.repository
