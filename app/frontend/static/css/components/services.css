@@ -895,3 +895,5 @@ table.hours-table th[aria-current="date"] { font-weight:700; }
 .geography-warning{padding:10px 12px;border:1px solid #a56c23;border-radius:10px;background:#fff7e9;color:#563a16;font-size:.875rem;line-height:1.45;overflow-wrap:anywhere}
 .geography-warning strong{display:block}.geography-warning p{margin:6px 0 0}
 .geography-marker-hint{display:inline-grid;place-items:center;min-width:18px;min-height:18px;border:1px solid currentColor;border-radius:50%;background:#fff7e9;color:#563a16;font:700 14px/1 'IBM Plex Sans',sans-serif}
+
+.geography-marker-hints{position:absolute;top:-2px;right:-2px;display:flex;gap:2px;z-index:1;pointer-events:none}

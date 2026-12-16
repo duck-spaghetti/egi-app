@@ -27,7 +27,8 @@ export function pinHtml(poi, describe, geographies = [poi.raw?.geography]) {
   const icon=iconPath(mixed?'icons/ui/multiple-services.svg':category.icon_path);
   const glyph=icon?`<img src="${escapeHtml(icon)}" alt="">`:escapeHtml(String(category.label||category.slug||'•').trim().charAt(0).toUpperCase());
   const content=`<span class="place-glyph">${glyph}</span>`+(multi?`<span class="site-total">${poi.group_count}</span>`:'');
-  return `<span class="site-pin place-dot ${mixed ? "multi" : "single"}"${mixed?'':` style="background:${escapeHtml(category.color||'#555')}"`} aria-hidden="true">${content}</span>${[...new Set(geographies.map(geography=>geographyMarkerHint(geography)).filter(Boolean))].join('')}`;
+  const hints=[...new Set(geographies.map(geography=>geographyMarkerHint(geography)).filter(Boolean))].join('');
+  return `<span class="site-pin place-dot ${mixed ? "multi" : "single"}"${mixed?'':` style="background:${escapeHtml(category.color||'#555')}"`} aria-hidden="true">${content}</span>${hints?`<span class="geography-marker-hints">${hints}</span>`:''}`;
 }
 
 export const PIN_SIZE=[44,44], PIN_ANCHOR=[22,22];
