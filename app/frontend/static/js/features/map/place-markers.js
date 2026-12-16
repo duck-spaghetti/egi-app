@@ -17,7 +17,7 @@ export function createPlaceMarker({onExpand,onChoose,fan}) {
  return {el,dot,name,stem,ground,
   update(value){
    site=value;
-   const ink=site.categories?.length===1?(site.categories[0].color||'#555'):'#17252c';
+   const ink=!(site.serviceCount>1)&&site.categories?.length===1?(site.categories[0].color||'#555'):'#17252c';
    el.style.setProperty?.('--place-name-ink',ink);el.style.setProperty?.('--place-pin-color',ink);
    if(dot.innerHTML!==site.html)dot.innerHTML=site.html;
    dot.setAttribute('aria-label',[site.label,...((site.detail||site).statuses||[]).map(s=>s?.label)].filter(Boolean).join(' · '));
@@ -54,16 +54,24 @@ const intersects=(a,b)=>a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom
 export function layoutPlaceNames(entries,{width,height,zoom}) {
  const occupied=[],dots=entries.map(({point})=>({left:point.x-17,right:point.x+17,top:point.y-17,bottom:point.y+17}));
  const ordered=[...entries].sort((a,b)=>Number(b.expanded)-Number(a.expanded)||a.key.localeCompare(b.key));
- for(const {view,point,expanded} of ordered){
+ // One readable label per visible address group; this is screen layout, not a preferred source position.
+ const labelOwners=new Map(),skipLabel=new Set();
+ for(const entry of ordered){const keys=entry.site?.placeGroupKeys;if(!keys||keys.length!==1||entry.site.anchorCount<2)continue;
+  if(entry.point.x<0||entry.point.x>width||entry.point.y<0||entry.point.y>height){skipLabel.add(entry);continue;}
+  if(labelOwners.has(keys[0]))skipLabel.add(entry);else labelOwners.set(keys[0],entry);
+ }
+ for(const entry of ordered){
+  const {view,point,expanded}=entry;
   view.name.hidden=true;
-  if(!expanded)continue;
+  if(!expanded||skipLabel.has(entry))continue;
   const size=view.measure();
   view.name.style.left=`${22-size.width/2}px`;view.name.style.top='34px';view.name.hidden=false;
   occupied.push({left:Math.min(point.x-38,point.x-size.width/2),right:Math.max(point.x+38,point.x+size.width/2),top:point.y-94,bottom:point.y+12+size.height});
  }
  if(zoom<PLACE_NAME_ZOOM)return;
- for(const {view,point,expanded} of ordered){
-  if(expanded)continue;
+ for(const entry of ordered){
+  const {view,point,expanded}=entry;
+  if(expanded||skipLabel.has(entry))continue;
   const size=view.measure();
   for(const side of [1,-1]){
    const left=side===1?point.x+23:point.x-23-size.width;

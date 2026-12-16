@@ -1,9 +1,10 @@
+import {isPrivateCatalogue} from '../services/local-catalogue.js';
 import {createPlaceFan} from "../map/place-fan.js";
 import {constrainCoverage} from './coverage.js';
 import {attachStreetNames} from './street-names.js';
 import {createBridgeScene} from './bridge-scene.js';
 import {createTransportScene} from '../transport-scene/index.js';
-import {siteMarkers,USER_DOT_HTML,USER_DOT_LABEL} from "../map/pins.js";
+import {placeGroupCount,siteMarkers,USER_DOT_HTML,USER_DOT_LABEL} from "../map/pins.js";
 import {clusterSites,clusterAppearance,CLUSTER_DISTANCE} from "./sites.js";
 import {createPlaceMarker,layoutPlaceNames,PLACE_CLUSTER_ZOOM} from "../map/place-markers.js";
 import {egiStyle,liftBridgeLabels,BASEMAP_BOUNDS} from "./style.js";
@@ -147,6 +148,7 @@ export function createMap3d({context,sites,describe,emit,maplibre,pmtiles,transl
  function queueNameLayout(){if(!disposed&&visible)namesDirty=true;}
  function flushNameLayout(){if(namesDirty){namesDirty=false;layoutNames();}}
  function layoutNames(){
+ fan.reconcile(state.selectedId);
   if(!runtime.map)return;
   const box=runtime.map.getContainer?.();
   const names=[];
@@ -185,10 +187,10 @@ export function createMap3d({context,sites,describe,emit,maplibre,pmtiles,transl
     if(entry.data&&(entry.data.lngLat[0]!==lngLat[0]||entry.data.lngLat[1]!==lngLat[1]))entry.marker.setLngLat(lngLat);
     entry.data={site,lngLat};
     if(count>1){
-     entry.el.textContent=String(count);const appearance=clusterAppearance(count);
+     const groups=placeGroupCount(members);entry.el.textContent=String(groups);const appearance=clusterAppearance(groups);
      entry.el.style.width=`${appearance.size}px`;entry.el.style.height=`${appearance.size}px`;
      entry.el.style.background=appearance.background;entry.el.style.color=appearance.ink;
-     entry.el.setAttribute('aria-label',translate('map.map3d.cluster',{count},`${count} luoghi in quest’area: avvicina`));
+     entry.el.setAttribute('aria-label',isPrivateCatalogue(context)?`${groups} gruppi di schede/indirizzi da verificare · ${count} ancore osservate: avvicina`:translate('map.map3d.cluster',{count},`${count} luoghi in quest’area: avvicina`));
     }else{
      entry.view.update(site);entry.view.expanded(site.key===expandedKey);
      entry.marker.getElement().style.zIndex=site.key===expandedKey?'25':'20';
@@ -197,7 +199,7 @@ export function createMap3d({context,sites,describe,emit,maplibre,pmtiles,transl
    }
   }
   for(const [key,entry] of runtime.markers)if(!next.has(key))entry.marker.remove();
-  runtime.markers=next;fan.reconcile();layoutNames();
+  runtime.markers=next;fan.reconcile(state.selectedId);layoutNames();
   runtime.user?.remove();runtime.user=null;
   if(state.userLoc){
    const dot=document.createElement('div');dot.innerHTML=USER_DOT_HTML;dot.setAttribute('role','img');dot.setAttribute('aria-label',USER_DOT_LABEL);
@@ -211,7 +213,7 @@ export function createMap3d({context,sites,describe,emit,maplibre,pmtiles,transl
  }
  function update(snapshot,rows){
   state=snapshot;
-  entries=siteMarkers(rows,{sites,describe,translate,selectedId:state.selectedId}).map(site=>({...site,key:site.serviceIds.slice().sort().join(',')}));
+  entries=siteMarkers(rows,{sites,describe,translate,selectedId:state.selectedId}).map(site=>({...site,key:site.viewKey||site.serviceIds.slice().sort().join(',')}));
   if(state.selectedId!==previousSelected){
    previousSelected=state.selectedId;
    expandedKey=entries.find(site=>site.serviceIds.includes(String(state.selectedId)))?.key||expandedKey;
@@ -230,7 +232,7 @@ export function createMap3d({context,sites,describe,emit,maplibre,pmtiles,transl
  }
  function servicesVisible(value){fan.close();visible=Boolean(value);render();}
  function dispose(){
-  fan.close();
+  fan.dispose();
   disposed=true;
   for(const clean of runtime.cleanups.splice(0))clean();
   for(const entry of runtime.markers.values())entry.marker.remove();

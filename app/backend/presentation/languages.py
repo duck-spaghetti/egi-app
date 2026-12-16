@@ -40,4 +40,4 @@ PREVIEW_LANGUAGES = [
 PUBLIC_LANGUAGES = [{"id": i, "code": code, "name_native": name, "name_english": name,
               "direction": "rtl" if code == "ar" else "ltr", "is_active": True}
              for i, (code, name) in enumerate([("it", "Italiano"), ("en", "English"),
-                                              ("fr", "Français"), ("ar", "العربية")], 1)]
+                                              ("fr", "Français"), ("ar", "العربية"), ("ca", "Català")], 1)]

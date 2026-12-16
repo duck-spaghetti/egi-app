@@ -1,3 +1,5 @@
+import {renderUnitAssessment} from './unit-readiness.js';
+import {renderSourceInformation,renderSourceContacts,renderSourceHours as renderEgiSourceHours} from './source-facts.js';
 import {escapeHtml,categoryCaption,folded,distanceKm,normalizeLang} from "../../format.js";
 
 /** createPresentation owns its behavior; dependencies and snapshots are explicit. */
@@ -201,6 +203,7 @@ function serviceOrganiser(poi) {
 
 function serviceKind(poi) {
   const raw=poi.raw || {};
+  if(raw.preview_members)return (raw.offers||[]).map(t=>t.label).join(' · ')||poi.title;
   const primary=raw.category?.slug || raw.needs?.[0];
   const offer=(raw.offers || []).find(o=>o.need===primary && o.code!=="associazioni") || (raw.offers || []).find(o=>o.code!=="associazioni");
   return offer?.label || poi.title;
@@ -221,18 +224,19 @@ function openingSummary(status) {
 /** Preview puts useful actions and concise status ahead of supporting details. */
 function renderServiceHeader(poi, {notice=""} = {}) {
   const raw=poi.raw || {},cat=resolveCategory(poi) || {};
+  const badges=raw.preview_categories?.length?raw.preview_categories.map(c=>categoryBadge(c)).join(''):cardBadge(poi);
   const status=sourceOpeningStatus(raw.hours_display);
   const distance=serviceDistance(poi);
   return `<header class="service-head">
-    <div class="service-identity">${categoryBadge(cat)}${serviceKind(poi)!==serviceTitle(poi)&&folded(serviceKind(poi))!==folded(cat.label || '')?`<span class="service-kind service-subtitle"><span class="taxonomy-separator" aria-hidden="true">›</span> ${escapeHtml(serviceKind(poi))}</span>`:''}</div>
+    <div class="service-identity">${badges}${serviceKind(poi)!==serviceTitle(poi)&&folded(serviceKind(poi))!==folded(cat.label || '')?`<span class="service-kind service-subtitle"><span class="taxonomy-separator" aria-hidden="true">›</span> ${escapeHtml(serviceKind(poi))}</span>`:''}</div>
     <h2 class="service-title">${escapeHtml(serviceTitle(poi))}</h2>
     <p class="service-where">${escapeHtml(poi.address || raw.placement?.label || "")}</p>
     <div class="service-quick-actions">${renderQuickActions(poi)}</div>
     <div class="service-summary">
-      <div class="service-summary-cell"><span class="service-summary-label">${escapeHtml(t('map.card.hours',{},'Orario'))}</span><p class="service-status ${status.kind}" data-opening-summary data-opening-service="${escapeHtml(poi.id)}"><strong title="${escapeHtml(status.label)}">${escapeHtml(openingSummary(status))}</strong><small hidden></small></p></div>
+      <div class="service-summary-cell" data-opening-cell${status.kind==='unknown'?' hidden':''}><span class="service-summary-label">${escapeHtml(t('map.card.hours',{},'Orario'))}</span><p class="service-status ${status.kind}" data-opening-summary data-opening-service="${escapeHtml(poi.id)}"><strong title="${escapeHtml(status.label)}">${escapeHtml(openingSummary(status))}</strong><small hidden></small></p></div>
       ${distance?`<div class="service-summary-cell"><span class="service-summary-label">${escapeHtml(t('map.card.distance',{},'Distanza'))}</span><span class="service-distance">${escapeHtml(distance)}</span></div>`:''}
-      <div class="service-summary-cell"><span class="service-summary-label">${escapeHtml(t('map.card.category',{},'Categoria'))}</span>${categoryBadge(cat,true)}</div>
-      <div class="service-summary-cell service-sources"><span class="service-summary-label">${escapeHtml(t('map.card.source',{},'Fonte'))}</span><span class="service-summary-source">${escapeHtml(sourceNames(poi).join(', '))}</span></div>
+      <div class="service-summary-cell service-transit-summary" hidden><div data-summary-transit-service="${escapeHtml(poi.id)}" role="group" aria-label="${escapeHtml(t('map.card.stops',{},'Fermate vicine'))}" aria-live="polite">${escapeHtml(t('map.card.stops_loading',{},'Caricamento…'))}</div></div>
+      ${raw.organizers?.length?`<div class="service-summary-cell service-organizers"><span class="service-summary-label">${escapeHtml(t('map.card.organizer',{},'Organizzatore'))}</span><span>${raw.organizers.map(o=>escapeHtml(o.name)).join(', ')}</span></div>`:''}
     </div>
     ${notice}
   </header>`;
@@ -264,6 +268,8 @@ function uncoveredPrestazioni(raw) {
 }
 
 function renderInfoSection(poi) {
+  if(poi.raw?.preview_unit)return renderUnitAssessment(poi.raw);
+  if(poi.raw?.preview_members)return renderSourceInformation(poi.raw);
   if (poi.raw?.data_status === "approved_canonical_local") return renderCanonicalInfo(poi);
   const raw=poi.raw || {};
   const interpreted=new Set([...(raw.offers || []),...(raw.audiences || []),...(raw.access_tags || [])].filter(x=>x.interpreted).map(x=>x.label));
@@ -292,7 +298,9 @@ function renderInfoSection(poi) {
 /** Lesson times by level, enrolment, reception hours and summer closure of a course site. */
 
 function renderContactsSection(poi) {
+  if(poi.raw?.preview_members)return renderSourceContacts(poi.raw,contact=>renderContacts([contact]));
   const contacts=[...(poi.contacts || []),...(poi.place_contacts || [])].filter(c=>c?.is_active!==false);
+  if(poi.raw?.data_status==='unreviewed_operator_export')return `<section class="detail-section service-section" id="sec-contatti"><h3>Contatti delle fonti</h3>${contacts.length?contacts.map(c=>`<h4>${escapeHtml(c.source_note||'Contatto della fonte')}</h4>${contactActions([c]).length?renderContacts([c]):`<p class="source-contact-literal">${escapeHtml(c.value)}<small>Contatto testuale o composto: da verificare, nessun numero composto automaticamente.</small></p>`}`).join(''):'<p>Contatti non indicati.</p>'}</section>`;
   return `<section class="detail-section service-section" id="sec-contatti"><h3>Contatti</h3>
     ${contactActions(contacts).length ? renderContacts(contacts) : "<p>La fonte non indica contatti.</p>"}
   </section>`;
@@ -321,6 +329,7 @@ function renderSourcesSection(poi) {
 
 /** One usable contact per kind, with service contacts ahead of place fallbacks. */
 function preferredContacts(poi) {
+ if(poi.raw?.data_status==='unreviewed_operator_export')return [];
  const actions=contactActions([...(poi.contacts || []),...(poi.place_contacts || [])].filter(c=>c?.is_active!==false));
  return ['phone','email','website'].map(kind=>actions.find(a=>a.kind===kind)).filter(Boolean);
 }
@@ -330,8 +339,8 @@ function actionLabel(kind) {
 }
 
 /** Render the same contact target wherever its action is offered. */
-function actionLink(action) {
- return `<a class="service-bar-btn ${action.kind}" href="${escapeHtml(action.href)}"${action.external?' target="_blank" rel="noopener noreferrer"':''}><span class="contact-action-icon">${contactActionIcon(action)}</span>${escapeHtml(actionLabel(action.kind))}</a>`;
+function actionLink(action,{value=false}={}) {
+ return `<a class="service-bar-btn ${action.kind}" href="${escapeHtml(action.href)}"${action.external?' target="_blank" rel="noopener noreferrer"':''}><span class="contact-action-icon">${contactActionIcon(action)}</span>${escapeHtml(value?contactValue(action):actionLabel(action.kind))}</a>`;
 }
 
 /** Keep Google and in-app directions available from either action surface. */
@@ -346,13 +355,24 @@ function renderQuickActions(poi) {
 }
 
 /** Collection choice, independent quick favorite and the complete action menu. */
-function renderServiceBar(poi, {favorite='',canSave=Boolean(favorite)} = {}) {
+function renderServiceBar(poi, {favorite='',canSave=Boolean(favorite),compact=false} = {}) {
+ return `<div class="service-toolbar${compact?' service-toolbar-compact':''}" data-action-service="${escapeHtml(poi.id)}">${canSave?`<button type="button" class="service-list-add" data-add-to-list="${escapeHtml(poi.id)}" aria-label="${escapeHtml(t('lists.add',{},'Aggiungi a una lista'))}"><span aria-hidden="true">＋</span></button>`:''}${favorite}${compact?'':`<button type="button" class="icon-action service-share" data-share-service aria-label="${escapeHtml(t('map.card.share',{},'Condividi la scheda'))}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M12 16V3m-4 4 4-4 4 4M6 10H4v11h16V10h-2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>`}
+ <button type="button" class="icon-action service-more" data-service-options aria-haspopup="dialog" aria-label="${escapeHtml(t('map.card.options',{},'Opzioni della scheda'))}"><span aria-hidden="true">•••</span></button></div>`;
+}
+
+/** Name the actual dial/mail/web destination even when the source provides a generic label. */
+function contactValue(action){
+ if(action.kind==='phone')return action.href.replace(/^tel:/,'');
+ if(action.kind==='email')return action.href.replace(/^mailto:/,'').split('?')[0];
+ if(action.kind==='website')return action.href;
+ return action.label;
+}
+
+/** Detail and row dialogs share their actions, rendered only when opened. */
+function renderServiceOptions(poi){
  const contacts=preferredContacts(poi);
- return `<div class="service-toolbar">${canSave?`<button type="button" class="service-list-add" data-add-to-list="${escapeHtml(poi.id)}" aria-label="${escapeHtml(t('lists.add',{},'Aggiungi a una lista'))}"><span aria-hidden="true">＋</span></button>`:''}${favorite}<button type="button" class="icon-action service-share" data-share-service aria-label="${escapeHtml(t('map.card.share',{},'Condividi la scheda'))}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M12 16V3m-4 4 4-4 4 4M6 10H4v11h16V10h-2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
- <details class="service-more"><summary class="icon-action" aria-label="${escapeHtml(t('map.card.options',{},'Opzioni della scheda'))}"><span aria-hidden="true">•••</span></summary><div class="service-more-options">
- ${renderDirections(poi)}${contacts.map(actionLink).join('')}
- <button type="button" disabled>${escapeHtml(t('map.card.claim',{},'Gestisci questo servizio'))}<small>${escapeHtml(t('map.card.coming',{},'In arrivo'))}</small></button><button type="button" disabled>${escapeHtml(t('map.card.photo',{},'Aggiungi foto'))}<small>${escapeHtml(t('map.card.coming',{},'In arrivo'))}</small></button>
- </div></details></div>`;
+ return ` ${renderDirections(poi)}${contacts.map(action=>actionLink(action,{value:true})).join('')}
+ <button type="button" disabled>${escapeHtml(t('map.card.claim',{},'Gestisci questo servizio'))}<small>${escapeHtml(t('map.card.coming',{},'In arrivo'))}</small></button><button type="button" disabled>${escapeHtml(t('map.card.photo',{},'Aggiungi foto'))}<small>${escapeHtml(t('map.card.coming',{},'In arrivo'))}</small></button>`;
 }
 
 /** Put the existing report flow at the end of the service content. */
@@ -588,6 +608,9 @@ const SOURCE_KIND_TEXT = {
 
 function renderProvenance(poi) {
   const raw = poi.raw || {};
+
+  if(raw.preview_unit)return `<p>Una unità della fonte, con istituto, sede e offerte distinti quando presenti. Valutazione della versione indicata; nessuna revisione della bozza Community precedente è stata sostituita.</p><ul>${(raw.source_values?.source_references||[]).map(ref=>`<li>Preparazione ${escapeHtml(ref.preparation_id)} · revisione ${ref.revision} · elemento ${escapeHtml(ref.element_id)}</li>`).join('')}</ul><p>Fatti tipizzati, alternative, ambiti e citazioni integrali sono nelle informazioni degli elementi e nei dettagli della valutazione.</p>`;
+  if(raw.data_status==='unreviewed_operator_export')return `<p>Catalogo provvisorio non approvato. Le schede raggruppate sono proposte dell’analisi, non fusioni canoniche.</p><ul>${(raw.sources||[]).map(src=>`<li>${escapeHtml(src.source_name)} · ${escapeHtml(src.source_title)} · <a href="${escapeHtml(src.source_url)}" target="_blank" rel="noopener noreferrer">Apri scheda, ambiti e originali in Community</a></li>`).join('')}</ul>`;
   const src = raw.sources?.[0] || {};
   if (sourceCode(poi) === "helpinet") return `<p>Helpinet · <a href="https://helpinet.app/app/" target="_blank" rel="noopener">helpinet.app</a>. Copia locale del ${escapeHtml((raw.observed_at || "—").slice(0, 10))}; data di raccolta originale non nota.</p>`;
   const kind = SOURCE_KIND_TEXT[src.source_kind] || SOURCE_KIND_TEXT.map_export;
@@ -595,14 +618,28 @@ function renderProvenance(poi) {
   return `<p>${escapeHtml(src.source_title || src.source_name || "Fonte")}${link}. ${kind.acquired} ${escapeHtml(raw.original_retrieved_at || "—")}.</p>${src.attribution?`<p class="source-note">${escapeHtml(src.attribution)}. Licenza di riuso non stabilita: solo preview locale.</p>`:""}`;
 }
 
-function serviceButton(poi, matches = true, showAddress = true) {
-  return `<button type="button" class="related-service${matches ? "" : " outside-search"}" data-service-id="${escapeHtml(poi.id)}">${categoryBadge(resolveCategory(poi))}<span>${escapeHtml(poi.title)}</span>${showAddress&&(poi.address||poi.raw?.place?.address)?`<small>${escapeHtml(poi.address||poi.raw.place.address)}</small>`:''}${matches?"":'<em>Altro servizio nel punto · fuori dai filtri attivi</em>'}<small>${escapeHtml((poi.raw?.native_classifications?.prestazioni || []).map(p=>p.nome).join(" · "))}</small></button>`;
+/** Compact access facts shared by related cards and site-list rows. */
+function serviceAccess(poi) {
+  const raw=poi.raw||{},conditions=(raw.conditions||[]).filter(row=>row.text);
+  const known=new Set(conditions.map(row=>row.text.trim().toLocaleLowerCase('it')));
+  return uniqueLabels([...conditions.map(row=>row.text+(row.state==='unknown'?' · da verificare':'')),
+    ...(raw.access_tags||[]).filter(row=>!known.has(String(row.label||'').trim().toLocaleLowerCase('it'))).map(row=>row.label)]).slice(0,3);
 }
+
+function serviceButton(poi, matches = true, showAddress = true) {
+  const raw=poi.raw||{},status=sourceOpeningStatus(raw.hours_display);
+  const offers=uniqueLabels([...(raw.offers||[]).map(row=>row.label),...(raw.native_classifications?.prestazioni||[]).map(row=>row.nome)]);
+  const access=serviceAccess(poi);
+  return `<button type="button" class="related-service${matches ? "" : " outside-search"}" data-service-id="${escapeHtml(poi.id)}">${cardBadge(poi)}<span class="related-service-title">${escapeHtml(poi.title)}</span>${offers.length?`<span class="related-service-offers">${offers.map(escapeHtml).join(' · ')}</span>`:''}${status.kind!=='unknown'?`<span class="service-status ${status.kind}">${escapeHtml(status.label)}</span>`:''}${access.length?`<span class="related-service-access">${access.map(escapeHtml).join(' · ')}</span>`:''}${showAddress&&(poi.address||raw.place?.address)?`<small>${escapeHtml(poi.address||raw.place.address)}</small>`:''}${matches?"":'<em>Altro servizio nel punto · fuori dai filtri attivi</em>'}</button>`;
+}
+
+/** A source unit without an offering category is not labeled as a service. */
+function cardBadge(poi){return categoryBadge(poi.raw?.preview_unit&&!poi.raw.preview_categories?.length?{label:'Unità della fonte'}:resolveCategory(poi));}
 
 function categoryBadge(category, plain=false) {
   const c=displayCategory(category) || {};
   const url=normalizeCategoryIconPath(c.icon_path);
-  return `<span class="category-badge"${plain?'':` style="background:${escapeHtml(c.color || "#555")}"`}>${url?`<img src="${escapeHtml(url)}" alt="">`:""}<span>${escapeHtml(categoryCaption(c.label || c.slug))}</span></span>`;
+  return `<span class="category-badge"${plain?'':` style="background:${escapeHtml(c.color || "#555")}${url?`;--category-icon:url(${escapeHtml(JSON.stringify(url))})`:''}"`}>${url?`<img src="${escapeHtml(url)}" alt="">`:""}<span>${escapeHtml(categoryCaption(c.label || c.slug))}</span></span>`;
 }
 
 function renderCanonicalInfo(poi) {
@@ -613,7 +650,7 @@ function renderCanonicalInfo(poi) {
     ${conditions.length ? `<h4>Accesso e indicazioni</h4><ul>${conditions.map(row=>`<li>${escapeHtml(row.text)}${row.source_name ? ` <small>(${escapeHtml(row.source_name)})</small>` : ""}${row.state==="unknown" ? " · da verificare" : ""}</li>`).join("")}</ul>` : ""}
     ${(raw.offers || []).length ? `<h4>Prestazioni</h4>${chipList(raw.offers.map(row=>row.label))}` : ""}
     ${(raw.course_levels || []).length ? `<h4>Livelli dichiarati</h4>${chipList(raw.course_levels)}` : ""}
-    ${renderCost(poi)}<p class="service-advice">La pubblicazione locale conserva le indicazioni delle fonti; non certifica la disponibilità del servizio.</p></section>`;
+    ${renderCost(poi)}</section>`;
 }
 
 /** Display public revision provenance, without raw assertions or source capture contents. */
@@ -657,7 +694,6 @@ function renderCourseHours(raw) {
   return `${week ? `<h4>Orari delle lezioni</h4>${week}` : ""}${notes ? `<h4>Note dei corsi</h4><ul class="course-notes">${notes}</ul>` : ""}
     ${display.kind==="office" && display.cpia ? "<p>Iscrizioni e informazioni in segreteria.</p>" : ""}
     ${display.office_text ? `<h4>${display.cpia ? "Orari di ricevimento" : "Segreteria"}</h4><p class="source-hours-text">${escapeHtml(display.office_text)}</p>` : ""}
-    ${display.kind==="none" ? `<p>${escapeHtml(display.status_label)}.</p>` : ""}
     ${enrolState || enrol?.start_text ? `<h4>Iscrizioni</h4>${enrolState ? `<p><strong>${escapeHtml(enrolState)}</strong>${enrol.text ? ` — <span class="source-hours-text">${escapeHtml(enrol.text)}</span>` : ""}</p>` : ""}${enrol?.start_text ? `<p>${escapeHtml(enrol.start_text)}</p>` : ""}` : ""}
     ${raw.summer_closure ? '<p class="source-note">La sede indica una chiusura estiva.</p>' : ""}
     <p class="service-advice">Contatta la sede prima di andare: iscrizioni, posti e date vanno verificati.</p>`;
@@ -687,9 +723,12 @@ function dailyHours(display, week, now) {
 }
 
 function renderHoursSection(poi, now=new Date()) {
+  if(poi.raw?.preview_members)return renderEgiSourceHours(poi.raw);
+  if(poi.raw?.data_status==='unreviewed_operator_export')return `<section class="detail-section service-section" id="sec-orari"><h3>Orari e periodi delle fonti</h3><p>Nessun orario generale o stato di apertura corrente scelto. Corso, iscrizioni e ambiti irrisolti restano distinti.</p>${(poi.raw.preview_hours||[]).map(group=>`<h4>${escapeHtml(group.source)} · ${escapeHtml(group.title)}</h4>${group.values.length?group.values.map(o=>`<p class="source-hours-text"><strong>${escapeHtml(o.scope)}</strong><br>${escapeHtml(o.text)}</p>`).join(''):'<p>Orari non indicati in questa scheda.</p>'}`).join('')}</section>`;
   if (poi.raw?.data_status === "approved_canonical_local") return renderCanonicalHours(poi,now);
   const raw=poi.raw || {};
   const display=raw.hours_display;
+  if (!display?.days?.some(day=>day.intervals?.length || day.state==='closed') && !display?.raw_text && !display?.scoped?.length && !display?.office_text && !display?.courses?.length && !raw.meal_times?.length && !raw.enrolment && !raw.summer_closure) return '';
   if (["lessons","office","none"].includes(display?.kind)) return `<section class="detail-section service-section" id="sec-orari"><h3>Orari</h3>${renderCourseHours(raw)}</section>`;
   const known=Boolean(display?.days?.some(d=>d.intervals?.length) || display?.raw_text || display?.scoped?.length);
   const meals=(raw.meal_times || []).map(m=>m.label);
@@ -804,7 +843,7 @@ const openingFormats=new Map();
 function openingFormatters(timezone){
  if(!openingFormats.has(timezone))openingFormats.set(timezone,{
   civil:new Intl.DateTimeFormat('en-CA',{timeZone:timezone,year:'numeric',month:'2-digit',day:'2-digit'}),
-  day:new Intl.DateTimeFormat('it-IT',{timeZone:timezone,weekday:'long',day:'numeric',month:'numeric'}),
+  day:new Intl.DateTimeFormat('it-IT',{timeZone:timezone,weekday:'long'}),
   time:new Intl.DateTimeFormat('it-IT',{timeZone:timezone,hour:'2-digit',minute:'2-digit'})});
  return openingFormats.get(timezone);
 }
@@ -847,14 +886,14 @@ function canonicalOpeningStatus(display, now = new Date()) {
 function renderCanonicalHours(poi, now) {
   const display=poi.raw.hours_display || {};
   const days=display.days || [];
+  if (!days.some(day=>day.intervals?.length || day.state==='closed')) return '';
   const rows=days.map(day=>{
     const intervals=(day.intervals || []).map(interval=>escapeHtml(interval.label)).join("<br>");
     const label=intervals || (day.state==="closed" ? `Chiuso${hoursVerification(poi.raw?.hours_display) ? "" : " · da verificare"}` : "Da verificare");
     return `<tr><th scope="row" data-calendar-day="${escapeHtml(day.day)}"${day.day===localDayKey(now)?' aria-current="date"':''}>${escapeHtml(day.label)}</th><td>${label}</td></tr>`;
   }).join("");
-  const hours=days.length ? dailyHours(display,`<table class="hours-table"><tbody>${rows}</tbody></table>`,now)
-    : `<p>${escapeHtml(t('map.card.hours_unknown',{},'Orari da verificare'))}</p>`;
-  return `<section class="detail-section service-section" id="sec-orari"><h3>Orari dichiarati</h3>${hours}<p class="service-advice">Calendario interpretato come completo, in attesa di verifica. Giorni e fasce incerti restano da verificare. Le fasce notturne proseguono nel giorno seguente; eccezioni e variazioni possono prevalere.</p></section>`;
+  const hours=dailyHours(display,`<table class="hours-table"><tbody>${rows}</tbody></table>`,now);
+  return `<section class="detail-section service-section" id="sec-orari"><h3>Orari dichiarati</h3>${hours}</section>`;
 }
 
 function resolveCategory(poi) {
@@ -863,9 +902,9 @@ function resolveCategory(poi) {
 function describe(poi, now=new Date()) {
  return {title:serviceTitle(poi),kind:serviceKind(poi),organiser:serviceOrganiser(poi),
   sources:sourceNames(poi),sourceName:sourceName(poi),sourceCode:sourceCode(poi),
-  distance:serviceDistance(poi),category:resolveCategory(poi),categoryBadge:categoryBadge(resolveCategory(poi)),
+  distance:serviceDistance(poi),category:resolveCategory(poi),categoryBadge:cardBadge(poi),
   status:sourceOpeningStatus(poi.raw?.hours_display,now),today:todayHours(poi.raw?.hours_display,now)};
 }
 
-return {localDayKey,displayCategory,describe,normalizePublicService,normalizeArea,normalizeCategory,mergeServiceCategories,applyCategoryLabels,normalizeCategoryIconPath,resolveCategory,categoryBadge,serviceTitle,serviceKind,serviceOrganiser,sourceNames,formatDistance,sourceOpeningStatus,todayHours,openingSummary,renderServiceEnd,renderServiceHeader,renderServiceAnchors,renderInfoSection,renderHoursSection,renderDirections,renderContactsSection,renderSourcesSection,renderServiceBar,serviceButton,SERVICE_SECTIONS,escapeHtml,t};
+return {localDayKey,displayCategory,describe,normalizePublicService,normalizeArea,normalizeCategory,mergeServiceCategories,applyCategoryLabels,normalizeCategoryIconPath,resolveCategory,categoryBadge,serviceTitle,serviceKind,serviceOrganiser,sourceNames,formatDistance,sourceOpeningStatus,todayHours,openingSummary,renderServiceEnd,renderServiceHeader,renderServiceAnchors,renderInfoSection,renderHoursSection,renderDirections,renderContactsSection,renderSourcesSection,renderServiceBar,renderServiceOptions,serviceButton,serviceAccess,SERVICE_SECTIONS,escapeHtml,t};
 }

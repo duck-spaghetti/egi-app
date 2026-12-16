@@ -140,6 +140,8 @@ def mount_selected(application, configuration):
         application.include_router(stages)
         from .api.preparations.pages import router as preparation_pages
         application.include_router(preparation_pages)
+        from .api.preparations.native_pages import router as native_catalogue
+        application.include_router(native_catalogue)
         from .api.preparations.review import router as community_review
         application.include_router(community_review)
     if not configuration.canonical or configuration.local_layers:

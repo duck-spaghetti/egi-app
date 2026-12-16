@@ -168,6 +168,7 @@ class Configuration:
     editorial: EditorialSettings | None = None
     intake_url: str | None = None
     development_drafts: bool = False
+    native_catalogue: Path | None = None
 
     community_geocoder_cache: Path | None = None
     community_geocoders: tuple[str, ...] = ('nominatim.openstreetmap.org', 'photon.komoot.io')
@@ -200,6 +201,7 @@ class Configuration:
             preview_dsn=os.environ.get('EGI_PREVIEW_DSN'),
             psql=os.environ.get('EGI_PSQL', '/Library/PostgreSQL/18/bin/psql'),
             development_drafts=os.environ.get('EGI_COMMUNITY_DRAFT_MODE') == 'fixture',
+            native_catalogue=Path(os.environ['EGI_COMMUNITY_NATIVE_CATALOGUE']) if os.environ.get('EGI_COMMUNITY_NATIVE_CATALOGUE') else None,
             community_geocoder_cache=Path(os.environ['EGI_COMMUNITY_GEOCODER_CACHE']) if os.environ.get('EGI_COMMUNITY_GEOCODER_CACHE') else None,
             community_geocoder_live=os.environ.get('EGI_COMMUNITY_GEOCODER_LIVE') == '1',
             community_geocoder_private_cache=Path(os.environ.get('EGI_COMMUNITY_GEOCODER_PRIVATE_CACHE', ROOT / '.local/geocoder-private')),

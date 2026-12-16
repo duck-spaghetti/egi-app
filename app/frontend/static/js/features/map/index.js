@@ -1,5 +1,6 @@
+import {isPrivateCatalogue} from '../services/local-catalogue.js';
 import {createPlaceFan} from "./place-fan.js";
-import {siteMarkers,PIN_SIZE,PIN_ANCHOR,USER_DOT_HTML,USER_DOT_SIZE,USER_DOT_LABEL} from "./pins.js";
+import {placeGroupCount,siteMarkers,PIN_SIZE,PIN_ANCHOR,USER_DOT_HTML,USER_DOT_SIZE,USER_DOT_LABEL} from "./pins.js";
 import {createPlaceMarker,layoutPlaceNames,PLACE_CLUSTER_ZOOM} from "./place-markers.js";
 /** createMap owns its behavior; dependencies and snapshots are explicit. */
 export function createMap({context,sites,describe,emit,translate=(key,params,fallback)=>fallback,leaflet=L}) {
@@ -31,6 +32,10 @@ function initMap() {
   if (typeof L.markerClusterGroup === "function") {
     runtime.markersLayer = L.markerClusterGroup({
       showCoverageOnHover: false,
+      ...(isPrivateCatalogue(context)?{iconCreateFunction:cluster=>{
+       const markers=cluster.getAllChildMarkers(),count=placeGroupCount(markers.map(marker=>({placeGroupKeys:marker.options.egiPlaceGroupKeys}))),label=`${count} gruppi di schede/indirizzi da verificare · ${markers.length} ancore osservate`;
+       return L.divIcon({html:`<div role="img" aria-label="${label}"><span>${count}</span></div>`,className:'marker-cluster marker-cluster-small',iconSize:[40,40]});
+      }}:{}),
       spiderfyOnMaxZoom: true,
       disableClusteringAtZoom: PLACE_CLUSTER_ZOOM,
       maxClusterRadius: 42,
@@ -62,17 +67,17 @@ function renderMarkers(list) {
   if (!runtime.map.hasLayer(runtime.markersLayer)) runtime.markersLayer.addTo(runtime.map);
   const next=new Map();
   siteMarkers(list,{sites,describe,translate,selectedId:state.selectedId}).forEach(site=>{
-    const key=site.serviceIds.slice().sort().join(',');
+    const key=site.viewKey||site.serviceIds.slice().sort().join(',');
     let entry=entries.get(key);
     if(!entry){
       entry={site};
       entry.view=createPlaceMarker({fan,onExpand:value=>{expandedKey=value===false?null:key;refreshExpansion();if(value===false)emit("dismissPlace");},onChoose:payload=>emit('choose',payload)});
-      entry.marker=L.marker([site.lat,site.lng],{icon:L.divIcon({className:'place-leaflet',html:entry.view.el,iconSize:PIN_SIZE,iconAnchor:PIN_ANCHOR}),keyboard:false,bubblingMouseEvents:false});
+      entry.marker=L.marker([site.lat,site.lng],{icon:L.divIcon({className:'place-leaflet',html:entry.view.el,iconSize:PIN_SIZE,iconAnchor:PIN_ANCHOR}),keyboard:false,bubblingMouseEvents:false,egiPlaceGroupKeys:site.placeGroupKeys});
     }
     if(entry.site.lat!==site.lat||entry.site.lng!==site.lng)entry.marker.setLatLng([site.lat,site.lng]);
     entry.site=site;entry.view.update(site);next.set(key,entry);runtime.markersLayer.addLayer(entry.marker);
   });
-  entries=next;fan.reconcile();
+  entries=next;fan.reconcile(state.selectedId);
   if(state.selectedId!==previousSelected){
    previousSelected=state.selectedId;
    expandedKey=[...entries].find(([,entry])=>entry.site.serviceIds.includes(String(state.selectedId)))?.[0]||expandedKey;
@@ -90,6 +95,7 @@ function refreshExpansion(){
 }
 /** Leaflet owns projection; the shared name placer owns visibility and card bounds. */
 function layoutNames(){
+ fan.reconcile(state.selectedId);
  const map=runtime.map;if(!map?.latLngToContainerPoint)return;
  const size=map.getSize();const labels=[];
  for(const [key,entry] of entries){
@@ -114,7 +120,7 @@ function focusService(lat,lng){
  runtime.map.setView([lat,lng],Math.max(runtime.map.getZoom(),16),{animate:false});
  runtime.map.panBy(size.x>=960?[-Math.min(220,size.x*.18),0]:[0,size.y*.25],{animate:false});
 }
-function dispose(){fan.close();entries.clear();runtime.map?.remove();runtime.map=null;runtime.markersLayer=null;runtime.userMarker=null;}
+function dispose(){fan.dispose();entries.clear();runtime.map?.remove();runtime.map=null;runtime.markersLayer=null;runtime.userMarker=null;}
 
 return {mount:initMap,update,attach,center,focusService,clearSelection(){expandedKey=null;refreshExpansion();},contains:isWithinCityBounds,invalidate:()=>runtime.map?.invalidateSize(),servicesVisible(visible){fan.close();if(visible)runtime.map.addLayer(runtime.markersLayer);else runtime.map.removeLayer(runtime.markersLayer);},dispose};
 }

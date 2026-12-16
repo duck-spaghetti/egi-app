@@ -12,7 +12,7 @@ function environment(extra={},fixture=null){
   }
   if(!elements.has(id))elements.set(id,make());return elements.get(id);
  };
- const document={getElementById:get,querySelector:fixture?unsupported:get,querySelectorAll:fixture?unsupported:()=>[],createElement:make,addEventListener(){},documentElement:{},title:''};
+ const document={getElementById:get,querySelector:fixture?unsupported:get,querySelectorAll:fixture?unsupported:()=>[],createElement:make,addEventListener(){},documentElement:{},body:make('body'),title:''};
  const context=vm.createContext({console,AbortController,AbortSignal,DOMException,URL,URLSearchParams,structuredClone,setTimeout,clearTimeout,setInterval,clearInterval,
  window:{location:{origin:'http://localhost'},addEventListener(){},clearTimeout,setTimeout,clearInterval},location:{search:''},navigator:{},document,...extra});
  const root=path.resolve(__dirname,'../app/frontend/static/js'),modules=new Map();

@@ -1,0 +1,6 @@
+body {background:#f6f7f3;color:#193529;font:1rem/1.5 system-ui;margin:0}
+.community {max-width:54rem;margin:5vh auto;padding:1.5rem;overflow-wrap:anywhere}
+.community a {color:#185639}
+.community nav {display:grid;grid-template-columns:repeat(auto-fit,minmax(15rem,1fr));gap:1rem}
+.community nav a,.community article {padding:1.5rem;border:1px solid #cad7cc;border-radius:.75rem;background:white;font-weight:600}
+.community nav a:hover {background:#e4f1e7}

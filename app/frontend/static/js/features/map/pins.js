@@ -1,10 +1,10 @@
-import {placeTitle} from "./sites.js";
+import {placeTitle,orderedSiblings} from "./sites.js";
 import {escapeHtml,categoryCaption} from "../../format.js";
 /** Site pin markup shared by the map modules (Leaflet and 3D).
  *
  * siteMarkers(list,{sites,describe}) turns the filtered services into one marker
  * description per site: position, pin HTML, accessible label and the services to
- * open on selection. pinHtml draws the anchored conic-gradient dot; USER_DOT_HTML the chosen
+ * open on selection. pinHtml draws the anchored category or multi-service dot; USER_DOT_HTML the chosen
  * reference point. Map modules only wrap this markup in their own marker type.
  */
 
@@ -21,15 +21,12 @@ export function iconPath(iconPath) {
 
 export function pinHtml(poi, describe) {
   const categories = poi.site_categories || [describe(poi).category || {label:poi.category_label,color:poi.category_color,icon_path:poi.category_icon_path}];
-  const weights = poi.site_weights || categories.map(()=>1);
-  const total = weights.reduce((a,b)=>a+b,0);
-  let position=0;
-  const colorStops=categories.map((c,i)=>{const start=position; position+=weights[i]/total*100; return `${c.color || "#555"} ${start}% ${position}%`;}).join(",");
+  const multi=poi.group_count>1, mixed=categories.length>1&&(multi||poi.raw?.data_status==='unreviewed_operator_export');
   const category=categories[0]||{};
-  const icon=iconPath(categories.length>1?'icons/categories/multiservizi.svg':category.icon_path);
+  const icon=iconPath(mixed?'icons/ui/multiple-services.svg':category.icon_path);
   const glyph=icon?`<img src="${escapeHtml(icon)}" alt="">`:escapeHtml(String(category.label||category.slug||'•').trim().charAt(0).toUpperCase());
-  const content=(categories.length>1?'':`<span class="place-glyph">${glyph}</span>`)+(poi.group_count>1?`<span class="site-total">${poi.group_count}</span>`:'');
-  return `<span class="site-pin place-dot ${poi.group_count>1 ? "multi" : "single"}" style="background:conic-gradient(${colorStops})" aria-hidden="true">${content}</span>`;
+  const content=`<span class="place-glyph">${glyph}</span>`+(multi?`<span class="site-total">${poi.group_count}</span>`:'');
+  return `<span class="site-pin place-dot ${mixed ? "multi" : "single"}"${mixed?'':` style="background:${escapeHtml(category.color||'#555')}"`} aria-hidden="true">${content}</span>`;
 }
 
 export const PIN_SIZE=[44,44], PIN_ANCHOR=[22,22];
@@ -40,27 +37,55 @@ export const USER_DOT_LABEL="Punto di riferimento scelto";
 export function siteMarkers(list,{sites,describe,selectedId,translate=(key,params,fallback)=>fallback}) {
   const matched = new Set(list.map(p => p.id)),descriptions=new Map();
   const presentation=poi=>{const key=poi.id??poi;if(!descriptions.has(key))descriptions.set(key,describe(poi));return descriptions.get(key);};
-  return sites.groups(list).map(items => {
-    const categories = [...new Map(items.map(p => {const c=presentation(p).category; return [c?.slug,c];})).values()].filter(Boolean);
-    const poi = {...items[0], group_count:items.length, site_categories:categories, site_weights:categories.map(c=>items.filter(item=>presentation(item).category?.slug===c.slug).length)};
-    const placeName=placeTitle(items);
+  const itemCategories=p=>p.raw?.preview_categories?.length?p.raw.preview_categories:[presentation(p).category].filter(Boolean);
+  const result=sites.groups(list).map(items => {
+    const siblings=sites.siblings(items[0]);
+    const categories=[...new Map(items.flatMap(p=>itemCategories(p).map(c=>[c.slug,c]))).values()];
+    const completeCategories=[...new Map(siblings.flatMap(p=>itemCategories(p).map(c=>[c.slug,c]))).values()];
+    const representative=orderedSiblings(siblings)[0];
+    const poi = {...representative,...(items[0].preview_address_group_key?{latitude:items[0].latitude,longitude:items[0].longitude}:{}), group_count:siblings.length, site_categories:completeCategories};
+    const placeName=placeTitle(siblings);
     const categoryNames=categories.map(c=>categoryCaption(c.label||c.slug));
     const extra=Math.max(0,categoryNames.length-2);
     const categoryName=categoryNames.slice(0,2).join(' · ')+(extra?` +${extra}`:'');
-    const compactName=translate('map.places.several',{},'Diversi servizi');
+    const sourceUnits=siblings.every(p=>p.raw?.preview_unit);
+    const compactName=sourceUnits?'Più unità della fonte':translate('map.places.several',{},'Diversi servizi');
     const name=placeName?.trim()||(items.length===1?(presentation(items[0]).title||poi.title):categoryName||compactName);
-    const label=translate('map.places.accessible',{name,count:items.length,categories:categoryNames.join(', ')},`${name}: ${items.length} servizi · ${categoryNames.join(', ')}`);
-    const siblings=sites.siblings(poi);
-    const allCategories=[...new Map(siblings.map(p=>{const c=presentation(p).category;return [c?.slug,c];})).values()].filter(Boolean)
+    const label=sourceUnits?`${name}: ${siblings.length} unità della fonte${categoryNames.length?' · '+categoryNames.join(', '):''}`:translate('map.places.accessible',{name,count:siblings.length,categories:categoryNames.join(', ')},`${name}: ${siblings.length} servizi · ${categoryNames.join(', ')}`);
+    const allCategories=[...new Map(siblings.flatMap(p=>itemCategories(p).map(c=>[c.slug,c]))).values()]
       .map(c=>({...c,matched:categories.some(m=>m.slug===c.slug)}));
     const selected=siblings.find(p=>String(p.id)===String(selectedId));
     const view=selected?presentation(selected):null;
     const detail=view?{name:view.title||selected.title,kinds:[view.kind].filter(Boolean),statuses:[view.status],allCategories}:null;
-    return {detail,lat:poi.latitude,lng:poi.longitude,html:pinHtml(poi,presentation),label,
-      name,compactName:!placeName&&items.length>1?compactName:name,kinds:[...new Set(items.map(p=>presentation(p).kind).filter(Boolean))],items,serviceIds:siblings.map(p=>String(p.id)),categories,allCategories,
-      statuses:items.map(p=>presentation(p).status),choose:()=>({items:siblings,matched})};
+    return {detail,lat:poi.latitude,lng:poi.longitude,html:pinHtml(poi,presentation),label,serviceCount:siblings.length,
+      viewKey:items[0].preview_address_anchor_key,placeGroupKeys:items[0].preview_address_group_key?[items[0].preview_address_group_key]:null,
+      suppressName:items[0].preview_label_carrier===false,anchorCount:items[0].preview_anchor_count||1,
+      incompleteObservation:items[0].preview_complete_address===false,
+      name:items[0].preview_anchor_count>1?`${name} · ${items[0].preview_anchor_count} posizioni osservate`:name,compactName:!placeName&&items.length>1?compactName:name,kinds:[...new Set(items.map(p=>presentation(p).kind).filter(Boolean))],items,serviceIds:siblings.map(p=>String(p.id)),categories,allCategories,
+      statuses:items.map(p=>presentation(p).status),choose:()=>({items:siblings,matched,...(items[0].preview_address_group_key?{anchor:{lat:poi.latitude,lng:poi.longitude,key:items[0].preview_address_anchor_key}}:{})})};
   });
+  return localObservationStacks(result);
 }
+
+/** A textual incomplete-address coincidence is a visual stack, never a service or physical-place merge. */
+function localObservationStacks(sites){
+ const result=[],stacks=new Map();
+ for(const site of sites){
+  if(!site.incompleteObservation){result.push(site);continue;}
+  const key=JSON.stringify([site.lat,site.lng,site.name.toLocaleLowerCase('it').replace(/\s+/g,' ').trim()]);
+  if(!stacks.has(key)){stacks.set(key,site);result.push(site);continue;}
+  const first=stacks.get(key),items=[...new Map([...first.choose().items,...site.choose().items].map(p=>[p.id,p])).values()],matched=new Set([...first.choose().matched,...site.choose().matched]);
+  first.placeGroupKeys=[...new Set([...first.placeGroupKeys,...site.placeGroupKeys])];first.serviceIds=items.map(p=>String(p.id));first.serviceCount=items.length;
+  first.viewKey='incomplete-observation:'+key;first.items=items;first.choose=()=>({items,matched});
+  first.categories=[...new Map([...first.categories,...site.categories].map(c=>[c.slug,c])).values()];first.allCategories=first.categories;
+  first.html=pinHtml({...items[0],group_count:items.length,site_categories:first.categories},()=>({}));
+  first.label=`${first.name}: ${items.length} schede · ${first.placeGroupKeys.length} gruppi di indirizzo incompleto, coordinate coincidenti da verificare`;
+ }
+ return result;
+}
+
+/** Count visual address-group identities once even when their independent observed anchors repeat. */
+export function placeGroupCount(sites){return new Set(sites.flatMap(site=>site.placeGroupKeys||[site])).size;}
 
 /** Labels reuse the existing service opening statuses, including unknown and unverified states. */
 export function siteLabel(site,detail,translate){

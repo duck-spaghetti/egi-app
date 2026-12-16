@@ -1,17 +1,21 @@
 /** Shared half/full sheet sizing and trackpad scrolling from otherwise fixed headers. */
-export function bindSheetGestures({panel,handle,body,header,scope,expandOnScroll}) {
+export function bindSheetGestures({panel,handle,body,header,scope,expandOnScroll,hasMoreContent}) {
  let drag=null,suppressClick=false;
+ // Keep optional content gating separate from handle sizing and explicit expansion.
+ const canScrollExpand=()=>expandOnScroll?.()&&(hasMoreContent?.()??true);
  /** Size the initial preview to include its summary even on a short phone. */
  function fitPreview(){
   const summary=header?.querySelector('.service-summary');
   if(!summary){panel.style.removeProperty('--detail-preview-height');return;}
   if(!summary.offsetHeight)return;
   const content=summary.getBoundingClientRect().bottom-body.getBoundingClientRect().top+body.scrollTop;
-  const required=(panel.querySelector('.sheet-nav-row')?.offsetHeight || 0)+content+(panel.querySelector('.service-bar')?.offsetHeight || 0)+12;
+  const navHeight=panel.querySelector('.sheet-nav-row')?.offsetHeight||0,barHeight=panel.querySelector('.service-bar')?.offsetHeight||0;
+  panel.style.setProperty('--detail-nav-height',navHeight+'px');panel.style.setProperty('--detail-bar-height',barHeight+'px');
+  const required=content+barHeight+12;
   panel.style.setProperty('--detail-preview-height',`${Math.ceil(Math.min(window.innerHeight*.85,required))}px`);
  }
  if(globalThis.ResizeObserver && header){
-  const observer=new ResizeObserver(fitPreview);observer.observe(header);scope.own(()=>observer.disconnect());
+  const observer=new ResizeObserver(fitPreview);observer.observe(header);for(const node of panel.querySelectorAll('.sheet-nav-row,.service-bar'))observer.observe(node);scope.own(()=>observer.disconnect());
  }
  window.addEventListener('resize',fitPreview,{signal:scope.signal});
  function setExpanded(value){
@@ -66,14 +70,14 @@ export function bindSheetGestures({panel,handle,body,header,scope,expandOnScroll
    const touch=event.touches[0], dx=touch.clientX-start.x, dy=start.y-touch.clientY;
    if(Math.max(Math.abs(dx),Math.abs(dy))<=6)return;
    start=null;
-   if(dy<=Math.abs(dx)||panel.classList.contains('detail-expanded'))return;
+   if(dy<=Math.abs(dx)||panel.classList.contains('detail-expanded')||!canScrollExpand())return;
    if(event.cancelable)event.preventDefault();
    setExpanded(true);
   },{passive:false,signal:scope.signal});
  }
  panel.addEventListener('wheel',event=>{
   if(!event.deltaY||Math.abs(event.deltaX)>=Math.abs(event.deltaY)||event.ctrlKey)return;
-  if(event.deltaY>0&&expandOnScroll?.()&&!panel.classList.contains('detail-expanded')){
+  if(event.deltaY>0&&canScrollExpand()&&!panel.classList.contains('detail-expanded')){
    event.preventDefault();
    setExpanded(true);
    return;
@@ -87,6 +91,6 @@ export function bindSheetGestures({panel,handle,body,header,scope,expandOnScroll
   if(scrollHeader){const before=header.scrollTop;header.scrollTop+=delta;delta-=header.scrollTop-before;}
   body.scrollTop+=delta;
  },{passive:false,signal:scope.signal});
- scope.own(()=>{drag=null;panel.style.removeProperty('height');panel.style.removeProperty('--detail-preview-height');panel.classList.remove('resizing');});
+ scope.own(()=>{drag=null;panel.style.removeProperty('height');panel.style.removeProperty('--detail-preview-height');panel.style.removeProperty('--detail-nav-height');panel.style.removeProperty('--detail-bar-height');panel.classList.remove('resizing');});
  return {setExpanded};
 }

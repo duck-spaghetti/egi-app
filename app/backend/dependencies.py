@@ -58,8 +58,8 @@ class Resources:
         cfg = configuration
         reader = overrides.get('reader') or (Db(cfg.directory) if cfg.canonical else None)
         source = None if cfg.canonical else overrides.get('source') or PostgresSubjectSource(query=partial(run_psql, dsn=cfg.preview_dsn, executable=cfg.psql, runtime_path=cfg.preview_runtime))
-        directory = Directory(reader, cfg.policy) if cfg.canonical else None
-        preview = Preview() if not cfg.canonical else None
+        directory = (overrides.get('directory') or Directory(reader, cfg.policy)) if cfg.canonical else None
+        preview = (overrides.get('preview') or Preview()) if not cfg.canonical else None
         def country():
             """Resolve only this instance's territory country for explicit searches."""
             return resolved(reader.snapshot()['territory'] if cfg.canonical else None, cfg.policy)['country_code']
@@ -94,7 +94,8 @@ class Resources:
 
     def pages_for(self, source):
         """Prepare page behavior with the source selected at the request's real Seam."""
-        return Pages(self.configuration, self.reader, source, self.map3d)
+        return Pages(self.configuration, self.reader, source, self.map3d,
+                     getattr(self.preview, 'local_catalogues', None))
 
     def transport_for(self, source):
         """Construct local-layer behavior with the selected canonical/preview points."""

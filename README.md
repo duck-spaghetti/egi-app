@@ -1396,3 +1396,10 @@ command; local sibling defaults do not identify CI checkouts. Reviewer tooling
 remains pinned separately because its accepted source uses that shared interface.
 Private importer and retained pilot access still requires the dedicated
 `EGI_IMPORTER_READ_TOKEN`; provider setup never makes that input optional.
+
+### Community in EGI Map (local)
+With PGHOST set to an absolute private Unix socket folder and PGDATABASE set
+to the isolated imported database, run uvicorn app.backend.api.community.local:build
+--factory --host 127.0.0.1 --no-proxy-headers. This opt-in composition only
+mounts local operator tools. Normal application startup keeps its existing login.
+The map reads published governance heads. /community opens the operator workspace.

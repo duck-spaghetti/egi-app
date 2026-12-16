@@ -6,8 +6,8 @@ const {environment,element}=require('./module_fixture.cjs');
  const {bindSheetGestures}=await environment().load('pages/sheet-gestures.js');
  const panel=element(),handle=element('button'),body=element(),header=element(),control=element('button');
  panel.append(handle,body);body.append(header,control);
- let enabled=true;
- bindSheetGestures({panel,handle,body,header,expandOnScroll:()=>enabled,
+ let enabled=true,hidden=true;
+ bindSheetGestures({panel,handle,body,header,expandOnScroll:()=>enabled,hasMoreContent:()=>hidden,
   scope:{signal:new AbortController().signal,own(){}}});
  const expanded=()=>panel.classList.contains('detail-expanded');
  const wheel=(deltaX,deltaY,target=body,ctrlKey=false)=>{
@@ -37,6 +37,20 @@ const {environment,element}=require('./module_fixture.cjs');
   preventDefault(){canceled=true;}});
  assert(canceled&&expanded(),'an upwards touch swipe expands before scrolling');
  handle.dispatch('keydown',{key:'Home',preventDefault(){}});
+ hidden=false;
+ assert(!wheel(0,50),'short or fully consumed content does not auto-expand');
+ panel.dispatch('touchstart',{target:control,touches:[{clientX:30,clientY:120}]});
+ panel.dispatch('touchmove',{target:control,touches:[{clientX:30,clientY:90}],cancelable:true,preventDefault(){throw Error('short content must keep native touch behavior');}});
+ assert(!expanded());
+ hidden=true;panel.dispatch('touchstart',{target:control,touches:[{clientX:30,clientY:120}]});hidden=false;
+ panel.dispatch('touchmove',{target:control,touches:[{clientX:30,clientY:90}],cancelable:true,preventDefault(){throw Error('async content shrink must not trigger expansion');}});
+ assert(!expanded(),'content is rechecked when the swipe crosses its threshold');
+ panel.dispatch('touchstart',{target:control,touches:[{clientX:30,clientY:120}]});hidden=true;
+ let growthCanceled=false;panel.dispatch('touchmove',{target:control,touches:[{clientX:30,clientY:90}],cancelable:true,preventDefault(){growthCanceled=true;}});
+ assert(expanded()&&growthCanceled,'newly arrived content is considered at the touch threshold');
+ handle.dispatch('keydown',{key:'Home',preventDefault(){}});hidden=false;
+ handle.dispatch('keydown',{key:'End',preventDefault(){}});assert(expanded(),'explicit expansion remains available when content fits');
+ handle.dispatch('keydown',{key:'Home',preventDefault(){}});hidden=true;
  enabled=false;
  assert(!wheel(0,50));
  assert(!expanded(),'other sheet variants retain their wheel behavior');

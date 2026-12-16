@@ -3,7 +3,13 @@ from fastapi import Request
 
 def owner(request: Request):
     """Inject this app's preview behavior, never a module-global instance."""
-    return request.app.state.resources.preview
+    module = request.app.state.resources.preview
+    if getattr(module, 'local_catalogues', None):
+        if request.client.host not in {'127.0.0.1', '::1', 'testclient'}:
+            raise PreviewError(403)
+        return module.select(request.headers.get('X-EGI-Local-Catalogue', 'provisional'),
+                             request.headers.get('X-EGI-Local-Entry'))
+    return module
 
 from fastapi import Depends
 from .subjects import SubjectSource, SubjectSourceUnavailable

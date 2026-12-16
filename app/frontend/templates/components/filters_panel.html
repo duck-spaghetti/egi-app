@@ -2,12 +2,25 @@
   <div class="sheet-nav-row"><span aria-hidden="true"></span><div class="grabber" aria-hidden="true"></div>{% include 'components/sheet_actions.html' %}</div>
   <div class="sheet-head"><h2 data-i18n="map.filters">Filtri</h2></div>
   <div class="sheet-body" id="filter-sheet-host"><div id="filter-controls">
+        <div class="list-toolbar" role="toolbar" aria-label="Filtri e ordinamento">
+          <label class="list-order"><span>Ordina</span><select id="sort-services"><option value="name">Nome</option><option value="distance">Distanza</option></select></label>
+          <button type="button" id="pick-reference" class="list-pick">Scegli punto</button>
+        </div>
+        <p class="source-note" id="reference-status">Scegli una posizione per ordinare per distanza</p>
+        <p id="active-filter-summary" class="active-filter-summary" role="status"></p>
     <p class="filter-total" id="filter-total" role="status" aria-live="polite"></p>
     <div class="filter-group service-search">
       <label for="section-filter">Sezione</label>
       <select id="section-filter"><option value="all">Tutti i servizi</option><option value="services">Servizi territoriali e da verificare</option><option value="directory">Rubrica · servizi a distanza</option><option value="needs_position" class="debug-only">Posizione da completare (revisione)</option></select>
       <label for="source-filter">Fonte</label>
       <select id="source-filter"><option value="">Tutte le fonti</option></select>
+      {% if local_catalogues %}
+      <label for="source-presence-filter">Provenienza delle schede</label>
+      <select id="source-presence-filter"><option value="">Tutte</option><option value="multiple">Schede composte da più fonti</option><option value="address">Indirizzi sulla mappa con più fonti (non equivalenza dei servizi)</option></select>
+      <p class="source-note" id="source-presence-counts"></p>
+      <a href="http://127.0.0.1:4396/community/workspace.html?trial=marco-cataloghi-dedup-20261212" target="_blank" rel="noopener noreferrer" id="complete-preparations">Apri le tre preparazioni complete, inclusi punti e schede da rivedere</a>
+      <p class="source-note" id="complete-preparations-counts"></p>
+      {% endif %}
       <div class="issue-filter-wrap" hidden><label for="issue-filter">Problema di posizione</label>
       <select id="issue-filter"><option value="">Qualsiasi (anche posizioni presenti)</option></select></div>
     </div>

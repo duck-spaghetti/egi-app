@@ -1,7 +1,8 @@
 """Read untimed OSM rail for transport features and nearby-service stations.
 
 load_active validates the immutable egi-osmrail/1 runtime; rail_view applies map
-filters and geometry levels; nearby_places ranks untimed station rows within 800 m.
+filters and geometry levels; nearby_places ranks untimed station rows within 800 m and retains internal complete
+station calls for represented-stop group enrichment.
 All reads are local and independent of timed GTFS/NeTEx availability.
 """
 
@@ -80,14 +81,14 @@ def rail_view(bbox: list, zoom: int, modes: set, routes: set | None = None, root
 
 
 def nearby_places(points: dict[str, tuple[float, float]], root: Path = ROOT) -> dict:
-    """Nearest station per OSM line within 800 m, explicitly without departures."""
+    """Nearest OSM station per line plus internal complete calls, without departures."""
     result = {"places": {}, "availability": "unavailable", "method": METHOD, "source_url": SOURCE_URL, "untimed": True}
     try:
         _manifest, network = load_active(root)
         stops = [f for f in network["features"] if f["properties"]["kind"] == "stop"]
-        places = {}
+        places, stop_lines = {}, {}
         for place_id, (lon, lat) in points.items():
-            best = {}
+            best, qualified = {}, []
             kx = 111_320 * math.cos(math.radians(lat))
             for feature in stops:
                 slon, slat = feature["geometry"]["coordinates"]
@@ -97,18 +98,20 @@ def nearby_places(points: dict[str, tuple[float, float]], root: Path = ROOT) -> 
                 stop = feature["properties"]
                 for route in stop["routes"]:
                     route_id = route["route_id"]
-                    if route_id in best and distance >= best[route_id][0]:
-                        continue
-                    best[route_id] = (distance, {
+                    row = {
                         "route_id": route_id, "code": route["code"], "mode": "rail",
                         "color": route["color"], "night": False, "untimed": True, "next": [],
                         "stop_id": stop["stop_id"], "stop_ids": stop["stop_ids"],
                         "stop_name": stop["name"], "stop_code": "",
                         "stop_point": feature["geometry"]["coordinates"], "wheelchair": "unknown",
                         "distance_m": round(distance), "walk_min": walk_minutes(distance),
-                    })
+                    }
+                    qualified.append(row)
+                    if route_id not in best or distance < best[route_id][0]:
+                        best[route_id] = (distance, row)
+            stop_lines[place_id] = qualified
             places[place_id] = sorted((row for _, row in best.values()), key=line_sort_key)
-        result.update(places=places, availability="available")
+        result.update(places=places, stop_lines=stop_lines, availability="available")
     except (OSError, ValueError, KeyError, TypeError):
         pass
     return result

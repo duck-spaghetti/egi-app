@@ -35,6 +35,13 @@ class Catalogue:
         self.calls.append(values)
         return {'schema_version': 1, 'membership': 'free', 'point_kind': 'absent'}
 
+    def map_point(self, **values):
+        """Record validated projection requests without a second implementation of SQL."""
+        self.calls.append(values)
+        if self.error:
+            raise self.error
+        return {'schema_version': 1, 'point': None, 'map_point': None, 'point_kind': 'absent'}
+
 
 class CatalogueHttpTests(unittest.TestCase):
     """Exercise the installed app router without moderation credentials or network."""
@@ -61,6 +68,22 @@ class CatalogueHttpTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()['point_kind'], 'absent')
         self.assertEqual(self.catalogue.calls[-1]['civic'], '99999 Z')
+
+    def test_map_projection_boundary_and_stale_selection(self):
+        """The new read shares strict validation, safe stale errors and default-disabled approximation."""
+        payload = {'street_id': '1', 'snapshot_id': SNAPSHOT, 'civic': '12/A', 'input_revision': 'r3'}
+        response = self.client.post('/api/address-catalog/v1/map-point', json=payload)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.headers['cache-control'], 'no-store')
+        self.assertIsNone(response.json()['map_point'])
+        self.assertFalse(self.catalogue.calls[-1]['allow_approximate_coordinates'])
+        self.assertEqual(self.catalogue.calls[-1]['input_revision'], 'r3')
+        self.assertEqual(self.client.post('/api/address-catalog/v1/map-point',
+                                         json={**payload, 'crs': 4326}).status_code, 422)
+        self.catalogue.error = Failure(409, 'snapshot_changed')
+        response = self.client.post('/api/address-catalog/v1/map-point', json=payload)
+        self.assertEqual(response.status_code, 409)
+        self.assertNotIn('12/A', response.text)
 
     def test_strict_closed_bounded_json(self):
         """Reject coercion, duplicate keys, URL input, invalid UTF-8 and excess size."""
