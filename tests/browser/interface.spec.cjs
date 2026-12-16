@@ -236,3 +236,20 @@ test('public and trial geographic warnings retain separate places on mobile', as
   expect(await proof.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
   await page.screenshot({path: '.local/egi_lane_c/geography-mobile.png'});
 });
+
+
+test('map caption fits a complete development identity at narrow widths', async ({page}) => {
+  await page.goto('/__fixtures/catalogue');
+  for (const width of [320, 390, 470, 768]) {
+    await page.setViewportSize({width, height: 844});
+    await page.locator('.map-brand-caption small').evaluate(element => {element.textContent = 'v0.2.0.dev0+g123456789abc.dirty · sviluppo';});
+    const geometry = await page.locator('.map-topbar').evaluate(element => {
+      const brand = element.querySelector('.map-wordmark').getBoundingClientRect();
+      const controls = element.querySelector('.map-topbar-controls').getBoundingClientRect();
+      return {right: brand.right, controls: controls.left, overflow: element.scrollWidth > element.clientWidth, height: element.getBoundingClientRect().height};
+    });
+    expect(geometry.right).toBeLessThanOrEqual(geometry.controls);
+    expect(geometry.overflow).toBe(false);
+    expect(geometry.height).toBeLessThan(80);
+  }
+});

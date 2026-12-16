@@ -503,4 +503,6 @@
 .map-brand-caption { display:grid;gap:4px;align-content:center;min-width:0;font:700 .75rem/1.2 "IBM Plex Sans",sans-serif; }
 .map-wordmark .map-brand-caption small { padding:0;font:inherit;font-size:.625rem;overflow-wrap:anywhere; }
 @media(max-width:400px) { .map-brand-caption { font-size:.6875rem; }.map-wordmark .map-brand-caption small { font-size:.5625rem; } }
-@media(max-width:400px){.preview-banner.map-topbar{flex-wrap:wrap}.map-topbar-controls{flex:1 1 190px}}
+.map-wordmark { flex:0 1 auto;min-width:0; }
+.map-wordmark .brand-logo { flex:none; }
+.map-wordmark .map-brand-caption small { white-space:normal; }
