@@ -66,12 +66,17 @@ export function createCataloguePresentation({root = document, onSelect, onAction
   return {
     contexts(envelope, selectedKey) {
       summary.dataset.schema = 'context.v1';
+      selected = null;
+      contexts = [];
+      select.replaceChildren();
       if (envelope?.schema_version !== 1 || !Array.isArray(envelope.items)) {
         renderError('invalid_context'); return;
       }
       const unique = new Set();
       if (envelope.items.some(item => {
-        if (!item || typeof item.context_key !== 'string' || unique.has(item.context_key)) return true;
+        if (!item || typeof item.context_key !== 'string' || !item.context_key ||
+            typeof item.label !== 'string' || item.catalogue_revision == null ||
+            unique.has(item.context_key)) return true;
         unique.add(item.context_key); return false;
       })) {renderError('invalid_context'); return;}
       contexts = envelope.items;

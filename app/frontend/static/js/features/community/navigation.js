@@ -65,7 +65,7 @@ export function mountCommunityNavigation(root = document, view = window) {
     } else if (event.key === 'Tab') {
       const items = focusable();
       const first = items[0] || panel, last = items.at(-1) || panel;
-      if (event.shiftKey && (root.activeElement === first || root.activeElement === panel)) {
+      if (event.shiftKey && (root.activeElement === first || root.activeElement === panel || !panel.contains(root.activeElement))) {
         event.preventDefault(); last.focus();
       } else if (!event.shiftKey && (root.activeElement === last || !panel.contains(root.activeElement))) {
         event.preventDefault(); first.focus();

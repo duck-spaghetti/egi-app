@@ -143,6 +143,10 @@ test('revision conflicts clear counts and expose an explicit provider reload act
   expect(await page.evaluate(() => window.fixtureActions)).toEqual(['reload_context']);
   await page.evaluate(() => window.fixtureCatalogue.contexts(window.fixtureEnvelope, 'unknown'));
   await expect(page.locator('#catalogue-problem')).toContainText('Contesto non valido');
+  await page.evaluate(() => window.fixtureCatalogue.contexts({schema_version: 1,
+    items: [window.fixtureEnvelope.items[0], window.fixtureEnvelope.items[0]]}, 'trial-opaque'));
+  await expect(page.locator('#local-catalogue option')).toHaveCount(0);
+  expect(await page.evaluate(() => window.fixtureSelection)).toEqual([]);
 });
 
 test('new navigation and map identity remain usable at the existing 200 percent text setting', async ({page}, testInfo) => {
