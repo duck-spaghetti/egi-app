@@ -22,3 +22,13 @@ def community_fixture(request: Request):
                 'publication': {'available': request.query_params.get('publication') == '1',
                                 'reason': 'Provider sintetico non montato'}},
         })
+
+
+@app.get('/__fixtures/catalogue')
+def catalogue_fixture(request: Request):
+    """Render the real filter and summary surfaces with an isolated local display mount."""
+    from app.backend.api.pages.schemas import PageSelection
+    resources = request.app.state.resources
+    context = resources.pages_for(resources.source).map(PageSelection())
+    context['local_catalogues'] = {'enabled': True, 'counts': {'display_cards': 2}}
+    return resources.templates.TemplateResponse(request=request, name='pages/map.html', context=context)

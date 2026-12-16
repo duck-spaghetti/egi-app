@@ -5,7 +5,7 @@ module.exports = defineConfig({
   testDir: '../tests/browser', testMatch: '**/interface.spec.cjs', workers: 1,
   timeout: 30000, retries: 0,
   outputDir: '../.local/egi_lane_c/results',
-  reporter: [['list'], ['json', {outputFile: '.local/egi_lane_c/interface.json'}]],
+  reporter: [['list'], ['json', {outputFile: '../.local/egi_lane_c/interface.json'}]],
   use: {baseURL: 'http://127.0.0.1:55130', browserName: 'chromium',
     viewport: {width: 1280, height: 900}, locale: 'it-IT', timezoneId: 'Europe/Rome',
     trace: 'retain-on-failure'},

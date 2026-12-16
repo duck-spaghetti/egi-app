@@ -153,8 +153,8 @@ test('visible-return assertion rejects an equivalent missing-control fault',asyn
   await exit.click();await expect(page.locator('#sheet-saved')).not.toHaveClass(/shown/);
 });
 
-test('authenticated Community views retain organizations, roles and selective submitted content',async({page,context},info)=>{
-  await context.addCookies([{name:'egi_fixture',value:'moderator',url:'http://127.0.0.1:4341'}]);
+test('authenticated Community views retain organizations, roles and selective submitted content',async({page,context,baseURL},info)=>{
+  await context.addCookies([{name:'egi_fixture',value:'moderator',url:baseURL}]);
   const fixture=await (await page.request.get('/__fixtures/preparation')).json();
   let current=structuredClone(fixture.payload),version=fixture.version,submitted;
   const workspace=()=>({id:fixture.id,title:'Preparazione sintetica',source_id:fixture.source,state:'active',permission:'owner',

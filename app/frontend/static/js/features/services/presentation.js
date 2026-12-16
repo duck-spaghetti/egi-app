@@ -516,8 +516,11 @@ function directionsAction(poi) {
   };
 }
 
+/** Trial IDs never become public report targets, even when they collide with a public ID. */
 function reportErrorAction(poi) {
-  if (!poi?.id) return null;
+  const catalogue = context.localCatalogue;
+  if (!poi?.id || ['trial', 'private'].includes(catalogue?.mode) || catalogue?.selected === 'provisional' ||
+      ['egi_canonical_provisional', 'unreviewed_operator_export'].includes(poi.raw?.data_status)) return null;
   const url = new URL("/contribuisci", window.location.origin);
   url.searchParams.set("city_id", String(context.cityId || ""));
   url.searchParams.set("lang", normalizeLang(snapshot().lang));

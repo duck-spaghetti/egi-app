@@ -24,7 +24,8 @@ must provide the existing app dependencies. No provider key or live database is 
 
 For targeted diagnosis use `python checks/browser.py`, `checks/offline.py` or
 `checks/pdf.py`. These are the same required Complete stages. Playwright owns a
-synthetic app at fixed loopback origin 4341, refuses an existing listener there,
+synthetic app at loopback origin 4341 by default (`EGI_BROWSER_PORT` selects an
+explicit task-owned port, e.g. 55131 for lane C), refuses an existing listener there,
 and creates a fresh context per test. It does not reuse the desktop browser's
 profile or existing 4328/4335 previews. `checks/fixture_app.py` composes the real app
 factory and substitutes a synthetic canonical reader; Community renders the actual

@@ -32,19 +32,19 @@ body #moderation .workspace,body #moderation .catalogue{height:calc(100dvh - 119
 /* One shared local sidebar; page-specific toolbars remain owned by their pages. */
 body:has(.egi-nav){--egi-nav-width:248px;--egi-nav-inset:var(--egi-nav-width);padding-left:var(--egi-nav-inset)}
 html[data-community-nav=closed] body:has(.egi-nav){--egi-nav-inset:0px}
-.egi-workspace-toolbar{display:flex;align-items:center;gap:16px;min-height:60px;padding:8px 20px;box-sizing:border-box;border-bottom:1px solid #dcd7cb;background:#fbf9f3;color:#24221e;font:500 14px/1.4 'IBM Plex Sans',sans-serif}
-.egi-nav{position:fixed;inset:0 auto 0 0;width:var(--egi-nav-width);height:100dvh;box-sizing:border-box;z-index:100;display:flex;flex-direction:column;gap:10px;padding:16px 12px;overflow-y:auto;background:#fbf9f3;border-right:1px solid #dcd7cb;color:#24221e;font:500 14px/1.35 'IBM Plex Sans',sans-serif}
+.egi-workspace-toolbar{display:flex;align-items:center;gap:16px;min-height:60px;padding:8px 20px;box-sizing:border-box;border-bottom:1px solid #dcd7cb;background:#fbf9f3;color:#24221e;font:500 .875rem/1.4 'IBM Plex Sans',sans-serif}
+.egi-nav{position:fixed;inset:0 auto 0 0;width:var(--egi-nav-width);height:100dvh;box-sizing:border-box;z-index:100;display:flex;flex-direction:column;gap:10px;padding:16px 12px;overflow-y:auto;background:#fbf9f3;border-right:1px solid #dcd7cb;color:#24221e;font:500 .875rem/1.35 'IBM Plex Sans',sans-serif}
 .egi-nav a,.egi-nav-unavailable{display:flex;gap:7px;align-items:center;min-height:44px;box-sizing:border-box;padding:10px;border-radius:8px;color:inherit;text-decoration:none;overflow-wrap:anywhere}
-.egi-nav .egi-mark{font-size:20px;font-weight:700;letter-spacing:-.4px}
+.egi-nav .egi-mark{font-size:1.25rem;font-weight:700;letter-spacing:-.4px}
 .egi-mark img{width:53px;height:34px}
 .egi-nav nav{display:grid;gap:3px}
 .egi-nav a:hover,.egi-nav a[aria-current]{background:#eee9de;color:#982f16}
 .egi-nav a[aria-current]{box-shadow:inset 3px 0 #b9361a}
 .egi-nav-secondary{margin-top:8px;padding-top:10px;border-top:1px solid #ddd6c9}
 .egi-nav-unavailable{display:block;color:#716b60}
-.egi-nav-unavailable small{display:block;font-size:11px;font-weight:400;margin-top:3px}
+.egi-nav-unavailable small{display:block;font-size:.6875rem;font-weight:400;margin-top:3px}
 .egi-nav .map-return{margin-top:auto;border:1px solid #d5cdbc}
-.egi-nav-toggle,.egi-nav-close{min-height:44px;padding:9px 12px;border:1px solid #d5cdbc;border-radius:8px;background:#fffdf9;color:#24221e;font:600 13px/1.3 'IBM Plex Sans',sans-serif;cursor:pointer}
+.egi-nav-toggle,.egi-nav-close{min-height:44px;padding:9px 12px;border:1px solid #d5cdbc;border-radius:8px;background:#fffdf9;color:#24221e;font:600 .8125rem/1.3 'IBM Plex Sans',sans-serif;cursor:pointer}
 .egi-nav :is(a,button):focus-visible,.egi-nav-toggle:focus-visible{outline:2px solid #a43417;outline-offset:2px}
 html[data-community-nav=closed] .egi-nav{visibility:hidden;pointer-events:none}
 .egi-nav-backdrop{position:fixed;inset:0;z-index:99;background:#17130d66}
@@ -58,3 +58,11 @@ html[data-community-nav=closed] .egi-nav{visibility:hidden;pointer-events:none}
  html[data-community-nav=open][data-community-nav-ready=true] body:has(.egi-nav){overflow:hidden}
 }
 @media(prefers-reduced-motion:reduce){.egi-nav,.egi-nav-backdrop{transition:none}}
+/* Keep the new shell responsive to the existing 100–200% text preference. */
+html:has(.egi-nav){font-size:calc(100% * var(--egi-text-scale,1))}
+@media(max-width:899px){.egi-workspace-toolbar{flex-wrap:wrap;gap:8px}.egi-nav-toggle{max-width:100%;overflow-wrap:anywhere}}
+/* Legacy page styles must not shrink or independently scroll sidebar groups. */
+.egi-nav>*{flex-shrink:0}
+.egi-nav nav{overflow:visible;flex:none}
+.egi-nav nav a{font-size:.875rem;white-space:normal}
+.egi-nav .egi-mark{flex-wrap:wrap;overflow-wrap:normal}

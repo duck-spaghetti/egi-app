@@ -1,6 +1,6 @@
 /** Visible local navigation and map identity against synthetic production templates. */
 const {test, expect} = require(process.env.EGI_PLAYWRIGHT_MODULE || '@playwright/test');
-/* global window, document, localStorage, getComputedStyle */
+/* global window, document, localStorage, getComputedStyle, requestAnimationFrame */
 
 test.beforeEach(async ({page}) => {
   await page.route('**/*', route => {
@@ -89,3 +89,100 @@ for (const width of [320, 390, 768, 1280]) {
     await page.screenshot({path: testInfo.outputPath(`map-${width}.png`)});
   });
 }
+
+async function catalogue(page) {
+  await page.goto('/__fixtures/catalogue');
+  await page.evaluate(async () => {
+    const {createCataloguePresentation} = await import('/static/js/features/community/catalogue-presentation.js');
+    window.fixtureSelection = [];
+    window.fixtureActions = [];
+    window.fixtureCatalogue = createCataloguePresentation({
+      onSelect: key => window.fixtureSelection.push(key),
+      onAction: action => window.fixtureActions.push(action.code),
+    });
+    window.fixtureEnvelope = {schema_version: 1,
+      library_only_entries: [{title: 'Helpinet archiviata'}],
+      items: [
+        {context_key: 'trial-opaque', label: 'Roma', mode: 'trial', preparation_id: 'p-roma', catalogue_revision: 'r1', available: true},
+        {context_key: 'public-opaque', label: 'Tutte le preparazioni', mode: 'published', catalogue_revision: 'r1', available: true},
+      ]};
+    window.fixtureCatalogue.contexts(window.fixtureEnvelope, 'trial-opaque');
+    window.fixtureCatalogue.state({context_key: 'trial-opaque', catalogue_revision: 'r1',
+      result_counts: {services_total: 1785, services_filtered: 10, services_with_point: 8,
+        services_without_point: 2, markers: 6, active_proposals: 4, services_with_active_proposals: 3},
+      removed_filters: [{code: 'previous-term', label: 'Prestazione precedente'}]});
+  });
+  await page.getByRole('button', {name: 'Filtri', exact: true}).click();
+}
+
+test('one native catalog selector presents scoped counts and library-only archives', async ({page}) => {
+  await catalogue(page);
+  await expect(page.locator('#local-catalogue')).toHaveCount(1);
+  await expect(page.locator('#local-catalogue')).toBeVisible();
+  await expect(page.locator('#local-catalogue option')).toHaveCount(2);
+  await expect(page.locator('#catalogue-library-only')).toContainText('Altre preparazioni');
+  await expect(page.locator('#catalogue-filter-counts')).toContainText('4 proposte aperte · 3 servizi con proposte');
+  await expect(page.locator('#catalogue-removed-filters')).toContainText('Prestazione precedente');
+  await expect(page.locator('#local-catalogue-summary')).toContainText('1785 servizi totali · 10 risultati · 8 con punto · 2 senza punto · 6 marker');
+  await page.locator('#local-catalogue').selectOption('public-opaque');
+  expect(await page.evaluate(() => window.fixtureSelection)).toEqual(['public-opaque']);
+  await expect(page.locator('#local-catalogue-summary')).toHaveAttribute('data-state', 'loading');
+  await expect(page.locator('#catalogue-filter-counts')).toBeEmpty();
+  // The provider decides navigation; this renderer makes no HTTP request or editorial change.
+  await expect(page).toHaveURL(/__fixtures\/catalogue/);
+});
+
+test('revision conflicts clear counts and expose an explicit provider reload action', async ({page}) => {
+  await catalogue(page);
+  await page.evaluate(() => window.fixtureCatalogue.state({context_key: 'trial-opaque', catalogue_revision: 'r2', result_counts: {services_total: 999}}));
+  await expect(page.locator('#catalogue-problem')).toContainText('Il catalogo è cambiato');
+  await expect(page.locator('#catalogue-filter-counts')).toBeEmpty();
+  await expect(page.locator('#local-catalogue-summary')).not.toContainText('1785');
+  await page.evaluate(() => window.fixtureCatalogue.error('catalogue_changed', [{code: 'reload_context', label: 'Ricarica contesto'}]));
+  await page.getByRole('button', {name: 'Ricarica contesto'}).click();
+  expect(await page.evaluate(() => window.fixtureActions)).toEqual(['reload_context']);
+  await page.evaluate(() => window.fixtureCatalogue.contexts(window.fixtureEnvelope, 'unknown'));
+  await expect(page.locator('#catalogue-problem')).toContainText('Contesto non valido');
+});
+
+test('new navigation and map identity remain usable at the existing 200 percent text setting', async ({page}, testInfo) => {
+  await page.addInitScript(() => localStorage.setItem('egi-text-zoom', '200'));
+  await page.setViewportSize({width: 320, height: 900});
+  await page.goto('/community');
+  const toggle = page.locator('[data-nav-toggle]');
+  await toggle.click();
+  await expect(page.locator('#community-navigation')).toBeVisible();
+  expect(await page.locator('#community-navigation').evaluate(node => parseFloat(getComputedStyle(node).fontSize))).toBeGreaterThanOrEqual(28);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  const items = await page.locator('#community-navigation nav:first-of-type > *').evaluateAll(nodes => nodes.map(node => {
+    const r = node.getBoundingClientRect();return {top: r.top, bottom: r.bottom};
+  }));
+  for (let i = 1; i < items.length; i++) expect(items[i].top).toBeGreaterThanOrEqual(items[i - 1].bottom);
+  await page.screenshot({path: testInfo.outputPath('community-320-text200.png')});
+  await page.goto('/map');
+  await expect(page.locator('.map-brand-caption')).toContainText('map');
+  const caption = await page.locator('.map-brand-caption').boundingBox();
+  const controls = await page.locator('.map-topbar-controls').boundingBox();
+  expect(caption.x + caption.width <= controls.x + 1 || caption.y + caption.height <= controls.y + 1).toBe(true);
+  await page.screenshot({path: testInfo.outputPath('map-320-text200.png')});
+});
+
+test('record synthetic shell render costs independently from provider latency', async ({page}, testInfo) => {
+  await page.goto('/community');
+  const samples = await page.evaluate(async () => {
+    const toggle = document.querySelector('[data-nav-toggle]');
+    const values = [];
+    for (let i = 0; i < 21; i++) {
+      const start = performance.now();
+      toggle.click();
+      await new Promise(resolve => requestAnimationFrame(resolve));
+      if (i) values.push(performance.now() - start);
+    }
+    return values.sort((a, b) => a - b);
+  });
+  await testInfo.attach('shell-costs.json', {body: JSON.stringify({
+    scope: 'synthetic shell only; no provider/database', samples,
+    median_ms: samples[Math.floor(samples.length / 2)], p95_ms: samples[Math.ceil(samples.length * .95) - 1],
+  }, null, 2), contentType: 'application/json'});
+  expect(samples).toHaveLength(20);
+});

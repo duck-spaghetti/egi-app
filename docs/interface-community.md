@@ -46,3 +46,45 @@ Playwright Test tool with `checks/interface.playwright.cjs`. It reserves loopbac
 installation, `EGI_PLAYWRIGHT_MODULE` may name its `@playwright/test` directory.
 The fixture blocks no live data; the browser tests reject every non-loopback request.
 Screenshots/results are retained under `.local/egi_lane_c/`.
+
+## Catalog presentation and lane B handoff
+
+The single `#local-catalogue` select now lives in `#catalogue-controls` inside
+Filters. `#local-catalogue-summary` stays visible on the map with Filters closed.
+The existing legacy selector still works with these IDs. Its rendered label is
+mirrored for compatibility until B mounts `context.v1`; legacy views are never
+renamed as published views.
+
+B imports `createCataloguePresentation` from
+`features/community/catalogue-presentation.js` and passes callbacks:
+
+```js
+const display = createCataloguePresentation({root: document, onSelect, onAction, text});
+display.contexts(envelope, selectedContextKey);
+display.state({context_key, catalogue_revision, result_counts, removed_filters, actions});
+// Structured errors from every read, including facets/taxonomy/details:
+display.error('catalogue_changed', actions);
+```
+
+`envelope` is B's `context.v1` (`schema_version:1`, `items[].context_key`, mode,
+label, preparation, revision, availability and `library_only_entries`). Unknown or
+duplicate contexts fail visibly. The presentation never chooses a default, loads a
+page, reads permissions, writes browser selection or computes filter compatibility.
+B owns URL/header consistency, transition receipts, revision invalidation and
+clearing obsolete map results. `onSelect` receives only an offered available key;
+`onAction` receives a provider action. B must dispose the display on a replaced
+page lifecycle. Optional `text` supplies translated labels through existing i18n.
+
+`result_counts` uses the agreed `services_total`, `services_filtered`,
+`services_with_point`, `services_without_point`, `markers`, `active_proposals` and
+`services_with_active_proposals`. Missing counts are not invented as zero.
+Initial descriptor counts are not displayed as fresh filtered counts. Revision
+mismatch clears the displayed results and reports an explicit context reload.
+Archives without a map view have one library message/link outside the select.
+
+The current browser fixture covers presentation only: it is not the B reader or
+transition provider and does not close M3-T03's integrated acceptance. B retains
+`local-catalogue.js`, `loader.js` and transport/cache ownership. C retains this DOM,
+CSS and renderer. The specific public report link is suppressed on known private,
+trial and unreviewed export cards, including an ID identical to a public service;
+only B's explicit authorized handoff can open the corresponding editor.

@@ -2,6 +2,19 @@
   <div class="sheet-nav-row"><span aria-hidden="true"></span><div class="grabber" aria-hidden="true"></div>{% include 'components/sheet_actions.html' %}</div>
   <div class="sheet-head"><h2 data-i18n="map.filters">Filtri</h2></div>
   <div class="sheet-body" id="filter-sheet-host"><div id="filter-controls">
+    {% if local_catalogues %}
+    <fieldset class="catalogue-filter-group" id="catalogue-controls">
+      <legend>Catalogo</legend>
+      <label for="local-catalogue">Catalogo visualizzato</label>
+      <select id="local-catalogue" aria-describedby="local-catalogue-status"><option value="legacy">Precedente</option><option value="provisional">Provvisorio · non approvato</option></select>
+      <p id="local-catalogue-status" role="status" aria-live="polite"></p>
+      <p id="catalogue-filter-counts"></p>
+      <p id="catalogue-removed-filters" hidden></p>
+      <p id="catalogue-library-only" hidden>Altre preparazioni consultabili in Community · <a href="/community/preparazioni">Apri Preparazioni</a></p>
+      <p id="catalogue-problem" role="alert" hidden></p>
+      <div id="catalogue-actions"></div>
+    </fieldset>
+    {% endif %}
         <div class="list-toolbar" role="toolbar" aria-label="Filtri e ordinamento">
           <label class="list-order"><span>Ordina</span><select id="sort-services"><option value="name">Nome</option><option value="distance">Distanza</option></select></label>
           <button type="button" id="pick-reference" class="list-pick">Scegli punto</button>
