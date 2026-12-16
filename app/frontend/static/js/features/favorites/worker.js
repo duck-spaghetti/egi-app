@@ -1,5 +1,5 @@
 /** Dedicated, versioned offline shell: no API, private page, map or transport caching. */
-const CACHE = 'egi-favorites-shell-v23';
+const CACHE = 'egi-favorites-shell-v24';
 const ASSETS = [
   "/preferiti",
   "/preferiti/liste",
@@ -19,6 +19,7 @@ const ASSETS = [
   "/static/assets/icons/ui/bookmark.svg",
   "/static/js/features/favorites/offline.js",
   "/static/js/features/services/presentation.js",
+  "/static/js/features/community/geography-presentation.js",
   "/static/js/features/services/r2-card.js",
   "/static/js/features/services/source-facts.js",
   "/static/js/features/services/unit-readiness.js",

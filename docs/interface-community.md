@@ -99,8 +99,8 @@ exact banners `approssimazione al civico` and `app. sulla via`; detail guidance
 explains that routing follows the approximate real point. Invalidated acceptances
 are displayed as requiring verification.
 
-This pure renderer is independently tested but is not yet attached to service
-rows or details: B owns the safe projection field and multiple-location adapter.
+This renderer is independently tested and attached to service rows, headers and
+shared pins: B owns the safe projection field and multiple-location adapter.
 The integrated proof must cover trial list/detail without a point, public
 telephone/online without a point, and approved public approximations. The helper
 alone does not establish those data policies or their visibility in the real map.
@@ -118,3 +118,7 @@ controls their readable membership and publication predicate.
 The mobile fixture renders production header/row functions with two distinct
 places; it verifies warnings and no invented route for a null principal point.
 Provider integration and actual multi-place marker projection still require M2a.
+
+The offline Favorites shell includes this pure module because its shared service
+presentation imports it. Cache v24 refreshes the module graph; no API, private page
+or geographic provider response is added to the cache allowlist.
