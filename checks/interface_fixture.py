@@ -1,0 +1,24 @@
+"""Serve the real local UI on a task-owned synthetic origin, without database access.
+
+The capabilities below describe fixture pages only. Product destinations are supplied
+by lane B; mounting this module never implements or authorizes data publication.
+"""
+from fastapi import Request
+from checks.fixture_app import app
+
+app.state.community = True
+
+
+@app.get('/community')
+@app.get('/community/preparazioni')
+@app.get('/community/pubblicazione')
+def community_fixture(request: Request):
+    """Render the real shell with explicit synthetic destination capabilities."""
+    return request.app.state.resources.templates.TemplateResponse(
+        request=request, name='community/home.html', context={
+            'stats': [2, 1, 0, 1, 0], 'incoming': 0, 'recent': [],
+            'community_destinations': {
+                'preparations': {'available': True},
+                'publication': {'available': request.query_params.get('publication') == '1',
+                                'reason': 'Provider sintetico non montato'}},
+        })
