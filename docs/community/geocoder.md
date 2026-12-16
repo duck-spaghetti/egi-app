@@ -235,3 +235,26 @@ Comma-separated street/civic text such as `Viale Stefanini, 15 Roma` uses the sa
 local civic grammar as an unsplit address. Only the immediately following numeric
 part is reconciled; source input and existing suffix/ambiguity rules remain intact.
 A parsed civic does not upgrade a provider's office/area result to building precision.
+
+### Targeted local ANNCSU adapter
+
+`geocoding.anncsu.Anncsu` adapts the existing restricted `AddressCatalog` reader
+when explicitly selected by the server's geographic plan. It supports Rome/IT
+without guessing a missing municipality. Suggested streets and map reads use the
+same snapshot. Every candidate retains the catalogue/build metadata, original
+EPSG:6706 coordinates and separately projected EPSG:4326 point. Source civic
+coordinates remain candidates, without editorial verification or register writes.
+
+Approximation is disabled by default. An explicit trusted opt-in allows
+`interpolated_civic` as `civic_estimate` and `street_representative` as `street`;
+interpolation cannot enter the precise-civic matching path. This policy contributes
+to the Geocoder configuration fingerprint. No point for 12/G is inherited from
+12/A. Missing source coordinates remain absent unless an allowed estimate exists.
+Catalogue errors/snapshot changes do not activate an external fallback. Existing
+ANNCSU street/civic autocomplete remains in the catalogue interface; this adapter
+advertises only search. It is not automatically added to existing callers.
+
+The pure adapter tests and `tests/test_geocoder_anncsu_native.py` cover this seam.
+The native suite requires explicit `EGI_DATABASE_REPO`, deploys the pinned composed
+provider on an owned socket-only cluster, and uses the actual `egi_catalog_reader`
+role. `EGI_GEO_NATIVE_PORT` selects its isolated socket port (lane A: 55114).

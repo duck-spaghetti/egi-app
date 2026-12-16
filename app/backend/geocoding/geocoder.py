@@ -31,6 +31,7 @@ class Geocoder:
         self._autocomplete_operation = None
         policy = {'rule': 'egi-geocoder/1', 'mode': mode, 'deadline': deadline,
                   'providers': [{'name': p.name, 'public': p.public,
+                    **({'configuration_id': p.configuration_id} if hasattr(p, 'configuration_id') else {}),
                     'transport': {key: getattr(getattr(p, 'transport', None), key, None)
                                   for key in ('timeout', 'interval', 'positive_ttl', 'negative_ttl', 'limit',
                                               'daily_limit', 'session_limit')}}
@@ -262,7 +263,7 @@ class Geocoder:
             actual = parsed.street or candidate.line1
             if candidate.precision == 'area':
                 return not candidate.line1 or fold(expected) == fold(actual)
-            return candidate.precision in ('street', 'building') and fold(expected) == fold(actual)
+            return candidate.precision in ('street', 'building', 'civic_estimate') and fold(expected) == fold(actual)
 
         approximate = next((c for c in candidates if appropriate_suggestion(c)), None)
         if approximate:
