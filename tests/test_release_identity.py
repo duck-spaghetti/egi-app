@@ -74,6 +74,7 @@ class ReleaseIdentityTests(unittest.TestCase):
         self.assertIn('sviluppo', value.label)
         for call in run.call_args_list:
             self.assertNotIn('GIT_DIR', call.kwargs['env'])
+            self.assertEqual(call.kwargs['env']['GIT_OPTIONAL_LOCKS'], '0')
             self.assertEqual(call.args[0][1:3], ['-C', str(self.folder)])
 
     def test_source_cannot_mask_a_stale_artifact(self):

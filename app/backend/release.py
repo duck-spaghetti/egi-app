@@ -74,6 +74,7 @@ def source_release(root: Path) -> Release:
     if not (root / '.git').exists():
         raise RuntimeError('Application release metadata unavailable')
     environment = {key: value for key, value in os.environ.items() if not key.startswith('GIT_')}
+    environment['GIT_OPTIONAL_LOCKS'] = '0'
     try:
         revision = subprocess.run(['git', '-C', str(root), 'rev-parse', '--verify', 'HEAD'],
             check=True, capture_output=True, text=True, timeout=5, env=environment).stdout.strip()
