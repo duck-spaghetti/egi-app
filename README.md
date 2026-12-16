@@ -1403,3 +1403,7 @@ to the isolated imported database, run uvicorn app.backend.api.community.local:b
 --factory --host 127.0.0.1 --no-proxy-headers. This opt-in composition only
 mounts local operator tools. Normal application startup keeps its existing login.
 The map reads published governance heads. /community opens the operator workspace.
+
+Community catalogue summaries include the retained EGI fields. Full records,
+web quotations and original downloads load on demand. Only the selected
+reviewer's open options feed the queue. Archived findings remain in history.

@@ -1,3 +1,4 @@
+import {r2Info,r2Hours,r2Contacts,r2Sources} from './r2-card.js';
 import {renderUnitAssessment} from './unit-readiness.js';
 import {renderSourceInformation,renderSourceContacts,renderSourceHours as renderEgiSourceHours} from './source-facts.js';
 import {escapeHtml,categoryCaption,folded,distanceKm,normalizeLang} from "../../format.js";
@@ -202,6 +203,7 @@ function serviceOrganiser(poi) {
 /** Service type: main offer cluster of the card's primary need, else the source's service name. */
 
 function serviceKind(poi) {
+  if(poi.raw?.data_status==='egi_canonical_provisional')return [...new Set((poi.raw.offers||[]).map(o=>o.label))].join(' · ')||poi.title;
   const raw=poi.raw || {};
   if(raw.preview_members)return (raw.offers||[]).map(t=>t.label).join(' · ')||poi.title;
   const primary=raw.category?.slug || raw.needs?.[0];
@@ -233,17 +235,18 @@ function renderServiceHeader(poi, {notice=""} = {}) {
     <p class="service-where">${escapeHtml(poi.address || raw.placement?.label || "")}</p>
     <div class="service-quick-actions">${renderQuickActions(poi)}</div>
     <div class="service-summary">
-      <div class="service-summary-cell" data-opening-cell${status.kind==='unknown'?' hidden':''}><span class="service-summary-label">${escapeHtml(t('map.card.hours',{},'Orario'))}</span><p class="service-status ${status.kind}" data-opening-summary data-opening-service="${escapeHtml(poi.id)}"><strong title="${escapeHtml(status.label)}">${escapeHtml(openingSummary(status))}</strong><small hidden></small></p></div>
+      <div class="service-summary-cell" data-opening-cell${status.kind==='unknown'?' hidden':''}><span class="service-summary-label">${raw.summary?.phone_h24?'Accesso in sede':escapeHtml(t('map.card.hours',{},'Orario'))}</span><p class="service-status ${status.kind}" data-opening-summary data-opening-service="${escapeHtml(poi.id)}"><strong title="${escapeHtml(status.label)}">${escapeHtml(openingSummary(status))}</strong><small hidden></small></p></div>
+      ${raw.summary?.phone_h24?`<div class="service-summary-cell"><span class="service-summary-label">Telefono</span><strong>H24</strong></div>`:''}
+      ${raw.summary?.physical_note?`<div class="service-summary-cell"><span class="service-summary-label">Accesso in sede</span><strong>${escapeHtml(raw.summary.physical_note)}</strong></div>`:''}
       ${distance?`<div class="service-summary-cell"><span class="service-summary-label">${escapeHtml(t('map.card.distance',{},'Distanza'))}</span><span class="service-distance">${escapeHtml(distance)}</span></div>`:''}
-      <div class="service-summary-cell service-transit-summary" hidden><div data-summary-transit-service="${escapeHtml(poi.id)}" role="group" aria-label="${escapeHtml(t('map.card.stops',{},'Fermate vicine'))}" aria-live="polite">${escapeHtml(t('map.card.stops_loading',{},'Caricamento…'))}</div></div>
-      ${raw.organizers?.length?`<div class="service-summary-cell service-organizers"><span class="service-summary-label">${escapeHtml(t('map.card.organizer',{},'Organizzatore'))}</span><span>${raw.organizers.map(o=>escapeHtml(o.name)).join(', ')}</span></div>`:''}
+      ${raw.organizers?.length?`<div class="service-summary-cell service-organizers"><span class="service-summary-label">${raw.data_status==='egi_canonical_provisional'?'Ente':escapeHtml(t('map.card.organizer',{},'Organizzatore'))}</span><span>${raw.organizers.map(o=>escapeHtml(o.name)).join(', ')}</span></div>`:''}
     </div>
     ${notice}
   </header>`;
 }
 
-function renderServiceAnchors(){
- return SERVICE_SECTIONS.map(([id,label],i)=>`<button type="button" data-jump="${id}" class="${i===0?"on":""}">${label}</button>`).join("");
+function renderServiceAnchors(poi=null){
+ return SERVICE_SECTIONS.map(([id,label],i)=>`<button type="button" data-jump="${id}" class="${i===0?"on":""}">${poi?.raw?.data_status==='egi_canonical_provisional'&&poi.raw.placement?.section==='directory'&&id==='arrivare'?'Modalità':label}</button>`).join("");
 }
 
 function chipList(items, interpreted=new Set()) {
@@ -268,6 +271,7 @@ function uncoveredPrestazioni(raw) {
 }
 
 function renderInfoSection(poi) {
+  if(poi.raw?.data_status==='egi_canonical_provisional')return r2Info(poi.raw);
   if(poi.raw?.preview_unit)return renderUnitAssessment(poi.raw);
   if(poi.raw?.preview_members)return renderSourceInformation(poi.raw);
   if (poi.raw?.data_status === "approved_canonical_local") return renderCanonicalInfo(poi);
@@ -298,6 +302,7 @@ function renderInfoSection(poi) {
 /** Lesson times by level, enrolment, reception hours and summer closure of a course site. */
 
 function renderContactsSection(poi) {
+  if(poi.raw?.data_status==='egi_canonical_provisional')return r2Contacts(poi.raw, (contact, websiteLabel) => renderContacts([contact], websiteLabel));
   if(poi.raw?.preview_members)return renderSourceContacts(poi.raw,contact=>renderContacts([contact]));
   const contacts=[...(poi.contacts || []),...(poi.place_contacts || [])].filter(c=>c?.is_active!==false);
   if(poi.raw?.data_status==='unreviewed_operator_export')return `<section class="detail-section service-section" id="sec-contatti"><h3>Contatti delle fonti</h3>${contacts.length?contacts.map(c=>`<h4>${escapeHtml(c.source_note||'Contatto della fonte')}</h4>${contactActions([c]).length?renderContacts([c]):`<p class="source-contact-literal">${escapeHtml(c.value)}<small>Contatto testuale o composto: da verificare, nessun numero composto automaticamente.</small></p>`}`).join(''):'<p>Contatti non indicati.</p>'}</section>`;
@@ -307,6 +312,7 @@ function renderContactsSection(poi) {
 }
 
 function renderSourcesSection(poi) {
+  if(poi.raw?.data_status==='egi_canonical_provisional')return r2Sources(poi.raw);
   if (poi.raw?.data_status === "approved_canonical_local") return renderCanonicalSources(poi);
   const raw=poi.raw || {};
   const interpreted=[...(raw.offers || []),...(raw.audiences || []),...(raw.access_tags || [])].filter(x=>x.interpreted);
@@ -383,7 +389,7 @@ function renderServiceEnd(poi) {
 
 /** Close, anchors, the header's data flag, and the compact header while scrolling. */
 
-function renderContacts(contacts) {
+function renderContacts(contacts, websiteLabel) {
   const activeContacts = contacts.filter((contact) => contact?.is_active !== false);
   const actions = contactActions(activeContacts);
   if (!actions.length) {
@@ -392,7 +398,7 @@ function renderContacts(contacts) {
 
   // Rows (r2 restyle): icon, value, kind; phones, then e-mail, then websites and the rest.
   const order = {phone: 1, whatsapp: 2, email: 3, telegram: 4, website: 5, other: 6};
-  const kinds = {phone: "Telefono", whatsapp: "WhatsApp", email: "E-mail", telegram: "Telegram", website: "Sito web", other: "Altro"};
+  const kinds = {phone: "Telefono", whatsapp: "WhatsApp", email: "E-mail", telegram: "Telegram", website: websiteLabel || "Sito web", other: "Altro"};
   return `
     <ul class="contact-list">
       ${[...actions].sort((a, b) => (order[a.kind] || 9) - (order[b.kind] || 9)).map((action) => `
@@ -723,6 +729,7 @@ function dailyHours(display, week, now) {
 }
 
 function renderHoursSection(poi, now=new Date()) {
+  if(poi.raw?.data_status==='egi_canonical_provisional')return r2Hours(poi.raw);
   if(poi.raw?.preview_members)return renderEgiSourceHours(poi.raw);
   if(poi.raw?.data_status==='unreviewed_operator_export')return `<section class="detail-section service-section" id="sec-orari"><h3>Orari e periodi delle fonti</h3><p>Nessun orario generale o stato di apertura corrente scelto. Corso, iscrizioni e ambiti irrisolti restano distinti.</p>${(poi.raw.preview_hours||[]).map(group=>`<h4>${escapeHtml(group.source)} · ${escapeHtml(group.title)}</h4>${group.values.length?group.values.map(o=>`<p class="source-hours-text"><strong>${escapeHtml(o.scope)}</strong><br>${escapeHtml(o.text)}</p>`).join(''):'<p>Orari non indicati in questa scheda.</p>'}`).join('')}</section>`;
   if (poi.raw?.data_status === "approved_canonical_local") return renderCanonicalHours(poi,now);
@@ -765,7 +772,7 @@ function renderSourceHours(display) {
 }
 
 function nextLesson(display, now = new Date()) {
-  const parts=Object.fromEntries(new Intl.DateTimeFormat("en-GB",{timeZone:context.profile?.timezone || "UTC",weekday:"short",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).formatToParts(now).map(p=>[p.type,p.value]));
+  const parts=Object.fromEntries(new Intl.DateTimeFormat("en-GB",{timeZone:display.timezone || context.profile?.timezone || "UTC",weekday:"short",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).formatToParts(now).map(p=>[p.type,p.value]));
   const dayIndex=["Mon","Tue","Wed","Thu","Fri","Sat","Sun"].indexOf(parts.weekday);
   const keys=["lun","mar","mer","gio","ven","sab","dom"];
   const minute=Number(parts.hour)*60+Number(parts.minute);
@@ -795,7 +802,7 @@ function sourceOpeningStatus(display, now = new Date()) {
   // Calculated from source intervals in Rome time, without asserting completeness.
   const unknown={kind:"unknown",label:"Orario non disponibile",note:display?.opening_note || "Orari della fonte non revisionati"};
   if (!display?.days || !Number.isFinite(now.getTime())) return unknown;
-  const parts=Object.fromEntries(new Intl.DateTimeFormat("en-GB",{timeZone:context.profile?.timezone || "UTC",weekday:"short",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).formatToParts(now).map(p=>[p.type,p.value]));
+  const parts=Object.fromEntries(new Intl.DateTimeFormat("en-GB",{timeZone:display.timezone || context.profile?.timezone || "UTC",weekday:"short",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).formatToParts(now).map(p=>[p.type,p.value]));
   const dayIndex=["Mon","Tue","Wed","Thu","Fri","Sat","Sun"].indexOf(parts.weekday);
   const keys=["lun","mar","mer","gio","ven","sab","dom"];
   const day=display.days.find(d=>d.day===keys[dayIndex]);

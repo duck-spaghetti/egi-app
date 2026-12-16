@@ -1,0 +1,351 @@
+{
+  "conditions": {
+    "items": {
+      "additionalProperties": false,
+      "properties": {
+        "combination": {
+          "enum": [
+            "all",
+            "any",
+            "unknown"
+          ]
+        },
+        "scope": {
+          "enum": [
+            "service",
+            "location",
+            "delivery",
+            "contact",
+            "enrolment",
+            "activity",
+            "unknown",
+            "prestation"
+          ]
+        },
+        "scope_ref": {
+          "type": "string"
+        },
+        "scope_uncertain": {
+          "type": "boolean"
+        },
+        "text": {
+          "type": "string"
+        },
+        "type": {
+          "enum": [
+            "audience",
+            "eligibility",
+            "booking",
+            "referral",
+            "documents",
+            "other"
+          ]
+        }
+      },
+      "required": [
+        "type",
+        "text"
+      ],
+      "type": "object"
+    },
+    "type": "array"
+  },
+  "contacts": {
+    "items": {
+      "additionalProperties": false,
+      "properties": {
+        "channel": {
+          "enum": [
+            "phone",
+            "email",
+            "website",
+            "other"
+          ]
+        },
+        "display": {
+          "type": "string"
+        },
+        "literal": {
+          "type": "string"
+        },
+        "owner": {
+          "enum": [
+            "service",
+            "organization",
+            "location",
+            "delivery",
+            "unknown"
+          ]
+        },
+        "purpose": {
+          "type": "string"
+        },
+        "scope_ref": {
+          "type": "string"
+        },
+        "value": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "channel",
+        "value",
+        "owner"
+      ],
+      "type": "object"
+    },
+    "type": "array"
+  },
+  "costs": {
+    "items": {
+      "additionalProperties": false,
+      "properties": {
+        "amount": {
+          "type": "number"
+        },
+        "currency": {
+          "type": "string"
+        },
+        "scope": {
+          "enum": [
+            "service",
+            "location",
+            "delivery",
+            "contact",
+            "enrolment",
+            "activity",
+            "unknown"
+          ]
+        },
+        "scope_ref": {
+          "type": "string"
+        },
+        "state": {
+          "enum": [
+            "free",
+            "paid",
+            "contribution",
+            "variable",
+            "unknown"
+          ]
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "state"
+      ],
+      "type": "object"
+    },
+    "type": "array"
+  },
+  "schedules": {
+    "items": {
+      "additionalProperties": false,
+      "properties": {
+        "access_location": {
+          "type": "string"
+        },
+        "all_day": {
+          "type": "boolean"
+        },
+        "appointment_required": {
+          "type": "boolean"
+        },
+        "appointment_scope": {
+          "const": "uncertain"
+        },
+        "audience": {
+          "type": "string"
+        },
+        "calendar_state": {
+          "const": "requires_calendar"
+        },
+        "constraints": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "contact_refs": {
+          "items": {
+            "pattern": "^/contacts/[0-9]+$",
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "intervals": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "end": {
+                "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9](:[0-5][0-9])?$",
+                "type": "string"
+              },
+              "note": {
+                "type": "string"
+              },
+              "overnight": {
+                "type": "boolean"
+              },
+              "start": {
+                "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9](:[0-5][0-9])?$",
+                "type": "string"
+              },
+              "weekday": {
+                "maximum": 7,
+                "minimum": 1,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "weekday",
+              "start",
+              "end"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "mode_label": {
+          "type": "string"
+        },
+        "notes": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "partial_time": {
+          "additionalProperties": false,
+          "properties": {
+            "day_part": {
+              "enum": [
+                "mattina",
+                "pomeriggio",
+                "sera"
+              ]
+            },
+            "start": {
+              "pattern": "^[0-2][0-9]:[0-5][0-9]$",
+              "type": "string"
+            },
+            "weekday": {
+              "maximum": 7,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "weekday"
+          ],
+          "type": "object"
+        },
+        "prestation_refs": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "review_state": {
+          "const": "conflicting"
+        },
+        "scope": {
+          "enum": [
+            "service",
+            "location",
+            "delivery",
+            "contact",
+            "enrolment",
+            "activity",
+            "unknown",
+            "prestation",
+            "access"
+          ]
+        },
+        "scope_ref": {
+          "type": "string"
+        },
+        "shift": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        },
+        "timezone": {
+          "type": "string"
+        },
+        "valid_from": {
+          "format": "date",
+          "type": "string"
+        },
+        "valid_to": {
+          "format": "date",
+          "type": "string"
+        }
+      },
+      "required": [
+        "scope"
+      ],
+      "type": "object"
+    },
+    "type": "array"
+  },
+  "prestations": {
+    "items": {
+      "additionalProperties": false,
+      "properties": {
+        "branch": {
+          "type": "string"
+        },
+        "category": {
+          "enum": [
+            "cibo",
+            "dormire",
+            "igiene",
+            "beni_essenziali",
+            "salute",
+            "protezione",
+            "supporto_legale_documenti",
+            "lavoro",
+            "istruzione_formazione",
+            "ascolto_orientamento"
+          ]
+        },
+        "code": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "prestation_id": {
+          "type": "string"
+        },
+        "scope_ref": {
+          "type": "string"
+        },
+        "source_labels": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "search_terms": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "prestation_id",
+        "code",
+        "label",
+        "category"
+      ],
+      "type": "object"
+    },
+    "type": "array"
+  }
+}

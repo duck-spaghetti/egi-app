@@ -1,0 +1,98 @@
+"""Read the Community catalogue, operational queue and retained evidence from PostgreSQL."""
+from fastapi import APIRouter, HTTPException, Response
+from fastapi.responses import FileResponse
+from ...config import ROOT
+from .local import connect
+
+router = APIRouter()
+RUN = 'reviewer-tools-pilot/runtime'
+
+
+def archive(db, key):
+    """Read a small named archive, never the bulk historical payload."""
+    return db.execute('SELECT payload FROM editorial.catalogue_archives WHERE archive=%s',(key,)).fetchone()[0]
+
+
+@router.get('/community/catalogo')
+def catalogue_page():
+    """Serve the editor shell in the local application only."""
+    return FileResponse(ROOT/'app/frontend/templates/community/catalogue.html')
+
+
+@router.get('/api/catalogue')
+def catalogue():
+    """Return one catalogue of summaries with lazy service details."""
+    with connect() as db:
+        data = archive(db,'metadata')
+        rows = [r[0] for r in db.execute('SELECT summary FROM editorial.catalogue_cards ORDER BY source_key')]
+        concepts = [dict(concept_key=c['key'],category=c['category'],label=c['label']) for c in data['concepts']]
+        return dict(rows=rows,concepts=concepts,categories=data['categories'],isolated_run=True)
+
+
+@router.get('/api/service')
+def service(id: str):
+    """Return one original card, keeping later edits separate."""
+    with connect() as db:
+        row = db.execute('SELECT original FROM editorial.catalogue_cards WHERE source_key=%s',(id,)).fetchone()
+        if not row:
+            raise HTTPException(404)
+        return row[0]
+
+
+@router.get('/api/queue')
+def queue():
+    """Project active work and preserve prior decisions on the history tab."""
+    with connect() as db:
+        run = archive(db,RUN)
+        drafts = {}
+        for key,version,draft,rev,pub,entity in db.execute("""SELECT h.source_key,h.version,h.draft,h.revision_id,p.revision_id,c.service_id
+                FROM editorial.catalogue_heads h JOIN editorial.catalogue_cards c USING(source_key)
+                LEFT JOIN governance.published_heads p ON p.entity_id=c.service_id"""):
+            drafts[key] = dict(draft,version=version,revision=rev,public_revision=pub,entity=entity)
+        active = []
+        history = {}
+        for key,fid,payload,decision in db.execute('SELECT source_key,finding,payload,decision FROM editorial.catalogue_queue'):
+            assertions = [a for a in run['assertions'].values() if a['proposal']['id']==fid]
+            changes = drafts[key].get('edits',{})
+            stale = any(field in changes and changes[field]!=v for field,v in payload['dependencies'].items())
+            active.append(dict(payload,decision=decision,assertions=assertions,stale=stale,proof_scope_warnings=[]))
+        for key,title,when,action in db.execute("""SELECT f.source_key,f.payload->>'title',f.payload->>'created_at',
+                coalesce(e.decision,f.payload->'decision')->>'action' FROM editorial.catalogue_findings f
+                LEFT JOIN LATERAL (SELECT decision FROM editorial.catalogue_events x WHERE x.archive=f.archive
+                  AND x.run=f.run AND x.finding=f.finding ORDER BY version DESC LIMIT 1) e ON true
+                WHERE NOT EXISTS (SELECT FROM editorial.catalogue_queue a WHERE
+                  (a.archive,a.run,a.finding)=(f.archive,f.run,f.finding))"""):
+            history.setdefault(key,[]).append(dict(label=title+' · '+action,time=when or ''))
+        return dict(drafts=drafts,history=history,findings=active,identity_proposals=[],identity_checklists={},
+                    field_reviews=run['field_reviews'],review_batches=run['review_batches'],
+                    evidence_sources=run['evidence_sources'],groups={},group_links={},editorial_rules={})
+
+
+@router.get('/api/source')
+def source(id: str, start: int=0, end: int | None=None):
+    """Return an exact excerpt from the selected retained source."""
+    with connect() as db:
+        row = db.execute('SELECT extracted FROM editorial.catalogue_captures WHERE archive=%s AND source_key=%s',(RUN,id)).fetchone()
+        if not row:
+            raise HTTPException(404)
+        end = len(row[0]) if end is None else end
+        if not 0 <= start <= end <= len(row[0]):
+            raise HTTPException(422)
+        return dict(source=archive(db,RUN)['evidence_sources'][id],text=row[0][start:end],start=start,end=end)
+
+
+@router.get('/api/source-original')
+def original(id: str, archive: str=RUN):
+    """Download immutable original bytes as an attachment."""
+    with connect() as db:
+        row = db.execute('SELECT original FROM editorial.catalogue_captures WHERE archive=%s AND source_key=%s',(archive,id)).fetchone()
+        if not row:
+            raise HTTPException(404)
+        return Response(bytes(row[0]),media_type='application/octet-stream',
+                        headers={'Content-Disposition':'attachment; filename="fonte"','X-Content-Type-Options':'nosniff'})
+
+
+@router.get('/api/queue/new-services')
+def new_services():
+    """Older new-service proposals are retained outside the active run."""
+    return []

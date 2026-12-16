@@ -124,4 +124,6 @@ def build():
               WHERE c.archive='reviewer-tools-pilot/runtime' ORDER BY 2""").fetchall()
         return request.app.state.resources.templates.TemplateResponse(request=request,name='community/sources.html',context={'rows':rows})
 
+    from .catalogue import router
+    app.include_router(router)
     return app
