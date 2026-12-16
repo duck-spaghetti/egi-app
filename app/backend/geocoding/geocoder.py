@@ -16,13 +16,16 @@ class Geocoder:
     """Resolve with injected authorized registry and configured provider adapters."""
 
     def __init__(self, registry, providers=(), *, mode='interactive', scope='interactive', deadline=20,
-                 comparison=False):
+                 comparison=False, reexamine=False):
         """Bind trusted policy; neither requests nor source input can override it."""
         if mode not in ('interactive', 'batch', 'sync'):
             raise ValueError('Unsupported Geocoder mode')
+        if reexamine and not comparison:
+            raise ValueError('Explicit reexamination requires a comparison plan')
         self.registry, self.providers = registry, tuple(providers)
         self.mode, self.scope, self.deadline = mode, scope, deadline
         self.comparison = comparison
+        self.reexamine = reexamine
         self._autocomplete_revision = 0
         self._suggestions = {}
         self._autocomplete_operation = None
@@ -34,6 +37,8 @@ class Geocoder:
                                 for p in self.providers]}
         if comparison:
             policy['comparison'] = True
+        if reexamine:
+            policy['reexamine'] = True
         self.configuration_id = hashlib.sha256(json.dumps(policy, sort_keys=True).encode()).hexdigest()
 
     def normalize(self, address: AddressInput | str | dict | NormalizedAddress | AddressNormalization) -> NormalizedAddress | AddressNormalization:
@@ -135,6 +140,10 @@ class Geocoder:
         """Return a proposal, stopping at verified reuse or competing precise points."""
         if self.comparison:
             return await self._compare(request)
+        return await self._resolve(request)
+
+    async def _resolve(self, request: ResolutionRequest, *, reuse_baseline: bool = True) -> Resolution:
+        """Evaluate providers under a trusted plan while retaining actual registry matching."""
         address = self.normalize(request.address)
         end = time.monotonic() + self.deadline
         if hasattr(self.registry, 'set_deadline'):
@@ -165,12 +174,13 @@ class Geocoder:
                                 address.municipality, address.line1, address.country, 'entrance', 'database')
                       for i, p in enumerate(found['points'])]
             candidates.extend(points)
-            if found['status'] == 'ambiguous':
+            if reuse_baseline and found['status'] == 'ambiguous':
                 return result('ambiguous', reasons=('competing_verified_points',))
-            if source.status == 'valid' and (source.latitude, source.longitude) != (points[0].latitude, points[0].longitude):
+            if reuse_baseline and source.status == 'valid' and (source.latitude, source.longitude) != (points[0].latitude, points[0].longitude):
                 return result('ambiguous', reasons=('source_registry_conflict',))
-            return result('found', 'verified_registry', points[0], ('verified_civic',))
-        if source.status == 'valid':
+            if reuse_baseline:
+                return result('found', 'verified_registry', points[0], ('verified_civic',))
+        if reuse_baseline and source.status == 'valid':
             return result('found', 'approximate', candidates[0], ('unverified_source_coordinates',))
         if request.suggestion_id:
             found = self._suggestions.get(request.suggestion_id)
@@ -272,7 +282,7 @@ class Geocoder:
         end = time.monotonic() + self.deadline
         baseline = await Geocoder(self.registry, scope=self.scope, mode=self.mode,
             deadline=max(0, end-time.monotonic())).resolve(request)
-        if baseline.outcome != 'missing':
+        if baseline.outcome != 'missing' and not self.reexamine:
             return ComparisonResult(baseline, tuple({'provider': p.name,
                 'code': 'baseline_' + baseline.outcome, 'attempted': False} for p in self.providers))
         values = []
@@ -283,7 +293,7 @@ class Geocoder:
                 continue
             start = time.monotonic()
             value = await Geocoder(self.registry, [provider], scope=self.scope,
-                mode=self.mode, deadline=remaining).resolve(request)
+                mode=self.mode, deadline=remaining)._resolve(request, reuse_baseline=not self.reexamine)
             values.append({'provider': provider.name, 'elapsed_ms': round((time.monotonic()-start)*1000, 3),
                            'result': value.to_dict()})
         return ComparisonResult(baseline, tuple(values))

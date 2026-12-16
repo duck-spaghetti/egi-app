@@ -192,6 +192,17 @@ fields separately. Autocomplete selections are opaque, scoped to the same class
 instance, expire after five minutes and are invalidated by a newer query or edited
 address. Existing source coordinates remain explicit unverified claims.
 
+The approved catalogue plan can construct
+`Geocoder(..., comparison=True, reexamine=True)` after an intentional editorial
+request. This trusted constructor setting preserves the complete registry/source
+baseline and evaluates each configured provider even when that baseline has a
+point. It retains actual registry matching and the same provider limits; it does
+not replace the registry with an empty fixture. Failed provider research leaves
+the baseline intact. Ordinary callers and the existing router retain prudent
+reuse. The configuration fingerprint distinguishes reexamination from ordinary
+comparison. No browser flag, automatic lookup, verification or saved revision is
+introduced by this class setting.
+
 Final review remedies preserve accepted 12/A=12A comparisons before conflict
 classification, bind selected geometry to ZIP/province as well as full civic/city,
 cancel and await superseded autocomplete provider work, and retain unattempted
