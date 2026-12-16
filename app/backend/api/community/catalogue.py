@@ -1,11 +1,12 @@
 """Read the Community catalogue, operational queue and retained evidence from PostgreSQL."""
 from fastapi import APIRouter, HTTPException, Response
-from fastapi.responses import FileResponse
-from ...config import ROOT
+from fastapi import Request
+from .workspace import page
+from . import RUN
 from .local import connect
 
 router = APIRouter()
-RUN = 'reviewer-tools-pilot/runtime'
+
 
 
 def archive(db, key):
@@ -14,9 +15,9 @@ def archive(db, key):
 
 
 @router.get('/community/catalogo')
-def catalogue_page():
+def catalogue_page(request: Request):
     """Serve the editor shell in the local application only."""
-    return FileResponse(ROOT/'app/frontend/templates/community/catalogue.html')
+    return page(request,'catalogue')
 
 
 @router.get('/api/catalogue')
@@ -73,7 +74,10 @@ def queue():
         receipts = latest(db)
         identities = [dict(p,decision=receipts.get(k),related=[],assertions=[],proof_scope_warnings=[])
                       for k,p in run['identity_proposals'].items()]
-        return dict(drafts=drafts,history=history,findings=active,identity_proposals=identities,identity_checklists=run['identity_checklists'],
+        subsets = db.execute("""SELECT payload->'document' FROM editorial.catalogue_archives
+            WHERE archive LIKE 'browser/%' AND payload->>'key'='egi-moderation-subsets-v1'
+            ORDER BY imported_at DESC LIMIT 1""").fetchone()
+        return dict(subsets=subsets[0] if subsets else [],drafts=drafts,history=history,findings=active,identity_proposals=identities,identity_checklists=run['identity_checklists'],
                     field_reviews=run['field_reviews'],review_batches=run['review_batches'],
                     evidence_sources=run['evidence_sources'],groups={},group_links={},editorial_rules={})
 

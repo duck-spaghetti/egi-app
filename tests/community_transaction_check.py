@@ -16,6 +16,10 @@ with connect() as db, db.transaction(force_rollback=True):
     assert receipt==save(db,data)
     job = db.execute("SELECT job FROM editorial.catalogue_jobs WHERE source_key=%s AND stage='pending'",(key,)).fetchall()
     assert len(job)==1
+    from app.backend.api.community.publication import registry_position
+    lookup = registry_position(db,data['edits']['address'],'IT',str(job[0][0]))
+    assert lookup.address.civic=='241G' and lookup.input_revision==str(job[0][0])
+    assert db.execute('SELECT stage FROM editorial.catalogue_jobs WHERE job=%s',job[0]).fetchone()==('pending',)
     with db.transaction(force_rollback=True):
         db.execute("SELECT editorial.resolve_catalogue_job(%s,41.9,12.5,'test')",(job[0][0],))
     save(db,dict(data,expected_version=version+1,request_key=str(uuid4()),edits=edits,decisions={}))
@@ -33,6 +37,15 @@ with connect() as db, db.transaction(force_rollback=True):
        ORDER BY source_key LIMIT 1""").fetchone()
     linked = dependencies(db,rev)
     assert linked
+    from fastapi import HTTPException
+    for wrong in [dict(dependencies=[]),dict(version=version+1)]:
+        with db.transaction(force_rollback=True):
+            try:
+                publish(db,{**dict(service_id=key,revision=str(rev),version=version,public_revision=None,dependencies=linked),**wrong})
+                raise AssertionError('stale or incomplete publication')
+            except HTTPException as error:
+                assert error.status_code==409
+            assert not db.execute('SELECT 1 FROM api.published_catalogue_versions WHERE revision_id=%s',(rev,)).fetchone()
     result = publish(db,dict(service_id=key,revision=str(rev),version=version,public_revision=None,dependencies=linked))
     assert result['publication']
     assert db.execute('SELECT count(*) FROM api.published_catalogue_versions WHERE revision_id=%s',(rev,)).fetchone()[0]==1

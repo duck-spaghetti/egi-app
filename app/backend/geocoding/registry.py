@@ -28,6 +28,8 @@ def registry_errors():
 class ConnectedRegistry:
     """Use the caller's verified transaction for retained, non-network M2 resolution."""
 
+    lookup_query = LOOKUP
+
     def __init__(self, connection):
         """Accept an already authorized editorial connection."""
         self.connection = connection
@@ -49,7 +51,7 @@ class ConnectedRegistry:
         """Read unique/ambiguous verification using the existing editorial contract."""
         self._timeout()
         with registry_errors(), self.connection.cursor(row_factory=dict_row) as cursor:
-            return cursor.execute(LOOKUP,
+            return cursor.execute(self.lookup_query,
                 (address.country, address.municipality, address.line1)).fetchone()['result']
 
     async def match(self, address, candidates):

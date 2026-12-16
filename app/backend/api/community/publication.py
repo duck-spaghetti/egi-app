@@ -1,5 +1,8 @@
 """Explicit approval of an exact card and its displayed unpublished dependencies."""
+import asyncio
 import psycopg
+from ...geocoding import Geocoder, ResolutionRequest
+from ...geocoding.registry import ConnectedRegistry
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import RedirectResponse
 from urllib.parse import parse_qs
@@ -66,12 +69,35 @@ def approve(data: dict):
 
 
 @router.get('/community/geocoding')
-def jobs(request: Request):
+def jobs(request: Request, cerca: str = ''):
     """Present unresolved addresses with their service and current job identifier."""
     with connect() as db:
         rows = db.execute("""SELECT j.job,j.address,c.summary->>'name' FROM editorial.catalogue_jobs j
             JOIN editorial.catalogue_cards c USING(source_key) WHERE stage='pending' ORDER BY created_at""").fetchall()
-    return request.app.state.resources.templates.TemplateResponse(request=request,name='community/jobs.html',context={'rows':rows})
+        result = None
+        for job, address, _ in rows:
+            if str(job) == cerca:
+                country = request.app.state.resources.configuration.policy.fallback.country_code
+                result = registry_position(db, address, country, cerca)
+                break
+    return request.app.state.resources.templates.TemplateResponse(request=request,name='community/jobs.html',
+        context={'rows':rows, 'selected_job':cerca, 'result':result})
+
+
+class LocalRegistry(ConnectedRegistry):
+    """Use the local operator and the private lookup function on the isolated socket."""
+
+    lookup_query = """SELECT editorial.lookup_civic_points(%s,%s,%s) AS result
+                      WHERE governance.current_actor() IS NOT NULL"""
+
+
+def registry_position(db, address, country, job):
+    """Query only the verified local civic registry, without writing or calling providers."""
+    resolver = Geocoder(LocalRegistry(db))
+    normalized = resolver.normalize(address)
+    if not normalized.country:
+        normalized = resolver.normalize(dict(text=address, country=country))
+    return asyncio.run(resolver.resolve(ResolutionRequest(normalized, input_revision=job)))
 
 
 @router.post('/community/geocoding')

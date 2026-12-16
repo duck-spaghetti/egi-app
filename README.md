@@ -1398,44 +1398,38 @@ Private importer and retained pilot access still requires the dedicated
 `EGI_IMPORTER_READ_TOKEN`; provider setup never makes that input optional.
 
 ### Community in EGI Map (local)
-With PGHOST set to an absolute private Unix socket folder and PGDATABASE set
-to the isolated imported database, run uvicorn app.backend.api.community.local:build
---factory --host 127.0.0.1 --no-proxy-headers. This opt-in composition only
-mounts local operator tools. Normal application startup keeps its existing login.
-The map reads published governance heads. /community opens the operator workspace.
 
-Community catalogue summaries include the retained EGI fields. Full records,
-web quotations and original downloads load on demand. Only the selected
-reviewer's open options feed the queue. Archived findings remain in history.
-
-Saved decisions require the displayed draft version and a unique request token.
-Run tests/community_transaction_check.py with PYTHONPATH=. on the isolated
-pilot to exercise the school decision, replay, location resolution and restore
-in a transaction that rolls back.
-
-### Community integrata in EGI Map
-
-Per il collaudo senza login usare solo una copia PostgreSQL isolata con Sqitch
-082–084, importazione Community e operatore locale. Impostare PGHOST sul percorso
-assoluto del socket privato, PGPORT e PGDATABASE sulla copia. Per le risorse
-cartografiche impostare EGI_MAP3D_ROOT sulla cartella locale dello stile.
-Dalla radice di egi_app, con le dipendenze del progetto e psycopg disponibili,
-eseguire
+Use an isolated PostgreSQL copy with Sqitch changes 082–085, imported cards,
+a local operator and psycopg. Set PGHOST to the absolute private socket directory,
+PGPORT and PGDATABASE to that copy, and EGI_MAP3D_ROOT to the local map style.
+From the application root run
 
 ```sh
 python -m uvicorn app.backend.api.community.local:build --factory --host 127.0.0.1 --port 4420 --no-proxy-headers
 ```
 
-Aprire /map?lang=it e scegliere Community dal menu. /community/catalogo raccoglie
-le proposte attive. /community/storico e /community/acquisizioni permettono di
-rileggere gli archivi. Le annotazioni della tabella restano separate dalla scheda.
-Le modifiche della scheda creano revisioni. Un cambio di indirizzo genera una
-sede e un lavoro in /community/geocoding. La posizione verificata richiede
-conferma prima di comparire sulla mappa. Solo «Approva e pubblica» conferma la
-versione e le dipendenze mostrate. I piani d’identità non fondono servizi.
-I sottoinsiemi dei filtri sono preferenze del singolo browser.
+Open /map?lang=it and choose Community. This opt-in workspace has no login.
+Do not expose it on a shared server. Normal startup retains its access controls.
+See [the catalogue guide](docs/community/native-catalogue.md) for the worksheet
+and submission flow. /community/catalogo shows actionable proposals, with
+original evidence loaded on demand. /community/storico and /community/acquisizioni
+retain history and sources. Filter preferences are local to the browser.
 
-Su una copia appena caricata, eseguire con PYTHONPATH=. i due controlli
-tests/community_transaction_check.py e tests/community_local_check.py.
-Il primo annulla tutte le scritture, il secondo presuppone 16 proposte aperte.
-Non usare questa configurazione per un server condiviso o esposto in rete.
+Table annotations are separate from draft revisions. Saving requires the
+displayed version and a unique request token. Address changes queue a new
+location at /community/geocoding. Only explicit approval publishes the selected
+revision and displayed dependencies, including a subsequently verified point.
+Identity plans never merge services.
+
+Run tests/community_transaction_check.py, tests/community_inbox_check.py and
+tests/community_local_check.py with PYTHONPATH=. on an isolated pilot copy.
+The write probes roll back. The smoke check expects 16 open proposals.
+
+Geocoding uses the verified local civic registry on request. Only an unambiguous
+match pre-fills the coordinates. Confirmation and supporting evidence are still
+required. Public citations include source names and links only. The category
+follows the edited offerings when the previous primary category is removed.
+
+For Helpinet criteria recovery only, set EGI_HELPINET_SOURCE to the retained
+helpinet-estratto-originale.json outside the static tree. The local workspace
+checks the source hash and returns just the matching columns without caching.

@@ -6,6 +6,8 @@ import psycopg
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import HTMLResponse, Response
 
+from . import RUN
+from .citations import public_references
 from ...config import Configuration, profile
 from ...main import create_app
 from ..directory.projection import area
@@ -27,7 +29,7 @@ class PublishedDirectory:
         """Use the same territory profile as the map shell."""
         self.policy = policy
         with connect() as db:
-            self.web = db.execute("SELECT payload->'evidence_sources' FROM editorial.catalogue_archives WHERE archive='reviewer-tools-pilot/runtime'").fetchone()[0]
+            self.web = db.execute("SELECT payload->'evidence_sources' FROM editorial.catalogue_archives WHERE archive=%s", (RUN,)).fetchone()[0]
             self.categories = db.execute("SELECT payload->'categories' FROM editorial.catalogue_archives WHERE archive='metadata'").fetchone()[0]
 
     def snapshot(self, language='it'):
@@ -59,7 +61,7 @@ class PublishedDirectory:
               LEFT JOIN governance.published_heads h ON h.entity_id=sp.location_id
               LEFT JOIN data.location_revisions l ON l.revision_id=h.revision_id
               WHERE (%s::text IS NULL OR p.service_id::text=%s) ORDER BY p.service_id LIMIT %s""",(identifier,identifier,selection.limit if selection else 5000)).fetchall()
-        return [public_card(*record,self.web) for record in records]
+        return [public_card(*record,self.web,self.categories) for record in records]
 
     def detail(self, identifier, language):
         """Resolve only a published UUID."""
@@ -78,7 +80,7 @@ class PublishedDirectory:
                 WHERE l.latitude IS NOT NULL AND l.longitude IS NOT NULL''')}
 
 
-def public_card(sid, original, draft, location, lon, lat, web):
+def public_card(sid, original, draft, location, lon, lat, web, categories=()):
     """Project supported card fields, excluding private notes, original payloads and receipts."""
     values = draft.get('edits',{})
     title = values.get('name',original['name'])
@@ -90,24 +92,19 @@ def public_card(sid, original, draft, location, lon, lat, web):
                   place=dict(id=str(location) if location else None,address=address,geometry=point))
     detail = {}
     for key,allowed in dict(contacts='channel value display',prestations='label category code prestation_id',
-                            conditions='type text',costs='state amount currency',schedules='scope text scope_ref prestation_refs calendar_state intervals appointment_required all_day valid_from valid_to review_state').items():
+                            conditions='type text scope scope_ref combination scope_uncertain',costs='state amount currency scope scope_ref',schedules='scope text scope_ref prestation_refs calendar_state intervals appointment_required all_day valid_from valid_to review_state').items():
         rows = values.get(key,original.get('r2_detail',{}).get(key,[]))
         detail[key] = [{k:v for k,v in row.items() if k in allowed.split()} for row in rows]
     for row in detail['schedules']:
         row['intervals'] = [{k:v for k,v in interval.items() if k in ('start','end','weekday','overnight')}
                             for interval in row.get('intervals') or []]
-        row['evidence'] = []
-    for row in detail['contacts']:
-        row['evidence'] = []
-    sources = list(original.get('r2_detail',{}).get('sources',[]))
-    for link in draft.get('provenance_links',[]):
-        if link.get('active') and link.get('integrity')=='verified':
-            for proof in link['assertion'].get('supports',[]):
-                url = web.get(proof.get('id'),{}).get('final_url')
-                if url:
-                    sources.append(dict(name=url,url=url))
-    detail['sources'] = list({s['url']:dict(name=s.get('name') or s['url'],url=s['url'])
-                              for s in sources if (s.get('url') or '').startswith(('http://','https://'))}.values())
+    public_references(original.get('r2_detail',{}),draft,detail,result['description'],web)
+    if 'prestations' in values and values['prestations'] != original.get('r2_detail',{}).get('prestations',[]):
+        needs = list(dict.fromkeys(r['category'] for r in detail['prestations']))
+        result['needs'] = needs
+        primary = (result.get('category') or {}).get('code')
+        if primary not in needs:
+            result['category'] = next((c for c in categories if needs and c['code']==needs[0]),None)
     result['offers'] = [dict(code=r.get('code'),label=r.get('label'),need=r.get('category')) for r in detail['prestations']]
     result['contacts'] = [dict(type=r.get('channel'),value=r.get('value'),label=r.get('display') or r.get('value')) for r in detail['contacts']]
     result['r2_detail'] = dict(detail,description=result['description'])
@@ -129,6 +126,8 @@ def build():
         """Prevent remote access, cross-origin changes and proxy header trust."""
         if not request.client or request.client.host not in ('127.0.0.1','::1','testclient'):
             return Response(status_code=403)
+        if request.method=='POST' and request.url.path=='/community/anteprima':
+            return await call_next(request)
         if request.method not in ('GET','HEAD') and request.headers.get('origin') != str(request.base_url).rstrip('/'):
             return Response(status_code=403)
         return await call_next(request)
@@ -142,25 +141,30 @@ def build():
                 (SELECT count(*) FROM editorial.catalogue_captures),
                 (SELECT count(*) FROM editorial.catalogue_jobs WHERE stage='pending')
                 FROM editorial.catalogue_cards''').fetchone()
+            count = db.execute('SELECT count(*) '+OPEN).fetchone()[0]
             recent = db.execute('''SELECT c.source_key,coalesce(h.draft#>>'{edits,name}',c.summary->>'name'),
                 c.summary->>'organization',c.summary#>>'{category,label}'
                 FROM editorial.catalogue_cards c JOIN editorial.catalogue_heads h USING(source_key)
                 ORDER BY EXISTS(SELECT FROM editorial.catalogue_queue q WHERE q.source_key=c.source_key) DESC,
                 c.summary->>'name',c.source_key LIMIT 4''').fetchall()
         return request.app.state.resources.templates.TemplateResponse(request=request,name='community/home.html',
-            context=dict(stats=stats,recent=recent))
+            context=dict(stats=stats,recent=recent,incoming=count))
 
     @app.get('/community/acquisizioni')
     def acquisitions(request: Request, page: int=1):
         """Browse actual retained acquisition metadata without rendering source HTML."""
         with connect() as db:
             rows = db.execute("""WITH a AS MATERIALIZED (SELECT archive,payload->'evidence_sources' AS sources
-              FROM editorial.catalogue_archives WHERE archive IN ('runtime','reviewer-tools-pilot/runtime'))
+              FROM editorial.catalogue_archives WHERE archive IN ('runtime',%s))
               SELECT c.archive,c.source_key,a.sources->c.source_key->>'final_url'
               FROM editorial.catalogue_captures c JOIN a USING(archive)
-              ORDER BY 1,2 LIMIT 31 OFFSET %s""",(max(0,page-1)*30,)).fetchall()
+              ORDER BY 1,2 LIMIT 31 OFFSET %s""",(RUN,max(0,page-1)*30)).fetchall()
         return request.app.state.resources.templates.TemplateResponse(request=request,name='community/sources.html',context=dict(rows=rows[:30],page=page,more=len(rows)>30))
 
+    from .workspace import router as workspace
+    app.include_router(workspace)
+    from .inbox import router as incoming, OPEN
+    app.include_router(incoming)
     from .catalogue import router
     from .decisions import router as decisions
     app.include_router(router)

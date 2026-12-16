@@ -1,0 +1,11 @@
+{% extends "community/home.html" %}
+{% block workspace %}
+<div class="pagehead"><div><div class="eyebrow">Community / Roma</div><h1>Organizzazioni</h1><p>Profili, fonti e servizi associati · {{ profiles|length }}</p></div><a class="button" href="/community/catalogo?vista=dati#enti">Modifica nel catalogo dati →</a></div>
+<form class="org-search"><input type="search" aria-label="Cerca organizzazione" name="q" value="{{ q }}" placeholder="Cerca per denominazione"><button class="button">Cerca</button></form>
+<div class="org-grid">{% for name,profile in profiles.items() %}
+<article><b class="initials">{{ profile.initials }}</b><h2>{{ name }}</h2>
+<p>{{ profile.sources|sort|join(' · ') }}</p>
+<details><summary>Servizi associati · {{ profile.services|length }}</summary>
+{% for key,title,address in profile.services %}<a class="line" href="/community/catalogo?scheda={{ key|urlencode }}"><span>{{ title }}<small>{{ address or '' }}</small></span>→</a>{% endfor %}
+</details></article>{% endfor %}</div>
+{% endblock %}

@@ -58,3 +58,22 @@ input{display:block;border:1px solid var(--line);border-radius:8px;padding:10px;
 @media(max-width:1150px){.community{padding:24px}.intro{gap:20px;padding:24px}.progress{padding-left:20px}.metrics a,.tile{padding:16px}.metrics,.tiles{gap:10px}}
 @media(max-width:900px){.shell{display:block}aside{height:auto;position:static;padding:13px 18px;border-bottom:1px solid var(--line)}.brand{padding:0 0 8px}aside nav{display:flex;overflow:auto;gap:6px}aside nav a{white-space:nowrap;min-height:36px;padding:7px 10px}aside>small,aside .eyebrow{display:none}header{height:54px;padding:0 18px}}
 @media(max-width:660px){.intro,.tiles,.bottom{grid-template-columns:1fr}.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.community{padding:18px}.progress{border-left:0;border-top:1px solid var(--line);padding:15px 0 0}.pagehead{align-items:flex-start;flex-direction:column}.tile{min-height:0}.tile>.icon{margin-top:-10px}header>span{display:none}.mobile{display:flex}.intro{padding:19px}.intro h2{font-size:28px}h1{font-size:30px}.metrics a{padding:13px}}
+.org-grid,.entry-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(310px,100%),1fr));gap:16px}
+.entry-fields{grid-template-columns:repeat(2,minmax(0,1fr))}
+.org-grid article,.entry-card{background:#fbf9f3;border:1px solid var(--line);border-radius:16px;padding:22px;margin:0}
+.org-grid h2,.entry-card h2{font-size:21px;margin:14px 0}
+.org-grid p{color:var(--muted)}
+.initials{display:grid;place-items:center;background:#eee7dc;color:#923219;width:44px;height:44px;border-radius:50%}
+.org-search{display:flex;align-items:center;gap:12px;margin:14px 0}
+.org-search input{margin:0}
+.entry-card textarea,.entry-card select{width:100%;border:1px solid var(--line);background:white;border-radius:8px;padding:10px;font:inherit;margin-top:6px}
+.entry-card button,.org-search button{cursor:pointer;white-space:nowrap;justify-content:center}
+#transfer input[type=checkbox]{display:inline;width:auto;accent-color:var(--rust);margin:0 10px 0 0}
+#transfer select{max-width:100%;padding:7px;border-radius:6px}
+@media(max-width:690px){.org-search{flex-wrap:wrap}.entry-fields{grid-template-columns:1fr}}
+
+.batch-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap;position:sticky;top:0;padding:12px;background:#fbf9f3;border:1px solid var(--line);border-radius:12px}
+.batch-actions b{margin-right:auto}
+#transfer button{cursor:pointer}
+#transfer .line:has(:checked){background:#edf3e8}
+#transfer .line{padding:10px}

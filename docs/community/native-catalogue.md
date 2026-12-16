@@ -85,9 +85,34 @@ Organisation counts cover distinct retained names. Source counts cover captures.
 The card shortcuts favour services with pending proposals. The catalogue links
 use #catalogo, #luoghi and #enti for browsing without the pending filter.
 
-The local preparation tools still require community-platform on localhost:4332
-and community-ai-connected on localhost:4331. Use the same browser profile and
-host spelling to retain access to existing sheets. The platform recognises
-?ingresso=scelta, ?ingresso=singolo and ?ingresso=gruppo and returns to
-127.0.0.1:4420/community. Preparation data stays in browser storage and does
-not enter the canonical review queue. The original #home remains available.
+## Native editor and private recovery
+
+Use the local Map server on http://127.0.0.1:4420. All ordinary navigation,
+including /community/inserimento, /community/foglio, /community/organizzazioni
+and /community/catalogo, runs there. The sheet modules originate in the local
+community-ai-connected prototype. The worksheet keeps its browser autosave
+and can seed missing documents once from the private database. External
+analyst and geocoding providers are not enabled by this local composition.
+
+Single and CSV preparation use the read-only POST /community/anteprima.
+Confirmation posts selected new services to /api/queue/community. Submissions
+are atomic and deduplicated by external worksheet, row and content. They retain
+their submitted fields and source in editorial.community_snapshots alongside
+the name, description and new location projection. The queue at
+/community/contributi uses editorial.contributions and editorial.events.
+A claimed contribution is a private draft. Deferred contributions remain
+open. Neither operation creates a published service. The automated queue
+remains scoped to its own review run. Organization profiles are read-only.
+
+The legacy adapters in scripts/community were used only to migrate existing
+browser documents. Run install.py against the prototypes folder only for the
+original local editor builds. Open ?recupero=1 at the former editor URLs using
+their original profile. Confirm the preview to archive each selected document
+under browser/ plus its digest. No cross-origin write is permitted. View or
+download private copies under /community/contributi?storico=true. The pilot
+restore.py script is restricted to cm_final, defaults to rollback and refuses
+to overwrite a changed service. It restores only reconciled drafts and keeps
+legacy decisions as history. Never copy a simulated publication to public heads.
+
+Run tests/community_inbox_check.py with PYTHONPATH=. and the isolated Unix
+socket settings. The write checks roll back their transactions.

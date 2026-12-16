@@ -604,6 +604,10 @@ try{
  $('queue-loading').textContent='Caricamento delle segnalazioni…';
  queueReady.then(()=>{
   $('queue-loading').textContent='';
+  for(const view of agent.state().subsets||[]){
+   if(view?.id&&view.name&&view.filters&&!views.some(v=>v.id===view.id))views.push(view);
+  }
+  viewControls();
   const params=new URLSearchParams(location.search);
   const entity=params.get('servizio');
   if(['#catalogo','#enti','#luoghi'].includes(location.hash)){

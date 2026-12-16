@@ -6,44 +6,33 @@
 {% block body %}
 {% set selected = request.query_params.get("servizio") %}
 {% set follow = '?servizio=' ~ (selected|urlencode) if selected else '' %}
-{% set editor = 'http://localhost:4332/?ingresso=' %}
+{% set editor = '/community/inserimento?tipo=' %}
 {% set review = '/community/catalogo' ~ follow %}
 {% set path = request.url.path %}
 {% set title = {'/community':'Panoramica','/community/storico':'Storico','/community/acquisizioni':'Fonti','/community/geocoding':'Geocoding'}.get(path,'Community') %}
 {% macro tile(href, symbol, label, text) %}
 <a class="tile" href="{{ href }}"><span class="symbol">{{ icon(symbol) }}</span><strong>{{ label }}</strong><span>{{ text }}</span>{{ icon('arrow') }}</a>
 {% endmacro %}
-<div class="shell">
-<aside id="workspace-nav">
-<a class="brand" href="/community{{ follow }}"><strong>egi</strong><span>Community<small>Spazio di contribuzione</small></span></a>
-<nav aria-label="Spazio di lavoro">
-{% for label, symbol, url in [('Panoramica','home','/community' ~ follow),('Inserimento','plus',editor ~ 'scelta'),('Catalogo dati','catalog','/community/catalogo#catalogo'),('Moderazione','review',review),('Deduplicazione','file','/community/catalogo#dedup'),('Fonti','source','/community/acquisizioni' ~ follow),('Organizzazioni','org','/community/catalogo#enti'),('Luoghi','pin','/community/catalogo#luoghi'),('Geocoding','pin','/community/geocoding' ~ follow),('Storico','clock','/community/storico' ~ follow)] %}
-{% if loop.first %}<div class="eyebrow">Spazio di lavoro</div>{% elif loop.index==6 %}<div class="eyebrow">Gestione dati</div>{% endif %}
-<a href="{{ url }}" {% if title==label %}aria-current="page"{% endif %}>{{ icon(symbol) }}{{ label }}{% if stats and label=='Moderazione' %}<b>{{ stats[2] }}</b>{% elif stats and label=='Geocoding' and stats[4] %}<b>{{ stats[4] }}</b>{% endif %}</a>
-{% endfor %}
-</nav>
-<small>Ambiente locale · Roma</small>
-</aside>
-<main>
-<header><a class="mobile" href="#workspace-nav">{{ icon('menu') }} Menu</a><span>Spazio di lavoro　/　<b>{{ title }}</b></span><a class="button" href="/map?lang=it{% if selected %}&amp;servizio={{ selected|urlencode }}{% endif %}">{{ icon('pin') }} Apri EGI Map</a></header>
+{% include 'community/nav.html' %}
+<div class="shell"><main>
 <div class="community" id="home">
 {% block workspace scoped %}
 <div class="pagehead"><div><div class="eyebrow">Community / Roma</div><h1>Panoramica</h1><p>Catalogo, contributi e attività della community a Roma.</p></div><a class="button primary" href="{{ editor }}singolo">{{ icon('plus') }} Inserisci un servizio</a></div>
 <section class="intro">
 <div><div class="eyebrow">Spazio di contribuzione · Roma</div><h2>Dalle informazioni<br>ai servizi sul territorio.</h2><p>Prepara una proposta, verifica le fonti e segui la revisione fino al catalogo.</p>
-<div class="actions"><a class="button" href="/community/catalogo#catalogo">{{ icon('catalog') }} Apri catalogo</a><a href="{{ review }}">{{ icon('review') }} Proposte da moderare · {{ stats[2] }}</a></div></div>
+<div class="actions"><a class="button" href="/community/catalogo?vista=dati#catalogo">{{ icon('catalog') }} Apri catalogo</a><a href="{{ review }}">{{ icon('review') }} Proposte da moderare · {{ stats[2] }}</a></div></div>
 <div class="progress"><div class="eyebrow">Il percorso dei dati</div>
 {% for name,description in [('Inserimento','Singolo o di gruppo'),('Moderazione','Confronto, verifica, decisione'),('Catalogo','Consultazione e pubblicazione')] %}
 <div><b>0{{ loop.index }}</b><span>{{ name }}<small>{{ description }}</small></span></div>{% endfor %}</div>
 </section>
 <div class="metrics">
-{% for label,count,desc,symbol,url in [('Servizi nel catalogo',stats[0],'Tutte le schede','catalog','/community/catalogo#catalogo'),('Proposte aperte',stats[2],'Da valutare','review',review),('Fonti',stats[3],'Copie acquisite','source','/community/acquisizioni'),('Organizzazioni',stats[1],'Denominazioni presenti','org','/community/catalogo#enti')] %}
+{% for label,count,desc,symbol,url in [('Servizi nel catalogo',stats[0],'Tutte le schede','catalog','/community/catalogo?vista=dati#catalogo'),('Proposte aperte',stats[2],'Da valutare','review',review),('Fonti',stats[3],'Copie acquisite','source','/community/acquisizioni'),('Organizzazioni',stats[1],'Denominazioni presenti','org','/community/organizzazioni')] %}
 <a href="{{ url }}"><span>{{ label }}{{ icon(symbol) }}</span><strong>{{ '{:,}'.format(count).replace(',', '.') }}</strong><small>{{ desc }}</small></a>
 {% endfor %}
 </div>
-<h2>Da dove vuoi iniziare?</h2>
+<a class="line" href="/community/contributi">Contributi da moderare <b>{{ incoming }}</b></a><a href="/community/contributi?storico=true">Salvataggi recuperati</a><h2>Da dove vuoi iniziare?</h2>
 <div class="tiles">
-{{ tile(editor ~ 'singolo','plus','Inserimento singolo','Compila una scheda o parti da un testo.') }}
+{{ tile(editor ~ 'singolo','plus','Inserimento singolo','Compila una scheda e indica la fonte.') }}
 {{ tile(editor ~ 'gruppo','upload','Inserimento di gruppo','Crea un foglio o riprendi una preparazione salvata.') }}
 {{ tile(review,'review','Moderazione','Confronta le proposte con i dati in scheda e decidi cosa pubblicare.') }}
 </div>
@@ -52,7 +41,7 @@
 {% for key,name,org,category in recent %}<a class="line" href="/community/catalogo?scheda={{ key|urlencode }}"><span>{{ name }}<small>{{ [org,category]|select|join(' · ') }}</small></span>{{ icon('arrow') }}</a>{% endfor %}
 </section>
 <section><h2>Gestisci le informazioni</h2>
-{% for name,info,url in [('Fonti','Consulta le copie acquisite','/community/acquisizioni'),('Deduplicazione','Confronta luoghi, enti e servizi','/community/catalogo#dedup'),('Geocoding',stats[4] ~ ' in attesa','/community/geocoding'),('Storico','Rileggi proposte e decisioni','/community/storico')] %}
+{% for name,info,url in [('Fonti','Consulta le copie acquisite','/community/acquisizioni'),('Deduplicazione','Confronta luoghi, enti e servizi','/community/catalogo?vista=dedup#dedup'),('Geocoding',stats[4] ~ ' in attesa','/community/geocoding'),('Storico','Rileggi proposte e decisioni','/community/storico')] %}
 <a class="line" href="{{ url }}"><span>{{ name }}<small>{{ info }}</small></span>{{ icon('arrow') }}</a>{% endfor %}
 </section></div>
 {% endblock %}

@@ -1,7 +1,7 @@
 {% extends "community/home.html" %}
 {% block workspace %}
 <a href="/community">← Community</a>
-<h2>Storico delle proposte</h2>
+<a href="/community/contributi?storico=true">Salvataggi dei prototipi</a><h2>Storico delle proposte</h2>
 <nav><a href="?section=revisioni">Revisioni</a><a href="?section=identita">Identità</a><a href="?section=nuove">Nuove schede</a></nav>
 {% for key,item in rows %}
 <details><summary>{{ item.title or item.get('draft',{}).get('name') or key }}</summary>

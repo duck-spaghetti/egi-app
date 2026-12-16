@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}Foglio · Community{% endblock %}
+{% block head %}<link rel="stylesheet" href="/static/community/sheet/style.css"><link rel="stylesheet" href="/static/community/sheet/sheet.css">{% endblock %}
+{% block data_status %}{% endblock %}
+{% block body %}
+{% include 'community/nav.html' %}
+<div id="app"></div><dialog id="dialog"></dialog><div id="toast" role="status" aria-live="polite"></div>
+<script type="module" src="/static/community/sheet/app.mjs"></script>
+{% endblock %}

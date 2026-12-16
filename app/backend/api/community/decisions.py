@@ -11,6 +11,7 @@ from psycopg.types.json import Jsonb as J
 
 from .catalogue import RUN, archive
 from .local import connect
+from .citations import retained
 from .structured import SECTIONS, broken_prestation_links, normalize_edits, phone_values, validate_section
 
 router = APIRouter()
@@ -64,20 +65,20 @@ def check_decisions(db,key,decisions,before,edits,token,when):
         if not option:
             raise ValueError('unknown_option')
         for field,value in option['changes'].items():
-            if edits[field]!=value:
-                if action=='accepted':
-                    raise ValueError('accepted_value_mismatch')
-                continue
+            if edits[field]!=value and action=='accepted':
+                raise ValueError('accepted_value_mismatch')
             for assertion in run['assertions'].values():
                 ref = assertion['proposal']
                 if (ref['id'],ref['option_id'],assertion['field'])==(fid,option['option_id'],field):
+                    if edits[field]!=value and not retained(assertion,{**before,**option['changes']},edits):
+                        continue
                     links.append(dict(assertion=assertion,assertion_id=assertion['assertion_id'],finding_id=fid,
                                       option_id=option['option_id'],decision_receipt=str(token),accepted_at=when,
                                       action=action,subject_service_id=key,active=True,status='accepted_value',integrity='verified'))
     return links
 
 
-def save(db, data):
+def save(db, data, *, recovered=None):
     """Lock the selected card, reject stale input, and keep retries idempotent."""
     key,token = data['service_id'],UUID(data['request_key'])
     digest = hashlib.sha256(json.dumps(data,sort_keys=True).encode()).hexdigest()
@@ -101,7 +102,7 @@ def save(db, data):
     decisions = {k:v for k,v in data['decisions'].items() if v['action']!='pending' or v.get('note') or
                  db.execute("SELECT 1 FROM editorial.catalogue_queue WHERE source_key=%s AND finding=%s AND decision->>'action'='deferred'",(key,k)).fetchone()}
     links = check_decisions(db,key,decisions,before,edits,token,when)
-    links += [{**link,'active':link['active'] and edits[link['assertion']['field']]==before[link['assertion']['field']]}
+    links += [{**link,'active':link['active'] and retained(link['assertion'],before,edits)}
               for link in prior.get('provenance_links',[])]
     body = db.execute('SELECT editorial.revision_body(%s)',(rev,)).fetchone()[0]
     body.update({k:edits[k] for k in ('name','description','operational_status')})
@@ -122,6 +123,10 @@ def save(db, data):
     event = dict(label='Bozza salvata · '+data['review'],time=when,receipt=str(token),
                  changes={k:dict(before=v,after=edits[k]) for k,v in before.items() if v!=edits[k]})
     draft = dict(edits=edits,review=data['review'],history=[*prior.get('history',[]),event],provenance_links=links)
+    if recovered:
+        draft['recovery_archive'] = recovered['archive']
+        draft['history'] = [dict(e,label='Prototipo · '+e['label']) for e in recovered['history']] + [event]
+        event['label'] = 'Bozza recuperata · pubblicazione da rivalutare'
     job = db.execute("SELECT j.location_id FROM editorial.catalogue_jobs j JOIN data.service_places sp USING(location_id) WHERE j.source_key=%s AND sp.revision_id=%s",(key,new_rev)).fetchone()
     if job:
         draft['address_id']=str(job[0])

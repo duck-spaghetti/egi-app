@@ -130,7 +130,9 @@ export function bindR2Evidence(root,raw,signal){
  for(const button of root.querySelectorAll('[data-r2-evidence]'))button.addEventListener('click',()=>{
   const items=observations(raw,button.dataset.r2Evidence),dialog=document.createElement('dialog');dialog.className='r2-evidence-dialog';dialog.setAttribute('aria-labelledby','r2-evidence-title');
   const note=button.dataset.moderationSourceNote;
-  dialog.innerHTML=`<header><h2 id="r2-evidence-title">Osservazioni originali</h2><button type="button" aria-label="Chiudi osservazioni">×</button></header>${note?`<p><strong>Nota redazionale</strong> · ${escapeHtml(note)}</p>`:''}${items.map((item,i)=>`<article><h3>${i+1}. ${escapeHtml(item.source)}</h3><pre>${escapeHtml(item.text)}</pre>${item.truncated?'<p>Estratto abbreviato; il riferimento conserva l’originale completo.</p>':''}<details><summary>Riferimento originale</summary><p>${escapeHtml(item.artifact)}</p><code>${escapeHtml(item.locator)}</code></details></article>`).join('')}`;
+  dialog.innerHTML=`<header><h2 id="r2-evidence-title">Osservazioni originali</h2><button type="button" aria-label="Chiudi osservazioni">×</button></header>${note?`<p><strong>Nota redazionale</strong> · ${escapeHtml(note)}</p>`:''}${items.map((item,i)=>/^https?:\/\//.test(item.url||'')?
+    `<article><a href="${escapeHtml(item.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(item.source)}</a></article>`:
+    `<article><h3>${i+1}. ${escapeHtml(item.source)}</h3><pre>${escapeHtml(item.text)}</pre>${item.truncated?'<p>Estratto abbreviato; il riferimento conserva l’originale completo.</p>':''}<details><summary>Riferimento originale</summary><p>${escapeHtml(item.artifact)}</p><code>${escapeHtml(item.locator)}</code></details></article>`).join('')}`;
   document.body.append(dialog);dialog.querySelector('button').onclick=()=>dialog.close();dialog.addEventListener('click',event=>{if(event.target===dialog)dialog.close();});
   dialog.addEventListener('close',()=>{dialog.remove();if(button.isConnected)button.focus();},{once:true});
   signal?.addEventListener('abort',()=>dialog.remove(),{once:true});dialog.showModal();dialog.querySelector('button').focus();
