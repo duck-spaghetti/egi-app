@@ -1,7 +1,8 @@
 """`/contribuisci`: report an error, confirm a service or propose a new one (EGI-22).
 
 The card's "Segnala un errore" and "Ancora valido" links carry `poi_id` and `issue`;
-the menu's add-place entry carries neither and opens the new-service proposal.
+The local generic entry explains the Community workspace; contextual reports
+keep their public intake target and never redirect to an editor.
 Without a configured intake login in canonical mode the page only explains that
 contributions are not available.
 """
@@ -55,6 +56,8 @@ def available(request: Request) -> bool:
 @router.get('/contribuisci', response_class=HTMLResponse)
 def form(request: Request, lang: str = 'it', poi_id: str | None = None, issue: str | None = None):
     """Show the form for this card's issue, or the new-service proposal."""
+    if getattr(request.app.state, 'community', False) and not issue and not poi_id:
+        return page(request, lang, mode='community')
     if not available(request):
         return page(request, lang, mode='unavailable')
     if issue in ISSUES:
