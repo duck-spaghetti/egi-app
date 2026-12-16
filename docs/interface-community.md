@@ -88,3 +88,19 @@ transition provider and does not close M3-T03's integrated acceptance. B retains
 CSS and renderer. The specific public report link is suppressed on known private,
 trial and unreviewed export cards, including an ID identical to a public service;
 only B's explicit authorized handoff can open the corresponding editor.
+
+## Geographic presentation handoff
+
+`geography-presentation.js` accepts B's authorized factual projection and returns
+escaped warning markup and a non-color marker hint. It does not inspect review,
+actor or decision identifiers, change coordinates, infer publication permission or
+create a marker for a missing point. Accepted approximate positions retain the
+exact banners `approssimazione al civico` and `app. sulla via`; detail guidance
+explains that routing follows the approximate real point. Invalidated acceptances
+are displayed as requiring verification.
+
+This pure renderer is independently tested but is not yet attached to service
+rows or details: B owns the safe projection field and multiple-location adapter.
+The integrated proof must cover trial list/detail without a point, public
+telephone/online without a point, and approved public approximations. The helper
+alone does not establish those data policies or their visibility in the real map.

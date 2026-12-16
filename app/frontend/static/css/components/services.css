@@ -890,3 +890,8 @@ table.hours-table th[aria-current="date"] { font-weight:700; }
 
 /* The source note display rule must honor filter hint visibility. */
 .source-note[hidden]{display:none}
+
+/* Display only the authorized geographic projection, including public uncertainty. */
+.geography-warning{padding:10px 12px;border:1px solid #a56c23;border-radius:10px;background:#fff7e9;color:#563a16;font-size:.875rem;line-height:1.45;overflow-wrap:anywhere}
+.geography-warning strong{display:block}.geography-warning p{margin:6px 0 0}
+.geography-marker-hint{display:inline-grid;place-items:center;min-width:18px;min-height:18px;border:1px solid currentColor;border-radius:50%;background:#fff7e9;color:#563a16;font:700 14px/1 'IBM Plex Sans',sans-serif}
