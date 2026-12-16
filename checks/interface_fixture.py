@@ -32,3 +32,12 @@ def catalogue_fixture(request: Request):
     context = resources.pages_for(resources.source).map(PageSelection())
     context['local_catalogues'] = {'enabled': True, 'counts': {'display_cards': 2}}
     return resources.templates.TemplateResponse(request=request, name='pages/map.html', context=context)
+
+
+@app.get('/community/catalogo')
+@app.get('/community/foglio')
+def local_page_fixture(request: Request):
+    """Render independent production page shells without mounting editorial APIs."""
+    template = 'catalogue' if request.url.path.endswith('catalogo') else 'sheet'
+    return request.app.state.resources.templates.TemplateResponse(
+        request=request, name=f'community/{template}.html', context={})

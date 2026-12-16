@@ -186,3 +186,22 @@ test('record synthetic shell render costs independently from provider latency', 
   }, null, 2), contentType: 'application/json'});
   expect(samples).toHaveLength(20);
 });
+
+for (const route of ['/community/catalogo', '/community/foglio']) {
+  test(`shared navigation remains independent of the page shell at ${route}`, async ({page}) => {
+    await page.goto(route);
+    await expect(page.locator('#community-navigation')).toBeVisible();
+    await page.locator('[data-nav-toggle]').click();
+    await expect(page.locator('#community-navigation')).not.toBeVisible();
+    await page.locator('[data-nav-toggle]').click();
+    await expect(page.locator('#community-navigation')).toBeVisible();
+    const panel = await page.locator('#community-navigation').boundingBox();
+    const toolbar = await page.locator('.egi-workspace-toolbar').boundingBox();
+    expect(toolbar.x).toBeGreaterThanOrEqual(panel.x + panel.width - 1);
+    await page.setViewportSize({width: 390, height: 844});
+    await page.locator('[data-nav-toggle]').click();
+    await expect(page.locator('#community-navigation')).toHaveAttribute('aria-modal', 'true');
+    await page.keyboard.press('Escape');
+    await expect(page.locator('[data-nav-toggle]')).toBeFocused();
+  });
+}
