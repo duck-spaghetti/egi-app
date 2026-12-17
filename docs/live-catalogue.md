@@ -1,0 +1,112 @@
+# Live local catalogue — M2a
+
+The explicit local composition can enable `build(..., catalogue=True)` using the
+existing B101 `LocalSessions` factory. Its default remains false so the available
+M1 and geographic consumers continue to work independently. This is a local
+read/transition provider; it does not install publication, readiness or restore
+operations. The prepared runtime combines exact A and C providers separately;
+no repository merge is implied by an isolated composition.
+
+## Context and read transport
+
+`GET /api/community/contesti` returns `context.v1`: authorized trial preparations,
+published global/contributor contexts and separate `library_only_entries`.
+Context keys are server-owned, not permissions. Explicit URL/header disagreement
+or an invalid explicit key never falls back to Rome/public. Default Rome is only
+the configured local default; a valid tab preference may choose another offered
+context when the URL is not explicit.
+
+`GET /api/community/catalogo`, `/{entry}`, `/tassonomia` and `/facet` use
+`X-EGI-Local-Catalogue` plus `X-EGI-Catalogue-Snapshot`. Filters use the bounded
+`X-EGI-Catalogue-Filters` object. Snapshot headers contain only identity/revision
+fields, avoiding labels, capabilities, form tokens and non-ByteString UI text.
+Every response starts RR before its first SQL query, verifies the existing global
+B101 catalogue scope, then enforces the requested preparation ACL in the reader.
+The request context intentionally has NULL preparation/item to avoid a foreign-key
+key-share lock blocking a concurrent preparation mutation. Geographic mutations
+retain their exact preparation/item binding and RC transaction.
+
+Pages default to50/max200 and contain compact fields, counts and explicit coverage.
+The current Map loads those compact pages with bounded concurrency, checking the
+same snapshot on every page before committing a coherent summary model. It has no
+5000-row ceiling and never fetches originals/history to populate the Map. Native
+page coverage remains separate from the collected-page coverage. Details are lazy,
+keyed by context/revision/language/entry and retryable after failure.
+
+Trial rows use preparation-item UUIDs; published rows use canonical service UUIDs.
+The adapter preserves access_scope/mode/row_schema_version rather than relabelling
+old `private`/`provisional` exports. Registered site identity, not an arbitrary
+first source place/address, groups live markers. Missing geometry remains null and
+readable in the list. Trial IDs are excluded from public Favorites/intents. Current
+opening filtering is unavailable until an appropriate summary provider exists.
+
+Trial details use `catalogue_details` in the UI: allowlisted description, contacts,
+prestations, conditions, costs and schedules. Nested evidence, source_refs, reviewer
+notes and the retained original dossier are excluded. C owns the renderer and
+reuses its display formatters. A's factual geography allowlist remains separate
+from B's publication policy. Public rows and details come from real published
+heads; live doubt cannot mutate a public snapshot.
+
+## Transitions and navigation
+
+`POST /api/community/contesti/transizione` is an intentional read requiring the
+existing Origin/form token, while retaining read authority rather than demanding
+an edit grant. A bounded body names the target and private preferences. The server
+normalizes filters against the target vocabulary/capabilities and reports removed
+filters with reasons. Search/reference/center/zoom remain out of URLs.
+
+A random opaque receipt stores only bounded private transition metadata, scoped
+to the verified session/instance epoch and target. The store is bounded128 with a
+300-second TTL; it is not an editorial/version store. Expired, wrong-scope and
+revoked receipts fail explicitly. A changed target vocabulary requires explicit
+recalculation. A full navigation reads fresh data; a saved work version does not
+turn a preference receipt into authority for publication or a new actor.
+
+The Map controller owns selection, request/cache invalidation, full navigation and
+clearing obsolete markers/details on failure. C consumes the one selector,
+`result_counts`, removed-filter labels and UI actions. The transport maps server
+`key:reload_context` to C's existing `{code,label}` presentation shape.
+
+Each row/detail emits `actions[{key:open_community,available,href,label}]`. Trial
+links name the exact owned item; published contributor contexts open the authorized
+preparation without choosing an arbitrary item; global published opens the library.
+The generic Map entry uses the selected descriptor's action and never reconstructs
+`/community?servizio=<private item UUID>`. Same-tab navigation adds an opaque return
+receipt; other browsing contexts retain the authorized destination without autosave.
+
+Community uses `community_destinations.map` for its exact authorized return.
+Unavailable destinations do not fall back to Rome. The existing dirty/save guard
+also protects returning to `/map`; navigation between Community sections carries
+context/receipt only while staying with the same preparation. A different explicit
+preparation does not inherit the previous work's map authority.
+
+## Failure and acceptance boundary
+
+Stale reads return409 `catalogue_changed` on every secondary endpoint with a
+reload action; absent/broken geographic providers are distinct from a missing
+point. Errors do not become successful empty taxonomies/results. Header data status
+also distinguishes live trial/published/metadata from the existing public reader.
+No-store responses and existing local-session revocation apply throughout.
+
+Evidence includes native B101/RR HTTP reads/transitions, missing-point and private-ID
+isolation, all four409 paths, opaque receipt/expiry tests and a10001-row JavaScript
+transport/grouping test. The complete Rome copy retains1785 source/canonical
+identities, all originals and zero publications. Its SQL/HTTP identity proof is
+separate from C's actual browser evidence and the whole-set review.
+
+M1 archive/history gaps, P03 historical-provenance reconciliation, 10000 realistic
+performance acceptance, 2D/3D checks, configured full checks and final M2a review
+remain separately tracked. M2b stays stepwise and is not started by this provider.
+
+The 17 December working composition passed six C browser paths on the full owned
+Rome clone (1,785 distinct rows, 1,592 with a point, 193 without, 959 logical site
+markers). A final RR read-only SQL comparison retained the same item hash and
+zero published heads. These results belong to the recorded runtime manifest,
+not automatically to later source changes. The Map remains a controlled local
+preview. Fourteen native M1 consumer regressions also passed on the B112 plan.
+
+The configured Quick run completed its executable suites but was blocked by the
+missing worktree-local ESLint installation. The existing pinned C ESLint executable
+ran against this worktree's own configuration and all JS/tests successfully;
+this is separate evidence, not a passing configured Quick profile. No dependency
+installation or Complete/Integration success is inferred.

@@ -35,7 +35,8 @@ document.addEventListener('keydown',event=>{
 const territory=(context.profile?.territory_code || 'roma')+(context.localCatalogue?.selected?`:local-catalogue:${context.localCatalogue.selected}`:'');
 const savedOptions=context.canonical ? {territory,prepare:prepareOffline} : {territory,
   lookupPreview:id=>(state.catalogPois || state.pois).find(poi=>String(poi.id)===id)?.raw};
-const favorites=typeof context.canonical==='boolean' ? createFavorites(savedOptions) : null;
+const localTrial=context.localCatalogue?.schema_version===1&&context.localCatalogue?.mode==='trial';
+const favorites=!localTrial&&typeof context.canonical==='boolean' ? createFavorites(savedOptions) : null;
 const collections=favorites ? createCollections(savedOptions) : null;
 let collectionEntries=new Map();
 const chooseSavedList=favorites?createCollectionPicker({favorites,collections,changed:()=>{void refreshSavedPanel();},territory,
@@ -296,7 +297,7 @@ function renderListItem(poi,{position='list',selectAttribute='data-id',showAddre
       <span class="meta">${display.categoryBadge}${distance?`<span class="dist">${escapeHtml(distance)}</span>`:""}${raw.itinerant_source?'<span class="dist">Itinerante</span>':""}</span>
       <span class="service-list-title"><span class="name${inSite?' related-service-title':''}">${escapeHtml(display.title)}</span></span>
       ${kind||!inSite&&siblings>1?`<span class="service-kind">${kind}${!inSite&&siblings>1?` <span class="service-key">${kind?'· ':''}${siblings} ${raw.preview_unit?'unità della fonte qui':'servizi qui'}</span>`:""}</span>`:''}
-      ${showAddress?`<span class="facility-name">${escapeHtml(poi.address || "")}</span>`:''}
+      ${showAddress?`<span class="facility-name">${escapeHtml(poi.address || "")}</span>`:''}${model.renderGeographySummary?.(poi)||''}
       <span class="service-status ${status.kind}"${status.kind==='unknown'?' hidden':''} data-opening-service="${escapeHtml(poi.id)}"><strong>${escapeHtml(status.label)}</strong><small hidden></small></span>
       ${display.organiser?`<span class="list-organiser">${escapeHtml(display.organiser)}</span>`:''}
       ${raw.preview_members?`<span class="preview-source-badge">${escapeHtml([...new Set(raw.preview_members.map(m=>m.source))].join(' · '))}${raw.preview_unit?' · 1 unità della fonte':raw.preview_members.length>1?' · '+raw.preview_members.length+' schede fonte':''}</span>`:''}

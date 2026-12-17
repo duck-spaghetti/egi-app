@@ -1,4 +1,4 @@
-import {catalogueKeys} from '../features/services/local-catalogue.js';
+import {catalogueKeys,catalogueRuntime,isLiveCatalogue} from '../features/services/local-catalogue.js';
 import {createPreviewNavigation} from './preview-navigation.js';
 import {normalizeLang} from "../format.js";
 /** Compose one map page; this Module alone owns shared application state. */
@@ -15,7 +15,7 @@ import {createTransport} from '../features/transport/index.js';
 import {createCycleways} from '../features/cycleways/index.js';
 import {createShell} from './shell.js';
 import {normalizePace,readPace,writePace} from '../features/walking/pace.js';
-import {saveHandoff,takeHandoff,applyHandoff,switchUrl} from '../features/map/view.js';
+import {saveHandoff,takeHandoff,applyHandoff,switchUrl,handoffState} from '../features/map/view.js';
 
 export function createMapPage(context, dependencies={}) {
  const scope=dependencies.scope||new Lifecycle();
@@ -47,7 +47,7 @@ export function createMapPage(context, dependencies={}) {
  const loader=createLoader({context,http,scope,debug});
  const browser=dependencies.browser||{location:globalThis.location,local:storage('localStorage'),session:storage('sessionStorage')};
  const community=globalThis.document?.getElementById?.('open-community');
- if(community)community.onclick=()=>{community.href=state.selectedId?'/community?servizio='+encodeURIComponent(state.selectedId):'/community';};
+ if(community&&!isLiveCatalogue(context))community.onclick=()=>{community.href=state.selectedId?'/community?servizio='+encodeURIComponent(state.selectedId):'/community';};
  state.walkingPace=readPace(browser.local);
  const getWalkingPace=()=>state.walkingPace;
  const preview=createPreviewNavigation({scope,translate:i18n.t});
@@ -66,6 +66,11 @@ export function createMapPage(context, dependencies={}) {
   renderFilters,resetFilters,
   chooseReferencePoint:origin.choose,geocodeAddress:origin.search,locateUser:origin.locate,recenter:origin.recenter,loadOriginTransit:transit.origin}});
 
+ const catalogue=catalogueRuntime(context);
+ catalogue?.bind({
+  clear(){languageGeneration++;loader.clear?.();walking?.clear();state.pois=[];state.selectedId=null;state.focusSiteKey=null;serviceHistory.length=0;services.clearDetail();shell.close();refresh();},
+  handoff(){const carried=handoffState(state),view=map.attach?.(instance=>{const center=instance.getCenter?.();return center?{center:[center.lng,center.lat],zoom:instance.getZoom()}:{};})||{};return {filters:carried.filters,userLoc:carried.userLoc,...view,view:context.view?.mode||'2d',language:state.lang,city_id:1};},
+ });
  function snapshot(){return structuredClone(state);}
  function discoverySnapshot(){
   const view=snapshot();
@@ -115,12 +120,14 @@ export function createMapPage(context, dependencies={}) {
  }
  /** Filters, search text and reference point from the previous view; selected service from the URL. */
  function restore(){
-  const data=takeHandoff(browser.session,context.localCatalogue?.selected);
+  const returned=context.localCatalogue?.transition?.state;
+  const data=returned||takeHandoff(browser.session,context.localCatalogue?.selected);
   if(data){
    applyHandoff(state,data);
    document.getElementById('service-query').value=state.filters.q||'';
    document.getElementById('open-now-filter').checked=Boolean(state.filters.openNow);
    document.getElementById('section-filter').value=state.filters.section||'all';
+   if(returned?.center)map.attach?.(instance=>{if(instance.jumpTo)instance.jumpTo({center:returned.center,zoom:returned.zoom});else instance.setView([returned.center[1],returned.center[0]],returned.zoom);});
   }
   return new URLSearchParams(browser.location?.search||'').get('servizio');
  }
@@ -137,6 +144,7 @@ export function createMapPage(context, dependencies={}) {
    transit.update(view);origin.update(view);services.update(view,list);search.update(view,now);
    map.update(view,state.focusSiteKey?view.pois.filter(row=>sites.key(row)===state.focusSiteKey):list);
    shell.update();
+   const loaded=loader.state?.();if(loaded?.loaded_coverage?.complete)catalogue?.state({...loaded,result_counts:{...loaded.result_counts,services_filtered:list.length,services_with_point:list.filter(row=>Number.isFinite(row.latitude)&&Number.isFinite(row.longitude)).length,services_without_point:list.filter(row=>!Number.isFinite(row.latitude)||!Number.isFinite(row.longitude)).length,markers:sites.groups(list).length,active_proposals:list.reduce((total,row)=>total+(row.raw?.active_proposals||0),0),services_with_active_proposals:list.filter(row=>row.raw?.active_proposals>0).length}});
   }while(refreshAgain&&!scope.signal.aborted);}finally{rendering=false;}
  }
  function renderFilters(){shell.languages();shell.cities();}
@@ -175,7 +183,7 @@ export function createMapPage(context, dependencies={}) {
  }
  /** Share only the current language-generation request; never retain a settled response. */
  function refreshOpening(){
-  if(!context.canonical||scope.signal.aborted)return;
+  if(isLiveCatalogue(context)||!context.canonical||scope.signal.aborted)return;
   const generation=languageGeneration,code=state.lang,key=`${generation}:${code}`;
   if(openingRequests.has(key))return openingRequests.get(key);
   const request=(async()=>{

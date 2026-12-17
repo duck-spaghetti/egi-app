@@ -1,0 +1,135 @@
+"""Mount only reviewed local catalogue read routes with existing B101 identity."""
+import json
+from urllib.parse import urlencode
+
+from psycopg.types.json import Jsonb
+from fastapi import APIRouter, Query, Request
+from fastapi.responses import JSONResponse
+from starlette.concurrency import run_in_threadpool
+
+from .catalogue_reads import CatalogueReads
+from .library import LibraryFailure
+from .catalogue_transition import CatalogueTransitions, normalize_transition
+from .preparations import LibraryRoute
+
+SNAPSHOT = 'x-egi-catalogue-snapshot'
+FILTERS = 'x-egi-catalogue-filters'
+
+
+class CatalogueRoute(LibraryRoute):
+    """Keep every read failure structured, including conflicts on secondary reads."""
+
+    def get_route_handler(self):
+        """Reuse safe request validation and expose fixed context recovery actions."""
+        original = super().get_route_handler()
+
+        async def handler(request):
+            """A refused/stale request never returns a successful empty catalogue."""
+            try:
+                response = await original(request)
+                if response.status_code>=400:
+                    response.headers['X-EGI-Data-Status'] = 'local-catalogue-unavailable'
+                return response
+            except LibraryFailure as error:
+                actions = [{'key': 'reload_context', 'available': True}] if error.status in (409, 503) else []
+                return JSONResponse({'error': error.code, 'actions': actions}, status_code=error.status,
+                                    headers={'Cache-Control': 'no-store', 'X-EGI-Data-Status':'local-catalogue-unavailable'})
+        return handler
+
+
+def create_catalogue_router(sessions, default_preparation, transitions=None):
+    """Keep the verified RR read provider separate from map rendering and mutations."""
+    router = APIRouter(route_class=CatalogueRoute)
+    transitions = transitions or CatalogueTransitions()
+
+    def provider(request, intent=False):
+        """Use catalogue's global B101 binding; each SQL reader enforces its own ACL."""
+        return CatalogueReads(sessions.transactions(request, purpose='catalogue', repeatable_read=True, require_token=intent), default_preparation)
+
+    def selection(request):
+        """An explicit bad or contradictory context never falls back to the public view."""
+        query, header = request.query_params.get('catalogue'), request.headers.get('x-egi-local-catalogue')
+        if query is not None and header is not None and query != header:
+            raise LibraryFailure(422, 'invalid_context')
+        key = query if query is not None else header
+        return key if key is not None else 'trial/' + str(default_preparation)
+
+    def object_header(request, name, maximum, optional=False):
+        """Keep private query/filter metadata in bounded headers rather than page URLs."""
+        value = request.headers.get(name)
+        if value is None and optional:
+            return {}
+        if value is None or len(value.encode()) > maximum:
+            raise LibraryFailure(422, 'invalid_request')
+        try:
+            result = json.loads(value)
+        except (ValueError, TypeError):
+            raise LibraryFailure(422, 'invalid_request') from None
+        if not isinstance(result, dict):
+            raise LibraryFailure(422, 'invalid_request')
+        return result
+
+    def response(value):
+        """Keep local catalogue envelopes out of shared caches."""
+        return JSONResponse(value, headers={'Cache-Control': 'no-store', 'Vary': 'Cookie, X-EGI-Local-Catalogue',
+            'X-EGI-Data-Status':'local-catalogue-'+value['mode'] if value.get('mode') in ('trial','published') else 'local-catalogue-metadata'})
+
+    @router.get('/api/community/contesti')
+    def contexts(request: Request):
+        """Return the live authorized allowlist and explicit library-only entries."""
+        return response(provider(request).contexts())
+
+    @router.post('/api/community/contesti/transizione')
+    async def transition(request: Request):
+        """Normalize an intentional read transition; save no editorial/public data."""
+        raw = bytearray()
+        async for chunk in request.stream():
+            if len(raw)+len(chunk)>65536:
+                raise LibraryFailure(413, 'request_too_large')
+            raw.extend(chunk)
+        try:
+            data = json.loads(raw)
+        except (ValueError, TypeError):
+            raise LibraryFailure(422, 'invalid_request') from None
+        if not isinstance(data, dict) or set(data) != {'target_context_key','state'}:
+            raise LibraryFailure(422, 'invalid_request')
+        target = data['target_context_key']
+        reader = provider(request, True)
+        def prepare(db):
+            """Use the same RR for target ACL, vocabulary and normalized filters."""
+            current = reader.snapshot(db, target)
+            mode,pid = reader.resolve(target)
+            vocabulary = db.execute('SELECT editorial.catalogue_taxonomy(%s,%s,%s)', (mode,pid,Jsonb(current))).fetchone()[0]['vocabulary']
+            return {**normalize_transition(data['state'], vocabulary, mode), 'vocabulary_revision':current['vocabulary_revision']}
+        payload = await run_in_threadpool(reader.run, prepare)
+        scope = await run_in_threadpool(sessions.quota_scope, request)
+        receipt = transitions.put(scope, target, payload)
+        query = {'catalogue':target,'transition':receipt}
+        if payload['state'].get('language'): query['lang']=payload['state']['language']
+        if payload['state'].get('view'): query['vista']=payload['state']['view']
+        return response({'schema_version':1,'target_context_key':target,'transition_receipt':receipt,
+                         'href':'/map?'+urlencode(query),**payload})
+
+    @router.get('/api/community/catalogo')
+    def page(request: Request, offset: int = Query(0, ge=0), limit: int = Query(50, ge=1, le=200), language: str = 'it'):
+        """Return a bounded page and coverage from the exact selected context."""
+        return response(provider(request).read('page', selection(request), object_header(request, SNAPSHOT, 16384),
+            filters=object_header(request, FILTERS, 4096, True), offset=offset, limit=limit, language=language))
+
+    @router.get('/api/community/catalogo/tassonomia')
+    def taxonomy(request: Request, language: str = 'it'):
+        """Propagate vocabulary conflicts/errors rather than substituting an empty list."""
+        return response(provider(request).read('taxonomy', selection(request), object_header(request, SNAPSHOT, 16384), language=language))
+
+    @router.get('/api/community/catalogo/facet')
+    def facets(request: Request, language: str = 'it'):
+        """Read filter facets with the same revision and failure semantics as rows."""
+        return response(provider(request).read('facets', selection(request), object_header(request, SNAPSHOT, 16384),
+            filters=object_header(request, FILTERS, 4096, True), language=language))
+
+    @router.get('/api/community/catalogo/{entry}')
+    def detail(request: Request, entry: str, language: str = 'it'):
+        """Read only the exact authorized item/service, never a private ID as public."""
+        return response(provider(request).read('detail', selection(request), object_header(request, SNAPSHOT, 16384), entry=entry, language=language))
+
+    return router

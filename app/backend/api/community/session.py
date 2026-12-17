@@ -82,16 +82,18 @@ class LocalSessions:
             if port != server[1]:
                 raise LibraryFailure(403, 'local_origin_required')
 
-    def transactions(self, request, *, mutation=False, preparation_id=None, item_id=None, purpose='library'):
+    def transactions(self, request, *, mutation=False, preparation_id=None, item_id=None, purpose='library', repeatable_read=False, require_token=False):
         """Return a reusable callback opening one verified transaction per operation.
 
         The request's scope is chosen by its mounted handler, never a body actor or
         browser role. No transaction stays open across an external provider call.
         """
-        self.origin(request, mutation)
+        if type(repeatable_read) is not bool or type(require_token) is not bool or (mutation and repeatable_read):
+            raise LibraryFailure(422, 'invalid_request')
+        self.origin(request, mutation or require_token)
         token = self.token(request)
         form = request.headers.get(TOKEN_HEADER, '')
-        if mutation and (not re.fullmatch(r'[0-9a-f]{64}', form) or not hmac.compare_digest(form, self.form_token(token))):
+        if (mutation or require_token) and (not re.fullmatch(r'[0-9a-f]{64}', form) or not hmac.compare_digest(form, self.form_token(token))):
             raise LibraryFailure(403, 'local_token_required')
         if type(mutation) is not bool:
             raise LibraryFailure(422, 'invalid_request')
@@ -108,6 +110,8 @@ class LocalSessions:
             """Recheck epoch/identity and bind the exact scope inside the consumer's transaction."""
             try:
                 with self.connections() as db:
+                    if repeatable_read:
+                        db.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ")
                     db.execute("SELECT set_config('statement_timeout','10000',true)")
                     db.execute("SELECT set_config('lock_timeout','5000',true)")
                     db.execute('SELECT editorial.verify_local_session(%s,%s,%s,%s,%s,%s)',

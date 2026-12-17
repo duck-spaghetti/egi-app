@@ -1,0 +1,70 @@
+import {catalogueRuntime} from './local-catalogue.js';
+
+/** Adapt context.v1 compact pages; original evidence is never fetched by this loader. */
+export function createLiveCatalogue({context,http,scope}){
+ const runtime=catalogueRuntime(context),selected=context.localCatalogue;
+ const descriptor=runtime?.selected||selected;
+ const snapshotKeys=['schema_version','row_schema_version','context_key','catalogue_revision','mode','access_scope','preparation_id','preparation_revision','vocabulary_revision','geography_revision'];
+ const expected=Object.fromEntries(snapshotKeys.filter(key=>key in descriptor).map(key=>[key,descriptor[key]]));
+ const base='/api/community/catalogo';
+ let categories=[],lastPage=null;const abort=new AbortController();
+ const details=new Map();scope.own?.(()=>details.clear());
+ async function request(path,options={}){
+  const response=await http.request(path,{...options,signal:abort.signal,headers:{'X-EGI-Local-Catalogue':selected.selected,'X-EGI-Catalogue-Snapshot':JSON.stringify(expected),...options.headers}});
+  const value=await response.json();scope.check();
+  if(!response.ok){runtime?.error(value);throw Object.assign(Error(value.error||'context_unavailable'),value,{code:value.error||'context_unavailable'});}
+  if(value.context_key!==expected.context_key||value.catalogue_revision!==expected.catalogue_revision||value.row_schema_version!==1){const error={code:'catalogue_changed',actions:[{key:'reload_context',available:true}]};runtime?.error(error);throw Object.assign(Error(error.code),error);}
+  return value;
+ }
+ function adapt(row,detail={}){
+  if(row.row_schema_version!==1||row.context_key!==expected.context_key||!row.id)throw Object.assign(Error('context_unavailable'),{code:'context_unavailable'});
+  const display=row.display_fields||{},primary=display.primary_category_code||row.categories?.[0];
+  const category=categories.find(value=>value.slug===primary)||null;
+  const text=value=>typeof value==='string'?value:value?.text||'';
+  const contacts=(detail.contacts||[]).map(value=>({...value,type:value.channel||value.type,label:text(value.display||value.label)||value.value}));
+  const mode=display.delivery_mode||detail.delivery_mode;
+  const remote=['telephone','online'].includes(mode);
+  return {...row,category,category_id:category?.id,needs:row.categories||[],offers:display.offers||[],
+   data_status:row.mode==='published'?'approved_canonical_local':'egi_live_trial',
+   delivery_mode:mode,organization_raw:display.organization||'',operational_status:row.status,
+   sources:(display.source_names||[]).map(name=>({source_name:name})),
+   place:row.place,places:row.places||[],geography:row.geography,
+   placement:{section:remote?'directory':row.place?.geometry?'services':'needs_position',issue:!row.place?.geometry&&!remote?'no_coordinates':null},
+   preview_detail_available:true,description:text(detail.description),contacts,
+   schedules:detail.schedules||[],conditions:detail.conditions||[],costs:detail.costs||[],
+   // The structured fields remain the actual read result; the UI selects its render path.
+   catalogue_details:detail};
+ }
+ async function load(language){
+  try{
+   const vocabulary=await request(`${base}/tassonomia?language=${encodeURIComponent(language)}`);
+   categories=vocabulary.vocabulary.categories.map((row,index)=>({id:index+1,area_id:null,slug:row.code,label:row.label||row.code,color:row.color||'#555',icon_path:row.icon_path,sort_order:row.sort_order||index+1}));
+   const first=await request(`${base}?limit=200&language=${encodeURIComponent(language)}`);
+   const pages=[first],offsets=[];
+   for(let offset=first.coverage.next_offset;offset!==null&&offset<first.coverage.total;offset+=200)offsets.push(offset);
+   // Every transport response stays bounded; concurrency is bounded too. Only
+   // compact rows are collected to supply the current client-side map/facet model.
+   for(let index=0;index<offsets.length;index+=3){
+    const group=await Promise.all(offsets.slice(index,index+3).map(offset=>request(`${base}?offset=${offset}&limit=200&language=${encodeURIComponent(language)}`)));
+    pages.push(...group);scope.check();
+   }
+   const rows=pages.flatMap(page=>page.items),ids=new Set(rows.map(row=>String(row.id)));
+   if(ids.size!==rows.length||rows.length!==first.coverage.total)throw Object.assign(Error('catalogue_changed'),{code:'catalogue_changed'});
+   lastPage={...first,loaded_coverage:{pages:pages.map(page=>page.coverage),loaded_rows:rows.length,total:first.coverage.total,complete:rows.length===first.coverage.total}};
+   runtime?.state(lastPage);
+   const concepts=vocabulary.vocabulary.concepts||[];
+   const area=context.profile||{},bounds=area.bounds||[12,41,13,43],center=area.center||[12.5,41.9];
+   return {categories,rows:rows.map(row=>adapt(row)),languages:[{id:1,code:language,name:language}],categoryTranslations:[],
+    areas:[{id:context.cityId||1,slug:area.territory_code||'roma',name:area.name||context.cityName||'Roma',country_code:'IT',default_center:{type:'Point',coordinates:center},geometry_bbox:{type:'Polygon',coordinates:[[[bounds[0],bounds[1]],[bounds[2],bounds[1]],[bounds[2],bounds[3]],[bounds[0],bounds[3]],[bounds[0],bounds[1]]]]}}],
+    taxonomy:{needs:categories,offers:concepts.map(row=>({code:row.key||row.code,label:row.label,need:row.category})),audiences:[],access:[],meal_times:[],paths:[],course_levels:[]}};
+  }catch(error){runtime?.error(error);throw error;}
+ }
+ async function detail(id,language){
+  const key=JSON.stringify([expected.context_key,expected.catalogue_revision,language,id]);
+  if(details.has(key))return details.get(key);
+  const promise=request(`${base}/${encodeURIComponent(id)}?language=${encodeURIComponent(language)}`).then(value=>adapt(value.item,value.details));
+  details.set(key,promise);try{return await promise;}catch(error){details.delete(key);throw error;}
+ }
+ return {load,services:async language=>(await load(language)).rows,detail,
+  state:()=>lastPage,clear:()=>{abort.abort();details.clear();lastPage=null;}};
+}

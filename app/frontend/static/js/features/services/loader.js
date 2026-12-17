@@ -1,7 +1,9 @@
-import {isPrivateCatalogue} from './local-catalogue.js';
+import {isPrivateCatalogue,isLiveCatalogue} from './local-catalogue.js';
+import {createLiveCatalogue} from './live-catalogue.js';
 
 /** createLoader owns its behavior; dependencies and snapshots are explicit. */
 export function createLoader({context,http,scope,debug=false}) {
+if(isLiveCatalogue(context))return createLiveCatalogue({context,http,scope});
 
 
 const catalogue=context.localCatalogue?.selected;

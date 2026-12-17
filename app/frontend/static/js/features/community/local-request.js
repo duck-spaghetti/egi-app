@@ -58,9 +58,13 @@ export function bindPreparationNavigation({root=globalThis.document,location=glo
     if(event.defaultPrevented || event.button!==0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey ||
       !anchor || anchor.target && anchor.target!=='_self' || anchor.hasAttribute('download'))return;
     const target=new URL(anchor.href,location.href),current=new URL(location.href);
-    if(target.origin!==current.origin || !target.pathname.startsWith('/community'))return;
-    if(preparation && !target.pathname.startsWith('/community/preparazioni') && !target.pathname.startsWith('/community/geografia/') && !target.searchParams.has('preparation'))
+    if(target.origin!==current.origin || !(target.pathname.startsWith('/community') || target.pathname==='/map'))return;
+    if(preparation && target.pathname.startsWith('/community') && !target.pathname.startsWith('/community/preparazioni') && !target.pathname.startsWith('/community/geografia/') && !target.searchParams.has('preparation'))
       target.searchParams.set('preparation',preparation);
+    const targetPreparation=target.pathname.startsWith('/community/preparazioni/')?target.pathname.split('/')[3]:target.pathname.startsWith('/community/geografia/')?target.pathname.split('/')[3]:target.searchParams.get('preparation');
+    if(target.pathname.startsWith('/community') && (!targetPreparation || targetPreparation===preparation)){
+      for(const key of ['catalogue','return'])if(current.searchParams.has(key)&&!target.searchParams.has(key))target.searchParams.set(key,current.searchParams.get(key));
+    }
     const samePage=target.pathname===current.pathname && target.search===current.search;
     if(samePage)return;
     event.preventDefault();

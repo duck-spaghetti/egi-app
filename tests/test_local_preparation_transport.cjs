@@ -45,6 +45,29 @@ const {pathToFileURL}=require('node:url');
   release(true);await first;
   assert.equal(approved.length,2,'one approved event for the completed guard');assert.equal(moves.length,2);
   assert.deepEqual(sequence.slice(-2),['approved','assign']);unbind();
+  // Map exit uses the same dirty guard, preserving its authorized opaque receipt.
+  globalThis.location.href='http://127.0.0.1:55123/community/preparazioni/'+pid+'?catalogue=trial%2F'+pid+'&return=opaque-return';
+  allow=false;
+  unbind=bindPreparationNavigation({beforeLeave:async()=>allow});
+  const link=href=>({...event(),target:{closest:()=>({href,target:'',hasAttribute:()=>false,dispatchEvent:event=>approved.push(event)})}});
+  const before=moves.length;
+  await listener(link('/map?return=opaque-return'));
+  assert.equal(moves.length,before,'a denied dirty exit cannot navigate to Map');
+  allow=true;
+  await listener(link('/map?return=opaque-return'));
+  let destination=new URL(moves.at(-1));
+  assert.equal(destination.pathname,'/map');assert.equal(destination.searchParams.get('return'),'opaque-return');
+  assert.equal(destination.searchParams.has('preparation'),false,'Map keeps only its server-authorized context receipt');
+  await listener(link('/community/storico'));
+  destination=new URL(moves.at(-1));
+  assert.equal(destination.searchParams.get('catalogue'),'trial/'+pid);
+  assert.equal(destination.searchParams.get('return'),'opaque-return');
+  await listener(link('/community/preparazioni/20000000-0000-0000-0000-000000000002'));
+  destination=new URL(moves.at(-1));
+  assert.equal(destination.searchParams.has('catalogue'),false,'another preparation never inherits the current catalogue');
+  assert.equal(destination.searchParams.has('return'),false,'another preparation never inherits its receipt');
+  unbind();
+
  } finally {for(const [key,value]of Object.entries(previous)){if(value===undefined)delete globalThis[key];else globalThis[key]=value;}}
  console.log('PASS local transport: scoped URL/token, no provider leakage, save failure, async approval order and browsing-context denials');
 })().catch(error=>{console.error(error);process.exitCode=1;});

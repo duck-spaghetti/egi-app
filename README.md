@@ -1,3 +1,9 @@
+## Live local catalogue — M2a
+
+The opt-in local Map reads current preparations and actual published heads through
+coherent bounded pages. [Protocol, transitions and acceptance boundary](docs/live-catalogue.md).
+Publication/readiness/restore remain separate; this does not activate a retained target.
+
 # Map style delivery — 2026-12-01
 
 The user accepted the integrated local preview and authorized commits and local

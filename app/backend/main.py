@@ -88,7 +88,8 @@ def create_app(configuration=None, overrides=None):
         if not (request.url.path.startswith('/map3d/') and response.status_code in (200, 206)
                 and request.url.path != '/map3d/active'):
             response.headers['Cache-Control'] = 'no-store'
-        response.headers['X-EGI-Data-Status'] = ('approved-canonical-local' if request.app.state.resources.configuration.canonical else 'unreviewed-source-preview')
+        if 'X-EGI-Data-Status' not in response.headers:
+            response.headers['X-EGI-Data-Status'] = ('approved-canonical-local' if request.app.state.resources.configuration.canonical else 'unreviewed-source-preview')
         return response
     return application
 

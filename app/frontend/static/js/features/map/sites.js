@@ -1,4 +1,4 @@
-import {isPrivateCatalogue} from '../services/local-catalogue.js';
+import {isPrivateCatalogue,isLiveCatalogue} from '../services/local-catalogue.js';
 import {folded} from "../../format.js";
 
 /** createSites owns its behavior; dependencies and snapshots are explicit. */
@@ -6,6 +6,7 @@ export function createSites({context,snapshot}) {
 const canonical=context.canonical||context.localCatalogue?.selected==='legacy';
 
 function sourceSiteKey(poi) {
+  if(isLiveCatalogue(context))return Number.isFinite(poi.latitude)&&Number.isFinite(poi.longitude)&&poi.raw?.place?.id?`live:${context.localCatalogue.selected}:${poi.raw.place.id}`:null;
   if(isPrivateCatalogue(context))return poi.preview_address_anchor_key||null;
   if (!Number.isFinite(poi.latitude) || !Number.isFinite(poi.longitude) || poi.raw?.placement?.section === "directory") return null;
   if (canonical) {if(indexed!==snapshot().pois)reset();return canonicalKeys.get(poi.id)||`service:${poi.id}`;}
@@ -31,6 +32,9 @@ function anchored(list){
  }));
 }
 function siteGroups(list) {
+  if(isLiveCatalogue(context)){
+   const groups=new Map();for(const poi of list){const key=sourceSiteKey(poi);if(!key)continue;if(!groups.has(key))groups.set(key,[]);groups.get(key).push(poi);}return [...groups.values()];
+  }
   if(isPrivateCatalogue(context)){
    if(indexed!==snapshot().pois)reset();
    const keys=new Set(anchored(list).map(p=>p.preview_address_group_key)),groups=new Map();
@@ -80,10 +84,10 @@ function indexCanonical(){
 /** Index the same identity for marker groups and the services shown in their sheet. */
 function reset(){
  indexed=snapshot().pois;bySite=new Map();byAddress=new Map();groupAnchors=new Map();if(canonical)indexCanonical();
- if(isPrivateCatalogue(context))for(const poi of indexed)for(const place of poi.raw?.preview_places||[]){
+ if(!isLiveCatalogue(context)&&isPrivateCatalogue(context))for(const poi of indexed)for(const place of poi.raw?.preview_places||[]){
   if(!groupAnchors.has(place.address_key))groupAnchors.set(place.address_key,new Map());groupAnchors.get(place.address_key).set(place.key,place);
  }
- for(const poi of isPrivateCatalogue(context)?anchored(indexed):indexed){
+ for(const poi of !isLiveCatalogue(context)&&isPrivateCatalogue(context)?anchored(indexed):indexed){
   const key=sourceSiteKey(poi);
   if(!key)continue;
   if(!bySite.has(key))bySite.set(key,[]);

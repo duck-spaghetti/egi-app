@@ -55,14 +55,24 @@ def router(sessions):
 
     def render(request, **context):
         """Use production templates and supply truthful destinations to C's shared shell."""
+        destinations = {'preparations': {'available': True},
+                        'publication': {'available': False, 'reason': 'Pubblicazione non disponibile'}}
+        map_destination = getattr(request.app.state, 'catalogue_map_destination', None)
+        if callable(map_destination):
+            descriptor = context.get('preparation')
+            if descriptor and descriptor['binding_kind']=='recovered_archive':
+                destinations['map'] = {'available':False,'reason':'library_only'}
+            else:
+                destinations['map'] = map_destination(request, descriptor['preparation_id'] if descriptor else None)
         return request.app.state.resources.templates.TemplateResponse(request=request,
-            name='community/preparations.html', context={**context,
-                'community_destinations': {'preparations': {'available': True},
-                    'publication': {'available': False, 'reason': 'Pubblicazione non disponibile'}}})
+            name='community/preparations.html', context={**context, 'community_destinations': destinations})
 
     def actions(request, preparation, item, version):
         """Describe only actual mounted item destinations, including an optional verified Map context."""
         context_key = getattr(request.state, 'community_context_key', None)
+        validate = getattr(request.app.state, 'catalogue_validate_context', None)
+        if callable(validate):
+            context_key = validate(request, preparation)['context_key']
         available = bool(version is None and getattr(request.app.state, 'community_geography_available', False)
                          and callable(getattr(request.app.state, 'community_geography_factory', None)))
         supplied = request.query_params.get('catalogue') if 'catalogue' in request.query_params else request.headers.get('x-egi-local-catalogue')

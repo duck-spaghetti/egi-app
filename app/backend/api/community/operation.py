@@ -54,9 +54,12 @@ def template_context(request):
     """Supply only real local destinations and the current server-verified preparation."""
     if not getattr(request.app.state, 'preparation_library_mounted', False):
         return {}
+    map_destination = getattr(request.app.state, 'catalogue_map_destination', None)
+    destinations = {'preparations': {'available': True}, 'publication': {'available': False, 'reason': 'Pubblicazione non disponibile'}}
+    if callable(map_destination):
+        destinations['map'] = map_destination(request, getattr(request.state, 'preparation_id', None))
     return {'current_preparation_id': getattr(request.state, 'preparation_id', None),
-        'community_destinations': {'preparations': {'available': True},
-            'publication': {'available': False, 'reason': 'Pubblicazione non disponibile'}}}
+        'community_destinations': destinations}
 
 
 def selection(request, default):
@@ -65,8 +68,18 @@ def selection(request, default):
     if len(set(values)) > 1:
         raise LibraryFailure(422, 'invalid_context')
     if request.query_params.get('catalogue') is not None or request.headers.get('x-egi-local-catalogue') is not None:
-        # context.v1 belongs to the mounted M2a provider, never a free alias to Rome.
-        raise LibraryFailure(503, 'context_unavailable')
+        validate = getattr(request.app.state, 'catalogue_validate_context', None)
+        if not callable(validate):
+            raise LibraryFailure(503, 'context_unavailable')
+        selected = validate(request)
+        if selected['preparation_id'] is None:
+            raise LibraryFailure(422, 'preparation_required')
+        try:
+            if values and any(UUID(value)!=UUID(selected['preparation_id']) for value in values):
+                raise LibraryFailure(422, 'invalid_context')
+            return UUID(selected['preparation_id'])
+        except (ValueError, TypeError, AttributeError):
+            raise LibraryFailure(422, 'invalid_context') from None
     try:
         return UUID(values[0]) if values else default
     except (ValueError, TypeError):
@@ -123,7 +136,7 @@ def install(application, sessions, default_preparation):
     async def scoped_legacy(request, call_next):
         """Recheck session/target and bind workers; unsupported operations fail closed."""
         path = request.url.path
-        modern = path.startswith(('/community/preparazioni', '/api/community/preparazioni'))
+        modern = path.startswith(('/community/preparazioni', '/api/community/preparazioni', '/api/community/contesti', '/api/community/catalogo'))
         geography = path.startswith(('/community/geografia/', '/api/community/geography/v1'))
         private = path.startswith(('/community', '/api/community/', '/api/queue', '/api/catalogue', '/api/service', '/api/source'))
         if modern or not private:
@@ -148,7 +161,10 @@ def install(application, sessions, default_preparation):
                     except ValueError:
                         raise LibraryFailure(422, 'invalid_context') from None
                 if request.query_params.get('catalogue') is not None or request.headers.get('x-egi-local-catalogue') is not None:
-                    raise LibraryFailure(503, 'context_unavailable')
+                    validate = getattr(request.app.state, 'catalogue_validate_context', None)
+                    if not callable(validate):
+                        raise LibraryFailure(503, 'context_unavailable')
+                    await run_in_threadpool(validate, request, request.state.preparation_id)
                 response = await call_next(request)
                 sessions.cookie(request, response)
                 return response
