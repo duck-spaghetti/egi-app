@@ -427,6 +427,15 @@ and a later site revision retain old verification history without reusing it as
 a current civic match. Run these with the existing explicit geographic native
 environment and the pinned B115 provider; no live provider is required.
 
+`tests.geocoder_ac12_fixture.seed_colocated_sites(connection, preparation_id,
+item_id)` is the reusable AC12 fixture seed. The caller owns an isolated database
+transaction and verifies B101 geography mutation scope before calling it. It adds
+two streets without civics and a square through B115, then records actual A095
+manual approximation decisions at the same coordinates. Its output contains real
+binding/site projections and receipts; it neither manufactures provider evidence
+nor starts, commits, stops or publishes anything. The native test rolls it back;
+an authorized fixture owner may commit its own synthetic scenario for UI checks.
+
 The implicit local provider is resolved from `request.app.state.resources` for
 each request, after B's resource-owner lifespan has run. Installation may happen
 before resources exist. Explicit provider lists, including an empty list, are

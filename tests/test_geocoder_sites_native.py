@@ -33,6 +33,7 @@ from app.backend.geocoding.models import ProviderReply
 from app.backend.geocoding.site_reviews import SiteCatalogueGeocoder
 from tests.test_geocoder import Provider
 from tests.test_geocoder_local_session_native import AutocompleteProvider
+from tests.geocoder_ac12_fixture import seed_colocated_sites
 from tests import native
 from tests.native import PG
 
@@ -216,27 +217,25 @@ class GeographicSitesNativeTests(unittest.TestCase):
         """Two streets without civics and a square can share coordinates without identity reuse."""
         with self.transaction() as db:
             original_public=db.execute('SELECT entity_id,revision_id FROM governance.published_heads ORDER BY entity_id').fetchall()
-            sites=[]
-            for address,precision in [('Via dei Servizi SNC','street'),('Viale delle Attivita SNC','street'),('Piazzetta dei Servizi','square')]:
-                binding=self.add_site(db,address)
-                review=self.start(db,binding)
-                decision=self.decide(db,review,point=dict(latitude=41.91,longitude=12.51),precision=precision,
-                    method='Explicit synthetic approximate place',useful=True,directions='Consultare le indicazioni della sede '+address)
-                sites.append((binding,address,precision,decision['decision_id']))
+            seeded=seed_colocated_sites(db,self.preparation,self.item)
+            self.assertTrue(seeded['public_unchanged'])
+            self.assertEqual(seeded['provider_calls'],0)
+            self.assertEqual(len(seeded['sites']),3)
             location_ids=set()
-            for binding,address,precision,decision_id in sites:
-                result=self.read(db,binding)
+            for record in seeded['sites']:
+                result=self.read(db,record['binding_id'])
+                self.assertEqual(result,record['projection'])
                 geography=result['geography']
-                self.assertEqual(result['context']['context']['geographical_body']['address'],address)
+                self.assertEqual(result['context']['context']['geographical_body']['address'],record['address'])
                 location_ids.add(result['context']['site_id'])
                 self.assertEqual((geography['latitude'],geography['longitude']),(41.91,12.51))
-                self.assertEqual(geography['decision_id'],decision_id)
-                self.assertEqual(geography['precision'],precision)
+                self.assertEqual(geography['decision_id'],record['decision_id'])
+                self.assertEqual(geography['precision'],record['precision'])
                 self.assertEqual(geography['banner'],'app. sulla via')
                 self.assertTrue(geography['valid'])
                 self.assertIsNone(geography['verification_id'])
             self.assertEqual(len(location_ids),3)
-            self.assertEqual(len({row[3] for row in sites}),3)
+            self.assertEqual(len({row['decision_id'] for row in seeded['sites']}),3)
             self.assertEqual(original_public,db.execute('SELECT entity_id,revision_id FROM governance.published_heads ORDER BY entity_id').fetchall())
             self.assertEqual(db.execute('SELECT count(*) FROM editorial.civic_positions').fetchone()[0],0)
 
