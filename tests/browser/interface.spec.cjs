@@ -764,4 +764,5 @@ test('site fact values scale with enlarged text instead of retaining the shell p
   expect(sizes.contact).toBeGreaterThanOrEqual(sizes.offer);
   expect(sizes.directions).toBeGreaterThanOrEqual(sizes.offer);
   expect(sizes.label).toBeGreaterThanOrEqual(sizes.offer * .8);
+  expect(await page.locator('[data-site-summary] > p').evaluate(node => parseFloat(getComputedStyle(node).fontSize))).toBeGreaterThanOrEqual(sizes.offer);
 });
