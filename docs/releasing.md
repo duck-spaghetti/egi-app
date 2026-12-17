@@ -84,3 +84,9 @@ data rollback uses B's publication receipt, and deployment rollback uses the hos
 procedure. Neither selecting a preparation nor publishing data bumps software
 version or invokes this local release machinery. Joint UI/data proof remains pending
 M3/M2a/M2b integration; this rehearsal does not certify those providers.
+
+The settings-menu credits reuse `app_version_label`, including stable, rc and
+explicit development labels, exactly as the Map masthead. The menu has no fixed
+preview version. HTTP regression tests compare API and both rendered labels for
+stable/rc identities; a browser check opens the actual menu and compares its value
+with the masthead. Data/preparation selection never supplies this label.

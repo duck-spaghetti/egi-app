@@ -112,3 +112,18 @@ class ReleaseIdentityTests(unittest.TestCase):
                 self.assertEqual(response.status_code, 200)
                 self.assertIn(identity.label, response.text)
                 self.assertNotIn('v0.2.0</small>', response.text)
+
+    def test_credits_menu_reuses_stable_and_rc_identity(self):
+        """The actual credits markup shares the same stable/rc value as API and masthead."""
+        for version, normalized, channel in [('0.3.1', '0.3.1', 'stable'), ('0.3.2-rc.3', '0.3.2rc3', 'rc')]:
+            with self.subTest(version=version):
+                self.write(version, normalized, channel)
+                identity = resolve_release(self.folder)
+                cfg = Configuration(policy=profile(), error_dir=self.folder / 'errors')
+                with patch('app.backend.main.current_release', return_value=identity), patch('app.backend.api.pages.service.current_release', return_value=identity):
+                    with TestClient(create_app(cfg, {'source': StaticSubjectSource([])})) as client:
+                        self.assertEqual(client.get('/openapi.json').json()['info']['version'], version)
+                        html = client.get('/map').text
+                self.assertIn(f'<small>v{identity.label}</small>', html)
+                self.assertTrue(f'<div class="v">v{identity.label} — ' in html, 'credits must use the shared identity')
+                self.assertFalse('v0.2 preview' in html, 'fixed credits version must be absent')
