@@ -270,3 +270,20 @@ reconnect action and submitted form, stacks labels/controls, makes the textarea
 fluid and keeps keyboard focus and actions readable on mobile. B owns the template
 import and real lifecycle; the C fixture changes hidden states without submitting.
 This asset is not applied to the live preview by a local commit.
+
+## Explicit multisite marker handoff
+
+B's grouping adapter supplies one display clone per binding with `associations`
+(`item_id`, `binding_id`), `site_id`, `site_namespace` and the binding's factual
+`geography`. Shared `pins.js` preserves the unique association tuples in `choose()`
+while deduplicating chooser items, service IDs and marker counts by item. Marker
+identity is the supplied namespace/site pair; neither addresses nor coordinates
+join private sites to their parents. Explicit binding geography, including null,
+does not borrow a service-level acceptance. Per-clone description caching keeps
+hours/status from one site out of another marker for the same service.
+
+The shared marker component is used by both engines. Its independent Node and
+browser fixtures prove handoff and count semantics; the B grouping/index adapter,
+selected-binding detail and actual map-engine integration remain separate evidence.
+`createPresentation.renderSiteCount(poi)` renders only the supplied `site_count`;
+B owns its call in the primary result row, and headers include it when present.

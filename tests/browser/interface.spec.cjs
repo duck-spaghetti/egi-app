@@ -574,3 +574,27 @@ test('private report form preserves hidden states and stacks fluid controls on m
   await page.evaluate(() => {document.getElementById('private-report-reconnect').hidden = false;});
   await expect(page.getByRole('button', {name: 'Ricollega sessione', exact: true})).toBeVisible();
 });
+
+test('shared marker clicks preserve binding associations without counting a service twice', async ({page}) => {
+  await page.goto('/community');
+  await page.evaluate(async () => {
+    const {siteMarkers} = await import('/static/js/features/map/pins.js');
+    const {createPlaceMarker} = await import('/static/js/features/map/place-markers.js');
+    document.body.innerHTML = '<main><h1>Sedi sulla mappa (fixture)</h1><div id="marker-fixture" style="display:flex;gap:80px;padding:60px"></div></main>';
+    const row = (id, binding) => ({id, title: id, latitude: 41.9, longitude: 12.5, address: 'Via Giolitti 241', site_id: 'shared', site_namespace: 'canonical', associations: [{item_id: id, binding_id: binding}], raw: {facility_name: 'Sede condivisa'}});
+    const a = row('school', 'school-at-241'), b = row('food', 'food-at-241'), group = [a, b, a];
+    const [site] = siteMarkers([a, b], {sites: {groups: () => [group], siblings: () => group}, describe: item => ({title: item.title, kind: item.title, category: {slug: 'food', label: 'Cibo'}})});
+    window.markerChoices = [];
+    for (const mode of ['2d', '3d']) {
+      const marker = createPlaceMarker({onExpand() {}, onChoose: choice => window.markerChoices.push({mode, associations: choice.associations, items: choice.items.map(item => item.id)})});
+      marker.update(site); marker.dot.setAttribute('data-fixture-mode', mode); document.getElementById('marker-fixture').append(marker.el);
+    }
+  });
+  for (const mode of ['2d', '3d']) {
+    const button = page.locator('[data-fixture-mode="' + mode + '"]');
+    await expect(button).toContainText('2'); await button.click();
+  }
+  const chosen = await page.evaluate(() => window.markerChoices);
+  expect(chosen.map(choice => choice.items.length)).toEqual([2, 2]);
+  for (const choice of chosen) expect(choice.associations).toEqual([{item_id: 'school', binding_id: 'school-at-241'}, {item_id: 'food', binding_id: 'food-at-241'}]);
+});

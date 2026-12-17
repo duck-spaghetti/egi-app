@@ -35,17 +35,29 @@ export const PIN_SIZE=[44,44], PIN_ANCHOR=[22,22];
 export const USER_DOT_HTML='<div class="user-dot"></div>', USER_DOT_SIZE=[18,18];
 export const USER_DOT_LABEL="Punto di riferimento scelto";
 
+/** Preserve explicit binding associations; service counts never count bindings twice. */
+function uniqueServices(items) {
+ return [...new Map(items.map(item=>[String(item.id),item])).values()];
+}
+function siteAssociations(items) {
+ return [...new Map(items.flatMap(item=>Array.isArray(item.associations)?item.associations:[])
+  .filter(value=>typeof value?.item_id==='string'&&value.item_id&&typeof value.binding_id==='string'&&value.binding_id)
+  .map(value=>[JSON.stringify([value.item_id,value.binding_id]),{item_id:value.item_id,binding_id:value.binding_id}])).values()];
+}
+const bindingGeography=poi=>Object.hasOwn(poi,'geography')?poi.geography:poi.raw?.geography;
+
 /** One marker description per site among the filtered services. */
 export function siteMarkers(list,{sites,describe,selectedId,translate=(key,params,fallback)=>fallback}) {
   const matched = new Set(list.map(p => p.id)),descriptions=new Map();
-  const presentation=poi=>{const key=poi.id??poi;if(!descriptions.has(key))descriptions.set(key,describe(poi));return descriptions.get(key);};
+  const presentation=poi=>{if(!descriptions.has(poi))descriptions.set(poi,describe(poi));return descriptions.get(poi);};
   const itemCategories=p=>p.raw?.preview_categories?.length?p.raw.preview_categories:[presentation(p).category].filter(Boolean);
   const result=sites.groups(list).map(items => {
-    const siblings=sites.siblings(items[0]);
+    const bindingItems=sites.siblings(items[0]),siblings=uniqueServices(bindingItems),associations=siteAssociations(bindingItems);
+    const explicitSite=typeof items[0].site_id==='string'&&items[0].site_id&&typeof items[0].site_namespace==='string'&&items[0].site_namespace;
     const categories=[...new Map(items.flatMap(p=>itemCategories(p).map(c=>[c.slug,c]))).values()];
-    const completeCategories=[...new Map(siblings.flatMap(p=>itemCategories(p).map(c=>[c.slug,c]))).values()];
+    const completeCategories=[...new Map(bindingItems.flatMap(p=>itemCategories(p).map(c=>[c.slug,c]))).values()];
     const representative=orderedSiblings(siblings)[0];
-    const poi = {...representative,...(items[0].preview_address_group_key?{latitude:items[0].latitude,longitude:items[0].longitude}:{}), group_count:siblings.length, site_categories:completeCategories};
+    const poi = {...representative,...(explicitSite||items[0].preview_address_group_key?{latitude:items[0].latitude,longitude:items[0].longitude}:{}), group_count:siblings.length, site_categories:completeCategories};
     const placeName=placeTitle(siblings);
     const categoryNames=categories.map(c=>categoryCaption(c.label||c.slug));
     const extra=Math.max(0,categoryNames.length-2);
@@ -54,18 +66,19 @@ export function siteMarkers(list,{sites,describe,selectedId,translate=(key,param
     const compactName=sourceUnits?'Più unità della fonte':translate('map.places.several',{},'Diversi servizi');
     const name=placeName?.trim()||(items.length===1?(presentation(items[0]).title||poi.title):categoryName||compactName);
     const label=sourceUnits?`${name}: ${siblings.length} unità della fonte${categoryNames.length?' · '+categoryNames.join(', '):''}`:translate('map.places.accessible',{name,count:siblings.length,categories:categoryNames.join(', ')},`${name}: ${siblings.length} servizi · ${categoryNames.join(', ')}`);
-    const geographyLabels=[...new Set(siblings.map(p=>geographyPresentation(p.raw?.geography, {translate}).markerLabel).filter(Boolean))];
-    const allCategories=[...new Map(siblings.flatMap(p=>itemCategories(p).map(c=>[c.slug,c]))).values()]
+    const geographyLabels=[...new Set(bindingItems.map(p=>geographyPresentation(bindingGeography(p), {translate}).markerLabel).filter(Boolean))];
+    const allCategories=[...new Map(bindingItems.flatMap(p=>itemCategories(p).map(c=>[c.slug,c]))).values()]
       .map(c=>({...c,matched:categories.some(m=>m.slug===c.slug)}));
     const selected=siblings.find(p=>String(p.id)===String(selectedId));
     const view=selected?presentation(selected):null;
     const detail=view?{name:view.title||selected.title,kinds:[view.kind].filter(Boolean),statuses:[view.status],allCategories}:null;
-    return {detail,lat:poi.latitude,lng:poi.longitude,html:pinHtml(poi,presentation,siblings.map(p=>p.raw?.geography)),label:[label,...geographyLabels].join(' · '),serviceCount:siblings.length,
-      viewKey:items[0].preview_address_anchor_key,placeGroupKeys:items[0].preview_address_group_key?[items[0].preview_address_group_key]:null,
-      suppressName:items[0].preview_label_carrier===false,anchorCount:items[0].preview_anchor_count||1,
-      incompleteObservation:items[0].preview_complete_address===false,
-      name:items[0].preview_anchor_count>1?`${name} · ${items[0].preview_anchor_count} posizioni osservate`:name,compactName:!placeName&&items.length>1?compactName:name,kinds:[...new Set(items.map(p=>presentation(p).kind).filter(Boolean))],items,serviceIds:siblings.map(p=>String(p.id)),categories,allCategories,
-      statuses:items.map(p=>presentation(p).status),choose:()=>({items:siblings,matched,...(items[0].preview_address_group_key?{anchor:{lat:poi.latitude,lng:poi.longitude,key:items[0].preview_address_anchor_key}}:{})})};
+    return {detail,lat:poi.latitude,lng:poi.longitude,html:pinHtml(poi,presentation,bindingItems.map(bindingGeography)),label:[label,...geographyLabels].join(' · '),serviceCount:siblings.length,
+      viewKey:explicitSite?JSON.stringify([items[0].site_namespace,items[0].site_id]):items[0].preview_address_anchor_key,
+      ...(explicitSite?{site_id:items[0].site_id,site_namespace:items[0].site_namespace,associations}:{}),placeGroupKeys:!explicitSite&&items[0].preview_address_group_key?[items[0].preview_address_group_key]:null,
+      suppressName:!explicitSite&&items[0].preview_label_carrier===false,anchorCount:!explicitSite&&items[0].preview_anchor_count||1,
+      incompleteObservation:!explicitSite&&items[0].preview_complete_address===false,
+      name:!explicitSite&&items[0].preview_anchor_count>1?`${name} · ${items[0].preview_anchor_count} posizioni osservate`:name,compactName:!placeName&&items.length>1?compactName:name,kinds:[...new Set(items.map(p=>presentation(p).kind).filter(Boolean))],items,serviceIds:siblings.map(p=>String(p.id)),categories,allCategories,
+      statuses:uniqueServices(items).map(p=>presentation(p).status),choose:()=>({items:siblings,matched,...(explicitSite?{associations,site_id:items[0].site_id,site_namespace:items[0].site_namespace}:{}),...(!explicitSite&&items[0].preview_address_group_key?{anchor:{lat:poi.latitude,lng:poi.longitude,key:items[0].preview_address_anchor_key}}:{})})};
   });
   return localObservationStacks(result);
 }

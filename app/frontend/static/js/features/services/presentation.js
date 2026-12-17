@@ -234,6 +234,7 @@ function renderServiceHeader(poi, {notice=""} = {}) {
     <div class="service-identity">${badges}${serviceKind(poi)!==serviceTitle(poi)&&folded(serviceKind(poi))!==folded(cat.label || '')?`<span class="service-kind service-subtitle"><span class="taxonomy-separator" aria-hidden="true">›</span> ${escapeHtml(serviceKind(poi))}</span>`:''}</div>
     <h2 class="service-title">${escapeHtml(serviceTitle(poi))}</h2>
     <p class="service-where">${escapeHtml(poi.address || raw.placement?.label || "")}</p>
+    ${renderSiteCount(poi)}
     ${serviceGeographyPresentation(raw, {translate}).html}
     <div class="service-quick-actions">${renderQuickActions(poi)}</div>
     <div class="service-summary">
@@ -686,6 +687,12 @@ function serviceAccess(poi) {
 }
 
 /** Summarize B's geographic facts on compact rows without inventing a point or permission. */
+/** Display the provider's included-site count without counting marker clones. */
+function renderSiteCount(poi) {
+ const count=poi.raw?.site_count??poi.site_count;
+ return Number.isInteger(count)&&count>=0?`<span class="service-site-count">${escapeHtml(t('map.sites.count',{count},`${count} ${count===1?'sede':'sedi'}`))}</span>`:'';
+}
+
 function renderGeographySummary(poi) {
   const geography = serviceGeographyPresentation(poi.raw || {}, {translate});
   return geography.labels.map(label => `<small class="geography-summary">${escapeHtml(label)}</small>`).join('');
@@ -976,5 +983,5 @@ function describe(poi, now=new Date()) {
   status:sourceOpeningStatus(poi.raw?.hours_display,now),today:todayHours(poi.raw?.hours_display,now)};
 }
 
-return {localDayKey,displayCategory,describe,normalizePublicService,normalizeArea,normalizeCategory,mergeServiceCategories,applyCategoryLabels,normalizeCategoryIconPath,resolveCategory,categoryBadge,serviceTitle,serviceKind,serviceOrganiser,sourceNames,formatDistance,sourceOpeningStatus,todayHours,openingSummary,renderServiceEnd,renderGeographySummary,renderServiceHeader,renderServiceAnchors,renderInfoSection,renderHoursSection,renderDirections,renderContactsSection,renderSourcesSection,renderServiceBar,renderServiceOptions,serviceButton,serviceAccess,SERVICE_SECTIONS,escapeHtml,t};
+return {localDayKey,displayCategory,describe,normalizePublicService,normalizeArea,normalizeCategory,mergeServiceCategories,applyCategoryLabels,normalizeCategoryIconPath,resolveCategory,categoryBadge,serviceTitle,serviceKind,serviceOrganiser,sourceNames,formatDistance,sourceOpeningStatus,todayHours,openingSummary,renderServiceEnd,renderSiteCount,renderGeographySummary,renderServiceHeader,renderServiceAnchors,renderInfoSection,renderHoursSection,renderDirections,renderContactsSection,renderSourcesSection,renderServiceBar,renderServiceOptions,serviceButton,serviceAccess,SERVICE_SECTIONS,escapeHtml,t};
 }
