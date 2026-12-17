@@ -49,11 +49,11 @@ test('all 1785 real distinct cards remain consultable and counted in the list', 
   const start = Date.now();
   await page.goto(url(proof.trial_context_key));
   await ready(page, proof.trial_context_key);
-  const readyMs = Date.now() - start;
   await expect(page.locator('#local-catalogue-summary')).toContainText('Catalogo di prova');
   await expect(page.locator('#local-catalogue-summary')).toContainText('1785 servizi totali');
   await expect(page.locator('#local-catalogue-summary')).toContainText(proof.counts.services_with_point + ' con punto');
   await expect(page.locator('#local-catalogue-summary')).toContainText(proof.counts.services_without_point + ' senza punto');
+  await expect.poll(async () => await page.locator('#map .place-marker').count() + await page.locator('#map .marker-cluster').count()).toBeGreaterThan(0);
   const visibleMarkers = await page.locator('#map .place-marker').count();
   const visibleClusters = await page.locator('#map .marker-cluster').count();
   expect(visibleMarkers + visibleClusters).toBeGreaterThan(0);
@@ -62,6 +62,8 @@ test('all 1785 real distinct cards remain consultable and counted in the list', 
   const ids = await page.locator('#poi-list .service-list-item[data-id]').evaluateAll(nodes => nodes.map(node => node.dataset.id));
   expect(ids).toHaveLength(1785);
   expect(new Set(ids).size).toBe(1785);
+  await page.evaluate(() => new Promise(globalThis.requestAnimationFrame));
+  const readyMs = Date.now() - start;
   const digest = crypto.createHash('sha256').update([...ids].sort().join('\n')).digest('hex');
   expect(digest).toBe(proof.row_ids_sha256);
   await info.attach('real-list-coverage.json', {body: JSON.stringify({distinct: ids.length, id_set_sha256: digest,

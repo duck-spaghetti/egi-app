@@ -295,3 +295,27 @@ test('synthetic local card presents only the supplied Community handoff without 
     .toHaveAttribute('href', '/community/preparazioni/p-authorized?item=i-authorized&catalogue=trial%2Fp-authorized');
   await expect(page.locator('#handoff-proof').getByRole('link', {name: /Segnala/})).toHaveCount(0);
 });
+
+test('synthetic live trial details retain structured service information without evidence controls', async ({page}) => {
+  await page.setViewportSize({width: 390, height: 844});
+  await page.goto('/__fixtures/catalogue');
+  await page.evaluate(async () => {
+    const {createPresentation} = await import('/static/js/features/services/presentation.js');
+    const model = createPresentation({snapshot: () => ({categories: [], lang: 'it'}), context: {localCatalogue: {enabled: true, mode: 'trial'}}, translate: (key, values, fallback) => fallback || key});
+    const poi = {raw: {data_status: 'egi_live_trial', catalogue_details: {description: 'Descrizione strutturata di prova',
+      prestations: [{category: 'food', label: 'Pasti'}], conditions: [{type: 'audience', text: 'Adulti'}], costs: [{state: 'free'}],
+      contacts: [{channel: 'phone', value: '+3906123', display: '06 123'}],
+      schedules: [{scope: 'delivery', intervals: [{weekday: 1, start: '09:00', end: '10:00'}]}]}}};
+    const region = document.createElement('main'); region.id = 'trial-detail-proof';
+    region.style.cssText = 'position:fixed;inset:0;background:white;z-index:20000;padding:16px;overflow:auto';
+    region.innerHTML = model.renderInfoSection(poi) + model.renderHoursSection(poi) + model.renderContactsSection(poi);
+    document.body.append(region);
+  });
+  const proof = page.locator('#trial-detail-proof');
+  await expect(proof).toContainText('Descrizione strutturata di prova');
+  await expect(proof).toContainText('Pasti'); await expect(proof).toContainText('Adulti');
+  await expect(proof).toContainText('Gratuito'); await expect(proof).toContainText('09:00–10:00');
+  await expect(proof.locator('a[href="tel:+3906123"]')).toBeVisible();
+  await expect(proof.locator('[data-r2-evidence]')).toHaveCount(0);
+  expect(await proof.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
+});

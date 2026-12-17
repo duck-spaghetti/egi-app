@@ -169,3 +169,12 @@ When present and available, its explicit local `/map` destination is used unchan
 or malformed, the return is a non-link; it never falls back to default Rome. Only
 pages with no map descriptor retain the previous generic Map entry. C does not
 construct a context from the preparation ID or unverified query values.
+
+Live trial rows keep their distinct `egi_live_trial` data status. Detail rendering
+reads `catalogue_details` (B's sanitized CM record) and reuses the existing CM
+information/hours/contact formatters through a presentation-only view. No duplicate
+`r2_detail` field is added to the transport or source object. Evidence controls are
+not offered because this DTO intentionally carries no dossier/evidence provider.
+Description, prestations, conditions, costs, contacts and schedules remain visible;
+malformed structured values yield an explicit unavailable detail, not another
+source's card. The existing published canonical path is unchanged.

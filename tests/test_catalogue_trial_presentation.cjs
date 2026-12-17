@@ -1,0 +1,30 @@
+/** Live trial details retain structured CM facts without creating evidence controls. */
+const assert = require('node:assert/strict');
+const {environment} = require('./module_fixture.cjs');
+(async () => {
+  const {createPresentation} = await environment().load('features/services/presentation.js');
+  const model = createPresentation({context: {localCatalogue: {enabled: true, mode: 'trial'}},
+    snapshot: () => ({categories: [], lang: 'it'}), translate: (key, values, fallback) => fallback || key});
+  const details = {description: 'Descrizione <reale>', prestations: [{prestation_id: 'p', category: 'food', label: 'Pasti'}],
+    conditions: [{type: 'audience', text: 'Adulti'}], costs: [{state: 'free'}],
+    contacts: [{channel: 'phone', value: '+3906123', display: '06 123'}],
+    schedules: [{scope: 'delivery', intervals: [{weekday: 1, start: '09:00', end: '10:00'}]}]};
+  const raw = {data_status: 'egi_live_trial', catalogue_details: details, sources: [{source_name: 'Fonte autorizzata'}]};
+  const poi = {id: 'item', raw}, before = JSON.stringify(raw);
+  const information = model.renderInfoSection(poi);
+  assert.match(information, /Pasti/); assert.match(information, /Adulti/); assert.match(information, /Gratuito/);
+  assert.match(information, /Descrizione &lt;reale&gt;/);
+  assert.match(model.renderHoursSection(poi), /Lun/); assert.match(model.renderHoursSection(poi), /09:00–10:00/);
+  assert.match(model.renderContactsSection(poi), /tel:\+3906123/);
+  assert.match(model.renderSourcesSection(poi), /Fonte autorizzata/);
+  assert.equal(JSON.stringify(raw), before, 'display never edits the transported facts');
+  const injected = {...poi, raw: {...raw, catalogue_details: {...details,
+    schedules: [{...details.schedules[0], evidence: [{id: 'PRIVATE', text: 'PRIVATE'}]}],
+    prestations: [{...details.prestations[0], evidence: [{id: 'PRIVATE', text: 'PRIVATE'}]}]}}};
+  const markup = model.renderInfoSection(injected) + model.renderHoursSection(injected);
+  assert.doesNotMatch(markup, /PRIVATE|data-r2-evidence|r2-evidence/);
+  const invalid = {...poi, raw: {...raw, catalogue_details: {...details, schedules: 'invalid'}}};
+  assert.match(model.renderInfoSection(invalid), /Dettagli strutturati di questa versione non disponibili/);
+  assert.equal(model.renderHoursSection(invalid), '');
+  console.log('PASS: live trial structured description, prestations, access, cost, contacts and hours; no evidence or source mutation');
+})().catch(error => {console.error(error); process.exitCode = 1;});

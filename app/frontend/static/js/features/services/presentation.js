@@ -273,7 +273,27 @@ function uncoveredPrestazioni(raw) {
     .filter(n=>!covered.has(n.toLowerCase()) && !levels.some(l=>n.toLowerCase().includes(l)));
 }
 
+/** Reuse the CM display grammar without offering evidence controls absent from this DTO. */
+function liveTrialCard(poi) {
+  const raw = poi.raw || {}, details = raw.catalogue_details;
+  if (!details || typeof details !== 'object' || Array.isArray(details)) return null;
+  const fields = {};
+  for (const key of ['contacts', 'prestations', 'conditions', 'costs', 'schedules']) {
+    const values = details[key] ?? [];
+    if (!Array.isArray(values) || values.some(value => !value || typeof value !== 'object' || Array.isArray(value))) return null;
+    fields[key] = values.map(value => ({...value, evidence: []}));
+  }
+  if (typeof details.description === 'string') fields.description = details.description;
+  else if (typeof details.description?.text === 'string') fields.description = details.description.text;
+  else if (details.description != null) return null;
+  return {...raw, r2_detail: fields};
+}
+
 function renderInfoSection(poi) {
+  if (poi.raw?.data_status === 'egi_live_trial') {
+    const card = liveTrialCard(poi);
+    return card ? r2Info(card) : '<section class="detail-section service-section" id="sec-info"><p role="alert">Dettagli strutturati di questa versione non disponibili.</p></section>';
+  }
   if(poi.raw?.data_status==='egi_canonical_provisional')return r2Info(poi.raw);
   if(poi.raw?.preview_unit)return renderUnitAssessment(poi.raw);
   if(poi.raw?.preview_members)return renderSourceInformation(poi.raw);
@@ -305,6 +325,10 @@ function renderInfoSection(poi) {
 /** Lesson times by level, enrolment, reception hours and summer closure of a course site. */
 
 function renderContactsSection(poi) {
+  if (poi.raw?.data_status === 'egi_live_trial') {
+    const card = liveTrialCard(poi);
+    return card ? r2Contacts(card, (contact, websiteLabel) => renderContacts([contact], websiteLabel)) : '';
+  }
   if(poi.raw?.data_status==='egi_canonical_provisional')return r2Contacts(poi.raw, (contact, websiteLabel) => renderContacts([contact], websiteLabel));
   if(poi.raw?.preview_members)return renderSourceContacts(poi.raw,contact=>renderContacts([contact]));
   const contacts=[...(poi.contacts || []),...(poi.place_contacts || [])].filter(c=>c?.is_active!==false);
@@ -315,6 +339,10 @@ function renderContactsSection(poi) {
 }
 
 function renderSourcesSection(poi) {
+  if (poi.raw?.data_status === 'egi_live_trial') {
+    const names = uniqueLabels((poi.raw.sources || []).map(source => source.source_name || source.name).filter(name => typeof name === 'string'));
+    return `<section class="detail-section service-section" id="sec-fonti"><h3>Fonti</h3>${names.length ? `<ul>${names.map(name => `<li>${escapeHtml(name)}</li>`).join('')}</ul>` : ''}<p>Provenienza e originali sono conservati nella scheda Community.</p></section>`;
+  }
   if(poi.raw?.data_status==='egi_canonical_provisional')return r2Sources(poi.raw);
   if (poi.raw?.data_status === "approved_canonical_local") return renderCanonicalSources(poi);
   const raw=poi.raw || {};
@@ -757,6 +785,10 @@ function dailyHours(display, week, now) {
 }
 
 function renderHoursSection(poi, now=new Date()) {
+  if (poi.raw?.data_status === 'egi_live_trial') {
+    const card = liveTrialCard(poi);
+    return card ? r2Hours(card) : '';
+  }
   if(poi.raw?.data_status==='egi_canonical_provisional')return r2Hours(poi.raw);
   if(poi.raw?.preview_members)return renderEgiSourceHours(poi.raw);
   if(poi.raw?.data_status==='unreviewed_operator_export')return `<section class="detail-section service-section" id="sec-orari"><h3>Orari e periodi delle fonti</h3><p>Nessun orario generale o stato di apertura corrente scelto. Corso, iscrizioni e ambiti irrisolti restano distinti.</p>${(poi.raw.preview_hours||[]).map(group=>`<h4>${escapeHtml(group.source)} · ${escapeHtml(group.title)}</h4>${group.values.length?group.values.map(o=>`<p class="source-hours-text"><strong>${escapeHtml(o.scope)}</strong><br>${escapeHtml(o.text)}</p>`).join(''):'<p>Orari non indicati in questa scheda.</p>'}`).join('')}</section>`;
