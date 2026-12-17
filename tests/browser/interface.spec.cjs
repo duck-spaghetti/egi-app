@@ -303,7 +303,7 @@ test('synthetic live trial details retain structured service information without
   await page.evaluate(async () => {
     const {createPresentation} = await import('/static/js/features/services/presentation.js');
     const model = createPresentation({snapshot: () => ({categories: [], lang: 'it'}), context: {localCatalogue: {enabled: true, mode: 'trial'}}, translate: (key, values, fallback) => fallback || key});
-    const poi = {raw: {data_status: 'egi_live_trial', catalogue_details: {description: 'Descrizione strutturata di prova',
+    const poi = {raw: {data_status: 'egi_live_trial', catalogue_details: {description: 'Ambito da chiarire (scheda condivisa): Descrizione strutturata di prova',
       prestations: [{category: 'food', label: 'Pasti'}], conditions: [{type:'booking',scope:'unknown',text:'Ambito da chiarire · Ambito da chiarire (scheda condivisa): Centro di ascolto'}, {type: 'audience', text: 'Adulti'}], costs: [{state: 'free'}],
       contacts: [{channel: 'phone', value: '+3906123', display: '06 123'}],
       schedules: [{scope: 'delivery', intervals: [{weekday: 1, start: '09:00', end: '10:00'}]}]}}};
@@ -323,9 +323,11 @@ test('synthetic live trial details retain structured service information without
   await expect(proof.getByRole('heading',{name:'Costi',exact:true})).toHaveCount(1);
   const hierarchy = await proof.locator('#sec-info').evaluate(section => {
     const size = node => parseFloat(getComputedStyle(node).fontSize);
-    return {section:size(section.querySelector('h3')),subtitle:size(section.querySelector('h4')),body:size(section.querySelector('p')),costs:section.querySelector('h4').tagName};
+    return {section:size(section.querySelector('h3')),subtitle:size(section.querySelector('h4')),body:size(section.querySelector('.source-hours-text')),costs:section.querySelector('h4').tagName};
   });
   expect(hierarchy.section).toBeGreaterThan(hierarchy.subtitle);expect(hierarchy.subtitle).toBeGreaterThan(hierarchy.body);
+  expect(await proof.locator('.trial-scope-warning').evaluateAll(nodes=>nodes.every(node=>!node.closest('p,span.r2-prestation')))).toBe(true);
+  await expect(proof.locator('#sec-info > p:empty')).toHaveCount(0);
   const warning=proof.locator('.trial-scope-warning').first();
   await expect(warning.locator('summary')).toHaveAttribute('aria-label','Ambito da chiarire');
   await expect(warning.locator('summary')).toHaveText('!');

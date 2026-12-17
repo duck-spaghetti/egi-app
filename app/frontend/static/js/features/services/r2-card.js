@@ -17,7 +17,7 @@ function trialScopeText(text, unresolved=false) {
 
 /** Show offerings and source prose once; category/provider/attribution have dedicated places. */
 export function r2Info(raw){
- const d=raw.r2_detail||{},items=d.prestations||[],trial=raw.data_status==='egi_live_trial';
+ const d=raw.r2_detail||{},items=d.prestations||[],trial=raw.data_status==='egi_live_trial',copyTag=trial?'div':'p',prestationTag=trial?'div':'span';
  const activities=(d.activities||[]).map((a,i)=>({...a,index:i}));
  const extra=activities.filter(a=>a.role!=='course'&&!items.some(p=>p.label.toLocaleLowerCase('it')===a.label.toLocaleLowerCase('it')));
  const grouped=new Map();
@@ -35,17 +35,17 @@ export function r2Info(raw){
    return ['Pasti pronti','Generi alimentari','Consulenza e assistenza legale'].includes(p.label)&&details.length
      ? p.label+' · '+details.join(', ') : p.label;
  };
- const prestationBody=[...grouped.values()].map(p=>`<span class="r2-prestation">${trial?trialScopeText(caption(p),p.scope==='unknown'):escapeHtml(caption(p))} ${evidence('prestation:'+p.indexes.join(','),p.evidence)}</span>`).join('')+extra.map(a=>`<span class="r2-prestation">${trial?trialScopeText(a.label,a.scope==='unknown'):escapeHtml(a.label)} ${evidence('activity:'+a.index,a.evidence)}</span>`).join('');
+ const prestationBody=[...grouped.values()].map(p=>`<${prestationTag} class="r2-prestation">${trial?trialScopeText(caption(p),p.scope==='unknown'):escapeHtml(caption(p))} ${evidence('prestation:'+p.indexes.join(','),p.evidence)}</${prestationTag}>`).join('')+extra.map(a=>`<${prestationTag} class="r2-prestation">${trial?trialScopeText(a.label,a.scope==='unknown'):escapeHtml(a.label)} ${evidence('activity:'+a.index,a.evidence)}</${prestationTag}>`).join('');
  const prestations=prestationBody?`<h4>Prestazioni</h4><div class="r2-prestations">${prestationBody}</div>`:'';
  const descriptions=[...(d.description?[{text:d.description,key:'description',evidence:d.description_evidence}]:[]),...activities.filter(a=>a.role==='course'&&a.label!==d.description).map(a=>({text:a.label,key:'activity:'+a.index,evidence:a.evidence}))];
- const prose=descriptions.length?`<h4>Descrizione</h4>${descriptions.map(item=>`<p class="source-hours-text">${trial?trialScopeText(item.text):escapeHtml(item.text)} ${evidence(item.key,item.evidence)}</p>`).join('')}`:'';
+ const prose=descriptions.length?`<h4>Descrizione</h4>${descriptions.map(item=>`<${copyTag} class="source-hours-text">${trial?trialScopeText(item.text):escapeHtml(item.text)} ${evidence(item.key,item.evidence)}</${copyTag}>`).join('')}`:'';
  const conditions=(d.conditions||[]).map((c,i)=>({...c,index:i}));
  const conditionList=values=>values.length?`<ul class="r2-facts">${values.map(c=>`<li>${trial?trialScopeText(c.text,c.scope==='unknown'):(c.scope==='unknown'&&['booking','referral'].includes(c.type)?'Ambito da chiarire · ':'')+escapeHtml(c.text||'')} ${evidence('condition:'+c.index,c.evidence)}</li>`).join('')}</ul>`:'';
  const access=conditionList(conditions.filter(c=>c.type!=='audience'));
  const audience=conditionList(conditions.filter(c=>c.type==='audience'));
  const costValues={free:'Gratuito',paid:'A pagamento',contribution:'Con contributo',variable:'Variabile',unknown:'Da verificare'};
  const costs=(d.costs||[]).map((c,i)=>trial
-  ? `<p>${trialScopeText(c.state==='unknown'&&c.text?c.text:costValues[c.state]||c.text||'Da verificare',c.scope==='unknown'||/^(?:Ambito|Applicabilità) da chiarire/i.test(c.text||''))} ${evidence('cost:'+i,c.evidence)}</p>`
+  ? `<div class="trial-card-copy">${trialScopeText(c.state==='unknown'&&c.text?c.text:costValues[c.state]||c.text||'Da verificare',c.scope==='unknown'||/^(?:Ambito|Applicabilità) da chiarire/i.test(c.text||''))} ${evidence('cost:'+i,c.evidence)}</div>`
   : `<p><strong>Costi:</strong> ${c.scope==='unknown'&&c.text?.startsWith('Ambito da chiarire')?'Applicabilità da chiarire · ':''}${escapeHtml(costValues[c.state]||c.text||'Da verificare')} ${evidence('cost:'+i,c.evidence)}</p>`).join('');
  const admission=trial?(access?`<h4>Indicazioni di accesso</h4>${access}`:'')+(costs?`<h4>Costi</h4>${costs}`:''):access||costs?`<h4>Indicazioni di accesso</h4>${access}${costs}`:'';
  const variants=(d.variants||[]).filter(v=>v.field==='/service/description').map((v,i)=>`<details class="r2-variants"><summary>Altre descrizioni conservate dalle fonti</summary>${v.values.filter(text=>text!==d.description).map(text=>`<p>${escapeHtml(text)}</p>`).join('')}${evidence('variant:'+d.variants.indexOf(v),v.evidence)}</details>`).join('');

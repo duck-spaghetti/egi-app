@@ -26,7 +26,7 @@ const {environment} = require('./module_fixture.cjs');
   const invalid = {...poi, raw: {...raw, catalogue_details: {...details, schedules: 'invalid'}}};
   assert.match(model.renderInfoSection(invalid), /Dettagli strutturati di questa versione non disponibili/);
   assert.equal(model.renderHoursSection(invalid), '');
-  assert.match(information, /<h4>Costi<\/h4><p>Gratuito/);
+  assert.match(information, /<h4>Costi<\/h4><div class="trial-card-copy">Gratuito/);
   assert.doesNotMatch(information, /<strong>Costi:/);
   const scopedText = 'Ambito da chiarire · Ambito da chiarire (scheda condivisa): Centro di ascolto <originale>';
   const scoped = {...poi, raw:{...raw, catalogue_details:{...details, conditions:[
