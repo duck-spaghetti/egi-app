@@ -13,8 +13,9 @@ Its constructor requires an already authorized transaction factory. It accepts n
 DSN, actor, role or filesystem root from the browser. The factory must reverify the
 configured local identity/session in the same transaction before yielding the
 connection. The gateway must not be mounted on a raw connection as an authentication
-substitute. The local factory's fit with the legacy `preparation.actor()` guard is
-still awaiting the coordinator's decision.
+substitute. The approved B101 bridge is implemented by `session.LocalSessions`: it keeps
+`preparation.actor()` unchanged and adapts only the four necessary geographic helpers.
+The session factory is available for isolated integration; routing remains in progress.
 
 All queries call the supported B100/B102 providers with parameters. Compact pages
 have default50/max200 and a512KiB response budget; oversized pages fail instead of
@@ -55,3 +56,37 @@ lost-response reconciliation, late results, denied storage, cross-tab warnings a
 disposal. The existing ESLint correctness rules passed on the changed module/tests.
 The kernel is not yet attached to every operative Community section; real browser
 acceptance and complete-profile checks remain at M1-P08.
+
+## Approved local session factory
+
+Construct `LocalSessions(connection_factory, configured_actor_uuid)` only in the
+explicit loopback composition. This requires the configured DB operator and B101;
+it starts a fresh instance/epoch, never an editorial login or private account.
+Use `bootstrap(request)` for automatic GET/HEAD cookies and render
+`request.state.local_csrf`. Apply `cookie(request,response)` to new cookies/private
+response headers. Mutations require the exact Origin and `X-EGI-Local-Token`.
+
+The shared provider contract is:
+
+```python
+transactions = sessions.transactions(
+    request, mutation=True, preparation_id=pid, item_id=item, purpose='geography')
+# transactions() is a fresh verified contextmanager yielding one connection.
+# CatalogueGeocoder receives that callback; providers run with no DB transaction.
+scope = sessions.quota_scope(request)  # verified actor/epoch, opaque server-only quota key
+```
+
+Library uses purpose=library; legacy scoped catalogue routes use catalogue. Scope
+and mutation are chosen by the mounted handler, never body actor/role fields.
+Every operation rechecks epoch, actor, instance, target and permissions in its own
+transaction. A verified read cannot upgrade itself to a mutation. Cookies are
+HttpOnly/SameSite=Strict, distinct from moderation; startup and DB revocation
+invalidate old tokens, including disable/reenable without an intermediate request.
+Host/Origin/loopback/proxy checks fail closed. No token, actor or provider key is
+encoded in a catalogue preference or geography URL.
+
+`tests/test_local_preparation_session_native.py` adds actual ASGI+DB checks for
+bootstrap, CSRF/Host/Origin/proxy denial, private-workspace refusal, scoped write,
+restart/revocation and two physical sessions contending on epoch invalidation.
+They do not yet prove the mounted product page, real browser integration or the
+whole milestone's Complete/Integration budgets.
