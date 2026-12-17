@@ -110,3 +110,11 @@ missing worktree-local ESLint installation. The existing pinned C ESLint executa
 ran against this worktree's own configuration and all JS/tests successfully;
 this is separate evidence, not a passing configured Quick profile. No dependency
 installation or Complete/Integration success is inferred.
+
+Live contexts do not have a provider for the legacy preview's per-place transit
+associations. Their transport composition explicitly disables that lookup and
+shows an unavailable message on located service details. Live item/site UUIDs are
+never sent to the public preview place reader. The independent transport map and
+visitor reference-point search retain their existing providers. This does not
+claim live per-site transit coverage; a dedicated provider would need its own
+reviewed contract.

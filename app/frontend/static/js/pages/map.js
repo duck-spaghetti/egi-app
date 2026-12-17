@@ -51,7 +51,7 @@ export function createMapPage(context, dependencies={}) {
  state.walkingPace=readPace(browser.local);
  const getWalkingPace=()=>state.walkingPace;
  const preview=createPreviewNavigation({scope,translate:i18n.t});
- const transit=factories.transport({scope,http,sites,emit,getWalkingPace,translate:i18n.t,preview});
+ const transit=factories.transport({scope,http,sites,emit,getWalkingPace,translate:i18n.t,preview,placeLookupAvailable:!isLiveCatalogue(context)});
  const services=factories.services({context,scope,loader,sites,transit,translate:i18n.t,emit});
  const map=factories.map({context,sites,describe:services.describe,emit,leaflet:dependencies.leaflet||globalThis.L,translate:i18n.t});
  const search=factories.search({scope,describe:services.describe,emit,debug,translate:i18n.t});
