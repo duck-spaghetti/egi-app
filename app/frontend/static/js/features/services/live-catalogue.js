@@ -7,7 +7,7 @@ export function createLiveCatalogue({context,http,scope}){
  const snapshotKeys=['schema_version','row_schema_version','context_key','catalogue_revision','mode','access_scope','preparation_id','preparation_revision','vocabulary_revision','geography_revision'];
  const expected=Object.fromEntries(snapshotKeys.filter(key=>key in descriptor).map(key=>[key,descriptor[key]]));
  const base='/api/community/catalogo';
- let categories=[],concepts=[],lastPage=null;const abort=new AbortController();
+ let categories=[],concepts=[],access=[],lastPage=null;const abort=new AbortController();
  const details=new Map();scope.own?.(()=>details.clear());
  async function request(path,options={}){
   const response=await http.request(path,{...options,signal:abort.signal,headers:{'X-EGI-Local-Catalogue':selected.selected,'X-EGI-Catalogue-Snapshot':JSON.stringify(expected),...options.headers}});
@@ -34,7 +34,7 @@ export function createLiveCatalogue({context,http,scope}){
   const places=(row.places||[]).map(place=>({...place,display_offers:(place.filter_facts?.prestations||[]).map(value=>{
    const concept=concepts.find(row=>row.category===value.category&&(row.key===value.code||row.original_codes?.includes(value.code)));
    return {code:concept?.key||concept?.code||value.code,need:value.category,label:concept?.label||value.label};
-  }),access_tags:(place.filter_facts?.conditions||[]).filter(value=>value.type).map(value=>({code:'cm-condition/'+value.type}))}));
+  }),access_tags:(place.filter_facts?.conditions||[]).filter(value=>value.type).map(value=>({code:'cm-condition/'+value.type,label:access.find(row=>row.code==='cm-condition/'+value.type)?.label||value.type}))}));
   return {...canonicalDisplay,...row,category,category_id:category?.id,needs:row.categories||[],offers,
    data_status:row.mode==='published'?'approved_canonical_local':'egi_live_trial',
    delivery_mode:mode,organization_raw:display.organization||'',operational_status:row.status,
@@ -50,7 +50,7 @@ export function createLiveCatalogue({context,http,scope}){
  async function load(language){
   try{
    const vocabulary=await request(`${base}/tassonomia?language=${encodeURIComponent(language)}`);
-   concepts=vocabulary.vocabulary.concepts||[];
+   concepts=vocabulary.vocabulary.concepts||[];access=vocabulary.vocabulary.access||[];
    categories=vocabulary.vocabulary.categories.map((row,index)=>({id:index+1,area_id:null,slug:row.code,label:row.label||row.code,color:row.color||'#555',icon_path:row.icon_path,sort_order:row.sort_order||index+1}));
    const first=await request(`${base}?limit=200&language=${encodeURIComponent(language)}`);
    const pages=[first],offsets=[];
