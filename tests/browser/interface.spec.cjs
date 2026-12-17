@@ -408,3 +408,26 @@ test('trial reporting displays only the private server descriptor without submit
   await expect(proof.getByRole('link',{name:'Segnala un errore',exact:true})).toHaveAttribute('href','/community/preparazioni/p/segnalazioni/nuova?item=i&version=v-viewed&catalogue=trial%2Fp');
   await expect(proof.locator('a[href*="/contribuisci"]')).toHaveCount(0);expect(mutations).toEqual([]);
 });
+
+test('disabled local layers show an honest final state and named disabled controls', async ({page}) => {
+  const requests=[];page.on('request',request=>{if(/\/api\/preview\/(?:transport|cycleways)/.test(request.url()))requests.push(request.url());});
+  await page.goto('/__fixtures/catalogue?layers=off');
+  expect(await page.evaluate(()=>window.EGI_MAP_CONTEXT.localLayers)).toBe(false);
+  await page.locator('[data-sheet="layers"]').click();
+  await expect(page.locator('#transport-toggle')).toBeDisabled();
+  for(const [mode,label]of [['bus','Autobus'],['tram','Tram'],['metro','Metro'],['rail','Treni']]){
+    await expect(page.locator('#transport-'+mode)).toBeDisabled();await expect(page.locator('[data-transport-legend="'+mode+'"]').first()).toHaveText(label);
+  }
+  await expect(page.locator('#transport-status')).toContainText('non disponibili');
+  await expect(page.locator('#transport-status')).not.toContainText('Verifica');
+  await expect(page.locator('#cycle-toggle')).toBeDisabled();await expect(page.locator('#cycle-status')).toBeVisible();
+  await expect(page.locator('#cycle-status')).toContainText('non disponibili');expect(requests).toEqual([]);
+});
+
+test('enabled local layers keep native controls available', async ({page}) => {
+  await page.goto('/__fixtures/catalogue?layers=on');
+  expect(await page.evaluate(()=>window.EGI_MAP_CONTEXT.localLayers)).toBe(true);
+  await page.locator('[data-sheet="layers"]').click();
+  await expect(page.locator('#transport-toggle')).toBeEnabled();await expect(page.locator('#cycle-toggle')).toBeEnabled();
+  for(const mode of ['bus','tram','metro','rail'])await expect(page.locator('#transport-'+mode)).toBeEnabled();
+});

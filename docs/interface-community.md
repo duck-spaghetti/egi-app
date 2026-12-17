@@ -203,3 +203,10 @@ its server-provided context, viewed version and destination remain unchanged. No
 form submission occurs while rendering or opening the link. Missing, unavailable
 or ambiguous descriptors offer no fallback public report target. Published cards
 retain their public reporting path. The private form/queue is owned by B.
+
+When local map layers are explicitly unavailable, the map template renders a final
+unavailable message and disables transport mode and cycleway controls. It keeps
+mode names visible without waiting for a module that will not mount. This is a
+presentation state only: it neither enables data providers nor changes their
+availability, routing or permissions. Enabled layer controls retain their existing
+module-owned behavior.

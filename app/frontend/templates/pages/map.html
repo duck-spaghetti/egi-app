@@ -105,22 +105,23 @@
 
 {% include 'components/filters_panel.html' %}
 
+{% set layers_disabled = local_layers is defined and not local_layers %}
 <div class="sheet layer-panel" id="sheet-layers"><div class="sheet-nav-row"><span aria-hidden="true"></span><div class="grabber" aria-hidden="true"></div>{% include 'components/sheet_actions.html' %}</div>
   <div class="sheet-head"><h2>Livelli della mappa</h2></div><div class="sheet-body">    <div class="filter-group">
       <h3>Trasporti</h3>
-      <button class="layer-toggle" id="transport-toggle" type="button" aria-pressed="false">
+      <button class="layer-toggle" id="transport-toggle" type="button" aria-pressed="false"{% if layers_disabled %} disabled{% endif %}>
         <span class="dot"></span>
         <span>Tutti i trasporti</span>
       </button>
       <ul id="transport-modes" class="transport-legend transport-modes" aria-label="Legenda trasporti">
-        <li><label class="transport-mode-choice"><input type="checkbox" id="transport-metro" aria-label="Metro"><span data-transport-legend="metro"></span></label></li>
-        <li><label class="transport-mode-choice"><input type="checkbox" id="transport-rail" aria-label="Treni"><span data-transport-legend="rail"></span></label></li>
-        <li><label class="transport-mode-choice"><input type="checkbox" id="transport-tram" aria-label="Tram"><span data-transport-legend="tram"></span></label></li>
-        <li><label class="transport-mode-choice"><input type="checkbox" id="transport-bus" aria-label="Autobus"><span data-transport-legend="bus"></span></label></li>
+        <li><label class="transport-mode-choice"><input type="checkbox" id="transport-metro" aria-label="Metro"{% if layers_disabled %} disabled{% endif %}><span data-transport-legend="metro">Metro</span></label></li>
+        <li><label class="transport-mode-choice"><input type="checkbox" id="transport-rail" aria-label="Treni"{% if layers_disabled %} disabled{% endif %}><span data-transport-legend="rail">Treni</span></label></li>
+        <li><label class="transport-mode-choice"><input type="checkbox" id="transport-tram" aria-label="Tram"{% if layers_disabled %} disabled{% endif %}><span data-transport-legend="tram">Tram</span></label></li>
+        <li><label class="transport-mode-choice"><input type="checkbox" id="transport-bus" aria-label="Autobus"{% if layers_disabled %} disabled{% endif %}><span data-transport-legend="bus">Autobus</span></label></li>
       </ul>
       <div id="live-buses-controls" hidden></div>
-      <p id="transport-status" class="source-note" role="status">Verifica dati trasporti…</p>
-      <button class="layer-toggle" id="cycle-toggle" type="button" aria-pressed="false">
+      <p id="transport-status" class="source-note" role="status">{% if layers_disabled %}Livelli trasporto non disponibili in questa anteprima. I servizi EGI restano consultabili.{% else %}Verifica dati trasporti…{% endif %}</p>
+      <button class="layer-toggle" id="cycle-toggle" type="button" aria-pressed="false"{% if layers_disabled %} disabled{% endif %}>
         <span class="dot"></span>
         <span>Piste ciclabili</span>
       </button>
@@ -130,7 +131,7 @@
         <li><span class="cycle-swatch lane"></span> Corsia ciclabile</li>
         <li><span class="cycle-swatch path"></span> Percorso pedonale e ciclabile</li>
       </ul>
-      <p id="cycle-status" class="source-note" role="status" hidden></p>
+      <p id="cycle-status" class="source-note" role="status"{% if not layers_disabled %} hidden{% endif %}>{% if layers_disabled %}Piste ciclabili non disponibili in questa anteprima.{% endif %}</p>
       <p class="source-note">Piste ciclabili da OpenStreetMap (© OpenStreetMap contributors, ODbL), non verificate da EGI; visibili da zoom 12.</p>
       <p class="source-note">Bus e tram: previsioni in tempo reale dove disponibili. Metro e treni Trenitalia: orari programmati. Ferrovie OSM: senza orari. Le corse soppresse non sono segnalate. Ingrandisci per vedere i percorsi bus e le fermate.
         Fonte: <a href="https://romamobilita.it/sistemi-e-tecnologie/open-data/" target="_blank" rel="noopener">Roma Servizi per la Mobilità</a>; treni: Trenitalia NeTEx dal <a href="https://www.cciss.it/nap/mmtis/public/catalog/Dataset/1077621" target="_blank" rel="noopener">NAP nazionale</a> (orario programmato, sole stazioni, senza tratte approssimate). Metromare e Roma–Viterbo: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors, ODbL 1.0</a>, senza orari; servizio odierno non verificato. Roma–Giardinetti esclusa: nei dati OSM esaminati risulta dismessa.

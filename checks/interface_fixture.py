@@ -31,6 +31,7 @@ def catalogue_fixture(request: Request):
     resources = request.app.state.resources
     context = resources.pages_for(resources.source).map(PageSelection())
     context['local_catalogues'] = {'enabled': True, 'counts': {'display_cards': 2}}
+    context['local_layers'] = request.query_params.get('layers') != 'off'
     return resources.templates.TemplateResponse(request=request, name='pages/map.html', context=context)
 
 
