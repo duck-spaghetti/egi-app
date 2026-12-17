@@ -614,8 +614,8 @@ async function mountRecovery(page) {
       onPreview: async selection => {
         window.recoveryPreviews.push(selection);
         if (window.deferPreview) await new Promise(resolve => {window.releaseRecoveryPreview = resolve;});
-        return {valid: true, currentVersionId: 'v3', previewId: 'preview-1', digest: 'exact-provider-digest', changes: [{label: 'Orari', before: {present: true, text: '9–12'}, after: {present: true, text: '15–17'}}], origins: [{fieldLabel: 'Orari', siteLabel: 'Scuola', versionLabel: 'Versione 1'}]};
-      }, onConfirm: async receipt => {window.recoveryConfirmations.push(receipt); await new Promise(resolve => {window.releaseRecoveryConfirmation = resolve;});}});
+        return {valid: true, currentVersionId: 'v3', previewId: 'preview-1', digest: 'exact-provider-digest', expiresAt: window.previewExpiry === null ? undefined : window.previewExpiry || new Date(Date.now() + 300000).toISOString(), changes: [{label: 'Orari', before: {present: true, text: '9–12'}, after: {present: true, text: '15–17'}}], origins: [{fieldLabel: 'Orari', siteLabel: 'Scuola', versionLabel: 'Versione 1'}]};
+      }, onConfirm: async receipt => {window.recoveryConfirmations.push(receipt); if (window.confirmOutcome === 'unknown') return {outcome: 'unknown', retryable: true, message: 'Esito incerto: ripeti la stessa richiesta.'}; if (window.confirmOutcome === 'refused') return {outcome: 'refused'}; if (window.confirmOutcome === 'throw') throw Error('Synthetic transport exception'); await new Promise(resolve => {window.releaseRecoveryConfirmation = resolve;});}});
     window.recoveryComponent.update(window.recoveryData);
   });
   await page.addStyleTag({url: '/static/css/components/version-history.css'});
@@ -670,4 +670,77 @@ test('unoffered field origins and a mismatched provider preview cannot be confir
   await page.getByRole('button', {name: 'Mostra anteprima rispetto alla corrente', exact: true}).click();
   await expect(page.getByRole('button', {name: 'Conferma e crea una nuova versione', exact: true})).toBeDisabled();
   expect(await page.evaluate(() => window.recoveryConfirmations)).toEqual([]);
+});
+
+test('server preview expiry disables confirmation while preserving diff and origins', async ({page}) => {
+  await page.clock.install({time: new Date('2026-12-17T15:00:00Z')});
+  await mountRecovery(page);
+  await page.getByLabel('Orari · Scuola', {exact: true}).selectOption('v1');
+  await page.getByRole('button', {name: 'Mostra anteprima rispetto alla corrente', exact: true}).click();
+  const confirm = page.locator('[data-recovery-confirm]');
+  await expect(confirm).toBeEnabled();
+  await page.clock.fastForward(300001);
+  await expect(confirm).toBeDisabled();
+  await expect(page.locator('[data-recovery-status]')).toContainText('Anteprima scaduta');
+  await expect(page.getByText('Orari · Scuola: Versione 1', {exact: true})).toBeVisible();
+  await expect(page.getByRole('heading', {name: 'Anteprima finale rispetto alla versione corrente', exact: true})).toBeVisible();
+  expect(await page.evaluate(() => window.recoveryConfirmations)).toEqual([]);
+});
+
+test('confirmation checks server expiry even before a delayed timer can run', async ({page}) => {
+  await page.clock.install({time: new Date('2026-12-17T15:00:00Z')});
+  await mountRecovery(page);
+  await page.getByLabel('Orari · Scuola', {exact: true}).selectOption('v1');
+  await page.getByRole('button', {name: 'Mostra anteprima rispetto alla corrente', exact: true}).click();
+  await expect(page.locator('[data-recovery-confirm]')).toBeEnabled();
+  await page.clock.setSystemTime(new Date('2026-12-17T15:06:00Z'));
+  await page.locator('[data-recovery-confirm]').dispatchEvent('click');
+  await expect(page.locator('[data-recovery-confirm]')).toBeDisabled();
+  expect(await page.evaluate(() => window.recoveryConfirmations)).toEqual([]);
+});
+
+test('missing server expiry is never replaced with an invented client lifetime', async ({page}) => {
+  await mountRecovery(page);
+  await page.evaluate(() => {window.previewExpiry = null;});
+  await page.getByLabel('Orari · Scuola', {exact: true}).selectOption('v1');
+  await page.getByRole('button', {name: 'Mostra anteprima rispetto alla corrente', exact: true}).click();
+  await expect(page.locator('[data-recovery-confirm]')).toBeDisabled();
+  expect(await page.evaluate(() => window.recoveryConfirmations)).toEqual([]);
+});
+
+
+test('only an explicitly unknown outcome allows a manual identical receipt retry after expiry', async ({page}) => {
+  await page.clock.install({time: new Date('2026-12-17T15:00:00Z')});
+  await mountRecovery(page);
+  await page.getByLabel('Orari · Scuola', {exact: true}).selectOption('v1');
+  await page.getByRole('button', {name: 'Mostra anteprima rispetto alla corrente', exact: true}).click();
+  await page.evaluate(() => {window.confirmOutcome = 'unknown';});
+  await page.locator('[data-recovery-confirm]').click();
+  const repeat = page.getByRole('button', {name: 'Ripeti richiesta', exact: true});
+  await expect(repeat).toBeEnabled(); await expect(repeat).toBeFocused();
+  await expect(page.getByLabel('Orari · Scuola', {exact: true})).toBeDisabled();
+  await expect(page.locator('[data-recovery-preview]')).toBeDisabled();
+  expect(await page.evaluate(() => window.recoveryConfirmations.length)).toBe(1);
+  await page.clock.fastForward(360000);
+  await expect(repeat).toBeEnabled();
+  expect(await page.evaluate(() => window.recoveryConfirmations.length)).toBe(1);
+  await page.evaluate(() => {window.confirmOutcome = 'pending';});
+  await repeat.click(); await expect(repeat).toBeDisabled();
+  const receipts = await page.evaluate(() => window.recoveryConfirmations);
+  expect(receipts).toHaveLength(2); expect(receipts[1]).toEqual(receipts[0]);
+  await page.evaluate(() => window.releaseRecoveryConfirmation());
+  await expect(repeat).toHaveCount(0);
+  await expect(page.locator('[data-recovery-confirm]')).toBeDisabled();
+});
+
+for (const outcome of ['refused', 'throw']) test(`a ${outcome} confirmation never becomes an inferred retryable outcome`, async ({page}) => {
+  await mountRecovery(page);
+  await page.getByLabel('Orari · Scuola', {exact: true}).selectOption('v1');
+  await page.locator('[data-recovery-preview]').click();
+  await page.evaluate(value => {window.confirmOutcome = value;}, outcome);
+  await page.locator('[data-recovery-confirm]').click();
+  await expect(page.locator('[data-recovery-repeat]')).toHaveCount(0);
+  await expect(page.locator('[data-recovery-confirm]')).toHaveCount(0);
+  await expect(page.locator('[data-recovery-preview]')).toBeEnabled();
+  expect(await page.evaluate(() => window.recoveryConfirmations.length)).toBe(1);
 });

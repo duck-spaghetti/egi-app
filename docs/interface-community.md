@@ -305,3 +305,43 @@ callback receives only current version, preview identity and digest. B still own
 real ACL/CAS, receipt/replay, geographic compatibility and the transactional writer.
 Failures require another explicit preview; no application version is advanced by
 this component. Dispose detaches handlers and ignores obsolete callback results.
+
+### Server expiry and an explicitly uncertain confirmation
+
+B104 previews now require `expiresAt`, mapped from the server's `expires_at`
+timestamp. The component never starts its own assumed lifetime. A timer, focus /
+visibility refresh and the confirmation click all check the supplied deadline.
+Expiration disables confirmation while leaving comparison, origins and preview
+visible. Updating, changing the draft or disposing clears the timer. The server
+still enforces expiry, authorization and concurrency.
+
+Only an `onConfirm` result `{outcome:'unknown', retryable:true, message}` enables
+manual **Ripeti richiesta**. The component retains the exact already-confirmed
+current-version / preview / digest tuple and locks choices and new previews. It
+never retries automatically. A manual repeat calls the same callback with the same
+tuple even after the preview's expiry: B first looks up the authorized receipt,
+otherwise a new commit remains subject to expiry. B retains the identical reason,
+request key and payload, and locks its inline reason field while uncertain.
+`refused`, a generic exception or an unknown outcome without explicit retryability
+requires a new preview. The owner should only call `update` while uncertain after
+settlement or an explicit revocation/context reset; it is an authoritative reset,
+not an ordinary refresh that unlocks an unresolved draft.
+
+### Consumer check against B115's real SQL export
+
+The explicit consumer suite uses a synthetic export produced by the actual owned
+B115 SQL reader, never a hand-written approximation of that payload:
+
+```sh
+EGI_B115_ENVELOPE=/absolute/path/to/B115-real-envelope-fixture.json \
+EGI_CHECK_PYTHON=/path/to/selected/python \
+node node_modules/@playwright/test/cli.js test -c checks/multisite-provider.playwright.cjs
+```
+
+The export must declare its synthetic scope, schema and database pin. The suite
+mounts only the production C components on the lane-C lightweight fixture; it does
+not connect PostgreSQL, start a second B service or mount a catalogue API. It
+checks explicit selection, binding IDs, site-specific text/offerings/directions,
+missing points, switching sites and narrow rendering. Source bytes are hashed and
+unchanged; provenance is attached to the result. This is a real SQL-provider → C
+payload/render check, not HTTP/Map grouping or A095 integration evidence.
