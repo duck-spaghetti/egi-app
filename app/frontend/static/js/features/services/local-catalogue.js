@@ -1,5 +1,7 @@
 /** context.v1 policy/transport; the shared renderer belongs to C. */
 const runtimes=new WeakMap();
+const snapshotKeys=['schema_version','row_schema_version','context_key','catalogue_revision','mode','access_scope','preparation_id','preparation_revision','vocabulary_revision','geography_revision'];
+export const catalogueSnapshot=descriptor=>Object.fromEntries(snapshotKeys.filter(key=>key in descriptor).map(key=>[key,descriptor[key]]));
 export const isLiveCatalogue=context=>context.localCatalogue?.schema_version===1&&context.localCatalogue?.protocol==='context.v1';
 export const catalogueKeys=context=>isLiveCatalogue(context)?context.localCatalogue.items.map(row=>row.context_key):legacyCatalogueKeys(context);
 export const isPrivateCatalogue=context=>isLiveCatalogue(context)?context.localCatalogue.mode==='trial':legacyPrivateCatalogue(context);
@@ -50,7 +52,7 @@ async function selectLiveCatalogue(context,root,location){
  globalThis.addEventListener?.('pageshow',event=>{if(event.persisted)location.reload();});
  async function requestTransition(target){
   if(!envelope.items.some(row=>row.context_key===target&&row.available!==false))throw {code:'invalid_context',actions:[]};
-  const response=await fetch('/api/community/contesti/transizione',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-EGI-Local-Token':envelope.local_token},body:JSON.stringify({target_context_key:target,state:hooks.handoff?.()||{}})});
+  const response=await fetch('/api/community/contesti/transizione',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-EGI-Local-Token':envelope.local_token,'X-EGI-Local-Catalogue':key,'X-EGI-Catalogue-Snapshot':JSON.stringify(catalogueSnapshot(selected))},body:JSON.stringify({target_context_key:target,state:hooks.handoff?.()||{}})});
   const value=await response.json();if(!response.ok)throw value;
   return value;
  }

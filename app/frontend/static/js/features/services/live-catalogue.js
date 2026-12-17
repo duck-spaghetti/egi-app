@@ -1,12 +1,11 @@
 import {sourceScheduleDisplay} from './source-schedule.js';
-import {catalogueRuntime} from './local-catalogue.js';
+import {catalogueRuntime,catalogueSnapshot} from './local-catalogue.js';
 
 /** Adapt context.v1 compact pages; original evidence is never fetched by this loader. */
 export function createLiveCatalogue({context,http,scope}){
  const runtime=catalogueRuntime(context),selected=context.localCatalogue;
  const descriptor=runtime?.selected||selected;
- const snapshotKeys=['schema_version','row_schema_version','context_key','catalogue_revision','mode','access_scope','preparation_id','preparation_revision','vocabulary_revision','geography_revision'];
- const expected=Object.fromEntries(snapshotKeys.filter(key=>key in descriptor).map(key=>[key,descriptor[key]]));
+ const expected=catalogueSnapshot(descriptor);
  const base='/api/community/catalogo';
  let categories=[],concepts=[],access=[],lastPage=null;const abort=new AbortController();
  const details=new Map();scope.own?.(()=>details.clear());

@@ -175,3 +175,22 @@ appointment-only schedules and unsupported/expired periods remain unknown.
 Explicit site selection uses that binding's effective schedules, including empty
 overrides. The detail clock refresh reads the rendered binding instead of replacing
 it with compact summary-row hours. Published canonical opening is unchanged.
+
+
+## B113 semantic transitions
+
+The existing private X-EGI-Local-Catalogue and X-EGI-Catalogue-Snapshot headers can
+identify the source of a transition. They are a required pair when supplied.
+The server verifies source ACL/state and the exact source snapshot in the same RR
+as the target vocabulary. A refused, hidden or stale source mints no receipt.
+For same-context Community handoff, the already read target snapshot/vocabulary
+are reused after the SQL snapshot check. The request body is unchanged.
+
+Compatible filters map only through term identity, semantic code or explicit
+original_codes, within one axis and the mapped need. Labels establish no identity.
+Ambiguous, missing-source or incompatible values are removed with distinct reasons
+for C's presentation. Legacy requests without source headers retain exact-code
+compatibility. Missing canonical presentation codes use the term UUID on all axes;
+CM access namespaces retain their explicit condition type, without text parsing.
+Tests cover alias roundtrip, cross-need/label negatives and actual B101 HTTP source
+snapshot/ACL/header-pair denials. Browser trial/public transitions remain separate.

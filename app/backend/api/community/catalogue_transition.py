@@ -43,7 +43,37 @@ class CatalogueTransitions:
             return deepcopy(entry[3])
 
 
-def normalize_transition(state, vocabulary, mode):
+def semantic_filter_code(value, axis, vocabulary, source):
+    """Use explicit identities/aliases within one axis and mapped need; never labels."""
+    def code(row):
+        candidate=row.get('key') or row.get('code')
+        return candidate if isinstance(candidate,str) and candidate else None
+
+    def identities(row):
+        aliases=row.get('original_codes', [])
+        return {item for item in [code(row), row.get('term_id'), *(aliases if isinstance(aliases,list) else [])]
+                if isinstance(item, str) and item}
+
+    targets=vocabulary.get(axis, [])
+    if source is None:
+        return (value, None) if any(code(row)==value for row in targets) else (None, 'target_vocabulary_unavailable')
+    origins=[row for row in source.get(axis, []) if value==code(row) or value==row.get('term_id')]
+    if len(origins)!=1:
+        return None, 'ambiguous_target_semantics' if origins else 'source_vocabulary_unavailable'
+    origin=origins[0]
+    if axis=='concepts' and (origin.get('category') or origin.get('need')):
+        need,reason=semantic_filter_code(origin.get('category') or origin.get('need'), 'categories', vocabulary, source)
+        if reason:
+            return None, reason
+        targets=[row for row in targets if (row.get('category') or row.get('need'))==need]
+    matches=[row for row in targets if identities(origin) & identities(row)]
+    if len(matches)!=1:
+        return None, 'ambiguous_target_semantics' if matches else 'target_vocabulary_unavailable'
+    mapped=code(matches[0])
+    return (mapped,None) if mapped is not None else (None,'target_vocabulary_unavailable')
+
+
+def normalize_transition(state, vocabulary, mode, source_vocabulary=None):
     """Keep compatible preferences while explicitly reporting unsupported filters."""
     if not isinstance(state, dict) or not state.keys() <= {'filters','userLoc','center','zoom','view','language','city_id'}:
         raise LibraryFailure(422, 'invalid_request')
@@ -51,16 +81,18 @@ def normalize_transition(state, vocabulary, mode):
     allowed = {'cats','offersOff','q','source','sourcePresence','issue','access','audience','meal','level','section','order','openNow','favoritesOnly','savedCollection'}
     if not isinstance(filters, dict) or not filters.keys() <= allowed:
         raise LibraryFailure(422, 'invalid_request')
-    categories = {row['code'] for row in vocabulary.get('categories', [])}
-    concepts = {row.get('key',row.get('code')) for row in vocabulary.get('concepts', [])}
     result, removed = {}, []
     for key, value in filters.items():
         if key in ('cats','offersOff'):
             if not isinstance(value, list) or len(value)>200 or any(not isinstance(item,str) or len(item)>200 for item in value):
                 raise LibraryFailure(422, 'invalid_request')
-            permitted = categories if key=='cats' else concepts
-            result[key] = [item for item in value if item in permitted]
-            removed.extend({'code':key,'value':item,'label':item,'reason_code':'target_vocabulary_unavailable'} for item in value if item not in permitted)
+            result[key]=[]
+            for item in value:
+                mapped,reason=semantic_filter_code(item, 'categories' if key=='cats' else 'concepts', vocabulary, source_vocabulary)
+                if reason:
+                    removed.append({'code':key,'value':item,'label':item,'reason_code':reason})
+                elif mapped not in result[key]:
+                    result[key].append(mapped)
         elif key in ('openNow','favoritesOnly'):
             if type(value) is not bool:
                 raise LibraryFailure(422, 'invalid_request')
@@ -77,7 +109,12 @@ def normalize_transition(state, vocabulary, mode):
                 raise LibraryFailure(422, 'invalid_request')
             axes={'access':'access','audience':'audiences','meal':'meal_times','level':'course_levels'}
             permitted={row.get('code') for row in vocabulary.get(axes.get(key,''),[])}
-            if key in ('source','sourcePresence','issue','access','audience','meal','level') and value and value not in permitted:
+            if key in axes and value:
+                mapped,reason=semantic_filter_code(value, axes[key], vocabulary, source_vocabulary)
+                result[key]=mapped or ''
+                if reason:
+                    removed.append({'code':key,'label':value,'reason_code':reason})
+            elif key in ('source','sourcePresence','issue') and value and value not in permitted:
                 removed.append({'code':key,'label':value,'reason_code':'target_vocabulary_unavailable'})
                 result[key] = ''
             else:
@@ -117,7 +154,9 @@ def normalize_transition(state, vocabulary, mode):
         if state['city_id']!=1:
             raise LibraryFailure(422, 'invalid_request')
         clean['city_id']=1
-    reasons={'target_vocabulary_unavailable':'Filtro non disponibile nel vocabolario del catalogo scelto.',
+    reasons={'source_vocabulary_unavailable':'Filtro non presente nel vocabolario della versione di provenienza.',
+             'ambiguous_target_semantics':'Corrispondenza ambigua: filtro rimosso per evitare una selezione diversa.',
+             'target_vocabulary_unavailable':'Filtro non disponibile nel vocabolario del catalogo scelto.',
              'target_capability_unavailable':'Funzione non disponibile nel catalogo scelto.',
              'target_context_changed':'La selezione appartiene al catalogo precedente.'}
     for item in removed:

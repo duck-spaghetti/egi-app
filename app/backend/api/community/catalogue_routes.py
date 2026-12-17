@@ -94,13 +94,25 @@ def create_catalogue_router(sessions, default_preparation, transitions=None, *, 
         if not isinstance(data, dict) or set(data) != {'target_context_key','state'}:
             raise LibraryFailure(422, 'invalid_request')
         target = data['target_context_key']
+        source_key=request.headers.get('x-egi-local-catalogue')
+        source_expected=object_header(request,SNAPSHOT,16384,True)
+        if (source_key is None)!=(SNAPSHOT not in request.headers) or SNAPSHOT in request.headers and not source_expected:
+            raise LibraryFailure(422,'invalid_request')
         reader = provider(request, True)
         def prepare(db):
             """Use the same RR for target ACL, vocabulary and normalized filters."""
             current = reader.snapshot(db, target)
             mode,pid = reader.resolve(target)
-            vocabulary = db.execute('SELECT editorial.catalogue_taxonomy(%s,%s,%s)', (mode,pid,Jsonb(current))).fetchone()[0]['vocabulary']
-            return {**normalize_transition(data['state'], vocabulary, mode), 'vocabulary_revision':current['vocabulary_revision']}
+            vocabulary = reader.vocabulary(mode,db.execute('SELECT editorial.catalogue_taxonomy(%s,%s,%s)', (mode,pid,Jsonb(current))).fetchone()[0]['vocabulary'])
+            source_vocabulary=None
+            if source_key==target:
+                db.execute('SELECT editorial.check_catalogue_snapshot(%s,%s)',(Jsonb(source_expected),Jsonb(current)))
+                source_vocabulary=vocabulary
+            elif source_key is not None:
+                reader.snapshot(db,source_key)
+                source_mode,source_pid=reader.resolve(source_key)
+                source_vocabulary=reader.vocabulary(source_mode,db.execute('SELECT editorial.catalogue_taxonomy(%s,%s,%s)',(source_mode,source_pid,Jsonb(source_expected))).fetchone()[0]['vocabulary'])
+            return {**normalize_transition(data['state'], vocabulary, mode, source_vocabulary), 'vocabulary_revision':current['vocabulary_revision']}
         payload = await run_in_threadpool(reader.run, prepare)
         scope = await run_in_threadpool(sessions.quota_scope, request)
         receipt = transitions.put(scope, target, payload)

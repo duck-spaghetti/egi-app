@@ -4,6 +4,7 @@ CatalogueReads owns context resolution, SQL snapshot/error boundaries and safe
 row actions. It accepts a session transaction callback; it owns no connection,
 identity, publication policy, presentation, or persistent browser state.
 """
+from copy import deepcopy
 from urllib.parse import quote
 from uuid import UUID
 
@@ -44,6 +45,23 @@ class CatalogueReads:
             if problem.sqlstate == '54000':
                 raise LibraryFailure(413, 'page_too_large') from None
             raise LibraryFailure(503, 'context_unavailable') from None
+
+    @staticmethod
+    def vocabulary(mode, value):
+        """Keep term identities usable on every axis and preserve typed CM namespaces."""
+        result=deepcopy(value)
+        for axis in ('categories','concepts','access','audiences','meal_times','course_levels'):
+            for row in result.get(axis, []):
+                if not isinstance(row.get('code'),str) and isinstance(row.get('term_id'),str):
+                    row['code']=row['term_id']
+                if axis=='concepts' and not row.get('key'):
+                    row['key']=row.get('code')
+                if mode=='trial' and axis=='access' and str(row.get('code','')).startswith('cm-condition/'):
+                    aliases=row.get('original_codes',[])
+                    raw_type=row['code'][len('cm-condition/'):]
+                    safe_aliases=[item for item in aliases if isinstance(item,str)] if isinstance(aliases,list) else []
+                    row['original_codes']=list(dict.fromkeys([*safe_aliases,raw_type]))
+        return result
 
     @staticmethod
     def resolve(key):
@@ -212,6 +230,7 @@ class CatalogueReads:
             elif kind == 'taxonomy':
                 result = db.execute('SELECT editorial.catalogue_taxonomy(%s,%s,%s,%s)',
                                     (mode, pid, Jsonb(expected), language)).fetchone()[0]
+                result['vocabulary']=self.vocabulary(mode,result['vocabulary'])
             else:
                 result = db.execute('SELECT editorial.catalogue_facets(%s,%s,%s,%s,%s)',
                                     (mode, pid, Jsonb(expected), Jsonb(filters or {}), language)).fetchone()[0]

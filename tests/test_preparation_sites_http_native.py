@@ -13,6 +13,7 @@ from fastapi.templating import Jinja2Templates
 from fastapi.testclient import TestClient
 
 from app.backend.api.community.catalogue_routes import create_catalogue_router
+from app.backend.api.community.catalogue_transition import CatalogueTransitions
 from app.backend.api.community.preparations import mount
 from app.backend.api.community.preparation_sites import mount_sites
 from app.backend.api.community.session import LocalSessions
@@ -37,7 +38,8 @@ class SiteHTTPTests(unittest.TestCase):
         self.app.state.resources=SimpleNamespace(templates=Jinja2Templates(directory=ROOT/'app/frontend/templates'))
         sessions=LocalSessions(lambda:psycopg.connect(DSN),'10000000-0000-0000-0000-000000000001',testing=True)
         mount(self.app,sessions);mount_sites(self.app,sessions)
-        self.app.include_router(create_catalogue_router(sessions,PID))
+        self.transitions=CatalogueTransitions()
+        self.app.include_router(create_catalogue_router(sessions,PID,self.transitions))
         self.client=TestClient(self.app);self.addCleanup(self.client.close)
         page=self.client.get('/community/preparazioni')
         self.assertEqual(page.status_code,200,page.text)
@@ -107,3 +109,33 @@ class SiteHTTPTests(unittest.TestCase):
         self.assertNotIn('source_key',json.dumps(detail.json()['canonical_display']))
         vocabulary=self.client.get('/api/community/catalogo/tassonomia',headers=headers)
         self.assertEqual(vocabulary.status_code,200,vocabulary.text)
+
+    def test_transition_rechecks_source_acl_snapshot_and_header_pair(self):
+        """The source uses the same verified RR; failed reads mint no receipt."""
+        contexts=self.client.get('/api/community/contesti').json()['items']
+        current=next(row for row in contexts if row['context_key']=='trial/'+PID)
+        headers={**self.headers,'x-egi-local-catalogue':current['context_key'],'x-egi-catalogue-snapshot':json.dumps(current)}
+        payload={'target_context_key':current['context_key'],'state':{'filters':{'q':'Synthetic transfer','cats':['salute']},'view':'3d','language':'it'}}
+        reply=self.client.post('/api/community/contesti/transizione',json=payload,headers=headers)
+        self.assertEqual(reply.status_code,200,reply.text)
+        self.assertEqual(reply.json()['state']['filters']['cats'],['salute'])
+        public=self.client.post('/api/community/contesti/transizione',json={**payload,'target_context_key':'published'},headers=headers)
+        self.assertEqual(public.status_code,200,public.text)
+        self.assertEqual(public.json()['target_context_key'],'published')
+        self.assertEqual(public.json()['state']['filters']['cats'],[])
+        self.assertTrue(public.json()['removed_filters'][0]['reason_label'])
+        saved=len(self.transitions.entries)
+        stale={**current,'catalogue_revision':'superseded'}
+        for extra,status in [({'x-egi-local-catalogue':current['context_key']},422),
+                             ({'x-egi-catalogue-snapshot':json.dumps(current)},422),
+                             ({'x-egi-catalogue-snapshot':'{}'},422),
+                             ({'x-egi-local-catalogue':current['context_key'],'x-egi-catalogue-snapshot':json.dumps(stale)},409)]:
+            response=self.client.post('/api/community/contesti/transizione',json=payload,headers={**self.headers,**extra})
+            self.assertEqual(response.status_code,status,response.text)
+            self.assertEqual(len(self.transitions.entries),saved)
+        foreign='99000000-0000-0000-0000-000000000009'
+        with psycopg.connect(DSN) as db:
+            db.execute("INSERT INTO editorial.preparation_library(preparation_id,owner_actor_id,title,state,binding_kind,binding_ref,metadata) VALUES(%s,'10000000-0000-0000-0000-000000000093','Synthetic denied source','working','cm_catalogue','source-acl-native','{}')",(foreign,))
+        denied=self.client.post('/api/community/contesti/transizione',json=payload,headers={**headers,'x-egi-local-catalogue':'trial/'+foreign})
+        self.assertEqual(denied.status_code,404,denied.text)
+        self.assertEqual(len(self.transitions.entries),saved)

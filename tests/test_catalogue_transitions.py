@@ -64,6 +64,44 @@ class CatalogueTransitionTests(unittest.TestCase):
         self.assertEqual(len(result['removed_filters']),3)
         self.assertEqual(result['state']['center'],[12.5,41.9])
 
+    def test_semantic_aliases_roundtrip_without_labels_or_cross_need_matches(self):
+        """Only explicit code aliases in the same need/axis preserve a changed filter."""
+        trial={'categories':[{'code':'salute','label':'Salute'}],
+               'concepts':[{'key':'salute:school','category':'salute','original_codes':['school'],'label':'Lezioni'}],
+               'access':[{'code':'cm-condition/documents','label':'Documenti'}]}
+        public={'categories':[{'code':'health','original_codes':['salute'],'label':'Health'}],
+                'concepts':[{'key':'health:lesson','category':'health','original_codes':['school'],'label':'Another label'}],
+                'access':[{'code':'documents_required','original_codes':['documents'],'label':'Different'}]}
+        trial=CatalogueReads.vocabulary('trial',trial)
+        state={'filters':{'cats':['salute'],'offersOff':['salute:school'],'access':'cm-condition/documents'}}
+        mapped=normalize_transition(state,public,'published',trial)
+        self.assertEqual(mapped['state']['filters'],{'cats':['health'],'offersOff':['health:lesson'],'access':'documents_required'})
+        self.assertEqual(mapped['removed_filters'],[])
+        back=normalize_transition(mapped['state'],trial,'trial',public)
+        self.assertEqual(back['state'],state)
+        wrong={**public,'concepts':[{'key':'food:lesson','category':'food','original_codes':['school'],'label':'Lezioni'}]}
+        removed=normalize_transition(state,wrong,'published',trial)
+        self.assertEqual(removed['state']['filters']['offersOff'],[])
+        self.assertTrue(all(item['reason_label'] for item in removed['removed_filters']))
+
+    def test_ambiguous_or_label_only_aliases_are_removed_with_distinct_reason(self):
+        """Ambiguity is explicit; identical labels and malformed aliases prove nothing."""
+        source={'categories':[{'code':'old','label':'Same'}]}
+        for rows,reason in [([{'code':'new','label':'Same'}],'target_vocabulary_unavailable'),
+                            ([{'code':'a','original_codes':['old']},{'code':'b','original_codes':['old']}],'ambiguous_target_semantics'),
+                            ([{'code':'new','original_codes':'old'}],'target_vocabulary_unavailable')]:
+            value=normalize_transition({'filters':{'cats':['old']}},{'categories':rows},'published',source)
+            self.assertEqual(value['state']['filters']['cats'],[])
+            self.assertEqual(value['removed_filters'][0]['reason_code'],reason)
+
+    def test_term_uuid_fallback_is_available_on_all_canonical_axes(self):
+        """Unadorned canonical terms retain their own identity, separate from labels."""
+        value=CatalogueReads.vocabulary('published',{'access':[{'term_id':'term-access','label':'A'}],
+            'audiences':[{'term_id':'term-audience','label':'B'}],'concepts':[{'term_id':'term-offer'}]})
+        self.assertEqual(value['access'][0]['code'],'term-access')
+        self.assertEqual(value['audiences'][0]['code'],'term-audience')
+        self.assertEqual(value['concepts'][0]['key'],'term-offer')
+
     def test_invalid_state_does_not_infer_values_or_accept_entities(self):
         """Refuse raw rows, malformed coordinates, unknown filters and invalid types."""
         for state in ({'pois':[]},{'center':[999,41]},{'zoom':True},{'filters':{'cats':'salute'}},
