@@ -32,15 +32,17 @@ class CatalogueSuggestions:
         self.entries = OrderedDict()
 
     @staticmethod
-    def key(scope,context,input_id):
-        """Bind an input to the server quota identity and authorized preparation/item."""
-        return (scope,str(UUID(str(context['preparation_id']))),str(UUID(str(context['item_id']))),str(UUID(str(input_id))))
+    def key(scope,context,input_id,target=None):
+        """Bind selections to a trusted target without changing the provider quota scope."""
+        if target is not None and (not isinstance(target,str) or not target.strip() or len(target)>256):
+            raise ValueError('invalid geographic selection target')
+        return (scope,str(UUID(str(context['preparation_id']))),str(UUID(str(context['item_id']))),str(UUID(str(input_id))),target)
 
-    async def suggest(self,scope,context,input_id,revision,request,providers,*,external=False,deadline=20):
+    async def suggest(self,scope,context,input_id,revision,request,providers,*,external=False,deadline=20,target=None):
         """Cancel older revisions, prefer local suggestions and retain opaque selections."""
         if type(revision) is not int or not 1<=revision<=2**53 or type(external) is not bool:
             raise ValueError('invalid autocomplete revision/intent')
-        key = self.key(scope,context,input_id)
+        key = self.key(scope,context,input_id,target)
         module = Geocoder(None,providers,scope=scope,deadline=deadline)
         body = dict(request=asdict(request),external=external,configuration=module.configuration_id,
                     item_version_id=context['item_version_id'])
@@ -145,11 +147,11 @@ class CatalogueSuggestions:
                 raise
             return dict(outcome='cancelled',revision=revision,suggestions=[],attempts=[])
 
-    def selected(self,scope,context,selection,address,providers,deadline):
-        """Reject expiry, changed text/version/configuration or a foreign selection context."""
+    def selected(self,scope,context,selection,address,providers,deadline,*,target=None):
+        """Reject expiry or a foreign item/target/version/question/configuration."""
         if not isinstance(selection,dict) or set(selection)!= {'input_id','revision','id'}:
             raise ValueError('invalid autocomplete selection')
-        entry = self.entries.get(self.key(scope,context,selection['input_id']))
+        entry = self.entries.get(self.key(scope,context,selection['input_id'],target))
         configuration = Geocoder(None,providers,scope=scope,deadline=deadline).configuration_id
         if not entry or self.clock()-entry['created']>self.ttl or entry['revision']!=selection['revision'] or entry['configuration']!=configuration or entry['context_version']!=str(context['item_version_id']):
             raise ValueError('invalid or expired autocomplete selection')

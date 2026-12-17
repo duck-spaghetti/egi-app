@@ -425,3 +425,10 @@ metadata. A committed decision is displayed as a receipt rather than a new
 before/after preview based on the now-current working point. The integrated
 browser proof consumes B2956de3 and C0669947 without merging producer branches;
 publication, owned multisite selection and full-corpus capacity remain separate.
+
+Owned multisite preparation: the internal selection runtime accepts a server-owned
+opaque `target` in addition to the item/input/version context. This partitions
+selections, not provider quota identity. Identical address text/coordinates on two
+targets cannot exchange selection receipts; the legacy no-target path remains
+separate. Binding the reviewed B115 site/version envelope to that target belongs
+to the multisite integration and is not inferred from source claims.

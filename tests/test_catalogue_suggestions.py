@@ -147,3 +147,31 @@ class CatalogueSuggestionsTests(unittest.IsolatedAsyncioTestCase):
         local.inconsistent=False
         result=await self.suggest(2,external=True,providers=providers)
         self.assertEqual((result['outcome'],local.calls,self.provider.calls),('found',2,0))
+
+    async def test_target_selections_do_not_share_choices_or_split_provider_quota_scope(self):
+        """Identical addresses on different owned targets need separate explicit selections."""
+        scopes=[]
+        original=self.provider.autocomplete
+        async def observed(request,deadline,scope):
+            """Capture the real provider quota identity independently of selection targets."""
+            scopes.append(scope)
+            return await original(request,deadline,scope)
+        self.provider.autocomplete=observed
+        targets=[str(uuid4())+':'+str(uuid4()) for _ in range(2)]
+        replies=[await self.runtime.suggest('scope',self.context,self.input,1,self.request,
+            [self.provider],external=True,target=target) for target in targets]
+        choices=[reply['suggestions'][0] for reply in replies]
+        refs=[dict(input_id=self.input,revision=1,id=choice['id']) for choice in choices]
+        self.assertNotEqual(choices[0]['id'],choices[1]['id'])
+        self.assertEqual((self.provider.calls,scopes),(2,['scope','scope']))
+        for index in range(2):
+            self.assertEqual(self.runtime.selected('scope',self.context,refs[index],choices[index]['address'],
+                [self.provider],20,target=targets[index]),choices[index])
+            for foreign in (targets[1-index],None,targets[index]+':changed-version'):
+                with self.assertRaises(ValueError):
+                    self.runtime.selected('scope',self.context,refs[index],choices[index]['address'],
+                        [self.provider],20,target=foreign)
+        for target in ('',[], 'x'*257):
+            with self.assertRaises(ValueError):
+                await self.runtime.suggest('scope',self.context,self.input,2,self.request,[self.provider],external=True,target=target)
+        self.assertEqual(self.provider.calls,2)
