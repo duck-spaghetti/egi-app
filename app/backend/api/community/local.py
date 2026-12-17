@@ -119,7 +119,7 @@ def public_card(sid, original, draft, location, lon, lat, web, categories=()):
     return result
 
 
-def build(*, testing=False, configuration=None, geography=None, catalogue=False, sites=False, history=False):
+def build(*, testing=False, configuration=None, geography=None, catalogue=False, sites=False, history=False, report_management=False):
     """Install the community only in this explicit loopback composition."""
     policy = configuration.policy if configuration is not None else profile()
     actor = os.environ.get('EGI_LOCAL_OPERATOR_ACTOR')
@@ -213,6 +213,9 @@ def build(*, testing=False, configuration=None, geography=None, catalogue=False,
     if history:
         from .preparation_history import mount_history
         mount_history(app, sessions)
+    if report_management:
+        from .report_management import mount_report_management
+        mount_report_management(app,sessions)
     install(app, sessions, default)
 
     return app

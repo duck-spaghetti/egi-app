@@ -1449,3 +1449,31 @@ POST, scoped consultation and receipt/retry stay separate from the public flow.
 
 The optional owned version history and selective recovery composition is described
 in [Private preparation history and recovery](docs/preparation-history.md).
+
+
+## Private report management (B119)
+
+`community.local.build(report_management=True)` explicitly mounts the B119
+consumer and its B114 report shell. It does not install or upgrade SQL. With B119
+absent the old B114 form and queue remain independent; management endpoints refuse.
+New reports offer only field keys and site bindings from the exact viewed version.
+The original text, viewed version and submitted classification are immutable.
+
+The private management page adds deliberate classification/priority, self-assignment,
+release, resolution with an existing same-item version, dismissal and reopening.
+Each action requires current edit and moderation capability, an explicit reason,
+report-local sequence CAS and an idempotency key. A report act never creates an item
+version or changes publication. Resolution is a retained reference, not a recovery.
+Reads, original text and event history remain available to authorized readers without
+moderation; no client-supplied actor or permission is accepted.
+
+Internal transport: POST `/api/community/preparazioni/{pid}/segnalazioni/classificate`,
+GET `/api/community/preparazioni/{pid}/segnalazioni/{report}`, and POST
+`/api/community/preparazioni/{pid}/segnalazioni/{report}/eventi`. All mutations reuse
+B101 Origin/token/epoch checks. Forms use POST and stay disabled until JavaScript
+binds; there is no GET submission fallback. An uncertain response freezes the exact
+payload and offers manual retry with the same key; no automatic send occurs.
+
+Verification: `tests/test_report_management_http_native.py` uses the explicitly
+owned native fixture selected by `EGI_REPORT_MANAGEMENT_TEST_DSN`; it is not a
+production connection option. Browser acceptance and whole-set review are separate.

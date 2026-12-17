@@ -1,16 +1,22 @@
 {% extends 'community/home.html' %}
 {% block title %}Segnalazioni private · EGI{% endblock %}
-{% block head %}{{ super() }}<script type="module" src="/static/js/features/community/private-reports.js"></script>{% endblock %}
+{% block head %}{{ super() }}<link rel="stylesheet" href="/static/community/private-reports.css"><script type="module" src="/static/js/features/community/private-reports.js"></script>{% endblock %}
 {% block workspace %}
 <div data-private-reports-preparation data-preparation="{{ preparation_id }}">
 <div class="pagehead"><div><div class="eyebrow">{{ title }}</div><h1>{{ 'Segnala un errore' if bootstrap is defined else 'Segnalazioni private' }}</h1></div></div>
 {% if bootstrap is defined %}
 <h2>{{ chosen_name }}</h2><p>La segnalazione riguarda la versione che hai consultato. Viene conservata in una coda privata della preparazione: la scheda, le sue revisioni e il catalogo pubblicato restano invariati.</p>
-<form id="private-report-form" method="post" action="/api/community/preparazioni/{{ preparation_id }}/segnalazioni"><label>Descrivi l’errore<textarea name="message" required maxlength="2000" rows="6"></textarea></label><button type="submit" disabled>Invia segnalazione privata</button></form><button type="button" id="private-report-reconnect" hidden>Ricollega sessione</button><p id="private-report-status" role="status" aria-live="polite"></p>
+<form id="private-report-form" method="post" action="{{ bootstrap.submit_path if bootstrap.management else '/api/community/preparazioni/' ~ preparation_id ~ '/segnalazioni' }}">
+{% if bootstrap.management %}
+<label>Campo interessato<select name="field_key" required><option value="">Scegli un campo</option>{% for field in bootstrap.targets.fields %}<option value="{{ field.key }}">{{ field.label }}{% if field.site_label %} · {{ field.site_label }}{% endif %}</option>{% endfor %}</select></label>
+<label>Sede della versione vista<select name="binding_id"><option value="">Scheda nel complesso</option>{% for site in bootstrap.targets.sites %}<option value="{{ site.binding_id }}">{{ site.label }}{% if site.address and site.address != site.label %} · {{ site.address }}{% endif %}</option>{% endfor %}</select></label>
+<label>Tipologia<select name="kind" required>{% for code,label in bootstrap.targets.kinds.items() %}<option value="{{ code }}"{% if code=='other' %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+<label>Priorità<select name="priority" required>{% for code,label in bootstrap.targets.priorities.items() %}<option value="{{ code }}"{% if code=='normal' %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+{% endif %}<label>Descrivi l’errore<textarea name="message" required maxlength="2000" rows="6"></textarea></label><button type="submit" disabled>Invia segnalazione privata</button></form><button type="button" id="private-report-reconnect" hidden>Ricollega sessione</button><p id="private-report-status" role="status" aria-live="polite"></p>
 <script type="application/json" id="private-report-bootstrap">{{ bootstrap|tojson }}</script>
 {% else %}
 <p>{{ reports.total }} segnalazioni conservate. La consultazione non modifica le schede e non pubblica le segnalazioni.</p>
-{% for row in reports['items'] %}<article class="entry-card"><h2>Segnalazione privata</h2><p>{{ row.message }}</p><p>{{ row.submitted_at }}</p><a href="/community/preparazioni/{{ preparation_id }}?item={{ row.item_id }}&amp;version={{ row.viewed_version_id }}">Consulta la versione segnalata</a></article>{% else %}<p>Nessuna segnalazione in questa selezione.</p>{% endfor %}
+{% for row in reports['items'] %}<article class="entry-card"><h2>Segnalazione privata</h2><p>{{ row.message }}</p><p>{{ row.submitted_at }}</p>{% if row.current %}<p>{{ row.current.state_label }}</p>{% endif %}{% if row.management_href %}<a href="{{ row.management_href }}">Consulta stato e decisioni</a>{% endif %}<a href="/community/preparazioni/{{ preparation_id }}?item={{ row.item_id }}&amp;version={{ row.viewed_version_id }}">Consulta la versione segnalata</a></article>{% else %}<p>Nessuna segnalazione in questa selezione.</p>{% endfor %}
 {% if reports.offset %}<a href="?offset={{ [0,reports.offset-reports.limit]|max }}&amp;limit={{ reports.limit }}{% if item_filter %}&amp;item={{ item_filter }}{% endif %}">Precedenti</a>{% endif %}
 {% if reports.offset+reports.limit < reports.total %}<a href="?offset={{ reports.offset+reports.limit }}&amp;limit={{ reports.limit }}{% if item_filter %}&amp;item={{ item_filter }}{% endif %}">Successive</a>{% endif %}
 {% endif %}

@@ -36,7 +36,7 @@ def mount_private_reports(application,sessions):
         """Never cache a private message, its queue or receipt in shared caches."""
         return JSONResponse(value,headers={'Cache-Control':'no-store','X-EGI-Data-Status':'private-item-report'})
 
-    def render(request,preparation,**context):
+    def render(request,preparation,template='community/private-reports.html',**context):
         """Reuse the shared shell with real contextual destinations only."""
         validate=getattr(request.app.state,'catalogue_validate_context',None)
         if 'catalogue' in request.query_params:
@@ -45,10 +45,12 @@ def mount_private_reports(application,sessions):
         destination=getattr(request.app.state,'catalogue_map_destination',None)
         destinations={'preparations':{'available':True},'publication':{'available':False,'reason':'Pubblicazione non disponibile'}}
         if callable(destination):destinations['map']=destination(request,preparation)
-        result=request.app.state.resources.templates.TemplateResponse(request=request,name='community/private-reports.html',
+        result=request.app.state.resources.templates.TemplateResponse(request=request,name=template,
             context={**context,'preparation_id':str(preparation),'current_preparation_id':str(preparation),'community_destinations':destinations})
         result.headers['Cache-Control']='no-store'
         return result
+
+    application.state.private_reports_render=render
 
     @routes.get(BASE)
     def listing(request:Request,preparation:UUID,item:UUID|None=None,offset:int=Query(0,ge=0),limit:int=Query(50,ge=1,le=200)):
@@ -83,15 +85,22 @@ def mount_private_reports(application,sessions):
         descriptor=current.descriptor(preparation)
         if not descriptor['capabilities']['edit']['available']:raise LibraryFailure(403,'permission_denied')
         chosen=current.item(preparation,item,version)
+        targets=getattr(application.state,'private_reports_targets',None)
+        offered=targets(request,preparation,item,version) if callable(targets) else None
+        bootstrap={'preparation_id':str(preparation),'item_id':str(item),'viewed_version_id':str(version)}
+        if offered is not None:bootstrap.update(management=True,targets=offered,submit_path=f'/api/community/preparazioni/{preparation}/segnalazioni/classificate')
         return render(request,preparation,title=descriptor['title'],chosen_name=chosen['draft'].get('edits',{}).get('name') or chosen['original'].get('name','Scheda'),
-            bootstrap={'preparation_id':str(preparation),'item_id':str(item),'viewed_version_id':str(version)})
+            bootstrap=bootstrap)
 
     @routes.get(PAGE)
     def queue(request:Request,preparation:UUID,item:UUID|None=None,offset:int=Query(0,ge=0),limit:int=Query(50,ge=1,le=200)):
         """Consult immutable private messages and their original viewed-version links."""
         current=provider(request,preparation,item)
         descriptor=current.descriptor(preparation)
-        value=current.run(lambda db:Library.bounded(db.execute('SELECT editorial.list_private_item_reports(%s,%s,%s,%s)',(preparation,item,offset,limit)).fetchone()[0],limit))
+        extended=getattr(application.state,'private_reports_listing',None)
+        value=extended(request,preparation,item,offset,limit) if callable(extended) else None
+        if value is None:
+            value=current.run(lambda db:Library.bounded(db.execute('SELECT editorial.list_private_item_reports(%s,%s,%s,%s)',(preparation,item,offset,limit)).fetchone()[0],limit))
         return render(request,preparation,title=descriptor['title'],reports=value,item_filter=item)
 
     application.include_router(routes)
