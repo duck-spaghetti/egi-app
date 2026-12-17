@@ -44,5 +44,19 @@ const {environment} = require('./module_fixture.cjs');
   assert.match(presentation.renderSiteCount({raw: {site_count: 2}}), /2 sedi/);
   assert.match(presentation.renderSiteCount({raw: {site_count: 0}}), /0 sedi/);
   assert.equal(presentation.renderSiteCount({raw: {places: [first, another]}}), '', 'counts come from the provider, never inferred from clones');
+  const colocated = ['Via dei Servizi SNC', 'Viale delle Attivita SNC', 'Piazzetta dei Servizi'].map((address, index) => ({
+    ...clone('a', 'binding-' + index, 'site-' + index), address, raw: {facility_name: 'Trial source 1'},
+  }));
+  const named = siteMarkers(colocated, {sites: {groups: () => colocated.map(row => [row]), siblings: row => [row]}, describe});
+  assert.equal(new Set(named.map(marker => marker.name)).size, 3, 'colocated bindings remain distinguishable in the fan');
+  for (let index = 0; index < named.length; index++) {
+    assert.equal(named[index].name, 'Trial source 1 · ' + colocated[index].address);
+    assert(named[index].label.includes(colocated[index].address));
+    assert.equal(named[index].compactName, named[index].name, 'compact/fan captions retain the site address');
+    assert.equal(named[index].lat, colocated[index].latitude);
+    assert.equal(named[index].lng, colocated[index].longitude);
+    assert.equal(named[index].serviceCount, 1);
+    assert.equal(named[index].choose().associations[0].binding_id, 'binding-' + index);
+  }
   console.log('PASS: shared markers count services once, preserve binding associations and private namespaces, and keep site-specific geography/status');
 })().catch(error => {console.error(error); process.exitCode = 1;});

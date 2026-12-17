@@ -1,5 +1,5 @@
 import {geographyPresentation, geographyMarkerHint} from '../community/geography-presentation.js';
-import {placeTitle,orderedSiblings} from "./sites.js";
+import {placeTitle,placeAddress,orderedSiblings} from "./sites.js";
 import {escapeHtml,categoryCaption} from "../../format.js";
 /** Site pin markup shared by the map modules (Leaflet and 3D).
  *
@@ -65,7 +65,10 @@ export function siteMarkers(list,{sites,describe,selectedId,translate=(key,param
     const categoryName=categoryNames.slice(0,2).join(' · ')+(extra?` +${extra}`:'');
     const sourceUnits=siblings.every(p=>p.raw?.preview_unit);
     const compactName=sourceUnits?'Più unità della fonte':translate('map.places.several',{},'Diversi servizi');
-    const name=placeName?.trim()||(matchedItems.length===1?(presentation(matchedItems[0]).title||poi.title):categoryName||compactName);
+    const baseName=placeName?.trim()||(matchedItems.length===1?(presentation(matchedItems[0]).title||poi.title):categoryName||compactName);
+    // Explicit bindings may share a service title and point: retain their factual address in every caption.
+    const siteAddress=explicitSite?placeAddress(items):'';
+    const name=siteAddress&&!String(baseName).toLocaleLowerCase('it').includes(siteAddress.toLocaleLowerCase('it'))?`${baseName} · ${siteAddress}`:baseName;
     const label=sourceUnits?`${name}: ${siblings.length} unità della fonte${categoryNames.length?' · '+categoryNames.join(', '):''}`:translate('map.places.accessible',{name,count:siblings.length,categories:categoryNames.join(', ')},`${name}: ${siblings.length} servizi · ${categoryNames.join(', ')}`);
     const geographyLabels=[...new Set(bindingItems.map(p=>geographyPresentation(bindingGeography(p), {translate}).markerLabel).filter(Boolean))];
     const allCategories=[...new Map(bindingItems.flatMap(p=>itemCategories(p).map(c=>[c.slug,c]))).values()]
