@@ -38,7 +38,6 @@ async function selectLiveCatalogue(context,root,location){
  try{globalThis.sessionStorage?.setItem('egi.catalogue.preference',key);}catch{/* preference is optional and never authority */}
  const opening=root.getElementById('open-now-filter');
  if(opening){opening.checked=false;opening.disabled=true;opening.title='Il conteggio di apertura non è disponibile in questo contesto';}
- const favorites=root.getElementById('open-favorites');if(favorites&&selected.mode==='trial'){favorites.disabled=true;favorites.title='Disponibile nel catalogo pubblicato';}
  runtimes.set(context,controller);
  globalThis.addEventListener?.('pagehide',()=>controller.dispose(),{once:true});
  globalThis.addEventListener?.('pageshow',event=>{if(event.persisted)location.reload();});

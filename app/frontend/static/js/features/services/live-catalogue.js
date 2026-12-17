@@ -7,7 +7,7 @@ export function createLiveCatalogue({context,http,scope}){
  const snapshotKeys=['schema_version','row_schema_version','context_key','catalogue_revision','mode','access_scope','preparation_id','preparation_revision','vocabulary_revision','geography_revision'];
  const expected=Object.fromEntries(snapshotKeys.filter(key=>key in descriptor).map(key=>[key,descriptor[key]]));
  const base='/api/community/catalogo';
- let categories=[],lastPage=null;const abort=new AbortController();
+ let categories=[],concepts=[],lastPage=null;const abort=new AbortController();
  const details=new Map();scope.own?.(()=>details.clear());
  async function request(path,options={}){
   const response=await http.request(path,{...options,signal:abort.signal,headers:{'X-EGI-Local-Catalogue':selected.selected,'X-EGI-Catalogue-Snapshot':JSON.stringify(expected),...options.headers}});
@@ -24,7 +24,13 @@ export function createLiveCatalogue({context,http,scope}){
   const contacts=(detail.contacts||[]).map(value=>({...value,type:value.channel||value.type,label:text(value.display||value.label)||value.value}));
   const mode=display.delivery_mode||detail.delivery_mode;
   const remote=['telephone','online'].includes(mode);
-  return {...row,category,category_id:category?.id,needs:row.categories||[],offers:display.offers||[],
+  // Original CM occurrence codes and aggregate filter keys are distinct domains.
+  const offers=[...new Map((display.offers||[]).map(offer=>{
+   const concept=concepts.find(value=>value.category===offer.need&&(value.key===offer.code||value.code===offer.code||value.original_codes?.includes(offer.code)));
+   const value=concept?{...offer,code:concept.key||concept.code,label:concept.label,need:concept.category}:offer;
+   return [JSON.stringify([value.need,value.code]),value];
+  })).values()];
+  return {...row,category,category_id:category?.id,needs:row.categories||[],offers,
    data_status:row.mode==='published'?'approved_canonical_local':'egi_live_trial',
    delivery_mode:mode,organization_raw:display.organization||'',operational_status:row.status,
    sources:(display.source_names||[]).map(name=>({source_name:name})),
@@ -38,6 +44,7 @@ export function createLiveCatalogue({context,http,scope}){
  async function load(language){
   try{
    const vocabulary=await request(`${base}/tassonomia?language=${encodeURIComponent(language)}`);
+   concepts=vocabulary.vocabulary.concepts||[];
    categories=vocabulary.vocabulary.categories.map((row,index)=>({id:index+1,area_id:null,slug:row.code,label:row.label||row.code,color:row.color||'#555',icon_path:row.icon_path,sort_order:row.sort_order||index+1}));
    const first=await request(`${base}?limit=200&language=${encodeURIComponent(language)}`);
    const pages=[first],offsets=[];
@@ -52,7 +59,6 @@ export function createLiveCatalogue({context,http,scope}){
    if(ids.size!==rows.length||rows.length!==first.coverage.total)throw Object.assign(Error('catalogue_changed'),{code:'catalogue_changed'});
    lastPage={...first,loaded_coverage:{pages:pages.map(page=>page.coverage),loaded_rows:rows.length,total:first.coverage.total,complete:rows.length===first.coverage.total}};
    runtime?.state(lastPage);
-   const concepts=vocabulary.vocabulary.concepts||[];
    const area=context.profile||{},bounds=area.bounds||[12,41,13,43],center=area.center||[12.5,41.9];
    return {categories,rows:rows.map(row=>adapt(row)),languages:[{id:1,code:language,name:language}],categoryTranslations:[],
     areas:[{id:context.cityId||1,slug:area.territory_code||'roma',name:area.name||context.cityName||'Roma',country_code:'IT',default_center:{type:'Point',coordinates:center},geometry_bbox:{type:'Polygon',coordinates:[[[bounds[0],bounds[1]],[bounds[2],bounds[1]],[bounds[2],bounds[3]],[bounds[0],bounds[3]],[bounds[0],bounds[1]]]]}}],

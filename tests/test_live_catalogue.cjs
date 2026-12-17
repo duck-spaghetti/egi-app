@@ -10,18 +10,18 @@ const {environment}=require('./module_fixture.cjs');
  const row=index=>({...expected,id:'item-'+index,item_id:'item-'+index,service_id:'canonical-'+index,
   name:'Service '+index,address:'Via test',categories:['salute'],active_proposals:0,
   place:{id:'place-'+Math.floor(index/2),address:'Via test',geometry:index%3?{type:'Point',coordinates:[12.5,41.9]}:null},
-  geography:{state:index%3?'to_verify':'missing',valid:false},display_fields:{delivery_mode:'in_person',primary_category_code:'salute',offers:[]}});
+  geography:{state:index%3?'to_verify':'missing',valid:false},display_fields:{delivery_mode:'in_person',primary_category_code:'salute',offers:[{code:'original-occurrence',need:'salute',label:'Original title'},{code:'duplicate-occurrence',need:'salute',label:'Second occurrence'}]}});
  const loader=createLiveCatalogue({context,scope:{check(){},own(){}},http:{async request(url,options){
   seen.push([url,options]);assert.equal(options.headers['X-EGI-Local-Catalogue'],'trial/test');assert(!options.headers['X-EGI-Catalogue-Snapshot'].includes('💡'));assert(!JSON.parse(options.headers['X-EGI-Catalogue-Snapshot']).label);
   if(fail)return {ok:false,status:409,json:async()=>({error:'catalogue_changed',actions:[]})};
   const parsed=new URL(url,'http://localhost');let value;
-  if(parsed.pathname.endsWith('/tassonomia'))value={...expected,vocabulary:{categories:[{code:'salute',label:'Salute'}],concepts:[]}};
+  if(parsed.pathname.endsWith('/tassonomia'))value={...expected,vocabulary:{categories:[{code:'salute',label:'Salute'}],concepts:[{key:'salute:Supporto',category:'salute',label:'Supporto',original_codes:['original-occurrence','duplicate-occurrence']}]}};
   else if(parsed.pathname.endsWith('/item-1'))value={...expected,item:row(1),details:{description:'Selected detail',contacts:[{channel:'phone',value:'123'}]}};
   else{const offset=Number(parsed.searchParams.get('offset')||0),limit=Number(parsed.searchParams.get('limit'));assert.equal(limit,200);value={...expected,items:Array.from({length:Math.min(limit,total-offset)},(_,i)=>row(offset+i)),result_counts:{services_total:total},coverage:{offset,limit,total,next_offset:offset+limit<total?offset+limit:null,complete:offset+limit>=total}};}
   if(fail)return {ok:false,status:409,json:async()=>({error:'catalogue_changed',actions:[]})};
   return {ok:true,status:200,json:async()=>value};
  }}});
- const bundle=await loader.load('it');assert.equal(bundle.rows.length,total);assert.equal(new Set(bundle.rows.map(row=>row.id)).size,total);
+ const bundle=await loader.load('it');assert.equal(bundle.taxonomy.offers[0].code,'salute:Supporto');assert.equal(bundle.rows[0].offers.length,1);assert.equal(bundle.rows[0].offers[0].code,'salute:Supporto');assert.equal(bundle.rows[0].offers[0].need,'salute');assert.equal(bundle.rows.length,total);assert.equal(new Set(bundle.rows.map(row=>row.id)).size,total);
  assert.equal(loader.state().loaded_coverage.complete,true);assert.equal(loader.state().loaded_coverage.pages.length,51);
  assert.equal(loader.state().coverage.returned,undefined,'native first page is not relabelled as the whole corpus');
  assert.equal(bundle.rows.filter(row=>row.place.geometry===null).length,3334);

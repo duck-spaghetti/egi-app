@@ -124,3 +124,16 @@ The worktree reuses C's existing ignored node_modules directory through a local
 symlink, after verifying the declared and installed Playwright1.65.1 and
 ESLint10.15.0 pins match B. No package was installed and no lockfile changed.
 Complete/Integration and whole-set acceptance remain separate.
+
+The local trial filter adapter maps CM occurrence codes through the vocabulary's
+explicit original_codes/category links to concept keys, deduplicating repeated
+occurrences before facet counting. It does not infer a new taxonomy from labels.
+Favorites and named lists are available in trial through the same local UI/store,
+with an additional context-specific namespace and a strict trial display validator.
+Only an explicit save reads a safe lazy detail from the authorized local provider.
+Copies retain their viewed item version and display fields, without coordinates,
+original payloads, evidence dossiers, session tokens or action URLs. They are never
+refreshed through public APIs or exported into the public offline shell. Stored
+copies remain snapshots until the user removes/saves again. Public and legacy
+preview storage behavior is preserved. Context changes isolate both list names and
+memberships; an unavailable local lookup preserves the previous saved copy.

@@ -33,10 +33,10 @@ document.addEventListener('keydown',event=>{
 },{signal:scope.signal,capture:true});
 
 const territory=(context.profile?.territory_code || 'roma')+(context.localCatalogue?.selected?`:local-catalogue:${context.localCatalogue.selected}`:'');
-const savedOptions=context.canonical ? {territory,prepare:prepareOffline} : {territory,
-  lookupPreview:id=>(state.catalogPois || state.pois).find(poi=>String(poi.id)===id)?.raw};
 const localTrial=context.localCatalogue?.schema_version===1&&context.localCatalogue?.mode==='trial';
-const favorites=!localTrial&&typeof context.canonical==='boolean' ? createFavorites(savedOptions) : null;
+const savedOptions=localTrial?{territory,catalogueContext:context.localCatalogue.selected,lookupLocal:(id,language)=>loader.detail(id,language)}:context.canonical ? {territory,prepare:prepareOffline} : {territory,
+  lookupPreview:id=>(state.catalogPois || state.pois).find(poi=>String(poi.id)===id)?.raw};
+const favorites=typeof context.canonical==='boolean' ? createFavorites(savedOptions) : null;
 const collections=favorites ? createCollections(savedOptions) : null;
 let collectionEntries=new Map();
 const chooseSavedList=favorites?createCollectionPicker({favorites,collections,changed:()=>{void refreshSavedPanel();},territory,

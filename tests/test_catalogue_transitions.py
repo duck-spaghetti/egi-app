@@ -60,8 +60,8 @@ class CatalogueTransitionTests(unittest.TestCase):
         self.assertEqual(result['state']['filters']['cats'],['salute'])
         self.assertEqual(result['state']['filters']['offersOff'],['known'])
         self.assertEqual(result['state']['filters']['q'],'private phrase')
-        self.assertFalse(result['state']['filters']['favoritesOnly'])
-        self.assertEqual(len(result['removed_filters']),4)
+        self.assertTrue(result['state']['filters']['favoritesOnly'])
+        self.assertEqual(len(result['removed_filters']),3)
         self.assertEqual(result['state']['center'],[12.5,41.9])
 
     def test_invalid_state_does_not_infer_values_or_accept_entities(self):

@@ -64,7 +64,7 @@ def normalize_transition(state, vocabulary, mode):
         elif key in ('openNow','favoritesOnly'):
             if type(value) is not bool:
                 raise LibraryFailure(422, 'invalid_request')
-            compatible = key=='favoritesOnly' and mode=='published'
+            compatible = key=='favoritesOnly'
             result[key] = value if compatible else False
             if value and not compatible:
                 removed.append({'code':key,'label':'Aperti ora' if key=='openNow' else 'Preferiti','reason_code':'target_capability_unavailable'})
