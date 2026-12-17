@@ -306,6 +306,12 @@ real ACL/CAS, receipt/replay, geographic compatibility and the transactional wri
 Failures require another explicit preview; no application version is advanced by
 this component. Dispose detaches handlers and ignores obsolete callback results.
 
+An optional `emptyMessage` is plain display text supplied by B's adapter when an
+unchanged value comparison still entails an explicit binding/site detachment.
+It replaces the generic empty-diff sentence only when `changes` is empty. The
+renderer escapes the text, does not inspect dependency codes and never changes
+preview validity or confirmation policy from this message.
+
 ### Server expiry and an explicitly uncertain confirmation
 
 B104 previews now require `expiresAt`, mapped from the server's `expires_at`

@@ -14,13 +14,14 @@ export function versionHistoryMarkup({versions = [], total, offset = 0, hasMore 
 }
 
 /** Render before/after presence explicitly; values are display text, never raw dossiers. */
-export function versionComparisonMarkup({fromLabel = 'Versione di partenza', toLabel = 'Versione di arrivo', changes = []} = {}) {
+export function versionComparisonMarkup({fromLabel = 'Versione di partenza', toLabel = 'Versione di arrivo', changes = [], emptyMessage} = {}) {
   const value = item => item?.present === true ? `<p>${text(item.text)}</p>` : '<p><em>Assente</em></p>';
+  const unchanged = typeof emptyMessage === 'string' && emptyMessage.trim() ? emptyMessage : 'Nessuna differenza da mostrare.';
   return `<section class="version-comparison"><h3>Confronto fra versioni</h3><p>${text(fromLabel)} → ${text(toLabel)}</p>
     ${changes.length ? `<ul>${changes.map(change => {
       const kind = change.before?.present !== true ? 'Aggiunta' : change.after?.present !== true ? 'Rimozione' : 'Modifica';
       return `<li><h4>${text(change.label)}${change.siteLabel ? ` · ${text(change.siteLabel)}` : ''}</h4><p><strong>${kind}</strong></p><div class="version-diff-values"><section><h5>Prima</h5>${value(change.before)}</section><section><h5>Dopo</h5>${value(change.after)}</section></div></li>`;
-    }).join('')}</ul>` : '<p>Nessuna differenza da mostrare.</p>'}</section>`;
+    }).join('')}</ul>` : `<p>${text(unchanged)}</p>`}</section>`;
 }
 
 /** A field has one explicit origin; the adapter offers only permitted same-item choices. */
@@ -35,9 +36,9 @@ export function recoveryChoicesMarkup({fields = [], selections = [], versions = 
 }
 
 /** Only an explicitly valid provider preview offers confirmation; revisions remain B's gate. */
-export function recoveryPreviewMarkup({valid = false, changes = [], dependencies = [], origins = [], message = ''} = {}) {
+export function recoveryPreviewMarkup({valid = false, changes = [], dependencies = [], origins = [], message = '', emptyMessage} = {}) {
   return `<section class="version-recovery-preview" aria-label="Anteprima finale del recupero"><h3>Anteprima finale rispetto alla versione corrente</h3>
-    ${message ? `<p role="status">${text(message)}</p>` : ''}${versionComparisonMarkup({fromLabel: 'Corrente', toLabel: 'Nuova versione proposta', changes})}
+    ${message ? `<p role="status">${text(message)}</p>` : ''}${versionComparisonMarkup({fromLabel: 'Corrente', toLabel: 'Nuova versione proposta', changes, emptyMessage})}
     ${origins.length ? `<h4>Provenienza dei campi recuperati</h4><ul>${origins.map(origin => `<li>${text(origin.fieldLabel)}${origin.siteLabel ? ` · ${text(origin.siteLabel)}` : ''}: ${text(origin.versionLabel)}</li>`).join('')}</ul>` : ''}
     ${dependencies.length ? `<h4>Dipendenze da verificare</h4><ul>${dependencies.map(dependency => `<li>${text(dependency)}</li>`).join('')}</ul>` : ''}
     <p>La conferma crea una sola nuova versione di lavoro. Storico, genitori e pubblicato restano conservati.</p>

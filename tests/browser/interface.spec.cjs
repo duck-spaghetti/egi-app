@@ -557,6 +557,24 @@ test('history comparison and multiple field origins remain distinct on narrow sc
   await page.screenshot({path: '.local/egi_lane_c/results/version-history-320.png', fullPage: true});
 });
 
+for(const width of [1366,320]){
+ test('unchanged recovery uses the explicit provider message without authorizing confirmation '+width,async({page},info)=>{
+  await page.setViewportSize({width,height:900});await page.goto('/community');
+  await page.evaluate(async()=>{
+   const {recoveryPreviewMarkup}=await import('/static/js/features/community/version-history.js');
+   document.body.innerHTML='<main style="margin:12px;max-width:680px">'+recoveryPreviewMarkup({valid:false,changes:[],
+    emptyMessage:'I valori mostrati sono invariati; il recupero può comunque creare un nuovo legame o una nuova sede, come indicato nelle dipendenze.',
+    dependencies:['Verrà creata una nuova sede di lavoro per il solo legame selezionato. Altri servizi e pubblicato non saranno modificati.']})+'</main>';
+  });
+  await page.addStyleTag({url:'/static/css/components/version-history.css'});
+  await expect(page.getByText('I valori mostrati sono invariati; il recupero può comunque creare un nuovo legame o una nuova sede, come indicato nelle dipendenze.')).toBeVisible();
+  await expect(page.getByText('Nessuna differenza da mostrare.')).toHaveCount(0);
+  await expect(page.locator('[data-recovery-confirm]')).toBeDisabled();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
+  await page.screenshot({path:info.outputPath('unchanged-recovery-'+width+'.png'),fullPage:true});
+ });
+}
+
 test('private report form preserves hidden states and stacks fluid controls on mobile', async ({page}) => {
   await page.setViewportSize({width: 320, height: 900});
   await page.goto('/community');
