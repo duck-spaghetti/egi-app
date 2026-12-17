@@ -1,24 +1,13 @@
 {% extends "community/home.html" %}
 {% block workspace %}
-<a href="/community">← Community</a>
-<h2>Indirizzi da geocodificare</h2>
-{% for job,address,name in rows %}
-<article><h3>{{ name }}</h3><p>{{ address }}</p>
-<a href="?cerca={{ job }}#job-{{ job }}">Cerca nel registro dei civici</a>
-<div id="job-{{ job }}">
-{% set found = result and selected_job == job|string %}
-{% set point = result.candidates[0] if found and result.assessment == 'verified_registry' and result.candidates|length == 1 else none %}
-{% if found %}
-<p role="status">{% if point %}Civico verificato nel registro locale. Controlla la posizione prima di confermare.
-{% elif result.outcome == 'ambiguous' %}Più posizioni possibili. Verifica le coordinate prima di procedere.
-{% elif result.outcome == 'failed' %}Registro non disponibile. Riprova.
-{% else %}Nessuna posizione verificata per questo indirizzo. Puoi inserire le coordinate documentate.{% endif %}</p>
-{% endif %}
-</div>
-<form method="post"><input type="hidden" name="job" value="{{ job }}">
-<label>Latitudine <input name="lat" value="{{ point.latitude if point else '' }}" type="number" step="any" min="-90" max="90" required></label>
-<label>Longitudine <input name="lon" value="{{ point.longitude if point else '' }}" type="number" step="any" min="-180" max="180" required></label>
-<label>Prova della posizione <input name="evidence" required maxlength="1000"></label>
-<button>Conferma posizione verificata</button></form></article>
-{% else %}<p>Nessun indirizzo in attesa.</p>{% endfor %}
+<h1>Geografia della preparazione</h1>
+<p>Apri una scheda per esaminare la posizione. La consultazione di questo elenco non avvia ricerche né applica coordinate.</p>
+{% if not geography_available %}<p role="status">Il percorso geografico non è ancora disponibile in questa composizione locale.</p>{% endif %}
+{% for row in items['items'] %}<article><h2>{{ row.name }}</h2>
+{% if row.get('item_state') == 'retired' %}<p>Ritirata dalla preparazione · storico conservato.</p>
+{% elif geography_available %}<a class="button" href="/community/geografia/{{ items.preparation_id }}/{{ row.item_id }}">Esamina la posizione</a>{% endif %}
+<a href="/community/preparazioni/{{ items.preparation_id }}?item={{ row.item_id }}">Consulta la scheda</a></article>
+{% else %}<p>Nessuna scheda in questa pagina della preparazione.</p>{% endfor %}
+{% if items.offset %}<a href="?offset={{ [0,items.offset-limit]|max }}&amp;limit={{ limit }}">Precedenti</a>{% endif %}
+{% if items.offset+limit < items.total %}<a href="?offset={{ items.offset+limit }}&amp;limit={{ limit }}">Successive</a>{% endif %}
 {% endblock %}

@@ -73,9 +73,23 @@ class LibraryHttpNativeTests(unittest.TestCase):
         page = self.client.get(f'/community/preparazioni/{self.derived}')
         self.assertEqual(page.status_code, 200, page.text)
         self.assertIn('Concurrent C', page.text)
+        for pid, iid in ((self.root, self.root_item), (self.derived, self.item)):
+            current = self.client.get(self.endpoint(pid, iid)).json()
+            detail = self.client.get(f'/community/preparazioni/{pid}', params={'item': str(iid)})
+            self.assertEqual(detail.status_code, 200, detail.text)
+            self.assertIn('preparation-item-editor', detail.text)
+            historical = self.client.get(f'/community/preparazioni/{pid}', params={'item': str(iid), 'version': current['item_version_id']})
+            self.assertEqual(historical.status_code, 200, historical.text)
+            self.assertNotIn('id="preparation-item-editor"', historical.text)
+        invalid = self.client.get(f'/community/preparazioni/{self.derived}', params={'item': str(self.root_item)})
+        self.assertEqual(invalid.status_code, 404)
         item = self.client.get(self.endpoint(self.derived, self.item)).json()
         self.assertFalse(item['actions'][0]['available'])
         self.assertNotIn('href', item['actions'][0])
+        empty_catalogue = self.client.get(self.endpoint(self.derived, self.item), params={'catalogue':''})
+        self.assertEqual(empty_catalogue.status_code, 503)
+        contradictory = self.client.get(f'/community/preparazioni/{self.derived}', params={'preparation':str(self.root)})
+        self.assertEqual(contradictory.status_code, 422)
         self.assertEqual(self.client.get(self.endpoint(uuid4(), self.item)).status_code, 404)
 
     def test_real_save_derived_root_and_replay(self):

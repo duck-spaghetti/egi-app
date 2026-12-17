@@ -136,6 +136,34 @@ class LegacyScopeNativeTests(unittest.TestCase):
         self.assertEqual(mismatch.json()['error'], 'invalid_context')
         self.assertEqual(self.client.post(path, json={}).status_code, 403)
 
+    def test_geography_index_is_scoped_and_never_uses_the_old_registry(self):
+        """Working root/derived indexes read their own bounded members without a lookup."""
+        from unittest.mock import patch
+        self.headers()
+        with psycopg.connect(DSN) as db:
+            derived = db.execute("SELECT preparation_id FROM editorial.preparation_library WHERE title='Context derived'").fetchone()[0]
+        with patch('app.backend.api.community.publication.registry_position', side_effect=AssertionError('unexpected registry lookup')):
+            for selected in (PID, str(derived)):
+                response = self.client.get('/community/geocoding', params={'preparation':selected})
+                self.assertEqual(response.status_code, 200, response.text)
+                self.assertIn('Geografia della preparazione', response.text)
+                self.assertIn('/community/preparazioni/'+selected+'?item=', response.text)
+                self.assertNotIn('Esamina la posizione', response.text)
+            self.assertEqual(self.client.get('/community/geocoding', params={'cerca':str(uuid4())}).status_code, 422)
+            self.assertEqual(self.client.get('/community/geocoding', params={'limit':201}).status_code, 422)
+
+    def test_organization_index_cannot_fall_back_from_an_empty_preparation(self):
+        """Scoped organization summaries retain exact item destinations and honest empty pages."""
+        self.headers()
+        selected = self.client.get('/community/organizzazioni', params={'preparation':PID})
+        self.assertEqual(selected.status_code, 200, selected.text)
+        self.assertIn('Fixture organization', selected.text)
+        self.assertIn('/community/preparazioni/'+PID+'?item=', selected.text)
+        empty = self.client.get('/community/organizzazioni', params={'preparation':'96000000-0000-0000-0000-000000000002'})
+        self.assertEqual(empty.status_code, 200, empty.text)
+        self.assertNotIn('Fixture organization', empty.text)
+        self.assertNotIn('context-root', empty.text)
+
     def test_namespace_rechecked_inside_the_consuming_transaction(self):
         """A reviewer activation serializes with the consuming scope, then closes the old adapter."""
         from concurrent.futures import ThreadPoolExecutor

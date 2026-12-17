@@ -75,9 +75,9 @@ class Library:
         return offset, limit
 
     @staticmethod
-    def bounded(value):
+    def bounded(value, limit=50):
         """Refuse an oversized compact page instead of truncating it silently."""
-        if len(json.dumps(value, ensure_ascii=False, separators=(',', ':')).encode()) > 512 * 1024:
+        if len(json.dumps(value, ensure_ascii=False, separators=(',', ':')).encode()) > 512 * 1024 * max(1, (limit + 49) // 50):
             raise LibraryFailure(413, 'page_too_large')
         return value
 
@@ -85,7 +85,7 @@ class Library:
         """List authorized compact descriptors, including explicit provider availability."""
         offset, limit = self.page(offset, limit)
         return self.run(lambda db: self.bounded(db.execute(
-            'SELECT editorial.list_preparations(%s,%s)', (offset, limit)).fetchone()[0]))
+            'SELECT editorial.list_preparations(%s,%s)', (offset, limit)).fetchone()[0], limit))
 
     def descriptor(self, preparation):
         """Read metadata and named capabilities for one authorized preparation."""
@@ -97,7 +97,7 @@ class Library:
         offset, limit = self.page(offset, limit)
         return self.run(lambda db: self.bounded(db.execute(
             'SELECT editorial.list_preparation_items(%s,%s,%s)',
-            (self.identifier(preparation), offset, limit)).fetchone()[0]))
+            (self.identifier(preparation), offset, limit)).fetchone()[0], limit))
 
     def item(self, preparation, item, version=None):
         """Read a current or exact historic version after membership authorization."""
@@ -120,12 +120,16 @@ class Library:
         offset, limit = self.page(offset, limit)
         return self.run(lambda db: self.bounded(db.execute(
             'SELECT editorial.read_preparation_union(%s,%s,%s)',
-            (self.identifier(attempt), offset, limit)).fetchone()[0]))
+            (self.identifier(attempt), offset, limit)).fetchone()[0], limit))
 
     def confirm_union(self, attempt, digest, request_key):
         """Confirm one frozen attempt atomically, retaining its durable replay receipt."""
-        return self.run(lambda db: db.execute('SELECT editorial.confirm_preparation_union(%s,%s,%s)',
-            (self.identifier(attempt), digest, self.identifier(request_key))).fetchone()[0])
+        def confirm(db):
+            """Use the approved batch ceiling without changing per-operation lock limits."""
+            db.execute("SET LOCAL statement_timeout='45s'")
+            return db.execute('SELECT editorial.confirm_preparation_union(%s,%s,%s)',
+                (self.identifier(attempt), digest, self.identifier(request_key))).fetchone()[0]
+        return self.run(confirm)
 
     def save_private(self, preparation, item, version, changes, review, reason, request_key):
         """Use the derived work writer; root calls are refused rather than duplicated."""

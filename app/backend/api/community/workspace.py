@@ -4,7 +4,7 @@ import json
 import os
 from pathlib import Path
 import re
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
 from .local import connect
 
@@ -22,21 +22,22 @@ def page(request, template, **context):
 
 
 @router.get('/community/organizzazioni')
-def organizations(request: Request, q: str=''):
-    """Read-only organization profiles, with services grouped by the retained name."""
+def organizations(request: Request, q: str = Query('', max_length=200), offset: int = Query(0, ge=0), limit: int = Query(50, ge=1, le=200)):
+    """Group the selected preparation's bounded item page by retained organization."""
+    pid = request.state.preparation_id
     with connect() as db:
-        records = db.execute("""SELECT summary->>'organization',source_key,
-            coalesce(h.draft#>>'{edits,name}',summary->>'name'),summary->>'address',summary->'sources'
-            FROM editorial.catalogue_cards JOIN editorial.catalogue_heads h USING(source_key)
-            WHERE nullif(summary->>'organization','') IS NOT NULL
-            AND strpos(lower(summary->>'organization'),lower(%s))>0 ORDER BY 1,3""",(q.strip(),)).fetchall()
+        items = db.execute('SELECT editorial.list_preparation_items(%s,%s,%s)', (pid, offset, limit)).fetchone()[0]
     profiles = {}
-    for name,key,title,address,sources in records:
+    for item in items['items']:
+        summary = item.get('summary') or {}
+        name = summary.get('organization') or ''
+        if not name or q.strip().casefold() not in name.casefold():
+            continue
         profile = profiles.setdefault(name,dict(services=[],sources=set(),initials=''.join(
             word[0] for word in re.findall(r'[^\W_]+',name)[:2]).upper()))
-        profile['services'].append((key,title,address))
-        profile['sources'].update(str(s) for s in sources or [])
-    return page(request,'organizations',profiles=profiles,q=q)
+        profile['services'].append((item['item_id'],item['name'],summary.get('address','')))
+        profile['sources'].update(str(value) for value in summary.get('sources') or [])
+    return page(request,'organizations',profiles=profiles,q=q,items=items,limit=limit)
 
 
 @router.get('/community/inserimento')

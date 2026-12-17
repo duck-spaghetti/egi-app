@@ -1,11 +1,13 @@
 {% extends "community/home.html" %}
 {% block workspace %}
-<div class="pagehead"><div><div class="eyebrow">Community / Roma</div><h1>Organizzazioni</h1><p>Profili, fonti e servizi associati · {{ profiles|length }}</p></div><a class="button" href="/community/catalogo?vista=dati#enti">Modifica nel catalogo dati →</a></div>
-<form class="org-search"><input type="search" aria-label="Cerca organizzazione" name="q" value="{{ q }}" placeholder="Cerca per denominazione"><button class="button">Cerca</button></form>
+<div class="pagehead"><div><div class="eyebrow">Community / Preparazione corrente</div><h1>Organizzazioni</h1><p>Organizzazioni associate alle schede di questa pagina · {{ profiles|length }}</p></div><a class="button" href="/community/preparazioni/{{ items.preparation_id }}">Schede della preparazione →</a></div>
+<p>La ricerca per nome riguarda questa pagina di schede.</p><form class="org-search"><input type="hidden" name="preparation" value="{{ items.preparation_id }}"><input type="hidden" name="offset" value="{{ items.offset }}"><input type="hidden" name="limit" value="{{ limit }}"><input type="search" aria-label="Cerca organizzazione" name="q" value="{{ q }}" placeholder="Cerca per denominazione"><button class="button">Cerca</button></form>
 <div class="org-grid">{% for name,profile in profiles.items() %}
 <article><b class="initials">{{ profile.initials }}</b><h2>{{ name }}</h2>
 <p>{{ profile.sources|sort|join(' · ') }}</p>
 <details><summary>Servizi associati · {{ profile.services|length }}</summary>
-{% for key,title,address in profile.services %}<a class="line" href="/community/catalogo?scheda={{ key|urlencode }}"><span>{{ title }}<small>{{ address or '' }}</small></span>→</a>{% endfor %}
+{% for key,title,address in profile.services %}<a class="line" href="/community/preparazioni/{{ items.preparation_id }}?item={{ key }}"><span>{{ title }}<small>{{ address or '' }}</small></span>→</a>{% endfor %}
 </details></article>{% endfor %}</div>
+{% if items.offset %}<a href="?offset={{ [0,items.offset-limit]|max }}&amp;limit={{ limit }}&amp;q={{ q|urlencode }}">Precedenti</a>{% endif %}
+{% if items.offset+limit < items.total %}<a href="?offset={{ items.offset+limit }}&amp;limit={{ limit }}&amp;q={{ q|urlencode }}">Successive</a>{% endif %}
 {% endblock %}

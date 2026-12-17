@@ -78,8 +78,10 @@ def validate_legacy(db, operation):
     request, pid = operation.request, operation.preparation
     path = request.url.path
     descriptor = db.execute('SELECT editorial.preparation_descriptor(%s)', (pid,)).fetchone()[0]
+    if path in ('/community/geocoding', '/community/organizzazioni') and not operation.mutation and descriptor['state'] == 'working':
+        return descriptor, None
     if descriptor['binding_kind'] != 'cm_catalogue' or descriptor['state'] != 'working':
-        if not operation.mutation and path.startswith('/community/'):
+        if not operation.mutation and (path == '/community' or path.startswith('/community/')):
             return descriptor, RedirectResponse(f'/community/preparazioni/{pid}', status_code=303)
         raise LibraryFailure(409 if operation.mutation else 503,
             'preparation_read_only' if descriptor['state'] == 'archived' else 'context_unavailable')

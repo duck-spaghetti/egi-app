@@ -28,8 +28,12 @@ class LibraryRoute(APIRoute):
         async def handler(request):
             """Run normal FastAPI validation without returning its input-bearing details."""
             try:
+                values = request.query_params.getlist('preparation')
+                path = request.path_params.get('preparation')
+                if values and (path is None or any(UUID(value) != UUID(str(path)) for value in values)):
+                    return JSONResponse({'error': 'invalid_context', 'actions': []}, status_code=422)
                 return await original(request)
-            except RequestValidationError:
+            except (RequestValidationError, ValueError):
                 return JSONResponse({'error': 'invalid_request', 'actions': []}, status_code=422)
         return handler
 
@@ -56,16 +60,50 @@ def router(sessions):
                 'community_destinations': {'preparations': {'available': True},
                     'publication': {'available': False, 'reason': 'Pubblicazione non disponibile'}}})
 
+    def actions(request, preparation, item, version):
+        """Describe only actual mounted item destinations, including an optional verified Map context."""
+        context_key = getattr(request.state, 'community_context_key', None)
+        available = bool(version is None and getattr(request.app.state, 'community_geography_available', False)
+                         and callable(getattr(request.app.state, 'community_geography_factory', None)))
+        supplied = request.query_params.get('catalogue') if 'catalogue' in request.query_params else request.headers.get('x-egi-local-catalogue')
+        if supplied is not None and supplied != context_key:
+            raise LibraryFailure(503 if context_key is None else 422, 'context_unavailable' if context_key is None else 'invalid_context')
+        destination = f'/community/geografia/{preparation}/{item}' + ('?catalogue=' + quote(context_key, safe='') if context_key else '')
+        return [{'key': 'geography', 'available': available,
+            **({'href': destination} if available else {'reason': 'geography_unavailable'})}]
+
     @routes.get('/community/preparazioni')
     def page(request: Request, offset: int = Query(0, ge=0), limit: int = Query(50, ge=1, le=200)):
         """Open the real library without mutating a preparation or choosing the newest run."""
         return render(request, library=provider(request).preparations(offset, limit), limit=limit)
 
     @routes.get('/community/preparazioni/{preparation}')
-    def preparation_page(request: Request, preparation: UUID, offset: int = Query(0, ge=0), limit: int = Query(50, ge=1, le=200)):
+    def preparation_page(request: Request, preparation: UUID, offset: int = Query(0, ge=0), limit: int = Query(50, ge=1, le=200),
+                         item: UUID | None = None, version: UUID | None = None):
         """Read one working preparation or its exact retained read-only archive."""
         selected = provider(request, preparation=preparation)
         descriptor = selected.descriptor(preparation)
+        if version is not None and item is None:
+            raise LibraryFailure(422, 'invalid_request')
+        if item is not None:
+            chosen = selected.item(preparation, item, version)
+            chosen['actions'] = actions(request, preparation, item, version)
+            editable = bool(version is None and (chosen.get('source_key') is None or descriptor['active_run_ref'] is None)
+                and chosen.get('item_state', 'active') == 'active' and descriptor['capabilities']['edit']['available'])
+            bootstrap = None
+            if editable:
+                from .decisions import baseline
+                def vocabulary(db):
+                    """Read only the existing vocabulary required by the shared CM component widgets."""
+                    row = db.execute("SELECT payload->'concepts' FROM editorial.catalogue_archives WHERE archive='metadata'").fetchone()
+                    if not row or not isinstance(row[0], list):
+                        raise LibraryFailure(503, 'context_unavailable')
+                    return row[0]
+                concepts = selected.run(vocabulary)
+                bootstrap = {'item': chosen, 'baseline': baseline(chosen['original']),
+                    'concepts': [{'concept_key': row['key'], 'category': row['category'], 'label': row['label']} for row in concepts]}
+            return render(request, preparation=descriptor, chosen=chosen, historic=version is not None,
+                editable=editable, item_bootstrap=bootstrap)
         if descriptor['binding_kind'] == 'recovered_archive':
             retained = selected.archive(preparation)
             document = retained['archive'].get('document', {})
@@ -115,15 +153,7 @@ def router(sessions):
     def item(request: Request, preparation: UUID, item: UUID, version: UUID | None = None):
         """Read one current/historical item and its authorized, actually mounted actions."""
         value = provider(request, preparation=preparation, item=item).item(preparation, item, version)
-        context_key = getattr(request.state, 'community_context_key', None)
-        available = bool(version is None and getattr(request.app.state, 'community_geography_available', False)
-                         and callable(getattr(request.app.state, 'community_geography_factory', None)))
-        supplied = request.query_params.get('catalogue') or request.headers.get('x-egi-local-catalogue')
-        if supplied is not None and supplied != context_key:
-            raise LibraryFailure(503 if context_key is None else 422, 'context_unavailable' if context_key is None else 'invalid_context')
-        destination = f'/community/geografia/{preparation}/{item}' + ('?catalogue=' + quote(context_key, safe='') if context_key else '')
-        value['actions'] = [{'key': 'geography', 'available': available,
-            **({'href': destination} if available else {'reason': 'geography_unavailable'})}]
+        value['actions'] = actions(request, preparation, item, version)
         return value
 
     @routes.post(BASE + '/{preparation}/schede/{item}')

@@ -184,3 +184,46 @@ its browser checks use owned55125, block external network and test durable retry
 save-before-navigation, invalid explicit contexts and concurrent dirty tabs.
 The whole-set acceptance still requires full corpus/performance checks, remaining
 operative consumers, derived workflow, archive-dependent evidence and final review.
+
+## Union, private editing and retained identity decisions
+
+The library now offers an explicit union form for compatible working preparations
+on the displayed page. Archived entries have no union control. Preview freezes the
+chosen metadata/item versions; origin links open those exact retained versions.
+Confirmation creates one new preparation atomically. An uncertain confirmation
+keeps the original request key/body; a reload reads the durable attempt from the
+`unione` URL parameter rather than creating another preparation. No parent content
+is synchronized automatically into C. Parent selection across library pages and a
+long-running background progress experience remain further acceptance work.
+
+Each working item links to its own preparation detail via `?item=...`; `version`
+selects an exact read-only version. Root preparations with the supported reviewer
+continue to use the existing full review editor. Independent roots without a
+reviewer and derived items use the same CM component widgets/validation and the
+scoped save API. The derived writer creates only private work versions. Edits,
+reason, review and uncertain receipts stay in memory while dirty; nothing adds a
+new browser content store. Origins remain exact historical links after editing.
+
+The derived list includes a kept/retired identity decision. It loads both exact
+versions for comparison, requires a reason and explicit confirmation, and uses
+CAS for both heads. No value is copied automatically. Retired items remain readable
+with no editor. A decision between different canonical targets explicitly leaves
+canonical identity unresolved. A navigation attempt never automatically confirms
+this decision. Unknown outcomes keep the original immutable request for retry.
+
+The item action slot uses the same server descriptor as the JSON transport; it
+links to the actual A view only when the installer/factory is mounted. The old
+geographic index now lists bounded members of the selected root/derived preparation
+and never calls providers or the old registry on GET. Organization summaries also
+use the selected bounded item page and exact item destinations; their search is
+explicitly limited to that page, not represented as a global indexed search.
+Full history discovery and remaining operative consumers still need acceptance.
+
+`tests/browser/preparation-local.spec.cjs` now includes actual union/confirmation
+replay, reload recovery, editing C and reopening its unchanged historical parent,
+explicit canonical-overlap retirement and narrow390px library/item rendering.
+The native HTTP suite covers independent root/derived editor bootstrap, exact
+historical read-only views, foreign items and contradictory explicit contexts.
+The approved confirmation ceiling is45s; ordinary operations retain their shorter
+factory timeout and the5s lock wait. Compact-page budget scales at512KiB per50
+summaries, including explicit200-row pages, without silent truncation.
