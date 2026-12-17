@@ -1,4 +1,4 @@
-import {matchingLiveSites} from '../services/site-filters.js';
+import {matchingLiveSites,liveSiteFacetValues} from '../services/site-filters.js';
 import {reconcileMarkup,forgetMarkup} from '../../reconcile.js';
 import {escapeHtml,categoryCaption,folded,distanceKm} from "../../format.js";
 /** createSearch owns its behavior; dependencies and snapshots are explicit. */
@@ -170,7 +170,7 @@ function facetCounts(now = new Date()) {
     if (passesFilters(p, null, now, terms)) counts.shown++;
     for (const facet of ["cats", "source", "issue", "offer", "access", "audience", "meal", "level"]) {
       if (!passesFilters(p, facet, now, terms)) continue;
-      for (const v of facetValues(p, facet)) counts[facet].set(v, (counts[facet].get(v) || 0) + 1);
+      for (const v of liveSiteFacetValues(p,state,facet)||facetValues(p, facet)) counts[facet].set(v, (counts[facet].get(v) || 0) + 1);
     }
   }
   return counts;

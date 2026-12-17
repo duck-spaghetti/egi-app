@@ -26,7 +26,7 @@ export function createLiveCatalogue({context,http,scope}){
   const remote=['telephone','online'].includes(mode);
   // Original CM occurrence codes and aggregate filter keys are distinct domains.
   const siteOffers=(row.places||[]).flatMap(place=>(place.filter_facts?.prestations||[]).map(value=>({code:value.code,label:value.label,need:value.category})));
-  const offers=[...new Map((siteOffers.length?siteOffers:display.offers||[]).map(offer=>{
+  const offers=[...new Map((row.mode==='trial'&&row.site_count>0?siteOffers:display.offers||[]).map(offer=>{
    const concept=concepts.find(value=>value.category===offer.need&&(value.key===offer.code||value.code===offer.code||value.original_codes?.includes(offer.code)));
    const value=concept?{...offer,code:concept.key||concept.code,label:concept.label,need:concept.category}:offer;
    return [JSON.stringify([value.need,value.code]),value];

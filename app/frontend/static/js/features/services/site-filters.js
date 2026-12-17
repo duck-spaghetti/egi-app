@@ -14,3 +14,11 @@ export function matchingLiveSites(poi,{filters={},taxonomy={}}={},skip=null){
   });
  });
 }
+
+/** Count a criterion only at sites satisfying the other active site criteria. */
+export function liveSiteFacetValues(poi,state,facet){
+ if(!['offer','access'].includes(facet))return null;
+ const sites=matchingLiveSites(poi,state,facet);
+ if(sites===null)return null;
+ return [...new Set(sites.flatMap(site=>(facet==='offer'?site.display_offers:site.access_tags)||[]).map(row=>row.code))];
+}
