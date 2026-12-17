@@ -431,3 +431,81 @@ test('enabled local layers keep native controls available', async ({page}) => {
   await expect(page.locator('#transport-toggle')).toBeEnabled();await expect(page.locator('#cycle-toggle')).toBeEnabled();
   for(const mode of ['bus','tram','metro','rail'])await expect(page.locator('#transport-'+mode)).toBeEnabled();
 });
+
+/** Exercise the shared production component without a database or editorial writer. */
+async function mountSites(page, selectedId = null) {
+  await page.goto('/community');
+  await page.evaluate(async selected => {
+    const {createSiteSelector} = await import('/static/js/features/community/site-selector.js');
+    document.body.innerHTML = '<main style="max-width:560px;margin:12px"><h1>Sedi del servizio</h1><div id="sites-fixture"></div></main>';
+    window.siteChoices = [];
+    window.siteGuard = 'accept';
+    window.siteState = {sites: [
+      {id: 'school', label: 'Scuola · Via Giolitti 241/g', address: 'Via Giolitti 241/g', geography: {state: 'missing'}},
+      {id: 'shared', label: 'Sede condivisa · Via Giolitti 241', address: 'Via Giolitti 241', geography: {state: 'accepted_approximate', valid: true, banner: 'app. sulla via'}},
+    ], selectedId: selected};
+    window.siteComponent = createSiteSelector({host: document.getElementById('sites-fixture'), onSelect: async id => {
+      window.siteChoices.push(id);
+      if (window.siteGuard === 'reject') return false;
+      if (window.siteGuard === 'error') throw Error('Synthetic guarded failure');
+      if (window.siteGuard === 'pending') await new Promise(resolve => {window.releaseSiteGuard = resolve;});
+      window.siteState = {...window.siteState, selectedId: id};
+      window.siteComponent.update(window.siteState);
+      return true;
+    }});
+    window.siteComponent.update(window.siteState);
+  }, selectedId);
+  await page.addStyleTag({url: '/static/css/components/site-selector.css'});
+}
+
+test('site choice is explicit, guarded and keeps only the chosen geography', async ({page}) => {
+  const errors = []; page.on('pageerror', error => errors.push(error.message));
+  await mountSites(page);
+  const select = page.getByLabel('Sede del servizio', {exact: true});
+  await expect(select).toHaveValue('');
+  await expect(page.getByRole('status')).toContainText('Scegli una sede');
+  await select.focus(); await page.keyboard.press('s'); await page.keyboard.press('Tab');
+  await expect(select).toHaveValue('school');
+  await expect(page.locator('[data-site-summary]')).toContainText('Posizione non disponibile');
+  await expect(page.locator('[data-site-summary]')).not.toContainText('app. sulla via');
+  await page.evaluate(() => {window.siteGuard = 'reject';});
+  await select.selectOption('shared');
+  await expect(select).toHaveValue('school'); await expect(select).toBeFocused();
+  await page.evaluate(() => {window.siteGuard = 'error';});
+  await select.selectOption('shared');
+  await expect(select).toHaveValue('school'); await expect(select).toBeFocused();
+  await expect(page.getByRole('status')).toContainText('Impossibile cambiare sede');
+  await page.evaluate(() => {window.siteGuard = 'accept';});
+  await select.selectOption('shared');
+  await expect(select).toHaveValue('shared');
+  await expect(page.locator('[data-site-summary]')).toContainText('app. sulla via');
+  await expect(page.locator('[data-site-summary]')).not.toContainText('Posizione non disponibile');
+  expect(errors).toEqual([]);
+});
+
+test('site selection invalidation and pending guard never choose the first site', async ({page}) => {
+  await mountSites(page, 'shared');
+  const select = page.getByLabel('Sede del servizio', {exact: true});
+  await page.evaluate(() => {window.siteGuard = 'pending';});
+  await select.selectOption('school');
+  await expect(select).toBeDisabled();
+  await expect(page.locator('#sites-fixture')).toHaveAttribute('aria-busy', 'true');
+  await page.evaluate(() => {window.releaseSiteGuard();});
+  await expect(select).toHaveValue('school'); await expect(select).toBeEnabled();
+  await expect(page.locator('#sites-fixture')).not.toHaveAttribute('aria-busy', 'true');
+  await page.evaluate(() => {window.siteState = {...window.siteState, sites: window.siteState.sites.filter(site => site.id !== 'school')}; window.siteComponent.update(window.siteState);});
+  await expect(select).toHaveValue('');
+  await expect(page.getByRole('status')).toContainText('non è più disponibile');
+  await page.evaluate(() => {window.siteComponent.update({sites: []});});
+  await expect(select).toBeDisabled(); await expect(page.getByRole('status')).toContainText('Nessuna sede associata');
+});
+
+test('site selector remains readable at 320 pixels and enlarged text', async ({page}) => {
+  await page.setViewportSize({width: 320, height: 800});
+  await mountSites(page, 'shared');
+  await page.addStyleTag({content: 'body {font: 200% sans-serif}'});
+  const select = page.getByLabel('Sede del servizio', {exact: true});
+  await expect(select).toBeVisible(); await select.focus(); await expect(select).toBeFocused();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await page.screenshot({path: '.local/egi_lane_c/results/site-selector-320.png', fullPage: true});
+});

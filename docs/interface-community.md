@@ -210,3 +210,25 @@ mode names visible without waiting for a module that will not mount. This is a
 presentation state only: it neither enables data providers nor changes their
 availability, routing or permissions. Enabled layer controls retain their existing
 module-owned behavior.
+
+## Explicit per-service site choice (multisite preparation)
+
+`features/community/site-selector.js` provides a controlled, shared Map/Community
+component. `createSiteSelector({host, onSelect, translate})` accepts authoritative
+updates `{sites, selectedId, availability}`; each display site has an opaque `id`,
+label, address and factual geography. B's adapter maps `binding_id` to this display
+identity, distinct from the reusable `site_id`. Include the companion
+`css/components/site-selector.css` at the composition boundary.
+
+No site is selected automatically, including a one-site service. Sites without a
+point remain choices. Removed selections are cleared with an explicit message;
+duplicate identities close the display as unavailable. Geography is shown for the
+selected binding only, with the existing approximation warnings.
+
+`onSelect(id)` requests a choice; the owner applies its draft/navigation guard and
+calls `update` after acceptance. The component never fetches, writes or accepts a
+binding on behalf of the owner. During an asynchronous guard the control is busy;
+rejection preserves the current choice, and a failure restores focus with a status
+message. Dispose aborts its event listener. The independent browser fixture covers
+keyboard choice, cancellation, failure, stale selection and 320px with 200% text.
+The B115 data adapter and integrated Community/Map mounting remain separate work.

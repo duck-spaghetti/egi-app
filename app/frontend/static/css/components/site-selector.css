@@ -1,0 +1,10 @@
+/* Shared Community/Map site choice; no preferred site or geographic inference. */
+.service-site-selector { margin-block: 1rem; padding: .8rem; border: 1px solid #87979b; border-radius: .6rem; }
+.service-site-selector label { display: grid; gap: .4rem; font-weight: 700; }
+.service-site-selector select { box-sizing: border-box; width: 100%; min-width: 0; min-height: 44px; padding: .5rem; font: inherit; color: inherit; background: #fff; border: 1px solid #63767d; border-radius: .3rem; }
+.service-site-selector select:focus-visible { outline: 3px solid #087c92; outline-offset: 3px; }
+.service-site-selector p { margin-block: .5rem; overflow-wrap: anywhere; }
+.service-site-selector h4 { margin-block: .6rem .3rem; }
+.service-site-count { font-size: .9em; }
+.service-site-selector [data-site-status]:empty { display: none; }
+.service-site-selector [data-site-summary] { min-width: 0; overflow-wrap: anywhere; }
