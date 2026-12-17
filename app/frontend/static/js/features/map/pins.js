@@ -52,6 +52,7 @@ export function siteMarkers(list,{sites,describe,selectedId,translate=(key,param
   const presentation=poi=>{if(!descriptions.has(poi))descriptions.set(poi,describe(poi));return descriptions.get(poi);};
   const itemCategories=p=>p.raw?.preview_categories?.length?p.raw.preview_categories:[presentation(p).category].filter(Boolean);
   const result=sites.groups(list).map(items => {
+    const matchedItems=uniqueServices(items);
     const bindingItems=sites.siblings(items[0]),siblings=uniqueServices(bindingItems),associations=siteAssociations(bindingItems);
     const explicitSite=typeof items[0].site_id==='string'&&items[0].site_id&&typeof items[0].site_namespace==='string'&&items[0].site_namespace;
     const categories=[...new Map(items.flatMap(p=>itemCategories(p).map(c=>[c.slug,c]))).values()];
@@ -64,7 +65,7 @@ export function siteMarkers(list,{sites,describe,selectedId,translate=(key,param
     const categoryName=categoryNames.slice(0,2).join(' · ')+(extra?` +${extra}`:'');
     const sourceUnits=siblings.every(p=>p.raw?.preview_unit);
     const compactName=sourceUnits?'Più unità della fonte':translate('map.places.several',{},'Diversi servizi');
-    const name=placeName?.trim()||(items.length===1?(presentation(items[0]).title||poi.title):categoryName||compactName);
+    const name=placeName?.trim()||(matchedItems.length===1?(presentation(matchedItems[0]).title||poi.title):categoryName||compactName);
     const label=sourceUnits?`${name}: ${siblings.length} unità della fonte${categoryNames.length?' · '+categoryNames.join(', '):''}`:translate('map.places.accessible',{name,count:siblings.length,categories:categoryNames.join(', ')},`${name}: ${siblings.length} servizi · ${categoryNames.join(', ')}`);
     const geographyLabels=[...new Set(bindingItems.map(p=>geographyPresentation(bindingGeography(p), {translate}).markerLabel).filter(Boolean))];
     const allCategories=[...new Map(bindingItems.flatMap(p=>itemCategories(p).map(c=>[c.slug,c]))).values()]
@@ -77,8 +78,8 @@ export function siteMarkers(list,{sites,describe,selectedId,translate=(key,param
       ...(explicitSite?{site_id:items[0].site_id,site_namespace:items[0].site_namespace,associations}:{}),placeGroupKeys:!explicitSite&&items[0].preview_address_group_key?[items[0].preview_address_group_key]:null,
       suppressName:!explicitSite&&items[0].preview_label_carrier===false,anchorCount:!explicitSite&&items[0].preview_anchor_count||1,
       incompleteObservation:!explicitSite&&items[0].preview_complete_address===false,
-      name:!explicitSite&&items[0].preview_anchor_count>1?`${name} · ${items[0].preview_anchor_count} posizioni osservate`:name,compactName:!placeName&&items.length>1?compactName:name,kinds:[...new Set(items.map(p=>presentation(p).kind).filter(Boolean))],items,serviceIds:siblings.map(p=>String(p.id)),categories,allCategories,
-      statuses:uniqueServices(items).map(p=>presentation(p).status),choose:()=>({items:siblings,matched,...(explicitSite?{associations,site_id:items[0].site_id,site_namespace:items[0].site_namespace}:{}),...(!explicitSite&&items[0].preview_address_group_key?{anchor:{lat:poi.latitude,lng:poi.longitude,key:items[0].preview_address_anchor_key}}:{})})};
+      name:!explicitSite&&items[0].preview_anchor_count>1?`${name} · ${items[0].preview_anchor_count} posizioni osservate`:name,compactName:!placeName&&matchedItems.length>1?compactName:name,kinds:[...new Set(items.map(p=>presentation(p).kind).filter(Boolean))],items,serviceIds:siblings.map(p=>String(p.id)),categories,allCategories,
+      statuses:matchedItems.map(p=>presentation(p).status),choose:()=>({items:siblings,matched,...(explicitSite?{associations,site_id:items[0].site_id,site_namespace:items[0].site_namespace}:{}),...(!explicitSite&&items[0].preview_address_group_key?{anchor:{lat:poi.latitude,lng:poi.longitude,key:items[0].preview_address_anchor_key}}:{})})};
   });
   return localObservationStacks(result);
 }
