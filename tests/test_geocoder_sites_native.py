@@ -239,6 +239,34 @@ class GeographicSitesNativeTests(unittest.TestCase):
             self.assertEqual(original_public,db.execute('SELECT entity_id,revision_id FROM governance.published_heads ORDER BY entity_id').fetchall())
             self.assertEqual(db.execute('SELECT count(*) FROM editorial.civic_positions').fetchone()[0],0)
 
+    def test_ac12_seed_on_derived_keeps_new_binding_identity(self):
+        """The same seed must preserve the proposed owned binding after a private add."""
+        with self.transaction(verify=False) as db:
+            parents=db.execute('SELECT jsonb_agg(jsonb_build_object(\'preparation_id\',preparation_id,\'expected_metadata_revision\',metadata_revision) '
+                'ORDER BY preparation_id) FROM editorial.preparation_library WHERE preparation_id IN (%s,%s)',
+                (self.preparation,'99000000-0000-0000-0000-000000000002')).fetchone()[0]
+            attempt=self.value(db,'prepare_preparation_union(%s,%s,%s)',(Jsonb(parents),'Synthetic AC12 derived seed',uuid4()))
+            child=self.value(db,'confirm_preparation_union(%s,%s,%s)',(attempt['attempt_id'],attempt['digest'],uuid4()))['preparation_id']
+            child_item=db.execute('SELECT item_id FROM editorial.preparation_members WHERE preparation_id=%s AND canonical_service_id='
+                '(SELECT canonical_service_id FROM editorial.preparation_members WHERE item_id=%s)',(child,self.item)).fetchone()[0]
+            parents_before=db.execute('SELECT entity_id,revision_id FROM governance.working_heads ORDER BY entity_id').fetchall()
+            public_before=db.execute('SELECT entity_id,revision_id FROM governance.published_heads ORDER BY entity_id').fetchall()
+            db.execute('SELECT editorial.verify_local_session(%s,%s,\'geography\',%s,%s,true)',
+                (self.instance,self.session_hash,child,child_item))
+            seeded=seed_colocated_sites(db,child,child_item)
+            self.assertEqual(len(seeded['sites']),3)
+            for record in seeded['sites']:
+                projected=self.value(db,'read_geographic_site(%s,%s,%s)',(child,child_item,record['binding_id']))
+                self.assertEqual(projected,record['projection'])
+                self.assertEqual(projected['context']['target_kind'],'derived')
+                self.assertEqual(projected['geography']['state'],'accepted_approximate')
+                self.assertEqual(projected['geography']['decision_id'],record['decision_id'])
+                self.assertEqual((projected['geography']['latitude'],projected['geography']['longitude']),(41.91,12.51))
+                self.assertIsNone(projected['geography']['verification_id'])
+            self.assertEqual(len({record['projection']['context']['site_id'] for record in seeded['sites']}),3)
+            self.assertEqual(parents_before,db.execute('SELECT entity_id,revision_id FROM governance.working_heads ORDER BY entity_id').fetchall())
+            self.assertEqual(public_before,db.execute('SELECT entity_id,revision_id FROM governance.published_heads ORDER BY entity_id').fetchall())
+
     def test_shared_receipt_rechecks_peer_state(self):
         """A committed-style receipt cannot retain edit access to an archived peer."""
         with self.transaction() as db:

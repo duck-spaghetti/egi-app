@@ -435,6 +435,11 @@ manual approximation decisions at the same coordinates. Its output contains real
 binding/site projections and receipts; it neither manufactures provider evidence
 nor starts, commits, stops or publishes anything. The native test rolls it back;
 an authorized fixture owner may commit its own synthetic scenario for UI checks.
+The seed was initially verified on root items. A dedicated derived-add regression
+now reproduces B115's missing owner_item_id: its reader rekeys the new binding and
+the following A095 read fails. Do not repair identities in this seed or infer
+derived support from the root result. The provider correction requires B's
+separately approved delivery; retained inherited sites remain a distinct scenario.
 
 The implicit local provider is resolved from `request.app.state.resources` for
 each request, after B's resource-owner lifespan has run. Installation may happen
