@@ -27,3 +27,17 @@ export function trialOpeningDisplay(raw,options={}){
  if(sites?.length){const selected=sites.find(site=>site.binding_id===raw.selected_binding_id);return selected?sourceScheduleDisplay(selected.effective?.schedules,options):{opening_note:'Scegli una sede per consultarne gli orari'};}
  return sourceScheduleDisplay(raw.catalogue_details?.schedules||raw.schedules,options);
 }
+
+
+/** Header/actions use the chosen effective facts; common detail sections stay intact. */
+export function siteActionView(poi,selected,options={}){
+ if(!selected)return poi;
+ const facts=selected.effective||{},schedules=Array.isArray(facts.schedules)?facts.schedules:[];
+ const zones=[...new Set(schedules.map(row=>row.timezone).filter(Boolean))];
+ const display=zones.length>1?{opening_note:'Fusi orari discordanti: da verificare'}:
+  sourceScheduleDisplay(schedules,{...options,timezone:zones[0]||options.timezone||'Europe/Rome'});
+ if(poi.raw?.data_status==='approved_canonical_local'&&display.days)display.opening_note='Calcolato dagli orari dichiarati per la sede selezionata; verificare con chi eroga il servizio';
+ const contacts=(Array.isArray(facts.contacts)?facts.contacts:[]).map(row=>({...row,
+  type:row.channel==='website'?'web':row.channel||row.type,label:row.display||row.label||row.value}));
+ return {...poi,contacts,place_contacts:[],raw:{...poi.raw,contacts,hours_display:display}};
+}

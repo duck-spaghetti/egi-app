@@ -1,4 +1,4 @@
-import {trialOpeningDisplay} from './source-schedule.js';
+import {trialOpeningDisplay,siteActionView} from './source-schedule.js';
 import {bindUnitInspection} from './unit-readiness.js';
 import {bindSourceInspection,renderAddressAlternatives,renderAddressComparison,bindAddressComparison} from './source-facts.js';
 import {placeTitle,placeAddress,orderedSiblings} from "../map/sites.js";
@@ -193,15 +193,16 @@ async function openDetail(id,bindingId=null) {
    poi=normalizePublicService({...poi.raw,place,geography:place?.geography,selected_binding_id:bindingId,actions:place?.actions||poi.raw.actions});
   }
   poi.raw.hours_display=trialOpeningDisplay(poi.raw,{timezone:context.profile?.timezone||'Europe/Rome'});
-  renderedDetailPoi=poi;
+  const actionPoi=siteActionView(poi,selected,{timezone:context.profile?.timezone||'Europe/Rome'});
+  renderedDetailPoi=actionPoi;
   const sheet=document.getElementById("sheet-detail");
   sheet.classList.add("service-mode");
-  document.getElementById("detail-top").innerHTML=renderServiceHeader(poi,{notice:savedCopyNotice(poi)});
+  document.getElementById("detail-top").innerHTML=renderServiceHeader(actionPoi,{notice:savedCopyNotice(poi)});
   document.getElementById("detail-anchors").innerHTML=renderServiceAnchors();
   document.getElementById("detail-content").innerHTML=[
     renderInfoSection(poi), renderHoursSection(poi), renderContactsSection(poi),
     renderArriveSection(poi), renderOtherServices(poi), renderSourcesSection(poi), renderServiceEnd(poi)].join("");
-  document.getElementById("detail-bar").innerHTML=renderServiceBar(poi,{favorite:favoriteControls?.button(poi.id,serviceTitle(poi),'detail') || '',canSave:Boolean(chooseSavedList)});
+  document.getElementById("detail-bar").innerHTML=renderServiceBar(actionPoi,{favorite:favoriteControls?.button(poi.id,serviceTitle(poi),'detail') || '',canSave:Boolean(chooseSavedList)});
   favoriteControls?.sync();
   document.querySelector('[data-share-service]')?.addEventListener('click',event=>void shareService(poi,event.currentTarget),{signal:scope.signal});
   if(siteContext){

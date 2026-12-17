@@ -38,3 +38,11 @@ spreading source fields. Published facts also carry an `id` for the physical
 site; that value must not overwrite the service/site binding identity. Selection
 and marker associations continue to resolve the exact binding, including shared
 sites and multiple bindings for a service. This does not change stored IDs.
+
+
+A selected site's effective contacts and schedules are rendered through a local
+header/action POI copy. Generic detail sections retain the unchanged common POI,
+so the presentation can label them as common without relabelling selected facts.
+An explicit empty contact/schedule override produces no fallback contact or
+invented opening state. Header clock refresh retains the selected action view.
+This view copy is never serialized into catalogue responses or saved-card data.
