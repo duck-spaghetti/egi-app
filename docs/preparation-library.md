@@ -244,3 +244,9 @@ The transport Node suite checks approval-before-assign ordering, async duplicate
 clicks, denied/throwing guards and modifier/other-context exclusions. Full mobile
 B/C integration needs C's corresponding revision; a browser run pinned to the
 older shell does not constitute that final integration proof.
+
+At320px with the existing200% text preference, library `.line` rows wrap the title
+and action into separate flex lines when necessary. The action is an explicit
+nowrap span, so “Apri” is never split. The browser check measures one action text
+line, title/action vertical order and page width after dynamically loading more
+parents; screenshot `.local/egi_lane_b_context/library-320-text200.png` is retained.

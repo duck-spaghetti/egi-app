@@ -10,3 +10,7 @@
 #identity-comparison {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr));gap:1rem}
 #identity-comparison article {min-width:0}
 #preparation-library-workspace input[type="checkbox"] {display:inline-block;width:1.15rem;height:1.15rem;min-height:0;margin:0 .5rem 0 0;vertical-align:middle}
+
+#preparation-library-workspace .line {flex-wrap:wrap;align-items:flex-start}
+#preparation-library-workspace .line > span:first-child {flex:1 1 16rem;min-width:0;max-width:100%}
+#preparation-library-workspace .preparation-line-action {flex:0 0 auto;white-space:nowrap}

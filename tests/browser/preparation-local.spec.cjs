@@ -151,3 +151,22 @@ test('union keeps parent selection beyond the displayed library page',async({pag
  await expect(page.locator('#union-preview')).toContainText('Context aggregate');
  await expect(page.locator('#union-preview')).toContainText('Empty independent fixture');
 });
+test('library actions stack without broken labels at 320px and 200 percent text',async({page})=>{
+ await page.addInitScript(()=>globalThis.localStorage.setItem('egi-text-zoom','200'));
+ await page.setViewportSize({width:320,height:844});
+ await page.goto('/community/preparazioni?limit=1');
+ const action=page.locator('.preparation-line-action').first();
+ await expect(action).toHaveText('Apri →');
+ const boxes=await action.evaluate(node=>{
+  const title=node.previousElementSibling.getBoundingClientRect(),value=node.getBoundingClientRect();
+  const range=globalThis.document.createRange();range.selectNodeContents(node);
+  return {titleBottom:title.bottom,actionTop:value.top,lines:range.getClientRects().length,font:parseFloat(globalThis.getComputedStyle(node).fontSize)};
+ });
+ expect(boxes.font).toBeGreaterThanOrEqual(28);
+ expect(boxes.actionTop).toBeGreaterThanOrEqual(boxes.titleBottom-1);expect(boxes.lines).toBe(1);
+ await page.getByRole('button',{name:'Altre preparazioni di lavoro',exact:true}).click();
+ await expect(page.getByLabel('Includi Context aggregate',{exact:true})).toBeVisible();
+ const sizes=await page.evaluate(()=>({width:globalThis.document.documentElement.clientWidth,scroll:globalThis.document.documentElement.scrollWidth}));
+ expect(sizes.scroll).toBeLessThanOrEqual(sizes.width+1);
+ await page.screenshot({path:path.resolve('.local/egi_lane_b_context/library-320-text200.png'),fullPage:true});
+});
