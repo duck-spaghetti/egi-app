@@ -1,5 +1,5 @@
 /** Dedicated, versioned offline shell: no API, private page, map or transport caching. */
-const CACHE = 'egi-favorites-shell-v23';
+const CACHE = 'egi-favorites-shell-v24';
 const ASSETS = [
   "/preferiti",
   "/preferiti/liste",
@@ -11,6 +11,7 @@ const ASSETS = [
   "/static/css/foundations/tokens.css",
   "/static/css/components/services.css",
   "/static/css/pages/favorites.css",
+  "/static/community/r2-card.css",
   "/static/css/components/text-zoom.css",
   "/static/js/text-zoom.js",
   "/static/js/pages/favorites.js",

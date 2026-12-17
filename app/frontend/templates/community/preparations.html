@@ -5,6 +5,7 @@
 {% block workspace %}
 <div id="preparation-library-workspace">
 <div class="pagehead"><div><div class="eyebrow">Community</div><h1>{{ preparation.title if preparation else 'Preparazioni' }}</h1></div>{% if preparation %}<a class="button" href="/community/preparazioni">Tutte le preparazioni</a>{% endif %}</div>
+{% if private_reports_destination and private_reports_destination.available %}<p><a class="button" href="{{ private_reports_destination.href }}">Segnalazioni private</a></p>{% endif %}
 {% if not preparation %}
 <p>Scegli una preparazione. Gli archivi restano consultabili in sola lettura.</p>
 <form id="preparation-union" data-offset="{{ library.offset }}" data-limit="{{ limit }}" data-total="{{ library.total }}"><fieldset><legend>Crea una preparazione derivata</legend><p>Scegli almeno due preparazioni di lavoro compatibili. Le origini restano conservate; gli archivi non vengono riaperti.</p><label>Nome della nuova preparazione<input name="title" maxlength="200" required></label>

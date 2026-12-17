@@ -16,9 +16,10 @@ from .library import Library, LibraryFailure
 class CatalogueReads:
     """Keep every response coherent without holding transactions between requests."""
 
-    def __init__(self, transactions, default_preparation):
+    def __init__(self, transactions, default_preparation, *, reports=False):
         """Use only the composition's already verified RR transaction callback."""
         self.transactions = transactions
+        self.reports = reports
         self.default_preparation = UUID(str(default_preparation))
 
     def run(self, action):
@@ -135,6 +136,17 @@ class CatalogueReads:
         result['places'] = [{**place, 'geography': row.get('geography')}] if place.get('id') else []
         return result
 
+    def report_actions(self,db,rows,current):
+        """Offer a real private report destination only when its scoped provider exists."""
+        if not self.reports or current['mode']!='trial':return
+        installed=db.execute("SELECT to_regprocedure('editorial.submit_private_item_report(uuid,uuid,uuid,text,uuid)') IS NOT NULL").fetchone()[0]
+        if not installed:return
+        descriptor=db.execute('SELECT editorial.preparation_descriptor(%s)',(current['preparation_id'],)).fetchone()[0]
+        if not descriptor['capabilities']['edit']['available']:return
+        for row in rows:
+            href='/community/preparazioni/'+str(current['preparation_id'])+'/segnalazioni/nuova?item='+str(row['item_id'])+'&version='+str(row['item_version_id'])+'&catalogue='+quote(current['context_key'],safe='')
+            row['actions'].append({'key':'report_error','available':True,'label':'Segnala un errore','href':href})
+
     @staticmethod
     def display_details(value):
         """Keep Map display components separate from the retained evidence dossier."""
@@ -166,6 +178,7 @@ class CatalogueReads:
                 result = db.execute('SELECT editorial.catalogue_page(%s,%s,%s,%s,%s,%s,%s)',
                                     (mode, pid, Jsonb(expected), Jsonb(filters or {}), offset, limit, language)).fetchone()[0]
                 result['items'] = [self.row(row, current) for row in result['items']]
+                self.report_actions(db,result['items'],current)
             elif kind == 'detail':
                 try:
                     identity = UUID(str(entry))
@@ -174,6 +187,7 @@ class CatalogueReads:
                 result = db.execute('SELECT editorial.catalogue_detail(%s,%s,%s,%s,%s)',
                                     (mode, pid, identity, Jsonb(expected), language)).fetchone()[0]
                 result['item'] = self.row(result['item'], current)
+                self.report_actions(db,[result['item']],current)
                 if mode=='trial':
                     result['details'] = self.display_details(result['details'])
             elif kind == 'taxonomy':

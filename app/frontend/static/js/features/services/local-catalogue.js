@@ -42,7 +42,7 @@ async function selectLiveCatalogue(context,root,location){
  globalThis.addEventListener?.('pagehide',()=>controller.dispose(),{once:true});
  globalThis.addEventListener?.('pageshow',event=>{if(event.persisted)location.reload();});
  root.addEventListener('click',event=>{
-  const link=event.target?.closest?.('a.open-community,a#open-community');
+  const link=event.target?.closest?.('a.open-community,a#open-community,a.report-error');
   if(!link||event.defaultPrevented||event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey||link.hasAttribute('download')||link.target&&link.target!=='_self')return;
   const target=new URL(link.href,location.href);if(target.origin!==url.origin||!target.pathname.startsWith('/community/'))return;
   event.preventDefault();void transition(key,target);

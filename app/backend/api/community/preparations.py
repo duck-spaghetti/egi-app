@@ -64,8 +64,11 @@ def router(sessions):
                 destinations['map'] = {'available':False,'reason':'library_only'}
             else:
                 destinations['map'] = map_destination(request, descriptor['preparation_id'] if descriptor else None)
+        reporting=getattr(request.app.state,'private_reports_destination',None)
+        descriptor=context.get('preparation')
+        reports=reporting(request,descriptor['preparation_id']) if callable(reporting) and descriptor and descriptor['binding_kind'] in ('cm_catalogue','derived') else {'available':False}
         return request.app.state.resources.templates.TemplateResponse(request=request,
-            name='community/preparations.html', context={**context, 'community_destinations': destinations})
+            name='community/preparations.html', context={**context, 'private_reports_destination':reports, 'community_destinations': destinations})
 
     def actions(request, preparation, item, version):
         """Describe only actual mounted item destinations, including an optional verified Map context."""

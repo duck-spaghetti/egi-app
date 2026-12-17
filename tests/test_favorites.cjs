@@ -114,5 +114,6 @@ const deferred=()=>{let resolve;return {promise:new Promise(r=>{resolve=r;}),res
   const cachedEnv=environment({isSecureContext:true,caches:{match:async()=>({})},MessageChannel:Channel,
     navigator:{serviceWorker:{register:async()=>({active:offlineWorker,update:async()=>{throw Error('offline');}})}}});
   await (await cachedEnv.load('features/favorites/offline.js')).prepareOffline();
+  assert(fs.readFileSync('app/frontend/static/js/features/favorites/worker.js','utf8').includes('/static/community/r2-card.css'));
   console.log('PASS: favorites snapshots, deduplication, refresh errors/withdrawal/republication, concurrency, removal races, territory isolation, quota and worker allowlist');
 })().catch(error=>{console.error(error);process.exitCode=1;});

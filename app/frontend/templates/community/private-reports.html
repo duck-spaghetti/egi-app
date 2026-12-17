@@ -1,0 +1,19 @@
+{% extends 'community/home.html' %}
+{% block title %}Segnalazioni private · EGI{% endblock %}
+{% block head %}{{ super() }}<script type="module" src="/static/js/features/community/private-reports.js"></script>{% endblock %}
+{% block workspace %}
+<div data-private-reports-preparation data-preparation="{{ preparation_id }}">
+<div class="pagehead"><div><div class="eyebrow">{{ title }}</div><h1>{{ 'Segnala un errore' if bootstrap is defined else 'Segnalazioni private' }}</h1></div></div>
+{% if bootstrap is defined %}
+<h2>{{ chosen_name }}</h2><p>La segnalazione riguarda la versione che hai consultato. Viene conservata in una coda privata della preparazione: la scheda, le sue revisioni e il catalogo pubblicato restano invariati.</p>
+<form id="private-report-form" method="post" action="/api/community/preparazioni/{{ preparation_id }}/segnalazioni"><label>Descrivi l’errore<textarea name="message" required maxlength="2000" rows="6"></textarea></label><button type="submit" disabled>Invia segnalazione privata</button></form><button type="button" id="private-report-reconnect" hidden>Ricollega sessione</button><p id="private-report-status" role="status" aria-live="polite"></p>
+<script type="application/json" id="private-report-bootstrap">{{ bootstrap|tojson }}</script>
+{% else %}
+<p>{{ reports.total }} segnalazioni conservate. La consultazione non modifica le schede e non pubblica le segnalazioni.</p>
+{% for row in reports['items'] %}<article class="entry-card"><h2>Segnalazione privata</h2><p>{{ row.message }}</p><p>{{ row.submitted_at }}</p><a href="/community/preparazioni/{{ preparation_id }}?item={{ row.item_id }}&amp;version={{ row.viewed_version_id }}">Consulta la versione segnalata</a></article>{% else %}<p>Nessuna segnalazione in questa selezione.</p>{% endfor %}
+{% if reports.offset %}<a href="?offset={{ [0,reports.offset-reports.limit]|max }}&amp;limit={{ reports.limit }}{% if item_filter %}&amp;item={{ item_filter }}{% endif %}">Precedenti</a>{% endif %}
+{% if reports.offset+reports.limit < reports.total %}<a href="?offset={{ reports.offset+reports.limit }}&amp;limit={{ reports.limit }}{% if item_filter %}&amp;item={{ item_filter }}{% endif %}">Successive</a>{% endif %}
+{% endif %}
+<p><a href="/community/preparazioni/{{ preparation_id }}/segnalazioni">Consulta la coda privata</a> · <a href="/community/preparazioni/{{ preparation_id }}">Apri la preparazione</a></p>
+</div>
+{% endblock %}

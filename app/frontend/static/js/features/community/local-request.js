@@ -31,7 +31,7 @@ export async function localFetch(input,options={}) {
   if(response.ok && !['GET','HEAD'].includes(method) && response.headers?.get('content-type')?.includes('application/json')) {
     try {
       const receipt=await response.clone().json(),pid=receipt.preparation_id || url.searchParams.get('preparation');
-      if(pid && (receipt.receipt || receipt.item_version_id))preparationEvents()?.postMessage({
+      if(!receipt.report_id && pid && (receipt.receipt || receipt.item_version_id))preparationEvents()?.postMessage({
         preparation_id:pid,revision:receipt.item_version_id || receipt.receipt});
     } catch {/* A warning cannot turn a committed operation into a failed save. */}
   }

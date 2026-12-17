@@ -1,3 +1,4 @@
+@import url("/static/community/r2-card.css");
 /* Offline favorites use system fonts and the shared public-card sections. */
 *{box-sizing:border-box}
 body{margin:0;background:var(--paper,#f7f5ef);color:var(--ink,#253532);font: 1rem/1.5 system-ui,sans-serif}

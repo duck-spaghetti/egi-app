@@ -37,14 +37,14 @@ class CatalogueRoute(LibraryRoute):
         return handler
 
 
-def create_catalogue_router(sessions, default_preparation, transitions=None):
+def create_catalogue_router(sessions, default_preparation, transitions=None, *, reports=False):
     """Keep the verified RR read provider separate from map rendering and mutations."""
     router = APIRouter(route_class=CatalogueRoute)
     transitions = transitions or CatalogueTransitions()
 
     def provider(request, intent=False):
         """Use catalogue's global B101 binding; each SQL reader enforces its own ACL."""
-        return CatalogueReads(sessions.transactions(request, purpose='catalogue', repeatable_read=True, require_token=intent), default_preparation)
+        return CatalogueReads(sessions.transactions(request, purpose='catalogue', repeatable_read=True, require_token=intent), default_preparation, reports=reports)
 
     def selection(request):
         """An explicit bad or contradictory context never falls back to the public view."""

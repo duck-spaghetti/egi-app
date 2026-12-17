@@ -63,7 +63,9 @@ def mount_catalogue(application, sessions, default_preparation):
 
     application.state.catalogue_validate_context = validate
     application.state.catalogue_map_destination = map_destination
-    application.include_router(create_catalogue_router(sessions, default_preparation, transitions))
+    from .private_reports import mount_private_reports
+    mount_private_reports(application,sessions)
+    application.include_router(create_catalogue_router(sessions, default_preparation, transitions, reports=True))
     routes = APIRouter(route_class=CatalogueRoute)
 
     @routes.get('/map')
