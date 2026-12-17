@@ -1,3 +1,4 @@
+import {bindMapExits} from '../features/map/exit.js';
 import {hasMatchingPoint} from '../features/services/site-filters.js';
 import {catalogueKeys,catalogueRuntime,isLiveCatalogue} from '../features/services/local-catalogue.js';
 import {createPreviewNavigation} from './preview-navigation.js';
@@ -47,8 +48,6 @@ export function createMapPage(context, dependencies={}) {
  const factories={map:createMap,services:createServices,search:createSearch,origin:createOrigin,transport:createTransport,cycleways:createCycleways,shell:createShell,...dependencies.factories};
  const loader=createLoader({context,http,scope,debug});
  const browser=dependencies.browser||{location:globalThis.location,local:storage('localStorage'),session:storage('sessionStorage')};
- const community=globalThis.document?.getElementById?.('open-community');
- if(community&&!isLiveCatalogue(context))community.onclick=()=>{community.href=state.selectedId?'/community?servizio='+encodeURIComponent(state.selectedId):'/community';};
  state.walkingPace=readPace(browser.local);
  const getWalkingPace=()=>state.walkingPace;
  const preview=createPreviewNavigation({scope,translate:i18n.t});
@@ -72,6 +71,14 @@ export function createMapPage(context, dependencies={}) {
   clear(){languageGeneration++;loader.clear?.();walking?.clear();state.pois=[];state.selectedId=null;state.focusSiteKey=null;serviceHistory.length=0;services.clearDetail();shell.close();refresh();},
   handoff(){const carried=handoffState(state),view=map.attach?.(instance=>{const center=instance.getCenter?.();return center?{center:[center.lng,center.lat],zoom:instance.getZoom()}:{};})||{};return {filters:carried.filters,userLoc:carried.userLoc,...view,view:context.view?.mode||'2d',language:state.lang,city_id:1};},
  });
+ scope.own(bindMapExits({root:globalThis.document,location:browser.location,
+  confirm:message=>browser.confirm?browser.confirm(message):globalThis.confirm(message),
+  open:()=>browser.open?browser.open('about:blank','_blank'):globalThis.open('about:blank','_blank'),notify:message=>shell.toast(message),
+  prepare:async(href,link)=>{
+   if(catalogue?.communityHref)return catalogue.communityHref(href);
+   if(link.id==='open-community'&&!isLiveCatalogue(context))return new URL(state.selectedId?'/community?servizio='+encodeURIComponent(state.selectedId):'/community',browser.location.href).href;
+   return href;
+  }}));
  function snapshot(){return structuredClone(state);}
  function discoverySnapshot(){
   const view=snapshot();

@@ -1,3 +1,4 @@
+import {trialOpeningDisplay} from './source-schedule.js';
 import {bindUnitInspection} from './unit-readiness.js';
 import {bindSourceInspection,renderAddressAlternatives,renderAddressComparison,bindAddressComparison} from './source-facts.js';
 import {placeTitle,placeAddress,orderedSiblings} from "../map/sites.js";
@@ -14,7 +15,7 @@ export function createServices({context,scope,loader,sites,transit,translate,emi
 let state={pois:[],categories:[],languages:[],categoryTranslations:[],taxonomy:{course_levels:[]},filters:{cats:new Set(),offersOff:new Set()},lang:context.languageCode||'it',matchedIds:new Set()};
 const model=createPresentation({snapshot:()=>state,context,translate});
 const {normalizePublicService,normalizeArea,normalizeCategory,mergeServiceCategories,applyCategoryLabels,categoryBadge,formatDistance,sourceOpeningStatus,renderServiceHeader,renderServiceAnchors,renderInfoSection,renderServiceEnd,renderHoursSection,renderContactsSection,renderSourcesSection,renderServiceBar,serviceButton,serviceTitle,SERVICE_SECTIONS,escapeHtml,t}=model;
-let descriptions=new Map(),refreshTime=null,chooserItems=null,detailGeneration=0,siteSelector=null;
+let descriptions=new Map(),refreshTime=null,chooserItems=null,detailGeneration=0,siteSelector=null,renderedDetailPoi=null;
 /** Memoization belongs to one coherent refresh, including its clock/reference/language context. */
 function beginRefresh(snapshot,now=new Date()){if(state.lang!==snapshot.lang||state.selectedId!==snapshot.selectedId)detailGeneration++;state=snapshot;refreshTime=now;descriptions=new Map();}
 function describe(poi,now=refreshTime||new Date()){
@@ -134,6 +135,7 @@ function savedCopyNotice(poi) {
 
 /** Remove all retained detail markup after an authoritative withdrawal. */
 function clearDetail() {
+  renderedDetailPoi=null;
   siteSelector?.dispose();siteSelector=null;
   detailGeneration++;
   chooserItems=null;
@@ -162,6 +164,7 @@ async function shareService(poi, button) {
 
 /** Loading/failure belongs to the selected card; neither is represented as a missing source fact. */
 function localDetailStatus(poi,message,retry=false){
+ renderedDetailPoi=null;
  const sheet=document.getElementById('sheet-detail');sheet.classList.add('service-mode');
  document.getElementById('detail-top').innerHTML=renderServiceHeader(poi);
  document.getElementById('detail-anchors').replaceChildren();document.getElementById('detail-bar').replaceChildren();
@@ -189,6 +192,8 @@ async function openDetail(id,bindingId=null) {
    const place=poi.raw.places.find(site=>site.binding_id===bindingId);
    poi=normalizePublicService({...poi.raw,place,geography:place?.geography,selected_binding_id:bindingId,actions:place?.actions||poi.raw.actions});
   }
+  poi.raw.hours_display=trialOpeningDisplay(poi.raw,{timezone:context.profile?.timezone||'Europe/Rome'});
+  renderedDetailPoi=poi;
   const sheet=document.getElementById("sheet-detail");
   sheet.classList.add("service-mode");
   document.getElementById("detail-top").innerHTML=renderServiceHeader(poi,{notice:savedCopyNotice(poi)});
@@ -364,12 +369,13 @@ function updateOpeningBadges() {
   // Filter membership must change at opening/closing boundaries as well as labels.
 
   document.querySelectorAll("[data-opening-service]").forEach(el=>{
-    const poi=state.pois.find(p=>String(p.id)===el.dataset.openingService);
+    const poi=el.closest('#detail-top')&&renderedDetailPoi?renderedDetailPoi:state.pois.find(p=>String(p.id)===el.dataset.openingService);
     if (!poi) return;
-    const status=sourceOpeningStatus(poi.raw?.hours_display);
+    const display=trialOpeningDisplay(poi.raw||{},{timezone:context.profile?.timezone||'Europe/Rome'});
+    const status=sourceOpeningStatus(display);
     el.className=`${el.classList.contains("service-status") ? "service-status" : "source-opening"} ${status.kind}`;
     el.querySelector("strong").textContent=el.hasAttribute('data-opening-summary')?model.openingSummary(status):status.label;
-    el.hidden=status.kind==='unknown';
+    el.hidden=status.kind==='unknown'&&!(poi.raw?.data_status==='egi_live_trial'&&el.hasAttribute('data-opening-persistent'));
     const cell=el.closest('[data-opening-cell]');if(cell)cell.hidden=el.hidden;
     el.querySelector("strong").title=status.label;
     el.querySelector("small").textContent=status.note;

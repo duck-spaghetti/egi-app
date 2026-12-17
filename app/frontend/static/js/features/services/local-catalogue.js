@@ -24,6 +24,13 @@ async function selectLiveCatalogue(context,root,location){
  let hooks={},failed=false;
  const controller={
   selected,
+  async communityHref(href){
+   const destination=new URL(href,location.href);
+   if(destination.origin!==url.origin||!(destination.pathname==='/community'||destination.pathname.startsWith('/community/')))return destination.href;
+   const value=await requestTransition(key);
+   destination.searchParams.set('return',value.transition_receipt);
+   return destination.href;
+  },
   failed:()=>failed,
   bind(value){hooks=value||{};},
   state(value){if(failed)return;display.state({...value,actions:actions(value.actions),removed_filters:envelope.transition?.removed_filters||[]});},
@@ -41,19 +48,15 @@ async function selectLiveCatalogue(context,root,location){
  runtimes.set(context,controller);
  globalThis.addEventListener?.('pagehide',()=>controller.dispose(),{once:true});
  globalThis.addEventListener?.('pageshow',event=>{if(event.persisted)location.reload();});
- root.addEventListener('click',event=>{
-  const link=event.target?.closest?.('a.open-community,a#open-community,a.report-error');
-  if(!link||event.defaultPrevented||event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey||link.hasAttribute('download')||link.target&&link.target!=='_self')return;
-  const target=new URL(link.href,location.href);if(target.origin!==url.origin||!target.pathname.startsWith('/community/'))return;
-  event.preventDefault();void transition(key,target);
- });
- async function transition(target,community=null){
-  if(!envelope.items.some(row=>row.context_key===target&&row.available!==false))return controller.error({code:'invalid_context',actions:[]});
-  try{
-   const response=await fetch('/api/community/contesti/transizione',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-EGI-Local-Token':envelope.local_token},body:JSON.stringify({target_context_key:target,state:hooks.handoff?.()||{}})});
-   const value=await response.json();if(!response.ok)throw value;
-   hooks.clear?.();if(community){community.searchParams.set('return',value.transition_receipt);location.assign(community.href);}else location.assign(value.href);
-  }catch(error){controller.error(error);}
+ async function requestTransition(target){
+  if(!envelope.items.some(row=>row.context_key===target&&row.available!==false))throw {code:'invalid_context',actions:[]};
+  const response=await fetch('/api/community/contesti/transizione',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-EGI-Local-Token':envelope.local_token},body:JSON.stringify({target_context_key:target,state:hooks.handoff?.()||{}})});
+  const value=await response.json();if(!response.ok)throw value;
+  return value;
+ }
+ async function transition(target){
+  try{const value=await requestTransition(target);hooks.clear?.();location.assign(value.href);}
+  catch(error){controller.error(error);}
  }
  if(envelope.transition_error)controller.error(envelope.transition_error);
  return controller;

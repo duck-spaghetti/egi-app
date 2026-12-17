@@ -157,3 +157,21 @@ independent from the displayed weekly common/site schedule facts.
 Tests include `tests/test_public_site_facts.py`, `tests/test_owned_sites.cjs` and
 the DB-owned `test_published_sites_native.py` selected explicitly with this app
 checkout. These checks do not claim browser transitions, capacity or M2b readiness.
+
+
+## Explicit Map exits and trial opening summaries
+
+Outgoing HTTP(S) links from Map ask before any new tab or receipt request.
+Cancel keeps the current tab untouched. Accept opens a blank tab synchronously,
+disconnects its opener, then prepares the existing Community return receipt and
+navigates through a noreferrer anchor in that tab. A blocked popup performs no
+receipt request; transport refusal closes the blank tab and leaves the original
+filters/results intact. Internal map links, view switches and panels bypass this
+exit confirmation. Community handoff no longer clears or navigates the original.
+
+The trial schedule adapter consumes only already structured service/delivery CM
+intervals and reuses the existing opening-status helper. Prose, ambiguous scope,
+appointment-only schedules and unsupported/expired periods remain unknown.
+Explicit site selection uses that binding's effective schedules, including empty
+overrides. The detail clock refresh reads the rendered binding instead of replacing
+it with compact summary-row hours. Published canonical opening is unchanged.

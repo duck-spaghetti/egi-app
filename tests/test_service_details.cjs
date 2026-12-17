@@ -73,6 +73,7 @@ const assert=require('node:assert/strict');const {environment}=require('./module
  services.update({pois:[refreshed]});services.refreshHours();assert.equal(cell.hidden,false);
  refreshed.raw.hours_display.canonical_opening.status='unknown';services.refreshHours();assert.equal(cell.hidden,true);assert.equal(badge.hidden,true);
  refreshed.raw.hours_display.canonical_opening.status='closed';services.refreshHours();assert.equal(cell.hidden,false);assert.equal(badge.hidden,false);assert.match(strong.textContent,/Chiuso/);
+ refreshed.raw.data_status='egi_live_trial';refreshed.raw.catalogue_details={schedules:[]};services.refreshHours();assert.equal(cell.hidden,false);assert.equal(badge.hidden,false);assert.match(strong.textContent,/Non disponibile/);
  scope.dispose();
  console.log('PASS: local calendar day, integrated Google/in-app choice, unavailable route state and shared access facts');
 })().catch(e=>{console.error(e);process.exitCode=1;});

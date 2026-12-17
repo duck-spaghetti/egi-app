@@ -1,3 +1,4 @@
+import {sourceScheduleDisplay} from './source-schedule.js';
 import {catalogueRuntime} from './local-catalogue.js';
 
 /** Adapt context.v1 compact pages; original evidence is never fetched by this loader. */
@@ -41,6 +42,7 @@ export function createLiveCatalogue({context,http,scope}){
    sources:canonicalDisplay?.sources||(display.source_names||[]).map(name=>({source_name:name})),
    place:row.place,places,geography:row.geography,access_tags:canonicalDisplay?.access_tags||places.flatMap(place=>place.access_tags),
    site_context:siteContext,
+   hours_display:row.mode==='published'?canonicalDisplay?.hours_display:siteContext?.sites?.length?{opening_note:'Scegli una sede per consultarne gli orari'}:sourceScheduleDisplay(detail.schedules,{timezone:context.profile?.timezone||'Europe/Rome'}),
    placement:{section:remote?'directory':(row.places||[]).some(place=>place.geometry)||row.place?.geometry?'services':'needs_position',issue:!(row.places||[]).some(place=>place.geometry)&&!row.place?.geometry&&!remote?'no_coordinates':null},
    preview_detail_available:true,description:text(detail.description),contacts:canonicalDisplay?.contacts||contacts,
    schedules:detail.schedules||[],conditions:canonicalDisplay?.conditions||detail.conditions||[],costs:detail.costs||[],
