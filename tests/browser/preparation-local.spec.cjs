@@ -138,3 +138,14 @@ test('library union controls remain readable in a narrow viewport',async({page})
  expect(editor.scroll).toBeLessThanOrEqual(editor.width+1);
  await page.screenshot({path:path.resolve('.local/egi_lane_b_context/derived-mobile.png'),fullPage:true});
 });
+test('union keeps parent selection beyond the displayed library page',async({page})=>{
+ await page.goto('/community/preparazioni?limit=1');
+ await page.getByRole('textbox',{name:'Nome della nuova preparazione',exact:true}).fill('Across pages');
+ await page.getByRole('button',{name:'Altre preparazioni di lavoro',exact:true}).click();
+ await page.getByLabel('Includi Context aggregate',{exact:true}).check();
+ await page.getByLabel('Includi Empty independent fixture',{exact:true}).check();
+ await page.getByRole('button',{name:'Prepara anteprima',exact:true}).click();
+ await expect(page.getByRole('heading',{name:'Anteprima della preparazione derivata',exact:true})).toBeVisible();
+ await expect(page.locator('#union-preview')).toContainText('Context aggregate');
+ await expect(page.locator('#union-preview')).toContainText('Empty independent fixture');
+});

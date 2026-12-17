@@ -8,12 +8,12 @@
 <div class="pagehead"><div><div class="eyebrow">Community</div><h1>{{ preparation.title if preparation else 'Preparazioni' }}</h1></div>{% if preparation %}<a class="button" href="/community/preparazioni">Tutte le preparazioni</a>{% endif %}</div>
 {% if not preparation %}
 <p>Scegli una preparazione. Gli archivi restano consultabili in sola lettura.</p>
-<form id="preparation-union"><fieldset><legend>Crea una preparazione derivata</legend><p>Scegli almeno due preparazioni di lavoro compatibili. Le origini restano conservate; gli archivi non vengono riaperti.</p><label>Nome della nuova preparazione<input name="title" maxlength="200" required></label>
+<form id="preparation-union" data-offset="{{ library.offset }}" data-limit="{{ limit }}" data-total="{{ library.total }}"><fieldset><legend>Crea una preparazione derivata</legend><p>Scegli almeno due preparazioni di lavoro compatibili. Le origini restano conservate; gli archivi non vengono riaperti.</p><label>Nome della nuova preparazione<input name="title" maxlength="200" required></label>
 {% for entry in library['items'] %}
 {% if entry.state == 'working' and entry.capabilities.merge.available %}<label><input type="checkbox" name="parent" value="{{ entry.preparation_id }}" data-revision="{{ entry.metadata_revision }}" data-title="{{ entry.title }}"> Includi {{ entry.title }}</label>{% endif %}
 <a class="line" href="/community/preparazioni/{{ entry.preparation_id }}"><span><strong>{{ entry.title }}</strong><small>{% if entry.state == 'archived' %}Archivio · sola lettura{% else %}Preparazione di lavoro · {{ entry.counts['items'] }} {{ 'scheda' if entry.counts['items'] == 1 else 'schede' }}{% endif %}</small></span>Apri →</a>
 {% else %}<p role="status">Nessuna preparazione disponibile per questo operatore.</p>{% endfor %}
-<button type="submit">Prepara anteprima</button><button type="button" id="union-cancel">Abbandona unione</button></fieldset></form><section id="union-preview" hidden aria-label="Anteprima unione"></section><p id="union-message" role="status"></p>
+<div id="union-more-parents"></div><button type="button" id="union-more">Altre preparazioni di lavoro</button><button type="submit">Prepara anteprima</button><button type="button" id="union-cancel">Abbandona unione</button></fieldset></form><section id="union-preview" hidden aria-label="Anteprima unione"></section><p id="union-message" role="status"></p>
 {% if library.offset %}<a class="button" href="?offset={{ [0,library.offset-limit]|max }}&amp;limit={{ limit }}">Precedenti</a>{% endif %}
 {% if library.offset + limit < library.total %}<a class="button" href="?offset={{ library.offset+limit }}&amp;limit={{ limit }}">Successive</a>{% endif %}
 {% elif chosen is defined %}

@@ -188,13 +188,13 @@ operative consumers, derived workflow, archive-dependent evidence and final revi
 ## Union, private editing and retained identity decisions
 
 The library now offers an explicit union form for compatible working preparations
-on the displayed page. Archived entries have no union control. Preview freezes the
+with paged loading of further parents that preserves existing selections.
+Archived entries have no union control. Preview freezes the
 chosen metadata/item versions; origin links open those exact retained versions.
 Confirmation creates one new preparation atomically. An uncertain confirmation
 keeps the original request key/body; a reload reads the durable attempt from the
 `unione` URL parameter rather than creating another preparation. No parent content
-is synchronized automatically into C. Parent selection across library pages and a
-long-running background progress experience remain further acceptance work.
+is synchronized automatically into C. A long-running background progress experience remains further acceptance work.
 
 Each working item links to its own preparation detail via `?item=...`; `version`
 selects an exact read-only version. Root preparations with the supported reviewer

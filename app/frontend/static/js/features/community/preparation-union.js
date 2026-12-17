@@ -7,7 +7,9 @@ export function bindPreparationUnion(root=globalThis.document,location=globalThi
   const form=root?.getElementById('preparation-union');
   if(!form)return null;
   const preview=root.getElementById('union-preview'),message=root.getElementById('union-message');
-  const fieldset=form.querySelector('fieldset');
+  const fieldset=form.querySelector('fieldset'),more=root.getElementById('union-more');
+  const initialOffset=Number(form.dataset.offset),initialLimit=Number(form.dataset.limit);
+  let next=initialOffset===0?initialLimit:0,total=Number(form.dataset.total);
   let pending=null,confirmation=null,attempt=null,busy=false,dirty=false,disposed=false;
   const labels=new Map([...form.querySelectorAll('[name="parent"]')].map(node=>[node.value,node.dataset.title]));
   const base='/api/community/preparazioni/unioni';
@@ -21,7 +23,27 @@ export function bindPreparationUnion(root=globalThis.document,location=globalThi
     if(!response.ok)throw failure(response);
     return response.json();
   }
-  function controls() {fieldset.disabled=busy;form.querySelectorAll('input').forEach(input=>input.disabled=Boolean(pending || attempt));form.querySelector('[type="submit"]').disabled=busy || Boolean(attempt);root.getElementById('union-cancel').disabled=busy;}
+  function controls() {fieldset.disabled=busy;form.querySelectorAll('input').forEach(input=>input.disabled=Boolean(pending || attempt));form.querySelector('[type="submit"]').disabled=busy || Boolean(attempt);root.getElementById('union-cancel').disabled=busy;more.disabled=busy || Boolean(pending || attempt) || next>=total;}
+  async function loadMore() {
+    if(busy || pending || attempt || next>=total)return;
+    busy=true;controls();
+    try {
+      const page=await request('/api/community/preparazioni?offset='+next+'&limit=50');
+      if(disposed)return;
+      total=page.total;next+=50;
+      if(next===initialOffset)next+=initialLimit;
+      for(const entry of page.items){
+        if(entry.state!=='working' || !entry.capabilities.merge.available || labels.has(entry.preparation_id))continue;
+        labels.set(entry.preparation_id,entry.title);
+        const label=root.createElement('label'),input=root.createElement('input');
+        input.type='checkbox';input.name='parent';input.value=entry.preparation_id;input.dataset.revision=String(entry.metadata_revision);input.dataset.title=entry.title;
+        label.append(input,' Includi '+entry.title);root.getElementById('union-more-parents').append(label);
+      }
+      message.textContent='Elenco dei lavori aggiornato. Le selezioni precedenti sono conservate.';
+    } catch(error) {message.textContent=error.message || 'Elenco non disponibile. Le selezioni precedenti sono conservate.';}
+    finally {busy=false;controls();}
+  }
+  more.addEventListener('click',loadMore);
   async function read(id,offset=0) {
     const value=await request(base+'/'+encodeURIComponent(id)+'?offset='+offset);
     if(disposed)return;
@@ -96,6 +118,7 @@ export function bindPreparationUnion(root=globalThis.document,location=globalThi
   root.getElementById('union-cancel').addEventListener('click',cancel);root.addEventListener('click',click);
   globalThis.window?.addEventListener('beforeunload',beforeUnload);
   globalThis.window?.addEventListener('pagehide',()=>{disposed=true;root.removeEventListener('click',click);globalThis.window.removeEventListener('beforeunload',beforeUnload);},{once:true});
+  controls();
   const resume=new URL(location.href).searchParams.get('unione');
   if(resume){busy=true;controls();read(resume).catch(error=>{message.textContent=error.message || 'Tentativo non disponibile.';}).finally(()=>{busy=false;controls();});}
   return {prepare,confirm,read,cancel};
