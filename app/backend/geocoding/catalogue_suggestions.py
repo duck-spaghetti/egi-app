@@ -104,7 +104,8 @@ class CatalogueSuggestions:
                             continue
                         if source.get('snapshot_id')!=result.get('snapshot_id'):
                             raise ValueError('local suggestion snapshot mismatch')
-                        address = Geocoder(None).normalize(source['address'])
+                        address = Geocoder(None).normalize({name:source['address'].get(name)
+                            for name in ('street','civic','city','province','zip','country')})
                         rows.append(dict(address=address_fields(address),label=address.formatted_address or address.line1,
                             source=local.name,attribution=local.attribution,local=dict(street_id=source['street_id'],snapshot_id=source['snapshot_id'],
                                                         civic=source['address'].get('civic'))))

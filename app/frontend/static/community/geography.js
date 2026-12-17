@@ -50,6 +50,7 @@ function renderChoicePreview(){
  const target=$('geo-choice-preview');target.replaceChildren();const action=$('geo-action').value;
  target.append(text('strong','Anteprima della decisione'));
  if(!opened){target.append(text('p','Apri una ricerca e le prove prima di decidere.'));return;}
+ if(opened.decision){target.append(text('p','Decisione già registrata: '+(actions[opened.decision.action]||'consulta la ricevuta')+'.'),text('small','Non è una nuova anteprima. Per una nuova scelta riapri le prove alle revisioni attuali.'));return;}
  const previous=snapshot.geography,chosen=action==='adopt'?selected?.candidate:action==='manual'?{latitude:$('geo-latitude').value?Number($('geo-latitude').value):null,longitude:$('geo-longitude').value?Number($('geo-longitude').value):null,precision:$('geo-precision').value}:previous;
  const describe=point=>pair(point)?`${point.latitude}, ${point.longitude} · ${precisions[point.precision]||'Precisione non indicata'}`:'Senza punto';
  target.append(text('p','Prima: '+describe(previous)),text('p',['defer','no_match'].includes(action)?'Dopo: punto precedente conservato; riesame ancora aperto.':chosen?'Dopo: '+describe(chosen):'Dopo: seleziona un candidato.'));

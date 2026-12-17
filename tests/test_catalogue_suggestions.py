@@ -21,7 +21,8 @@ class LocalCatalogue:
         """Supply the actual catalogue response shape, with a pinned snapshot."""
         self.calls += 1
         return dict(snapshot_id='fixture-snapshot',suggestions=[dict(kind='civic',street_id='123',snapshot_id='fixture-snapshot',
-            address=dict(street='Via Roma',civic='12',city='Roma',country='IT'))])
+            address=dict(street='Via Roma',civic='12',city='Roma',country='IT',
+                         formatted_address='Via Roma 12, Roma',municipality_code='058091'))])
 
 
 class CatalogueSuggestionsTests(unittest.IsolatedAsyncioTestCase):

@@ -417,3 +417,11 @@ is still created once per installer/application. The native lifecycle regression
 uses the exact B build eb9132f, its real Resources owner and B101 on an owned
 synthetic cluster; it checks local-present/absent and explicit-empty/explicit
 provider cases with no catalogue reads or geographic writes on page/plan access.
+
+The B/C integration regression uses the real local ANNCSU suggestion response,
+which includes display/provenance metadata. Only its six address facts enter the
+common normalizer; source keys, snapshot and attribution remain separate selection
+metadata. A committed decision is displayed as a receipt rather than a new
+before/after preview based on the now-current working point. The integrated
+browser proof consumes B2956de3 and C0669947 without merging producer branches;
+publication, owned multisite selection and full-corpus capacity remain separate.

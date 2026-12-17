@@ -4,6 +4,7 @@ from contextlib import contextmanager
 import importlib
 import io
 import os
+import re
 from pathlib import Path
 import subprocess
 import sys
@@ -12,6 +13,7 @@ import tempfile
 from types import ModuleType
 import unittest
 from unittest import mock
+from uuid import uuid4
 
 from fastapi.testclient import TestClient
 from jinja2 import ChoiceLoader, DictLoader
@@ -29,6 +31,8 @@ from app.backend.geocoding.models import ProviderReply
 class GeocoderLifecycleNativeTests(GeocoderLocalSessionNativeTests):
     """Use real B101 identity and B's pinned production composition/resource owner."""
 
+    build_revision = 'eb9132f38ad6f8d033b599c1fe9371f66cee3cbd'
+
     @classmethod
     def setUpClass(cls):
         """Snapshot B's exact commit without changing its worktree or importing drift."""
@@ -45,7 +49,13 @@ class GeocoderLifecycleNativeTests(GeocoderLocalSessionNativeTests):
         cls.local = importlib.import_module(package.__name__+'.backend.api.community.local')
         cls.config = importlib.import_module(package.__name__+'.backend.config')
         cls.address_module = importlib.import_module(package.__name__+'.backend.address_catalog')
+        database = Path(os.environ['EGI_DATABASE_REPO'])
+        seed = cls.cluster.base/'lifecycle-anncsu.sql'
+        seed.write_text('\\ir '+str(database/'tests/contract/catalogue-fixture.sql')+'\n'
+            "SELECT address_catalog.activate(pg_temp.catalogue_fixture('2026-12-01'));\n")
+        cls.cluster.file(seed)
         with psycopg.connect(cls.cluster.dsn(getpass.getuser())) as owner:
+            owner.execute('CREATE ROLE egi_lane_a_catalog_reader LOGIN IN ROLE egi_catalog_reader')
             for name,payload in [('reviewer-tools-pilot/runtime',{'evidence_sources':{}}),('metadata',{'categories':[]})]:
                 owner.execute('INSERT INTO editorial.catalogue_archives(archive,digest,payload) VALUES(%s,%s,%s) ON CONFLICT DO NOTHING',
                               (name,'synthetic-lifecycle-fixture',Jsonb(payload)))
@@ -67,6 +77,7 @@ class GeocoderLifecycleNativeTests(GeocoderLocalSessionNativeTests):
         api = '/api/community/geography/v1/'+ids['preparation_id']+'/'+ids['item_id']
         explicit = Provider('controlled',ProviderReply(()))
         original = reviews.CatalogueGeocoder
+        catalogue_read = self.address_module.AddressCatalog._read
         for name,configured,providers,expected in (
             ('local-default',True,None,['anncsu']),('absent-default',False,None,[]),
             ('explicit-empty',True,[],[]),('explicit-controlled',True,[explicit],['controlled'])):
@@ -74,7 +85,7 @@ class GeocoderLifecycleNativeTests(GeocoderLocalSessionNativeTests):
                 base = Path(directory)
                 cfg = self.config.Configuration(self.config.profile(),canonical=True,error_dir=base/'errors',
                     rate_file=base/'rate.lock',cycle_root=base/'cycleways',map3d_root=base/'map3d',
-                    address_catalog_database_url=SecretStr(self.cluster.dsn('egi_lane_a_local')) if configured else None)
+                    address_catalog_database_url=SecretStr(self.cluster.dsn('egi_lane_a_catalog_reader')) if configured else None)
                 consumers = []
                 def captured(*args,**kwargs):
                     """Observe the actual per-request consumers without replacing their behavior."""
@@ -119,6 +130,19 @@ class GeocoderLifecycleNativeTests(GeocoderLocalSessionNativeTests):
                         self.assertEqual(before,after)
                         reads.assert_not_called()
                         self.assertEqual(explicit.calls,0)
+                        if name=='local-default':
+                            # Real SQL returns provenance/display metadata in addition to
+                            # address facts. Normalization must consume only its own fields.
+                            reads.side_effect = lambda sql,parameters: catalogue_read(resources.address_catalog,sql,parameters)
+                            token = re.search(r'name="egi-local-token" content="([a-f0-9]+)"',response.text).group(1)
+                            snapshot = client.get(api).json()
+                            typed = client.post(api+'/autocomplete',json=dict(item_version_id=snapshot['context']['item_version_id'],
+                                text='VIA OSTIENSE 12/A',city='Roma',country='IT',providers=[],input_id=str(uuid4()),revision=1,external=False),
+                                headers={'origin':'http://testserver','x-egi-local-token':token})
+                            self.assertEqual(typed.status_code,200,typed.text)
+                            self.assertEqual(typed.json()['outcome'],'found')
+                            self.assertEqual(typed.json()['suggestions'][0]['address']['civic'],'12A')
+                            self.assertEqual(reads.call_count,1)
 
 
 def load_tests(loader,tests,pattern):
