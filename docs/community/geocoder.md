@@ -432,3 +432,9 @@ selections, not provider quota identity. Identical address text/coordinates on t
 targets cannot exchange selection receipts; the legacy no-target path remains
 separate. Binding the reviewed B115 site/version envelope to that target belongs
 to the multisite integration and is not inferred from source claims.
+
+`geocoding.sites.SiteTarget` carries the six explicit UUIDs in the reviewed B115
+resolver/writer order. A missing binding or expected version is rejected rather
+than resolved to the first site. Its selection-cache target includes binding and
+site versions; the item version remains an additional independent global fence.
+This value object neither resolves membership nor grants a database capability.
