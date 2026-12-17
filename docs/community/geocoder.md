@@ -408,6 +408,9 @@ Candidate list selection highlights its map symbol; clicking an available candid
 symbol selects that same radio without saving. The decision preview shows the
 previous/proposed point and precision, unchanged address, selected scope and
 explicit verification intent beside the confirm action. Publication stays separate.
+Keeping a point previews an explicitly selected classification and its approximation
+banner while preserving the previous coordinates. With no classification override,
+the preview retains the current precision. The previous-point comparison is unchanged.
 
 The implicit local provider is resolved from `request.app.state.resources` for
 each request, after B's resource-owner lifespan has run. Installation may happen
