@@ -67,6 +67,7 @@ test('denied preference storage leaves explicit preparation usable',async({page}
 });
 test('explicit union creates one derived preparation and retains historical origin links',async({page})=>{
  await page.goto('/community/preparazioni');
+ await expect(page).toHaveTitle('Preparazioni · EGI');
  await page.locator('[name="title"]').fill('Browser derived');
  await page.locator('[name="parent"][value="'+PID+'"]').check();
  await page.locator('[name="parent"][value="96000000-0000-0000-0000-000000000002"]').check();
@@ -103,6 +104,7 @@ test('explicit union creates one derived preparation and retains historical orig
 });
 test('canonical overlap stays explicit until a private kept and retired decision',async({page})=>{
  await page.goto('/community/preparazioni');
+ await expect(page).toHaveTitle('Preparazioni · EGI');
  await page.locator('[name="title"]').fill('Browser overlap');
  await page.locator('[name="parent"][value="'+PID+'"]').check();
  await page.getByLabel('Includi Context derived',{exact:true}).check();

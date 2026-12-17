@@ -227,3 +227,20 @@ historical read-only views, foreign items and contradictory explicit contexts.
 The approved confirmation ceiling is45s; ordinary operations retain their shorter
 factory timeout and the5s lock wait. Compact-page budget scales at512KiB per50
 summaries, including explicit200-row pages, without silent truncation.
+
+
+## Navigation approval handoff to C
+
+After the real editor's asynchronous `beforeLeave` returns true, B dispatches a
+plain bubbling `egi:community-navigation-approved` event from the original anchor,
+exactly once and immediately before `location.assign`. The event has no payload.
+C may use it solely to close its transient mobile panel; it changes no preference,
+identity, capability or navigation authority. Denied/failed/waiting saves,
+modified clicks, downloads and links targeting another browsing context emit
+nothing. C checks `defaultPrevented` after ordinary click propagation. B does not
+own or edit C's navigation implementation.
+
+The transport Node suite checks approval-before-assign ordering, async duplicate
+clicks, denied/throwing guards and modifier/other-context exclusions. Full mobile
+B/C integration needs C's corresponding revision; a browser run pinned to the
+older shell does not constitute that final integration proof.

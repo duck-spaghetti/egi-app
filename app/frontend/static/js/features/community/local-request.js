@@ -56,7 +56,7 @@ export function bindPreparationNavigation({root=globalThis.document,location=glo
   const click=async event=>{
     const anchor=event.target.closest?.('a[href]');
     if(event.defaultPrevented || event.button!==0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey ||
-      !anchor || anchor.target==='_blank' || anchor.hasAttribute('download'))return;
+      !anchor || anchor.target && anchor.target!=='_self' || anchor.hasAttribute('download'))return;
     const target=new URL(anchor.href,location.href),current=new URL(location.href);
     if(target.origin!==current.origin || !target.pathname.startsWith('/community'))return;
     if(preparation && !target.pathname.startsWith('/community/preparazioni') && !target.pathname.startsWith('/community/geografia/') && !target.searchParams.has('preparation'))
@@ -67,7 +67,10 @@ export function bindPreparationNavigation({root=globalThis.document,location=glo
     if(navigating)return;
     navigating=true;
     try {
-      if(await beforeLeave(target))location.assign(target.href);
+      if(await beforeLeave(target)) {
+        anchor.dispatchEvent(new Event('egi:community-navigation-approved',{bubbles:true}));
+        location.assign(target.href);
+      }
     } catch(error) {onError(error);}
     finally {navigating=false;}
   };
