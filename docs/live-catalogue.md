@@ -207,3 +207,10 @@ Mappings use the existing explicit aliases and report removed positive codes.
 `tests/test_offer_selection.cjs` covers singleton conjunction, split-site refusal,
 multiple choices, legacy compatibility and 2D/3D handoff; transition tests cover
 positive code mapping and bounds. This does not claim completed browser acceptance.
+
+Legacy public browsing retains the exclusion-era treatment of services whose
+selected need has no declared offering: choosing a browse chip does not hide that
+unknown legacy row. Explicit `offersSelected` remains strict for `trial` and
+`published` local catalogue DTOs, including singleton choices and same-site
+conjunctions. The compatibility branch does not synthesize offers or change the
+private selection transport.

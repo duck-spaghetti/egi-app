@@ -141,7 +141,7 @@ function passesFilters(p, skip = null, now = new Date(), terms = searchTerms()) 
       if (!f.cats.has(slug)) return false;
       const mine = offers.filter(o => o.need === slug);
       const selected=offerSelection(f,state.taxonomy,slug),narrowed=selected.narrowed;
-      return skip === "offer" || (!mine.length ? !selected.explicit&&!(p.raw?.data_status==='unreviewed_operator_export'&&narrowed) : mine.some(o => selected.includes(o.code)));
+      return skip === "offer" || (!mine.length ? !(['trial','published'].includes(p.raw?.mode)&&selected.explicit)&&!(p.raw?.data_status==='unreviewed_operator_export'&&narrowed) : mine.some(o => selected.includes(o.code)));
     });
     if (!ok) return false;
   }
