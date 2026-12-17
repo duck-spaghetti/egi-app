@@ -31,3 +31,10 @@ socket-only B target with B101/B115. They verify real cookies, Origin/token, clo
 payloads, CAS/retry, exact history, no inherited point and public invariants.
 Browser and full semantic/public-site filter acceptance are tracked separately;
 this partial checkpoint does not close M1/M2a or B113.
+
+
+Selector identity: a view-model option always uses `binding_id`, assigned after
+spreading source fields. Published facts also carry an `id` for the physical
+site; that value must not overwrite the service/site binding identity. Selection
+and marker associations continue to resolve the exact binding, including shared
+sites and multiple bindings for a service. This does not change stored IDs.

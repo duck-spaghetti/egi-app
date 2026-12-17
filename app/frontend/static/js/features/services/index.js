@@ -213,7 +213,7 @@ async function openDetail(id,bindingId=null) {
    document.getElementById('detail-content').prepend(host);
    if(selected)facts.innerHTML=renderSiteFacts({common:siteContext.common,site:selected});
    siteSelector=createSiteSelector({host:choice,onSelect:binding=>{void openDetail(id,binding);}});
-   siteSelector.update({sites:siteContext.sites.map(site=>({id:site.binding_id,...site})),selectedId:bindingId,availability:'ready'});
+   siteSelector.update({sites:siteContext.sites.map(site=>({...site,id:site.binding_id})),selectedId:bindingId,availability:'ready'});
   }
   bindServiceButtons();
   bindServiceSheet(poi);

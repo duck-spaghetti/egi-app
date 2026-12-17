@@ -7,7 +7,7 @@ export function bootSites(root=document) {
   const host=root.querySelector('[data-preparation-sites]'),data=root.getElementById('preparation-sites-bootstrap');
   if(!host || !data)return null;
   const value=JSON.parse(data.textContent),facts=host.querySelector('[data-site-facts]'),actions=host.querySelector('[data-site-actions]');
-  const sites=value.sites.map(site=>({id:site.binding_id,...site}));
+  const sites=value.sites.map(site=>({...site,id:site.binding_id}));
   const select=id=>{
     const site=value.sites.find(row=>row.binding_id===id);
     facts.replaceChildren();actions.replaceChildren();
