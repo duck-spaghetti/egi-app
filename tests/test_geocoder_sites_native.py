@@ -5,6 +5,7 @@ rolls back its synthetic choices; the owned cluster always closes at class exit.
 """
 from contextlib import contextmanager
 from concurrent.futures import ThreadPoolExecutor
+import asyncio
 import getpass
 import io
 import os
@@ -18,7 +19,15 @@ from uuid import uuid4
 
 import psycopg
 from psycopg.types.json import Jsonb
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
 
+from app.backend.api.community.geography import create_geography_router
+from app.backend.geocoding import Candidate
+from app.backend.geocoding.catalogue_suggestions import CatalogueSuggestions
+from app.backend.geocoding.models import ProviderReply
+from app.backend.geocoding.site_reviews import SiteCatalogueGeocoder
+from tests.test_geocoder import Provider
 from tests import native
 from tests.native import PG
 
@@ -367,6 +376,59 @@ class GeographicSitesNativeTests(unittest.TestCase):
         with self.transaction() as db:
             self.assertEqual(self.value(db,'read_geographic_site_review(%s)',(review['review_id'],))['review']['review_id'],review['review_id'])
 
+    def test_zx_consumer_search_choice_retry_and_reconfirm(self):
+        """The real consumer requires selection, retains proof and reopens without a call."""
+        with psycopg.connect(self.dsn()) as db:
+            db.execute('SELECT editorial.verify_local_session(%s,%s,\'geography\',%s,%s,true)',
+                       (self.instance,'a'*64,self.preparation,self.item))
+            binding=self.add_site(db)
+
+        @contextmanager
+        def transactions():
+            """Open/verify/close each operation; no transaction spans a provider wait."""
+            with psycopg.connect(self.dsn()) as db:
+                db.execute('SELECT editorial.verify_local_session(%s,%s,\'geography\',%s,%s,true)',
+                           (self.instance,'a'*64,self.preparation,self.item))
+                yield db
+
+        point=Candidate('school',41.96,12.56,'Roma','Via Giolitti 241/g',precision='civic',origin='controlled')
+        provider=Provider('controlled',ProviderReply((point,)))
+        service=SiteCatalogueGeocoder(transactions,providers=[provider],scope='a095-controlled-site-consumer',suggestions=CatalogueSuggestions())
+        ids=dict(preparation_id=self.preparation,item_id=self.item)
+        chooser=service.item(ids)
+        self.assertTrue(chooser['details']['selection_required'])
+        service.plans(ids)
+        self.assertEqual(provider.calls,0)
+        address=dict(line1='Via Giolitti 241/g',city='Roma',country='IT')
+        with self.assertRaises(ValueError):
+            asyncio.run(service.search({**ids,'item_version_id':chooser['context']['item_version_id'],'mode':'compare','purpose':'missing'},
+                {},address,['controlled'],uuid4()))
+        self.assertEqual(provider.calls,0)
+        snapshot=service.item({**ids,'binding_id':binding})
+        context={key:snapshot['context'][key] for key in ('preparation_id','item_id','item_version_id','binding_id','binding_version_id','site_version_id')}
+        context.update(mode='reexamine',purpose='missing')
+        found=asyncio.run(service.search(context,snapshot['expected_heads'],address,['controlled'],uuid4()))
+        observation=next(row for row in found['observations'] if row['provider']=='controlled' and row['outcome']=='succeeded')
+        self.assertEqual(provider.calls,1)
+        preview=service.impact(context,found['review']['review_id'])
+        decision=dict(action='adopt',scope='single',note='Explicit controlled school choice',verify=False,
+                      observation_id=observation['observation_id'],candidate_id=observation['payload']['candidates'][0]['id'])
+        key=uuid4()
+        result=service.decide_preview(context,found['review']['review_id'],found['review']['expected_heads'],preview['digest'],decision,key)
+        self.assertEqual(result,service.decide_preview(context,found['review']['review_id'],found['review']['expected_heads'],preview['digest'],decision,key))
+        self.assertEqual(provider.calls,1)
+        current=service.item({**ids,'binding_id':binding})
+        self.assertTrue(current['geography']['valid'])
+        newer={key:current['context'][key] for key in ('preparation_id','item_id','item_version_id','binding_id','binding_version_id','site_version_id')}
+        newer.update(mode='compare',purpose='comparison')
+        reopened=asyncio.run(service.reconfirm(newer,current['expected_heads'],found['review']['review_id'],uuid4()))
+        self.assertEqual(reopened['provider_calls'],0)
+        self.assertEqual(provider.calls,1)
+        other=next(site['binding_id'] for site in current['site_context']['sites'] if site['binding_id']!=binding)
+        with self.assertRaises(ValueError):
+            service.review({**ids,'binding_id':other},found['review']['review_id'])
+        self.assertTrue(any(row['action']=='adopt' for row in service.history({**ids,'binding_id':binding})['items']))
+
     def test_zy_concurrent_receipt_retry_and_distinct_confirmations(self):
         """Two real transactions produce one receipt or one actual stale-head refusal."""
         def opened(db):
@@ -411,4 +473,56 @@ class GeographicSitesNativeTests(unittest.TestCase):
             results=list(pool.map(confirm,attempts))
         self.assertEqual(sum(isinstance(result,dict) for result in results),1)
         self.assertIn('40001',results)
+
+    def test_zx_http_binding_versions_and_scope_preview(self):
+        """HTTP routing preserves explicit fences and requires the actual chosen scope."""
+        with psycopg.connect(self.dsn()) as db:
+            db.execute('SELECT editorial.verify_local_session(%s,%s,\'geography\',%s,%s,true)',
+                       (self.instance,'a'*64,self.preparation,self.item))
+            binding=self.add_site(db)
+
+        @contextmanager
+        def transactions():
+            """Verify fixture B101 for each DB operation; HTTP session transport is tested separately."""
+            with psycopg.connect(self.dsn()) as db:
+                db.execute('SELECT editorial.verify_local_session(%s,%s,\'geography\',%s,%s,true)',
+                           (self.instance,'a'*64,self.preparation,self.item))
+                yield db
+
+        provider=Provider('controlled',ProviderReply((Candidate('http-school',41.97,12.57,'Roma','Via Giolitti 241/g',
+                                                              precision='civic',origin='controlled'),)))
+        service=SiteCatalogueGeocoder(transactions,providers=[provider],scope='a095-http-routing',suggestions=CatalogueSuggestions())
+        app=FastAPI()
+        app.include_router(create_geography_router(lambda request,mutation:service))
+        base=f'/api/community/geography/v1/{self.preparation}/{self.item}'
+        with TestClient(app) as client:
+            chooser=client.get(base).json()
+            self.assertTrue(chooser['details']['selection_required'])
+            self.assertEqual(client.get(base+'?binding=invalid').status_code,422)
+            self.assertEqual(client.get(base+'?binding='+str(uuid4())).status_code,404)
+            self.assertEqual(client.get(base+'?binding='+binding+'&binding='+binding).status_code,422)
+            selected=client.get(base,params=dict(binding=binding)).json()
+            context={key:selected['context'][key] for key in ('item_version_id','binding_version_id','site_version_id')}
+            body={**context,'mode':'reexamine','purpose':'missing','expected_heads':selected['expected_heads'],
+                  'address':dict(line1='Via Giolitti 241/g',city='Roma',country='IT'),'providers':['controlled'],'request_key':str(uuid4())}
+            incomplete={key:value for key,value in body.items() if key!='site_version_id'}
+            self.assertEqual(client.post(base+'/search',params=dict(binding=binding),json=incomplete).status_code,422)
+            self.assertEqual(provider.calls,0)
+            found=client.post(base+'/search',params=dict(binding=binding),json=body)
+            self.assertEqual(found.status_code,200,found.text)
+            found=found.json()
+            review=found['review']['review_id']
+            observation=next(row for row in found['observations'] if row['provider']=='controlled' and row['outcome']=='succeeded')
+            preview=client.get(base+'/reviews/'+review+'/impact',params=dict(binding=binding,scope='single')).json()
+            decision=dict(expected_heads=found['review']['expected_heads'],impact_digest=preview['digest'],request_key=str(uuid4()),
+                decision=dict(action='adopt',scope='shared',verify=False,note='Explicit HTTP scope choice',
+                              observation_id=observation['observation_id'],candidate_id=observation['payload']['candidates'][0]['id']))
+            self.assertEqual(client.post(base+'/reviews/'+review+'/decision',params=dict(binding=binding),json=decision).status_code,409)
+            preview=client.get(base+'/reviews/'+review+'/impact',params=dict(binding=binding,scope='shared')).json()
+            self.assertTrue(preview['items'][0]['label'])
+            decision['impact_digest']=preview['digest']
+            result=client.post(base+'/reviews/'+review+'/decision',params=dict(binding=binding),json=decision)
+            self.assertEqual(result.status_code,200,result.text)
+            self.assertEqual(client.get(base+'/reviews/'+review).status_code,422)
+            self.assertEqual(provider.calls,1)
 

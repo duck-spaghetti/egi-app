@@ -60,13 +60,38 @@ async def bounded_body(request, required, optional=()):
         raise HTTPException(422,'invalid_geographic_request') from None
 
 
-def choice_context(preparation_id,item_id,body):
+def displayed_context(request,preparation_id,item_id):
+    """Keep the explicit binding in the authorized route context, never a body override."""
+    context=dict(preparation_id=str(preparation_id),item_id=str(item_id))
+    if 'binding' in request.query_params:
+        values=request.query_params.getlist('binding')
+        if len(values)!=1:
+            raise ValueError('ambiguous geographic site')
+        context['binding_id']=str(UUID(values[0]))
+    return context
+
+
+def revision_context(request,preparation_id,item_id,body):
+    """Require both expected site versions only for an explicitly selected binding."""
+    context=displayed_context(request,preparation_id,item_id)
+    context['item_version_id']=str(UUID(body['item_version_id']))
+    if context.get('binding_id') is not None:
+        for key in ('binding_version_id','site_version_id'):
+            context[key]=str(UUID(body[key]))
+    elif any(key in body for key in ('binding_version_id','site_version_id')):
+        raise ValueError('site versions without explicit binding')
+    return context
+
+
+def choice_context(preparation_id,item_id,body,request=None):
     """Keep target identity in the route and only reviewed revision/intent in the body."""
     version = str(UUID(body['item_version_id']))
     mode, purpose = body['mode'], body['purpose']
     if mode not in ('ordinary','reexamine','compare') or purpose not in ('missing','doubt','comparison','address_changed'):
         raise ValueError('invalid geographic intent')
-    return dict(preparation_id=str(preparation_id),item_id=str(item_id),item_version_id=version,mode=mode,purpose=purpose)
+    context=revision_context(request,preparation_id,item_id,body) if request is not None else dict(
+        preparation_id=str(preparation_id),item_id=str(item_id),item_version_id=version)
+    return {**context,'mode':mode,'purpose':purpose}
 
 
 def create_geography_router(factory):
@@ -78,14 +103,14 @@ def create_geography_router(factory):
         """Read current/public/source facts without initiating any lookup."""
         with geographic_errors():
             service = factory(request,mutation=False)
-            return await asyncio.to_thread(service.item,dict(preparation_id=str(preparation_id),item_id=str(item_id)))
+            return await asyncio.to_thread(service.item,displayed_context(request,preparation_id,item_id))
 
     @router.get('/plans')
     async def plans(request: Request,preparation_id: UUID,item_id: UUID):
         """Describe configured capabilities and limits without disclosure or spending."""
         with geographic_errors():
             return await asyncio.to_thread(factory(request,mutation=False).plans,
-                dict(preparation_id=str(preparation_id),item_id=str(item_id)))
+                displayed_context(request,preparation_id,item_id))
 
     @router.get('/history')
     async def history(request: Request,preparation_id: UUID,item_id: UUID,
@@ -93,7 +118,7 @@ def create_geography_router(factory):
         """Read a bounded page of immutable research and decision summaries."""
         with geographic_errors():
             return await asyncio.to_thread(factory(request,mutation=False).history,
-                dict(preparation_id=str(preparation_id),item_id=str(item_id)),offset,limit)
+                displayed_context(request,preparation_id,item_id),offset,limit)
 
     @router.get('/reviews/{review_id}')
     async def review(request: Request,preparation_id: UUID,item_id: UUID,review_id: UUID,
@@ -101,22 +126,23 @@ def create_geography_router(factory):
         """Read only a review bound to the displayed authorized item."""
         with geographic_errors():
             return await asyncio.to_thread(factory(request,mutation=False).review,
-                dict(preparation_id=str(preparation_id),item_id=str(item_id)),str(review_id),offset,limit)
+                displayed_context(request,preparation_id,item_id),str(review_id),offset,limit)
 
     @router.get('/reviews/{review_id}/impact')
     async def impact(request: Request,preparation_id: UUID,item_id: UUID,review_id: UUID,
-                     offset: int=Query(0,ge=0),limit: int=Query(50,ge=1,le=200)):
+                     offset: int=Query(0,ge=0),limit: int=Query(50,ge=1,le=200),scope: str=Query('single',pattern='^(single|shared)$')):
         """Preview all affected identities across pages before a scope choice."""
         with geographic_errors():
-            return await asyncio.to_thread(factory(request,mutation=False).impact,
-                dict(preparation_id=str(preparation_id),item_id=str(item_id)),str(review_id),offset,limit)
+            context=displayed_context(request,preparation_id,item_id)
+            parameters=(offset,limit,scope) if context.get('binding_id') is not None else (offset,limit)
+            return await asyncio.to_thread(factory(request,mutation=False).impact,context,str(review_id),*parameters)
 
     @router.post('/search')
     async def search(request: Request,preparation_id: UUID,item_id: UUID):
         """Run only the explicitly selected configured provider plan at captured heads."""
-        body = await bounded_body(request,('item_version_id','mode','purpose','expected_heads','address','providers','request_key'),('selection',))
+        body = await bounded_body(request,('item_version_id','mode','purpose','expected_heads','address','providers','request_key'),('selection','binding_version_id','site_version_id'))
         with geographic_errors():
-            context = choice_context(preparation_id,item_id,body)
+            context = choice_context(preparation_id,item_id,body,request)
             if not isinstance(body['providers'],list) or any(not isinstance(name,str) for name in body['providers']):
                 raise ValueError('invalid providers')
             parameters = (context,body['expected_heads'],body['address'],body['providers'],UUID(body['request_key']))
@@ -126,20 +152,20 @@ def create_geography_router(factory):
     @router.post('/autocomplete')
     async def autocomplete(request: Request,preparation_id: UUID,item_id: UUID):
         """Keep typeahead intent, query revisions and opaque selections in a bound runtime."""
-        body = await bounded_body(request,('item_version_id','text','city','country','providers','input_id','revision','external'))
+        body = await bounded_body(request,('item_version_id','text','city','country','providers','input_id','revision','external'),('binding_version_id','site_version_id'))
         with geographic_errors():
             if type(body['external']) is not bool or type(body['revision']) is not int or not 1<=body['revision']<=2**53:
                 raise ValueError('invalid autocomplete intent')
-            context = dict(preparation_id=str(preparation_id),item_id=str(item_id),item_version_id=str(UUID(body['item_version_id'])))
+            context = revision_context(request,preparation_id,item_id,body)
             return await factory(request,mutation=True).autocomplete(context,body['text'],body['city'],body['country'],
                 body['providers'],str(UUID(body['input_id'])),body['revision'],body['external'])
 
     @router.post('/reconfirm')
     async def reconfirm(request: Request,preparation_id: UUID,item_id: UUID):
         """Reopen retained observations at new heads without any provider call."""
-        body = await bounded_body(request,('item_version_id','mode','purpose','expected_heads','source_review_id','request_key'))
+        body = await bounded_body(request,('item_version_id','mode','purpose','expected_heads','source_review_id','request_key'),('binding_version_id','site_version_id'))
         with geographic_errors():
-            return await factory(request,mutation=True).reconfirm(choice_context(preparation_id,item_id,body),
+            return await factory(request,mutation=True).reconfirm(choice_context(preparation_id,item_id,body,request),
                 body['expected_heads'],str(UUID(body['source_review_id'])),UUID(body['request_key']))
 
     @router.post('/reviews/{review_id}/decision')
@@ -148,7 +174,7 @@ def create_geography_router(factory):
         body = await bounded_body(request,('expected_heads','impact_digest','decision','request_key'))
         with geographic_errors():
             return await asyncio.to_thread(factory(request,mutation=True).decide_preview,
-                dict(preparation_id=str(preparation_id),item_id=str(item_id)),str(review_id),body['expected_heads'],
+                displayed_context(request,preparation_id,item_id),str(review_id),body['expected_heads'],
                 body['impact_digest'],body['decision'],UUID(body['request_key']))
 
     return router
@@ -168,7 +194,7 @@ def create_geography_view(factory):
         """Render current facts, configured plans and history without starting a search."""
         with geographic_errors():
             service = factory(request,mutation=False)
-            context = dict(preparation_id=str(preparation_id),item_id=str(item_id))
+            context = displayed_context(request,preparation_id,item_id)
             snapshot = await asyncio.to_thread(service.item,context)
             plans = await asyncio.to_thread(service.plans,context)
             history = await asyncio.to_thread(service.history,context)
@@ -197,7 +223,7 @@ def install_geography(application,sessions,*,providers=None,suggestions=None):
     """
     from ...geocoding.anncsu import Anncsu
     from ...geocoding.catalogue_suggestions import CatalogueSuggestions
-    from ...geocoding.reviews import CatalogueGeocoder
+    from ...geocoding.site_reviews import SiteCatalogueGeocoder
     if getattr(application.state,'catalogue_geography_installed',False):
         raise ValueError('catalogue geography already installed')
     configured = tuple(providers) if providers is not None else None
@@ -213,7 +239,7 @@ def install_geography(application,sessions,*,providers=None,suggestions=None):
             resources = getattr(request.app.state,'resources',None)
             catalogue = getattr(resources,'address_catalog',None)
             selected = (Anncsu(catalogue),) if catalogue is not None else ()
-        return CatalogueGeocoder(sessions.transactions(request,mutation=mutation,**ids,purpose='geography'),
+        return SiteCatalogueGeocoder(sessions.transactions(request,mutation=mutation,**ids,purpose='geography'),
             providers=selected,scope=sessions.quota_scope(request),suggestions=runtime)
 
     application.include_router(create_geography_router(factory))

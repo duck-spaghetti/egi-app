@@ -3,8 +3,12 @@ import {createGeographySuggestions} from './geography-suggestions.js';
 const boot = JSON.parse(document.getElementById('geo-bootstrap').textContent);
 const $ = id => document.getElementById(id);
 let snapshot=boot.snapshot, history=boot.history, opened=null, selected=null, impact=null, busy=false, retry=null, draftDirty=false;
+let siteSelector=null,siteFacts=null;
 const token=document.querySelector('meta[name=egi-local-token]').content;
-const query=new URLSearchParams(location.search), follow=query.has('catalogue')?'?'+new URLSearchParams({catalogue:query.get('catalogue')}):'';
+const query=new URLSearchParams(location.search), forwarded=new URLSearchParams();
+if(query.has('catalogue'))forwarded.set('catalogue',query.get('catalogue'));
+if(snapshot.selected_binding_id)forwarded.set('binding',snapshot.selected_binding_id);
+const follow=forwarded.size?'?'+forwarded:'';
 const status=(text,error=false)=>{ $('geo-status').textContent=text; $('geo-status').dataset.error=String(error); };
 const text=(tag,value,className='')=>{const el=document.createElement(tag);el.textContent=value;el.className=className;return el;};
 const pair=point=>point&&Number.isFinite(point.latitude)&&Number.isFinite(point.longitude);
@@ -23,8 +27,8 @@ if(map){
  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'}).addTo(map);
  map.on('click',event=>{if(busy||!snapshot.editing?.available||!$('geo-manual-map').checked||snapshot.details.selection_required)return;$('geo-latitude').value=event.latlng.lat.toFixed(7);$('geo-longitude').value=event.latlng.lng.toFixed(7);$('geo-action').value='manual';draftDirty=true;controls();status('Punto manuale preparato. Documenta precisione, metodo e motivo prima di confermare.');});
 }
-function heads(){const c=snapshot.context;return c.target_kind==='derived'?{item_version_id:c.item_version_id}:{service_work:c.canonical_work_revision_id,service_public:c.canonical_public_revision_id,location_work:c.location_work_revision_id,location_public:c.location_public_revision_id};}
-function context(){return {item_version_id:snapshot.context.item_version_id,mode:$('geo-mode').value,purpose:$('geo-purpose').value,expected_heads:heads()};}
+function heads(){if(snapshot.selected_binding_id)return snapshot.expected_heads;const c=snapshot.context;return c.target_kind==='derived'?{item_version_id:c.item_version_id}:{service_work:c.canonical_work_revision_id,service_public:c.canonical_public_revision_id,location_work:c.location_work_revision_id,location_public:c.location_public_revision_id};}
+function context(){return {item_version_id:snapshot.context.item_version_id,...(snapshot.selected_binding_id?{binding_version_id:snapshot.context.binding_version_id,site_version_id:snapshot.context.site_version_id}:{}),mode:$('geo-mode').value,purpose:$('geo-purpose').value,expected_heads:heads()};}
 async function api(path,body,signal){
  const suffix=path.includes('?')?follow.replace('?','&'):follow;
  const response=await fetch(boot.api+path+suffix,{method:body?'POST':'GET',credentials:'same-origin',cache:'no-store',signal,headers:body?{'Content-Type':'application/json','X-EGI-Local-Token':token}:{},body:body?JSON.stringify(body):undefined});
@@ -42,8 +46,8 @@ function controls(){
  for(const field of document.querySelectorAll('#geo-search input,#geo-search select,#geo-search button,#geo-decision input,#geo-decision select,#geo-decision textarea,#geo-decision button'))field.disabled=blocked||field.dataset.unavailable==='true'||(field.id==='geo-verification-address'&&snapshot.context.target_kind==='derived');
  for(const field of document.querySelectorAll('#geo-candidates input'))field.disabled=blocked||!!opened?.decision||field.dataset.unavailable==='true';
  $('geo-manual-map').disabled=blocked;$('geo-save').disabled=blocked||!opened||!!opened.decision||!impact;$('geo-reconfirm').disabled=blocked||!opened;
- $('geo-save').textContent=snapshot.context.target_kind==='derived'?'Conferma la decisione privata':$('geo-scope').value==='shared'&&impact?`Conferma per tutti i ${impact.total} servizi`:'Conferma solo per questo servizio';
- let warning=$('geo-readonly-warning');if(!warning){warning=text('p','Questa scheda è consultabile in sola lettura. Ricerca e decisioni non sono disponibili.','geo-warning');warning.id='geo-readonly-warning';$('geo-status').after(warning);}warning.hidden=!readOnly;renderChoicePreview();
+ $('geo-save').textContent=snapshot.context.target_kind==='derived'?'Conferma la decisione privata':$('geo-scope').value==='shared'&&impact?`Conferma per tutti i ${impact.services_total??impact.total} servizi`:'Conferma solo per questo servizio';
+ let warning=$('geo-readonly-warning');if(!warning){warning=text('p','','geo-warning');warning.id='geo-readonly-warning';$('geo-status').after(warning);}warning.textContent=snapshot.editing?.reason==='physical_site_required'?'Questo legame descrive un’area. Associa una sede fisica nella preparazione prima di scegliere un punto.':'Questa scheda è consultabile in sola lettura. Ricerca e decisioni non sono disponibili.';warning.hidden=!readOnly;renderChoicePreview();renderSiteChoice();
 }
 function addMarker(point,label,color,options={}){if(!map||!pair(point))return null;return L.circleMarker([point.latitude,point.longitude],{radius:8,color,fillColor:color,fillOpacity:.65,...options}).bindTooltip(text('span',label)).addTo(markers);}
 function renderChoicePreview(){
@@ -56,7 +60,7 @@ function renderChoicePreview(){
  target.append(text('p','Prima: '+describe(previous)),text('p',['defer','no_match'].includes(action)?'Dopo: punto precedente conservato; riesame ancora aperto.':chosen?'Dopo: '+describe(chosen):'Dopo: seleziona un candidato.'));
  if(approximate(chosen?.precision))target.append(text('p',banner(chosen.precision),'geo-banner'));
  target.append(text('p','Indirizzo della scheda conservato: '+(snapshot.details.address||'non indicato')));
- target.append(text('p',snapshot.context.target_kind==='derived'?'Ambito: sola versione privata; genitore e canonico invariati.':$('geo-scope').value==='shared'?`Ambito: tutti i ${impact?.total??'…'} servizi dell’anteprima.`:'Ambito: solo questo servizio; eventuale separazione della sede condivisa.'));
+ target.append(text('p',snapshot.context.target_kind==='derived'?'Ambito: sola versione privata; genitore e canonico invariati.':$('geo-scope').value==='shared'?`Ambito: tutti i ${impact?.services_total??impact?.total??'…'} servizi dell’anteprima.`:'Ambito: solo questo servizio; eventuale separazione della sede condivisa.'));
  target.append(text('p',$('geo-verify').checked?(snapshot.context.target_kind==='derived'?'Verifica: sola intenzione privata documentata.':'Verifica editoriale richiesta esplicitamente; il server ricontrolla prova e indirizzo.'):'Nessuna nuova verifica editoriale richiesta.'));
  target.append(text('small','La revisione pubblica resta invariata. Soltanto il pulsante di conferma registra la decisione.'));
 }
@@ -72,11 +76,13 @@ function pointCard(title,point,details=''){
 }
 function renderPoints(){
  markers?.clearLayers();const target=$('geo-points');target.replaceChildren();const g=snapshot.geography;
- target.append(pointCard('Punto di lavoro',g,(names[g.state]||g.state)+(g.declared_doubt_pending?' · dubbio dichiarato: nuova ammissibilità sospesa':'')));addMarker(g,'Punto di lavoro','#286149');
+ if(snapshot.site_context&&snapshot.details.selection_required)target.append(text('p','Scegli una sede per consultarne punto, precisione e prove.'));
+ else{target.append(pointCard('Punto di lavoro',g,(names[g.state]||g.state)+(g.declared_doubt_pending?' · dubbio dichiarato: nuova ammissibilità sospesa':'')));addMarker(g,'Punto di lavoro','#286149');}
  if(!snapshot.details.public_points.length)target.append(pointCard(snapshot.context.canonical_public_revision_id?'Servizio pubblicato senza punto':'Servizio non pubblicato',null));
  for(const point of snapshot.details.public_points){target.append(pointCard('Pubblicato',point,'Snapshot pubblico; una ricerca non lo sostituisce'));addMarker(point,'Pubblicato','#3d65a5');}
  for(const point of snapshot.details.source_places||[]){target.append(pointCard(point.name||'Sede sorgente',point,'Prova sorgente · '+(point.address||'indirizzo non indicato')));addMarker(point,'Prova sorgente','#6e7770');}
  $('geo-selection-warning').hidden=!snapshot.details.selection_required;
+ if(snapshot.site_context)$('geo-selection-warning').textContent=snapshot.site_context.sites.length?'Scegli esplicitamente una sede per cercare, confrontare e decidere. Le prove sorgente restano separate.':'Nessuna sede editoriale associata. Le prove sorgente restano consultabili; crea il legame dalla preparazione.';
  $('geo-scope-label').hidden=snapshot.context.target_kind==='derived';
  $('geo-address').textContent=snapshot.details.address||'Indirizzo non indicato nella fonte';
  $('geo-useful').checked=!!g.useful;$('geo-directions').value=g.directions||'';
@@ -84,6 +90,7 @@ function renderPoints(){
  for(const address of snapshot.details.addresses){const option=text('option',address.formatted||address.line1);option.value=address.address_id;addresses.append(option);}
  $('geo-verification-address').disabled=snapshot.context.target_kind==='derived';
  if(snapshot.geography.declared_doubt_pending)status('Dubbio dichiarato: la nuova ammissibilità è sospesa. Il punto e il pubblicato restano conservati.');
+ if(siteFacts){$('geo-site-facts').hidden=!snapshot.details.selected_site;if(snapshot.details.selected_site)$('geo-site-facts').innerHTML=siteFacts({common:snapshot.details.common,site:snapshot.details.selected_site,sectionPrefix:'geo-selected-site'});}
  controls();
 }
 function renderProviders(){
@@ -119,14 +126,22 @@ function renderCandidates(){
  $('geo-review-details').textContent=JSON.stringify(opened,null,2);controls();
 }
 async function refresh(){suggestions.invalidate();snapshot=await api('');history=await api('/history');renderPoints();renderHistory();}
-async function openReview(id){
- opened=await api('/reviews/'+id);impact=await api('/reviews/'+id+'/impact');renderPoints();renderCandidates();
- const target=$('geo-impact');target.replaceChildren(text('p',`${impact.total} servizi interessati. Il digest riguarda l'intero insieme, anche oltre questa pagina.`));
+async function loadImpact(id){
+ impact=null;controls();const target=$('geo-impact');target.replaceChildren(text('p','Caricamento dell’anteprima dei servizi interessati…'));
+ const scoped=snapshot.selected_binding_id?'?scope='+encodeURIComponent($('geo-scope').value):'';
+ impact=await api('/reviews/'+id+'/impact'+scoped);
+ target.replaceChildren(text('p',`${impact.services_total??impact.total} servizi interessati${snapshot.selected_binding_id?' · '+impact.total+' legami':''}. L’anteprima comprende tutto l’insieme, anche oltre questa pagina.`));
+ if(impact.requires_detachment)target.append(text('p','La sede è condivisa: verrà separato soltanto questo legame. Gli altri servizi manterranno il punto precedente.'));
  const ul=document.createElement('ul');target.append(ul);
- const append=page=>{for(const row of page.items)ul.append(text('li',`Servizio ${row.service_id} · lavoro ${row.working_revision||'assente'} · pubblico ${row.public_revision||'assente'}`));};append(impact);
- if(impact.total>impact.items.length){const more=text('button','Mostra altri servizi interessati','button');more.type='button';let offset=impact.items.length;more.addEventListener('click',()=>run(async()=>{const next=await api('/reviews/'+id+'/impact?offset='+offset);if(next.digest!==impact.digest)throw new Error('Impatti cambiati: riapri l’anteprima.');append(next);offset+=next.items.length;more.hidden=offset>=next.total;}));target.append(more);}
+ const append=page=>{for(const row of page.items)ul.append(text('li',row.label?[row.label,row.address].filter(Boolean).join(' · '):`Servizio ${row.service_id} · lavoro ${row.working_revision||'assente'} · pubblico ${row.public_revision||'assente'}`));};append(impact);
+ if(impact.total>impact.items.length){const more=text('button','Mostra altri servizi interessati','button');more.type='button';let offset=impact.items.length;more.addEventListener('click',()=>run(async()=>{const next=await api('/reviews/'+id+'/impact?offset='+offset+(snapshot.selected_binding_id?'&scope='+encodeURIComponent(impact.scope):''));if(next.digest!==impact.digest)throw new Error('Impatti cambiati: riapri l’anteprima.');append(next);offset+=next.items.length;more.hidden=offset>=next.total;}));target.append(more);}
+ controls();
+}
+async function openReview(id){
+ opened=await api('/reviews/'+id);await loadImpact(id);renderPoints();renderCandidates();
  controls();status(opened.decision?'Ricerca già decisa. Consulta la ricevuta o riapri le prove alle revisioni attuali.':'Ricerca aperta. Valuta le prove e scegli esplicitamente.');
 }
+$('geo-scope').addEventListener('change',()=>{if(snapshot.selected_binding_id&&opened&&!opened.decision)void run(()=>loadImpact(opened.review.review_id));});
 $('geo-search').addEventListener('submit',event=>{event.preventDefault();run(async()=>{const picked=suggestions.selection();const body={...context(),address:picked?.address||{line1:$('geo-query').value,municipality:$('geo-city').value,country:$('geo-country').value},...(picked?{selection:picked.selection}:{}),providers:[...document.querySelectorAll('input[name=provider]:checked')].map(input=>input.value),request_key:crypto.randomUUID()};await mutate('/search',body,async result=>{await refresh();await openReview(result.review.review_id);});});});
 $('geo-decision').addEventListener('submit',event=>{event.preventDefault();run(async()=>{
  if(!opened||!impact)throw new Error('Apri prima una ricerca e la relativa anteprima.');
@@ -149,9 +164,20 @@ const discard=text('button','Scarta le intenzioni locali non confermate','button
 for(const form of [$('geo-search'),$('geo-decision')])for(const event of ['input','change'])form.addEventListener(event,()=>{draftDirty=true;controls();});
 function pendingIntent(){return draftDirty||busy||!!retry;}
 function blockImplicitSave(){status('Conferma la decisione, oppure scarta esplicitamente le intenzioni locali prima di cambiare contesto. Nessun punto viene adottato automaticamente.',true);return Promise.resolve(false);}
+function renderSiteChoice(){if(!siteSelector)return;siteSelector.update({sites:snapshot.site_context.sites.map(site=>({id:site.binding_id,label:site.label,address:site.address,geography:site.binding_id===snapshot.selected_binding_id?snapshot.geography:site.geography})),selectedId:snapshot.selected_binding_id,availability:busy?'loading':'ready'});}
+async function setupSites(){
+ if(!snapshot.site_context)return;
+ try{
+  const [{createSiteSelector},{renderSiteFacts}]=await Promise.all([import('/static/js/features/community/site-selector.js'),import('/static/js/features/community/site-facts.js')]);
+  siteFacts=renderSiteFacts;$('geo-site-selector').hidden=false;
+  siteSelector=createSiteSelector({host:$('geo-site-selector'),onSelect:async id=>{if(pendingIntent()){await blockImplicitSave();return false;}const destination=new URL(location.href);destination.searchParams.set('binding',id);location.assign(destination);return false;}});
+  renderSiteChoice();renderPoints();
+ }catch{status('Selettore delle sedi non disponibile in questa composizione. Le prove restano conservate.',true);}
+}
 discard.addEventListener('click',()=>{if(busy)return;retry=null;draftDirty=false;selected=null;suggestions.invalidate();$('geo-decision').reset();renderPoints();renderCandidates();status('Intenzioni locali scartate. Le prove già registrate restano conservate.');});
 window.addEventListener('beforeunload',event=>{if(pendingIntent()){event.preventDefault();event.returnValue='';}});
 document.addEventListener('click',event=>{const link=event.target.closest('a[href]');if(!link||!pendingIntent()||event.metaKey||event.ctrlKey||link.target==='_blank'||link.getAttribute('href').startsWith('#'))return;event.preventDefault();void blockImplicitSave();},true);
 if(document.querySelector('[data-preparation]'))import('/static/js/features/community/context-links.js').then(({registerContextEditor})=>registerContextEditor({dirty:pendingIntent,save:blockImplicitSave})).catch(()=>status('Protezione locale attiva: conferma o scarta le intenzioni prima di cambiare contesto.',true));
 
 controls();
+void setupSites();

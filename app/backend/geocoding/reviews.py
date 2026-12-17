@@ -62,16 +62,36 @@ class CatalogueGeocoder:
         request = AutocompleteRequest(text,city,country,input_revision=str(revision))
         providers = self._suggestion_providers(names)
         before = await asyncio.to_thread(self.item,context)
-        if str(before['context']['item_version_id'])!=str(context['item_version_id']) or before['details']['selection_required']:
-            raise psycopg.errors.SerializationFailure('geographic input changed')
+        self._validate_autocomplete(before,context)
         if self.suggestions is None:
             return dict(outcome='disabled',revision=revision,suggestions=[],attempts=[])
         result = await self.suggestions.suggest(self.scope,context,input_id,revision,request,providers,
-                                               external=external,deadline=self.deadline)
+                                               external=external,deadline=self.deadline,target=self._selection_target(context))
         after = await asyncio.to_thread(self.item,context)
         if before['context']!=after['context']:
             raise psycopg.errors.SerializationFailure('geographic input changed')
         return result
+
+    def _selection_target(self,context):
+        """Keep the historical item-only selection namespace when no site is owned."""
+        return None
+
+    def _validate_autocomplete(self,snapshot,context):
+        """Reject typing work whose displayed item changed or still requires selection."""
+        if str(snapshot['context']['item_version_id'])!=str(context['item_version_id']) or snapshot['details']['selection_required']:
+            raise psycopg.errors.SerializationFailure('geographic input changed')
+
+    def _captured_heads(self,snapshot):
+        """Capture the historical univocal site's canonical or private fences."""
+        resolved=snapshot['context']
+        return {'item_version_id':resolved['item_version_id']} if resolved.get('target_kind')=='derived' else {
+            'service_work':resolved['canonical_work_revision_id'],'service_public':resolved['canonical_public_revision_id'],
+            'location_work':resolved['location_work_revision_id'],'location_public':resolved['location_public_revision_id']}
+
+    def _start_review(self,db,context,subject,expected_heads,question,plan,request_key):
+        """Delegate the historical research act to its reviewed database contract."""
+        return self._value(db,'SELECT editorial.start_geographic_review(%s,%s,%s,%s,%s,%s,%s) AS value',
+            (Jsonb(context),*subject,Jsonb(expected_heads),Jsonb(question),Jsonb(plan),request_key))
 
     def _value(self, db, sql, parameters):
         """Read one fixed operation result independently of the connection row factory."""
@@ -234,28 +254,27 @@ class CatalogueGeocoder:
             question['normalized']['metadata'] = {**question['normalized'].get('metadata',{}),
                 'autocomplete_selection':selection}
         snapshot = await asyncio.to_thread(self.item, context)
+        if snapshot['details']['selection_required']:
+            raise ValueError('explicit geographic site selection required')
         resolved = snapshot['context']
-        private = resolved.get('target_kind') == 'derived'
-        captured_heads = {'item_version_id': resolved['item_version_id']} if private else {
-            'service_work': resolved['canonical_work_revision_id'], 'service_public': resolved['canonical_public_revision_id'],
-            'location_work': resolved['location_work_revision_id'], 'location_public': resolved['location_public_revision_id']}
+        captured_heads = self._captured_heads(snapshot)
         reexamine = context['mode'] in ('reexamine', 'compare')
         policy = Geocoder(None, selected, comparison=True, reexamine=reexamine,
                           scope=self.scope, deadline=self.deadline)
         plan = dict(providers=['civic_registry', *names], policy_version=policy.configuration_id)
         service_id, location_id = await asyncio.to_thread(self._subject, context)
-        parameters = (Jsonb(context),service_id,location_id,Jsonb(expected_heads),Jsonb(question),Jsonb(plan),request_key)
 
         def start():
             """Validate new selection work atomically; retained receipt replay survives expiry."""
             with self.transactions() as db:
-                value = self._value(db,'SELECT editorial.start_geographic_review(%s,%s,%s,%s,%s,%s,%s) AS value',parameters)
+                value = self._start_review(db,context,(service_id,location_id),expected_heads,question,plan,request_key)
                 if selection is not None:
-                    progress = self._value(db,'SELECT editorial.read_geographic_review(%s,0,1) AS value',(value['review_id'],))
+                    progress = self._value(db,'SELECT editorial.'+('read_geographic_site_review' if self._selection_target(context) else 'read_geographic_review')+'(%s,0,1) AS value',(value['review_id'],))
                     if not progress['observations'] and not progress.get('decision'):
                         if self.suggestions is None:
                             raise ValueError('autocomplete selection unavailable')
-                        self.suggestions.selected(self.scope,context,selection,address,self._suggestion_providers(names),self.deadline)
+                        self.suggestions.selected(self.scope,context,selection,address,self._suggestion_providers(names),self.deadline,
+                                                  target=self._selection_target(context))
                 return value
 
         started = await asyncio.to_thread(start)
@@ -292,9 +311,11 @@ class CatalogueGeocoder:
         service, location = await asyncio.to_thread(self._subject, context)
         plan = dict(providers=source['review']['plan']['providers'],
                     policy_version='retained-review/1:' + str(source_review))
-        started = await asyncio.to_thread(self._query,
-            'SELECT editorial.start_geographic_review(%s,%s,%s,%s,%s,%s,%s) AS value',
-            (Jsonb(context), service, location, Jsonb(expected_heads), Jsonb(source['review']['question']), Jsonb(plan), request_key))
+        def reopen():
+            """Freeze a new authorized context through the same start seam as research."""
+            with self.transactions() as db:
+                return self._start_review(db,context,(service,location),expected_heads,source['review']['question'],plan,request_key)
+        started = await asyncio.to_thread(reopen)
         review_id = started['review_id']
         existing = await asyncio.to_thread(self.review, context, review_id)
         if existing.get('decision') or existing['observations']:

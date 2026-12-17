@@ -22,7 +22,7 @@ from psycopg.types.json import Jsonb
 from pydantic import SecretStr
 
 from app.backend.api.community.geography import install_geography
-from app.backend.geocoding import reviews
+from app.backend.geocoding import site_reviews
 from tests.test_geocoder_local_session_native import GeocoderLocalSessionNativeTests
 from tests.test_geocoder import Provider
 from app.backend.geocoding.models import ProviderReply
@@ -76,7 +76,7 @@ class GeocoderLifecycleNativeTests(GeocoderLocalSessionNativeTests):
         page = '/community/geografia/'+ids['preparation_id']+'/'+ids['item_id']
         api = '/api/community/geography/v1/'+ids['preparation_id']+'/'+ids['item_id']
         explicit = Provider('controlled',ProviderReply(()))
-        original = reviews.CatalogueGeocoder
+        original = site_reviews.SiteCatalogueGeocoder
         catalogue_read = self.address_module.AddressCatalog._read
         for name,configured,providers,expected in (
             ('local-default',True,None,['anncsu']),('absent-default',False,None,[]),
@@ -99,7 +99,7 @@ class GeocoderLifecycleNativeTests(GeocoderLocalSessionNativeTests):
                 with mock.patch.dict(os.environ,{'EGI_LOCAL_OPERATOR_ACTOR':'10000000-0000-0000-0000-000000000001',
                         'EGI_LOCAL_DEFAULT_PREPARATION':ids['preparation_id']}), \
                         mock.patch.object(self.local,'operator_connect',self.connections), \
-                        mock.patch.object(reviews,'CatalogueGeocoder',side_effect=captured), \
+                        mock.patch.object(site_reviews,'SiteCatalogueGeocoder',side_effect=captured), \
                         mock.patch.object(self.address_module.AddressCatalog,'_read',side_effect=AssertionError('opening must not query ANNCSU')) as reads:
                     application = self.local.build(testing=True,configuration=cfg,geography=installer)
                     self.assertFalse(hasattr(application.state,'resources'))

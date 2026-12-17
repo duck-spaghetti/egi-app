@@ -457,3 +457,23 @@ limited-role case provisions its first operator inside a rollback-only synthetic
 bootstrap; it does not weaken B's ban on replacing a configured operator. All
 fixtures use A's owned resource lifecycle and15GiB floor. This suite is database
 acceptance, not integrated UI/browser or live-provider acceptance.
+
+When B115 is installed, `SiteCatalogueGeocoder` supplies a chooser even for one
+owned site. `?binding=<UUID>` selects the explicit server-authorized binding;
+POST research/autocomplete additionally require binding_version_id and
+site_version_id beside item_version_id. Invalid, foreign or repeated binding
+parameters never select another site. Missing selection cannot start providers.
+Older compositions without B115 retain their original univocal workflow.
+
+The intentional search/cancellation/reconfirmation engine stays shared with the
+base Geocoder. Its site adapter owns B view models, A095 operation selection and
+the full scoped impact digest. Presentation pages may add authorized names and
+addresses, but do not alter the digest or B's receipt. Counts distinguish service
+items from affected bindings. Changing single/shared scope fetches a fresh preview
+before confirmation, without clearing the selected candidate or adopting a point.
+
+The view loads C's controlled site-selector/site-facts components only for owned
+site compositions. Switching binding uses the existing pending-intent guard,
+then navigates to a new authorized bootstrap. It never autosaves a geographic
+choice. The C643bf2d and C94bcd65 selector/facts sources are identical; the composed
+browser fixture still owns the acceptance evidence for these assets and shell.

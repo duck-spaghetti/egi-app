@@ -3,6 +3,7 @@
 {% block head %}{{ super() }}
 <link rel="stylesheet" href="/static/vendor/leaflet-1.9.4/leaflet.css">
 <link rel="stylesheet" href="/static/community/geography.css">
+{% if geography_bootstrap.snapshot.get('site_context') %}<link rel="stylesheet" href="/static/css/components/site-selector.css">{% endif %}
 <script defer src="/static/vendor/leaflet-1.9.4/leaflet.js"></script>
 {% endblock %}
 {% block workspace %}
@@ -11,6 +12,8 @@
 <div id="geographic-workspace">
 <header class="geo-heading"><div><p class="eyebrow">Catalogo · Posizioni</p><h1>{{ geography_bootstrap.snapshot.details.name or 'Posizione del servizio' }}</h1><p id="geo-address"></p></div><a class="button" href="/community/preparazioni/{{ geography_bootstrap.snapshot.context.preparation_id }}">Torna alla preparazione</a></header>
 <p id="geo-status" role="status" aria-live="polite">Scegli una ricerca o consulta lo storico.</p>
+<section id="geo-site-selector" aria-label="Sede del servizio" hidden></section>
+<section id="geo-site-facts" aria-label="Dati della sede selezionata" hidden></section>
 <p id="geo-selection-warning" class="geo-warning" hidden>La fonte descrive più sedi. Sono mostrate separatamente come prove sorgente: manca una scelta editoriale della sede. Ricerca e salvataggio restano sospesi.</p>
 <div class="geo-grid">
 <section aria-labelledby="geo-comparison-title"><h2 id="geo-comparison-title">Confronto delle posizioni</h2><p>Il punto di lavoro, il pubblicato e le prove sorgente restano distinti. Selezionare un candidato non lo salva.</p>
