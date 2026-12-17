@@ -352,3 +352,16 @@ rules from leaving timetable, contacts and directions at 13px when its surroundi
 facts are enlarged. The rule is scoped to `.service-site-facts`; existing Map R2
 section sizing and other Community paragraphs are unaffected. A browser regression
 compares actual computed sizes at 200% text.
+
+### Expired catalogue return
+
+The presentation treats `transition_expired` separately from denied access and an
+invalid context. It clears stale counts and explains that the same catalogue can
+be reopened without the expired return's filters. When B supplies `reload_context`,
+the Map summary also exposes that action above the closed Filters panel, including
+at 320px with enlarged text. The renderer forwards the original action to B; it
+never constructs a destination, drops URL parameters or grants access. B owns the
+explicit recovery that removes the expired receipt while preserving the selected
+catalogue, language and view. No automatic fallback occurs. The summary action is
+removed when the presentation changes state; denied or invalid states do not
+inherit the expiry message or action.

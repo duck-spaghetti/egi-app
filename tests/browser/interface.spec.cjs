@@ -766,3 +766,29 @@ test('site fact values scale with enlarged text instead of retaining the shell p
   expect(sizes.label).toBeGreaterThanOrEqual(sizes.offer * .8);
   expect(await page.locator('[data-site-summary] > p').evaluate(node => parseFloat(getComputedStyle(node).fontSize))).toBeGreaterThanOrEqual(sizes.offer);
 });
+
+for (const width of [1366, 320]) {
+  test(`expired return exposes its provider recovery above the closed filters at ${width}px`, async ({page}, testInfo) => {
+    await page.setViewportSize({width, height: 900});
+    if (width === 320) await page.addInitScript(() => localStorage.setItem('egi-text-zoom', '200'));
+    await catalogue(page);
+    await page.locator('#sheet-filters [data-close]').click();
+    await page.evaluate(() => window.fixtureCatalogue.error('transition_expired', [{code: 'reload_context', label: 'Riapri questo catalogo'}]));
+    const summary = page.locator('#local-catalogue-summary');
+    await expect(summary).toContainText('Il ritorno alla mappa è scaduto');
+    await expect(summary).toContainText('senza i filtri del ritorno scaduto');
+    await expect(summary).not.toContainText('1785');
+    const recovery = summary.getByRole('button', {name: 'Riapri questo catalogo'});
+    await expect(recovery).toBeVisible(); await expect(recovery).toBeInViewport();
+    await recovery.click();
+    expect(await page.evaluate(() => window.fixtureActions)).toEqual(['reload_context']);
+    expect(await summary.evaluate(node => node.getBoundingClientRect().right <= window.innerWidth)).toBe(true);
+    await page.screenshot({path: testInfo.outputPath(`expired-${width}.png`)});
+    for (const [code, message] of [['permission_denied', 'Accesso al contesto non disponibile'], ['invalid_context', 'Contesto non valido']]) {
+      await page.evaluate(code => window.fixtureCatalogue.error(code, []), code);
+      await expect(summary).toContainText(message);
+      await expect(summary).not.toContainText('scaduto');
+      await expect(summary.getByRole('button')).toHaveCount(0);
+    }
+  });
+}

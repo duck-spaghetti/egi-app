@@ -3,6 +3,7 @@ const italian = {
   title: 'Catalogo', trial: 'Catalogo di prova · non pubblicato', published: 'Catalogo pubblicato',
   preparations: 'Preparazioni', legacy: 'Catalogo precedente', loading: 'Caricamento del catalogo…',
   unavailable: 'Catalogo non disponibile', changed: 'Il catalogo è cambiato. Ricarica il contesto.',
+  expired: 'Il ritorno alla mappa è scaduto. Puoi riaprire questo catalogo senza i filtri del ritorno scaduto.',
   invalid: 'Contesto non valido', forbidden: 'Accesso al contesto non disponibile',
   removed: 'Filtri rimossi', library: 'Altre preparazioni consultabili in Community',
   total: 'servizi totali', filtered: 'risultati', placed: 'con punto', unplaced: 'senza punto',
@@ -25,9 +26,11 @@ export function createCataloguePresentation({root = document, onSelect, onAction
   }
   let selected = null;
   let contexts = [];
+  let recoveryInSummary = false;
   const abort = new AbortController();
   const title = () => selected ? `${selected.label} · ${selected.mode === 'trial' ? labels.trial : selected.mode === 'published' ? labels.published : labels.legacy}` : labels.title;
   function clearResults() {
+    recoveryInSummary = false;
     counts.textContent = '';
     removed.textContent = '';
     removed.hidden = true;
@@ -35,7 +38,8 @@ export function createCataloguePresentation({root = document, onSelect, onAction
   }
   function renderError(code) {
     clearResults();
-    const message = code === 'catalogue_changed' ? labels.changed :
+    recoveryInSummary = code === 'transition_expired';
+    const message = recoveryInSummary ? labels.expired : code === 'catalogue_changed' ? labels.changed :
       code === 'invalid_context' ? labels.invalid :
       ['permission_denied', 'session_invalid'].includes(code) ? labels.forbidden : labels.unavailable;
     problem.textContent = message;
@@ -52,6 +56,12 @@ export function createCataloguePresentation({root = document, onSelect, onAction
       button.type = 'button'; button.textContent = action.label;
       button.addEventListener('click', () => onAction?.(action), {signal: abort.signal});
       actions.append(button);
+      if (recoveryInSummary && action.code === 'reload_context') {
+        const recovery = button.cloneNode(true);
+        recovery.dataset.catalogueRecovery = 'true';
+        recovery.addEventListener('click', () => onAction?.(action), {signal: abort.signal});
+        summary.append(' ', recovery);
+      }
     }
   }
   select.addEventListener('change', () => {

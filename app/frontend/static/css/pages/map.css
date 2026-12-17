@@ -24,3 +24,7 @@
 .catalogue-filter-group button{min-height:44px;font:inherit}
 .catalogue-map-summary{position:fixed;top:calc(var(--egi-banner-height,60px) + 6px);left:var(--map-edge-x);right:var(--map-edge-x);z-index:6;width:fit-content;max-width:calc(100% - 2 * var(--map-edge-x));margin:0;padding:6px 10px;border:1px solid var(--line);border-radius:10px;background:var(--paper);color:var(--ink);font:500 .6875rem/1.35 'IBM Plex Sans',sans-serif;pointer-events:none;overflow-wrap:anywhere}
 .catalogue-map-summary[data-state=error]{color:#8e2815;border-color:#a43417}
+
+/* A stale return needs a visible provider action even while Filters is closed. */
+.catalogue-map-summary [data-catalogue-recovery]{pointer-events:auto;display:inline-block;max-width:100%;min-height:44px;margin-top:6px;padding:8px 12px;border:1px solid currentColor;border-radius:8px;background:var(--paper);color:inherit;font:inherit;font-weight:700;white-space:normal;cursor:pointer}
+.catalogue-map-summary [data-catalogue-recovery]:focus-visible{outline:2px solid currentColor;outline-offset:3px}
