@@ -133,7 +133,12 @@ class CatalogueReads:
         result = {**row, 'access_scope': 'local', 'catalogue_revision': current['catalogue_revision'],
                   'actions': [cls.action(current['mode'], current['preparation_id'], row['item_id'], current['context_key'])]}
         place = row.get('place') or {}
-        result['places'] = [{**place, 'geography': row.get('geography')}] if place.get('id') else []
+        result['places'] = row.get('places', [{**place, 'geography': row.get('geography')}] if place.get('id') else [])
+        if current['mode']=='trial':
+            for site in result['places']:
+                action=cls.action('trial',current['preparation_id'],row['item_id'],current['context_key'])
+                action['href']+='&binding='+str(UUID(str(site['binding_id'])))
+                site['actions']=[action]
         return result
 
     def report_actions(self,db,rows,current):
@@ -188,8 +193,18 @@ class CatalogueReads:
                                     (mode, pid, identity, Jsonb(expected), language)).fetchone()[0]
                 result['item'] = self.row(result['item'], current)
                 self.report_actions(db,[result['item']],current)
+                if mode=='published':
+                    from ..directory.projection import cards
+                    terms=db.execute("SELECT coalesce(jsonb_agg(jsonb_build_object('term_id',term_id,'axis_code',axis_code,'presentation',presentation_metadata,'name',api.resolve_text(name_content_id,%s))),'[]') FROM api.public_taxonomy",(language,)).fetchone()[0]
+                    instant=db.execute('SELECT statement_timestamp()::text').fetchone()[0]
+                    result['canonical_display']=cards({'taxonomy':terms,'services':[{**result['details'],'place':None}], 'evaluated_at':instant})[0]
                 if mode=='trial':
                     result['details'] = self.display_details(result['details'])
+                    if 'site_count' in result['item']:
+                        from .preparation_sites import read_sites
+                        result['site_context']=read_sites(db,pid,identity)
+                        if result['site_context']['item_version_id'] != result['item']['item_version_id']:
+                            raise LibraryFailure(409,'catalogue_changed')
             elif kind == 'taxonomy':
                 result = db.execute('SELECT editorial.catalogue_taxonomy(%s,%s,%s,%s)',
                                     (mode, pid, Jsonb(expected), language)).fetchone()[0]

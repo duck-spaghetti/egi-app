@@ -1,6 +1,7 @@
 {% extends 'community/home.html' %}
 {% block title %}Preparazioni · EGI{% endblock %}
 {% block head %}{{ super() }}<link rel="stylesheet" href="/static/community/preparations.css"><script type="module" src="/static/js/features/community/preparation-identity.js"></script><script type="module" src="/static/js/features/community/preparation-item.js"></script><script type="module" src="/static/js/features/community/preparation-union.js"></script>
+{% if site_context %}<link rel="stylesheet" href="/static/css/components/site-selector.css"><script type="module" src="/static/js/features/community/preparation-sites.js"></script>{% endif %}
 {% endblock %}
 {% block workspace %}
 <div id="preparation-library-workspace">
@@ -24,6 +25,7 @@
 {% if chosen.get('origin') %}<p>Derivata da una versione conservata: <a href="/community/preparazioni/{{ chosen.origin.preparation_id }}?item={{ chosen.origin.item_id }}&amp;version={{ chosen.origin.version_id }}">Consulta l’origine esatta</a>. Le modifiche dei genitori non aggiornano questa scheda.</p>{% endif %}
 {% if not historic and not editable and chosen.source_key and preparation.state == 'working' %}<a class="button" href="/community/catalogo?preparation={{ preparation.preparation_id }}&amp;scheda={{ chosen.source_key|urlencode }}">Apri nell’editor</a>{% endif %}
 {% for action in chosen.actions %}{% if action.available %}<a class="button" href="{{ action.href }}">Posizione della scheda</a>{% endif %}{% endfor %}
+{% if site_context %}<section data-preparation-sites><h3>Sedi della scheda</h3><div data-site-selector></div><div data-site-facts></div><div data-site-actions></div></section><script type="application/json" id="preparation-sites-bootstrap">{{ site_context|tojson }}</script>{% endif %}
 {% if editable %}
 <form id="preparation-item-editor"><fieldset id="preparation-item-fields"><legend>Modifica la scheda nella preparazione</legend><div id="preparation-item-controls"></div><label>Stato della revisione<select name="review"><option>Da esaminare</option><option>In lavorazione</option><option>Da verificare</option><option>Approvata</option><option>Respinta</option></select></label><label>Motivo della modifica<textarea name="reason" maxlength="2000" required></textarea></label></fieldset><button type="submit">Salva nella preparazione</button></form><p id="preparation-item-message" role="status"></p>
 <script type="application/json" id="preparation-item-bootstrap">{{ item_bootstrap|tojson }}</script>

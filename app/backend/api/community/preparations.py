@@ -101,6 +101,10 @@ def router(sessions):
         if item is not None:
             chosen = selected.item(preparation, item, version)
             chosen['actions'] = actions(request, preparation, item, version)
+            site_reader = getattr(request.app.state, 'preparation_sites_reader', None)
+            site_context = site_reader(request, preparation, item, version) if callable(site_reader) else None
+            if site_context and site_context['item_version_id'] != chosen['item_version_id']:
+                raise LibraryFailure(409, 'preparation_changed')
             editable = bool(version is None and (chosen.get('source_key') is None or descriptor['active_run_ref'] is None)
                 and chosen.get('item_state', 'active') == 'active' and descriptor['capabilities']['edit']['available'])
             bootstrap = None
@@ -116,7 +120,7 @@ def router(sessions):
                 bootstrap = {'item': chosen, 'baseline': baseline(chosen['original']),
                     'concepts': [{'concept_key': row['key'], 'category': row['category'], 'label': row['label']} for row in concepts]}
             return render(request, preparation=descriptor, chosen=chosen, historic=version is not None,
-                editable=editable, item_bootstrap=bootstrap)
+                editable=editable, item_bootstrap=bootstrap, site_context=site_context)
         if descriptor['binding_kind'] == 'recovered_archive':
             retained = selected.archive(preparation)
             document = retained['archive'].get('document', {})

@@ -119,7 +119,7 @@ def public_card(sid, original, draft, location, lon, lat, web, categories=()):
     return result
 
 
-def build(*, testing=False, configuration=None, geography=None, catalogue=False):
+def build(*, testing=False, configuration=None, geography=None, catalogue=False, sites=False):
     """Install the community only in this explicit loopback composition."""
     policy = configuration.policy if configuration is not None else profile()
     actor = os.environ.get('EGI_LOCAL_OPERATOR_ACTOR')
@@ -207,6 +207,9 @@ def build(*, testing=False, configuration=None, geography=None, catalogue=False)
             raise RuntimeError('incomplete geographic provider mount')
         app.state.community_geography_factory = factory
         app.state.community_geography_available = True
+    if sites:
+        from .preparation_sites import mount_sites
+        mount_sites(app, sessions)
     install(app, sessions, default)
 
     return app

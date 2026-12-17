@@ -16,7 +16,7 @@ export function createLiveCatalogue({context,http,scope}){
   if(value.context_key!==expected.context_key||value.catalogue_revision!==expected.catalogue_revision||value.row_schema_version!==1){const error={code:'catalogue_changed',actions:[{key:'reload_context',available:true}]};runtime?.error(error);throw Object.assign(Error(error.code),error);}
   return value;
  }
- function adapt(row,detail={}){
+ function adapt(row,detail={},siteContext=null,canonicalDisplay=null){
   if(row.row_schema_version!==1||row.context_key!==expected.context_key||!row.id)throw Object.assign(Error('context_unavailable'),{code:'context_unavailable'});
   const display=row.display_fields||{},primary=display.primary_category_code||row.categories?.[0];
   const category=categories.find(value=>value.slug===primary)||null;
@@ -25,19 +25,25 @@ export function createLiveCatalogue({context,http,scope}){
   const mode=display.delivery_mode||detail.delivery_mode;
   const remote=['telephone','online'].includes(mode);
   // Original CM occurrence codes and aggregate filter keys are distinct domains.
-  const offers=[...new Map((display.offers||[]).map(offer=>{
+  const siteOffers=(row.places||[]).flatMap(place=>(place.filter_facts?.prestations||[]).map(value=>({code:value.code,label:value.label,need:value.category})));
+  const offers=[...new Map((siteOffers.length?siteOffers:display.offers||[]).map(offer=>{
    const concept=concepts.find(value=>value.category===offer.need&&(value.key===offer.code||value.code===offer.code||value.original_codes?.includes(offer.code)));
    const value=concept?{...offer,code:concept.key||concept.code,label:concept.label,need:concept.category}:offer;
    return [JSON.stringify([value.need,value.code]),value];
   })).values()];
-  return {...row,category,category_id:category?.id,needs:row.categories||[],offers,
+  const places=(row.places||[]).map(place=>({...place,display_offers:(place.filter_facts?.prestations||[]).map(value=>{
+   const concept=concepts.find(row=>row.category===value.category&&(row.key===value.code||row.original_codes?.includes(value.code)));
+   return {code:concept?.key||concept?.code||value.code,need:value.category,label:concept?.label||value.label};
+  }),access_tags:(place.filter_facts?.conditions||[]).filter(value=>value.type).map(value=>({code:'cm-condition/'+value.type}))}));
+  return {...canonicalDisplay,...row,category,category_id:category?.id,needs:row.categories||[],offers,
    data_status:row.mode==='published'?'approved_canonical_local':'egi_live_trial',
    delivery_mode:mode,organization_raw:display.organization||'',operational_status:row.status,
-   sources:(display.source_names||[]).map(name=>({source_name:name})),
-   place:row.place,places:row.places||[],geography:row.geography,
-   placement:{section:remote?'directory':row.place?.geometry?'services':'needs_position',issue:!row.place?.geometry&&!remote?'no_coordinates':null},
-   preview_detail_available:true,description:text(detail.description),contacts,
-   schedules:detail.schedules||[],conditions:detail.conditions||[],costs:detail.costs||[],
+   sources:canonicalDisplay?.sources||(display.source_names||[]).map(name=>({source_name:name})),
+   place:row.place,places,geography:row.geography,access_tags:canonicalDisplay?.access_tags||places.flatMap(place=>place.access_tags),
+   site_context:siteContext,
+   placement:{section:remote?'directory':(row.places||[]).some(place=>place.geometry)||row.place?.geometry?'services':'needs_position',issue:!(row.places||[]).some(place=>place.geometry)&&!row.place?.geometry&&!remote?'no_coordinates':null},
+   preview_detail_available:true,description:text(detail.description),contacts:canonicalDisplay?.contacts||contacts,
+   schedules:detail.schedules||[],conditions:canonicalDisplay?.conditions||detail.conditions||[],costs:detail.costs||[],
    // The structured fields remain the actual read result; the UI selects its render path.
    catalogue_details:detail};
  }
@@ -62,13 +68,13 @@ export function createLiveCatalogue({context,http,scope}){
    const area=context.profile||{},bounds=area.bounds||[12,41,13,43],center=area.center||[12.5,41.9];
    return {categories,rows:rows.map(row=>adapt(row)),languages:[{id:1,code:language,name:language}],categoryTranslations:[],
     areas:[{id:context.cityId||1,slug:area.territory_code||'roma',name:area.name||context.cityName||'Roma',country_code:'IT',default_center:{type:'Point',coordinates:center},geometry_bbox:{type:'Polygon',coordinates:[[[bounds[0],bounds[1]],[bounds[2],bounds[1]],[bounds[2],bounds[3]],[bounds[0],bounds[3]],[bounds[0],bounds[1]]]]}}],
-    taxonomy:{needs:categories,offers:concepts.map(row=>({code:row.key||row.code,label:row.label,need:row.category})),audiences:[],access:[],meal_times:[],paths:[],course_levels:[]}};
+    taxonomy:{needs:categories,offers:concepts.map(row=>({code:row.key||row.code,label:row.label,need:row.category})),audiences:vocabulary.vocabulary.audiences||[],access:vocabulary.vocabulary.access||[],meal_times:vocabulary.vocabulary.meal_times||[],paths:[],course_levels:vocabulary.vocabulary.course_levels||[]}};
   }catch(error){runtime?.error(error);throw error;}
  }
  async function detail(id,language){
   const key=JSON.stringify([expected.context_key,expected.catalogue_revision,language,id]);
   if(details.has(key))return details.get(key);
-  const promise=request(`${base}/${encodeURIComponent(id)}?language=${encodeURIComponent(language)}`).then(value=>adapt(value.item,value.details));
+  const promise=request(`${base}/${encodeURIComponent(id)}?language=${encodeURIComponent(language)}`).then(value=>adapt(value.item,value.details,value.site_context,value.canonical_display));
   details.set(key,promise);try{return await promise;}catch(error){details.delete(key);throw error;}
  }
  return {load,services:async language=>(await load(language)).rows,detail,

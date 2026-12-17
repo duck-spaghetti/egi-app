@@ -75,7 +75,9 @@ def normalize_transition(state, vocabulary, mode):
         else:
             if not isinstance(value,str) or len(value)>200:
                 raise LibraryFailure(422, 'invalid_request')
-            if key in ('source','sourcePresence','issue','access','audience','meal','level') and value:
+            axes={'access':'access','audience':'audiences','meal':'meal_times','level':'course_levels'}
+            permitted={row.get('code') for row in vocabulary.get(axes.get(key,''),[])}
+            if key in ('source','sourcePresence','issue','access','audience','meal','level') and value and value not in permitted:
                 removed.append({'code':key,'label':value,'reason_code':'target_vocabulary_unavailable'})
                 result[key] = ''
             else:
@@ -115,4 +117,9 @@ def normalize_transition(state, vocabulary, mode):
         if state['city_id']!=1:
             raise LibraryFailure(422, 'invalid_request')
         clean['city_id']=1
+    reasons={'target_vocabulary_unavailable':'Filtro non disponibile nel vocabolario del catalogo scelto.',
+             'target_capability_unavailable':'Funzione non disponibile nel catalogo scelto.',
+             'target_context_changed':'La selezione appartiene al catalogo precedente.'}
+    for item in removed:
+        item['reason_label']=reasons[item['reason_code']]
     return {'state':clean,'removed_filters':removed,'reason_code':'filters_removed' if removed else 'context_selected'}

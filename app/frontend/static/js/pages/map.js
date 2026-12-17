@@ -144,7 +144,7 @@ export function createMapPage(context, dependencies={}) {
    transit.update(view);origin.update(view);services.update(view,list);search.update(view,now);
    map.update(view,state.focusSiteKey?view.pois.filter(row=>sites.key(row)===state.focusSiteKey):list);
    shell.update();
-   const loaded=loader.state?.();if(loaded?.loaded_coverage?.complete)catalogue?.state({...loaded,result_counts:{...loaded.result_counts,services_filtered:list.length,services_with_point:list.filter(row=>Number.isFinite(row.latitude)&&Number.isFinite(row.longitude)).length,services_without_point:list.filter(row=>!Number.isFinite(row.latitude)||!Number.isFinite(row.longitude)).length,markers:sites.groups(list).length,active_proposals:list.reduce((total,row)=>total+(row.raw?.active_proposals||0),0),services_with_active_proposals:list.filter(row=>row.raw?.active_proposals>0).length}});
+   const loaded=loader.state?.();if(loaded?.loaded_coverage?.complete)catalogue?.state({...loaded,result_counts:{...loaded.result_counts,services_filtered:list.length,services_with_point:list.filter(row=>row.raw?.places?.some(place=>place.geometry)||Number.isFinite(row.latitude)&&Number.isFinite(row.longitude)).length,services_without_point:list.filter(row=>!(row.raw?.places?.some(place=>place.geometry)||Number.isFinite(row.latitude)&&Number.isFinite(row.longitude))).length,markers:sites.groups(list).length,active_proposals:list.reduce((total,row)=>total+(row.raw?.active_proposals||0),0),services_with_active_proposals:list.filter(row=>row.raw?.active_proposals>0).length}});
   }while(refreshAgain&&!scope.signal.aborted);}finally{rendering=false;}
  }
  function renderFilters(){shell.languages();shell.cities();}
@@ -154,7 +154,7 @@ export function createMapPage(context, dependencies={}) {
   document.getElementById('service-query').value='';document.getElementById('open-now-filter').checked=false;
   document.getElementById('section-filter').value='all';refresh();
  }
- function select(id,remember=true,origin=null){
+ function select(id,remember=true,origin=null,bindingId=null){
   if(scope.signal.aborted)return;
   if(remember){
    const sheet=document.getElementById('sheet-detail');
@@ -167,7 +167,7 @@ export function createMapPage(context, dependencies={}) {
    walking?.clear();
    if(state.pendingWalkId!==String(id))cancelReference();
   }
-  state.selectedId=id;refresh();void services.show(id);
+  state.selectedId=id;refresh();void services.show(id,bindingId);
  }
  async function language(code){
   const generation=++languageGeneration;
@@ -237,7 +237,7 @@ export function createMapPage(context, dependencies={}) {
     else if(off.has(payload.code))off.delete(payload.code);else off.add(payload.code);
     if(offers.every(o=>off.has(o.code)))offers.forEach(o=>off.delete(o.code));
     refresh();break;}
-   case 'select':select(payload.id,true,payload.origin);break;
+   case 'select':{const associations=serviceChooser?.associations?.filter(row=>String(row.item_id)===String(payload.id))||[];select(payload.id,true,payload.origin,associations.length===1?associations[0].binding_id:null);break;}
    case 'choose':serviceHistory.length=0;serviceChooser=payload;if(payload.items.length>1){const p=payload.anchor?{latitude:payload.anchor.lat,longitude:payload.anchor.lng}:payload.items[0];map.focusService?.(p.latitude,p.longitude);}services.choose(payload.items,payload.matched);break;
    case 'backService':{
     const previous=serviceHistory.pop();

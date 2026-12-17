@@ -17,10 +17,10 @@ export function bindPreparationItem(root=globalThis.document) {
   const states={active:'Attivo',temporarily_closed:'Temporaneamente chiuso',inactive:'Inattivo',defunct:'Cessato',unknown:'Non noto'};
   form.elements.review.value=item.draft.review || 'Da esaminare';
   function fields() {
-    controls.innerHTML='<label>Nome del servizio<input data-field="name" required value="'+escape(draft.edits.name)+'"></label>'+ 
-      '<label>Descrizione<textarea data-field="description">'+escape(draft.edits.description)+'</textarea></label>'+ 
-      '<label>Indirizzo visualizzato<input data-field="address" value="'+escape(draft.edits.address)+'"></label>'+ 
-      '<label>Stato del servizio<select data-field="operational_status">'+Object.entries(states).map(([key,label])=>'<option value="'+key+'" '+(draft.edits.operational_status===key?'selected':'')+'>'+label+'</option>').join('')+'</select></label>'+ 
+    controls.innerHTML='<label>Nome del servizio<input data-field="name" required value="'+escape(draft.edits.name)+'"></label>'+
+      '<label>Descrizione<textarea data-field="description">'+escape(draft.edits.description)+'</textarea></label>'+
+      (root.querySelector('[data-preparation-sites]')?'<p>Gli indirizzi appartengono alle sedi: scegli esplicitamente il legame da modificare.</p>':'<label>Indirizzo visualizzato<input data-field="address" value="'+escape(draft.edits.address)+'"></label>')+
+      '<label>Stato del servizio<select data-field="operational_status">'+Object.entries(states).map(([key,label])=>'<option value="'+key+'" '+(draft.edits.operational_status===key?'selected':'')+'>'+label+'</option>').join('')+'</select></label>'+
       '<label>Telefoni · uno per riga<textarea data-field="phones">'+escape(draft.edits.phones.join('\n'))+'</textarea></label>'+renderEditors(draft,escape,concepts);
   }
   function availability() {fieldset.disabled=busy || Boolean(pending);form.querySelector('[type="submit"]').disabled=busy;}

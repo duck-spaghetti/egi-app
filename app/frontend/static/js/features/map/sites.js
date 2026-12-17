@@ -1,3 +1,4 @@
+import {matchingLiveSites} from '../services/site-filters.js';
 import {isPrivateCatalogue,isLiveCatalogue} from '../services/local-catalogue.js';
 import {folded} from "../../format.js";
 
@@ -6,7 +7,7 @@ export function createSites({context,snapshot}) {
 const canonical=context.canonical||context.localCatalogue?.selected==='legacy';
 
 function sourceSiteKey(poi) {
-  if(isLiveCatalogue(context))return Number.isFinite(poi.latitude)&&Number.isFinite(poi.longitude)&&poi.raw?.place?.id?`live:${context.localCatalogue.selected}:${poi.raw.place.id}`:null;
+  if(isLiveCatalogue(context))return Number.isFinite(poi.latitude)&&Number.isFinite(poi.longitude)&&poi.site_id?`live:${poi.site_namespace}:${poi.site_id}`:Number.isFinite(poi.latitude)&&Number.isFinite(poi.longitude)&&poi.raw?.place?.id?`live:${context.localCatalogue.selected}:${poi.raw.place.id}`:null;
   if(isPrivateCatalogue(context))return poi.preview_address_anchor_key||null;
   if (!Number.isFinite(poi.latitude) || !Number.isFinite(poi.longitude) || poi.raw?.placement?.section === "directory") return null;
   if (canonical) {if(indexed!==snapshot().pois)reset();return canonicalKeys.get(poi.id)||`service:${poi.id}`;}
@@ -31,9 +32,18 @@ function anchored(list){
    preview_anchor_count:anchors.length,preview_label_carrier:place.key===anchors[0],preview_complete_address:place.complete_address};
  }));
 }
+/** Expand only explicit server bindings for rendering; logical service rows stay unique. */
+function liveAnchors(list){
+ return list.flatMap(poi=>(matchingLiveSites(poi,snapshot())||(poi.raw?.places?.length?poi.raw.places:poi.raw?.place?[poi.raw.place]:[])).filter(place=>place.geometry?.type==='Point').map(place=>({
+  ...poi,latitude:place.geometry.coordinates[1],longitude:place.geometry.coordinates[0],address:place.address,
+  site_id:place.site_id||place.id,site_namespace:place.site_namespace||context.localCatalogue.selected,
+  associations:place.binding_id?[{item_id:poi.id,binding_id:place.binding_id}]:[],
+  raw:{...poi.raw,selected_binding_id:place.binding_id,place,geography:place.geography,actions:place.actions||poi.raw.actions}
+ })));
+}
 function siteGroups(list) {
   if(isLiveCatalogue(context)){
-   const groups=new Map();for(const poi of list){const key=sourceSiteKey(poi);if(!key)continue;if(!groups.has(key))groups.set(key,[]);groups.get(key).push(poi);}return [...groups.values()];
+   const groups=new Map();for(const poi of liveAnchors(list)){const key=sourceSiteKey(poi);if(!key)continue;if(!groups.has(key))groups.set(key,[]);groups.get(key).push(poi);}return [...groups.values()];
   }
   if(isPrivateCatalogue(context)){
    if(indexed!==snapshot().pois)reset();
@@ -87,7 +97,7 @@ function reset(){
  if(!isLiveCatalogue(context)&&isPrivateCatalogue(context))for(const poi of indexed)for(const place of poi.raw?.preview_places||[]){
   if(!groupAnchors.has(place.address_key))groupAnchors.set(place.address_key,new Map());groupAnchors.get(place.address_key).set(place.key,place);
  }
- for(const poi of !isLiveCatalogue(context)&&isPrivateCatalogue(context)?anchored(indexed):indexed){
+ for(const poi of isLiveCatalogue(context)?liveAnchors(indexed):isPrivateCatalogue(context)?anchored(indexed):indexed){
   const key=sourceSiteKey(poi);
   if(!key)continue;
   if(!bySite.has(key))bySite.set(key,[]);

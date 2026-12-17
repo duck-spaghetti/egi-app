@@ -1,3 +1,4 @@
+import {matchingLiveSites} from '../services/site-filters.js';
 import {reconcileMarkup,forgetMarkup} from '../../reconcile.js';
 import {escapeHtml,categoryCaption,folded,distanceKm} from "../../format.js";
 /** createSearch owns its behavior; dependencies and snapshots are explicit. */
@@ -149,6 +150,8 @@ function passesFilters(p, skip = null, now = new Date(), terms = searchTerms()) 
   if (skip !== "meal" && f.meal && f.cats.has("mangiare") && !facetValues(p, "meal").includes(f.meal)) return false;
   if (skip !== "level" && f.level && f.cats.has("istruzione") && !facetValues(p, "level").includes(f.level)) return false;
   if (terms.length && !terms.every(term => searchableService(p).includes(term))) return false;
+  const matchingSites=matchingLiveSites(p,state,skip);
+  if(matchingSites && !matchingSites.length)return false;
   const section = p.raw?.placement?.section;
   if (f.section === "directory" && section !== "directory") return false;
   if (f.section === "services" && section === "directory") return false;
