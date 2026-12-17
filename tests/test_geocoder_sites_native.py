@@ -12,17 +12,20 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import tarfile
 import tempfile
 import unittest
+from types import ModuleType
 from uuid import uuid4
 
 import psycopg
 from psycopg.types.json import Jsonb
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
 from fastapi.testclient import TestClient
 
-from app.backend.api.community.geography import create_geography_router
+from app.backend.api.community.geography import install_geography
 from app.backend.geocoding import Candidate
 from app.backend.geocoding.catalogue_suggestions import CatalogueSuggestions
 from app.backend.geocoding.models import ProviderReply
@@ -41,6 +44,7 @@ class GeographicSitesNativeTests(unittest.TestCase):
     preparation='99000000-0000-0000-0000-000000000001'
     item='99100000-0000-0000-0000-000000000001'
     peer='99100000-0000-0000-0000-000000000002'
+    session_hash='a'*64
 
     @classmethod
     def setUpClass(cls):
@@ -87,7 +91,7 @@ class GeographicSitesNativeTests(unittest.TestCase):
                 db.execute('SELECT governance.publish_revision(%s,%s,NULL)',(revision,decision))
             db.execute("SELECT editorial.configure_local_operator('10000000-0000-0000-0000-000000000001')")
             db.execute('SELECT editorial.start_local_instance(%s)',(cls.instance,))
-            db.execute('SELECT editorial.open_local_session(%s,%s)',(cls.instance,'a'*64))
+            db.execute('SELECT editorial.open_local_session(%s,%s)',(cls.instance,cls.session_hash))
 
     @classmethod
     def dsn(cls):
@@ -117,7 +121,7 @@ class GeographicSitesNativeTests(unittest.TestCase):
         with psycopg.connect(self.dsn()) as db:
             if verify:
                 db.execute('SELECT editorial.verify_local_session(%s,%s,\'geography\',%s,%s,true)',
-                           (self.instance,'a'*64,self.preparation,item or self.item))
+                           (self.instance,self.session_hash,self.preparation,item or self.item))
             try:
                 yield db
             finally:
@@ -280,7 +284,7 @@ class GeographicSitesNativeTests(unittest.TestCase):
             parents_before=db.execute('SELECT entity_id,revision_id FROM governance.working_heads ORDER BY entity_id').fetchall()
             self.preparation,self.item=str(child),str(child_item)
             db.execute('SELECT editorial.verify_local_session(%s,%s,\'geography\',%s,%s,true)',
-                       (self.instance,'a'*64,self.preparation,self.item))
+                       (self.instance,self.session_hash,self.preparation,self.item))
             sites=self.sites(db)['sites']
             first=next(site['binding_id'] for site in sites if site['geography']['latitude'] is not None)
             second=next(site['binding_id'] for site in sites if site['binding_id']!=first)
@@ -367,7 +371,7 @@ class GeographicSitesNativeTests(unittest.TestCase):
         """A real committed retained search blocks the full revert before any DDL."""
         with psycopg.connect(self.dsn()) as db:
             db.execute('SELECT editorial.verify_local_session(%s,%s,\'geography\',%s,%s,true)',
-                       (self.instance,'a'*64,self.preparation,self.item))
+                       (self.instance,self.session_hash,self.preparation,self.item))
             binding=self.sites(db)['sites'][0]['binding_id']
             review=self.start(db,binding)
         result=self.sqitch('revert','--to','094_geographic_catalogue_revision','--y',ok=False)
@@ -381,7 +385,7 @@ class GeographicSitesNativeTests(unittest.TestCase):
         """The real consumer requires selection, retains proof and reopens without a call."""
         with psycopg.connect(self.dsn()) as db:
             db.execute('SELECT editorial.verify_local_session(%s,%s,\'geography\',%s,%s,true)',
-                       (self.instance,'a'*64,self.preparation,self.item))
+                       (self.instance,self.session_hash,self.preparation,self.item))
             binding=self.add_site(db)
 
         @contextmanager
@@ -389,7 +393,7 @@ class GeographicSitesNativeTests(unittest.TestCase):
             """Open/verify/close each operation; no transaction spans a provider wait."""
             with psycopg.connect(self.dsn()) as db:
                 db.execute('SELECT editorial.verify_local_session(%s,%s,\'geography\',%s,%s,true)',
-                           (self.instance,'a'*64,self.preparation,self.item))
+                           (self.instance,self.session_hash,self.preparation,self.item))
                 yield db
 
         point=Candidate('school',41.96,12.56,'Roma','Via Giolitti 241/g',precision='civic',origin='controlled')
@@ -406,6 +410,9 @@ class GeographicSitesNativeTests(unittest.TestCase):
                 {},address,['controlled'],uuid4()))
         self.assertEqual(provider.calls,0)
         snapshot=service.item({**ids,'binding_id':binding})
+        self.assertIsNone(snapshot['details']['public_point'])
+        self.assertEqual(snapshot['details']['public_points'][0]['site_relation'],'other_or_previous_site')
+        self.assertEqual(snapshot['details']['public_points'][0]['site_label'],'Via prova 1')
         context={key:snapshot['context'][key] for key in ('preparation_id','item_id','item_version_id','binding_id','binding_version_id','site_version_id')}
         context.update(mode='reexamine',purpose='missing')
         found=asyncio.run(service.search(context,snapshot['expected_heads'],address,['controlled'],uuid4()))
@@ -434,7 +441,7 @@ class GeographicSitesNativeTests(unittest.TestCase):
         """The real consumer rejects another site's selection before retaining a search."""
         with psycopg.connect(self.dsn()) as db:
             db.execute('SELECT editorial.verify_local_session(%s,%s,\'geography\',%s,%s,true)',
-                       (self.instance,'a'*64,self.preparation,self.item))
+                       (self.instance,self.session_hash,self.preparation,self.item))
             second=self.add_site(db)
             first=next(site['binding_id'] for site in self.sites(db)['sites'] if site['binding_id']!=second)
 
@@ -443,7 +450,7 @@ class GeographicSitesNativeTests(unittest.TestCase):
             """Keep every typing/research authorization in its own verified transaction."""
             with psycopg.connect(self.dsn()) as db:
                 db.execute('SELECT editorial.verify_local_session(%s,%s,\'geography\',%s,%s,true)',
-                           (self.instance,'a'*64,self.preparation,self.item))
+                           (self.instance,self.session_hash,self.preparation,self.item))
                 yield db
 
         provider=AutocompleteProvider('controlled',ProviderReply((Candidate('typed',41.98,12.58,'Roma','Via Esempio 12',
@@ -481,7 +488,7 @@ class GeographicSitesNativeTests(unittest.TestCase):
         def opened(db):
             """Verify the same approved actor/item in each independently owned transaction."""
             self.value(db,'verify_local_session(%s,%s,\'geography\',%s,%s,true)',
-                       (self.instance,'a'*64,self.preparation,self.item))
+                       (self.instance,self.session_hash,self.preparation,self.item))
 
         def impact(db,review):
             """Freeze the full impact before starting either confirmation session."""
@@ -522,27 +529,75 @@ class GeographicSitesNativeTests(unittest.TestCase):
         self.assertIn('40001',results)
 
     def test_zx_http_binding_versions_and_scope_preview(self):
-        """HTTP routing preserves explicit fences and requires the actual chosen scope."""
+        """Real B101 transport protects previews and preserves readonly proof access."""
         with psycopg.connect(self.dsn()) as db:
             db.execute('SELECT editorial.verify_local_session(%s,%s,\'geography\',%s,%s,true)',
-                       (self.instance,'a'*64,self.preparation,self.item))
+                       (self.instance,self.session_hash,self.preparation,self.item))
             binding=self.add_site(db)
-
-        @contextmanager
-        def transactions():
-            """Verify fixture B101 for each DB operation; HTTP session transport is tested separately."""
-            with psycopg.connect(self.dsn()) as db:
-                db.execute('SELECT editorial.verify_local_session(%s,%s,\'geography\',%s,%s,true)',
-                           (self.instance,'a'*64,self.preparation,self.item))
-                yield db
 
         provider=Provider('controlled',ProviderReply((Candidate('http-school',41.97,12.57,'Roma','Via Giolitti 241/g',
                                                               precision='civic',origin='controlled'),)))
-        service=SiteCatalogueGeocoder(transactions,providers=[provider],scope='a095-http-routing',suggestions=CatalogueSuggestions())
+        runtime=CatalogueSuggestions()
+        package=ModuleType('_egi_sites_http_b101')
+        package.__path__=[str(self.app/'app/backend/api/community')]
+        sys.modules[package.__name__]=package
+        revision='9cbe12c0a807b83ba7585e3b56bd71b9675c883d'
+        for name in ('library','session'):
+            path='app/backend/api/community/'+name+'.py'
+            source=subprocess.check_output(['git','-C',str(self.app),'show',revision+':'+path])
+            module=ModuleType(package.__name__+'.'+name)
+            module.__package__=package.__name__
+            module.__file__=str(self.app/path)+'@'+revision
+            sys.modules[module.__name__]=module
+            exec(compile(source,module.__file__,'exec'),module.__dict__)
+        session_module=sys.modules[package.__name__+'.session']
+
+        @contextmanager
+        def connections():
+            """The real session provider opens only this owned fixture's connections."""
+            with psycopg.connect(self.dsn()) as db:
+                yield db
+
+        def restore_fixture_instance():
+            """Return later scenarios to their synthetic token via B's actual bootstrap."""
+            instance=uuid4()
+            session_hash=uuid4().hex+uuid4().hex
+            with connections() as db:
+                db.execute('SELECT editorial.start_local_instance(%s)',(instance,))
+                db.execute('SELECT editorial.open_local_session(%s,%s)',(instance,session_hash))
+            type(self).instance=instance
+            type(self).session_hash=session_hash
+
+        self.addCleanup(restore_fixture_instance)
+        sessions=session_module.LocalSessions(connections,'10000000-0000-0000-0000-000000000001',testing=True)
         app=FastAPI()
-        app.include_router(create_geography_router(lambda request,mutation:service))
+        failure=session_module.LibraryFailure
+
+        @app.exception_handler(failure)
+        async def refused(request,error):
+            """Retain B's real session status without returning private request data."""
+            return JSONResponse({'error':error.code},status_code=error.status)
+
+        @app.get('/session')
+        def bootstrap(request:Request):
+            """Issue the real HttpOnly cookie and separate form token on a safe GET."""
+            sessions.bootstrap(request)
+            response=JSONResponse({'token':request.state.local_csrf})
+            sessions.cookie(request,response)
+            return response
+
+        @app.middleware('http')
+        async def private_response(request,call_next):
+            """Apply the existing B cookie and private-response boundary."""
+            response=await call_next(request)
+            sessions.cookie(request,response)
+            return response
+
+        install_geography(app,sessions,providers=[provider],suggestions=runtime)
         base=f'/api/community/geography/v1/{self.preparation}/{self.item}'
         with TestClient(app) as client:
+            token=client.get('/session').json()['token']
+            headers={'origin':'http://testserver','x-egi-local-token':token}
             chooser=client.get(base).json()
             self.assertTrue(chooser['details']['selection_required'])
             self.assertEqual(client.get(base+'?binding=invalid').status_code,422)
@@ -553,23 +608,63 @@ class GeographicSitesNativeTests(unittest.TestCase):
             body={**context,'mode':'reexamine','purpose':'missing','expected_heads':selected['expected_heads'],
                   'address':dict(line1='Via Giolitti 241/g',city='Roma',country='IT'),'providers':['controlled'],'request_key':str(uuid4())}
             incomplete={key:value for key,value in body.items() if key!='site_version_id'}
-            self.assertEqual(client.post(base+'/search',params=dict(binding=binding),json=incomplete).status_code,422)
+            self.assertEqual(client.post(base+'/search',params=dict(binding=binding),json=incomplete,headers=headers).status_code,422)
             self.assertEqual(provider.calls,0)
-            found=client.post(base+'/search',params=dict(binding=binding),json=body)
+            found=client.post(base+'/search',params=dict(binding=binding),json=body,headers=headers)
             self.assertEqual(found.status_code,200,found.text)
             found=found.json()
             review=found['review']['review_id']
             observation=next(row for row in found['observations'] if row['provider']=='controlled' and row['outcome']=='succeeded')
-            preview=client.get(base+'/reviews/'+review+'/impact',params=dict(binding=binding,scope='single')).json()
+            impact_url=base+'/reviews/'+review+'/impact'
+            preview_body=dict(scope='single',offset=0,limit=50)
+            self.assertEqual(client.get(impact_url,params=dict(binding=binding,scope='single')).status_code,403)
+            self.assertEqual(client.get(impact_url,params=dict(binding=binding,scope='single'),headers=headers).status_code,403)
+            for denied_headers in ({},{'origin':'http://testserver'},
+                {'origin':'http://other.invalid','x-egi-local-token':token},
+                {'origin':'http://testserver','x-egi-local-token':'0'*64}):
+                self.assertEqual(client.post(impact_url,params=dict(binding=binding),json=preview_body,headers=denied_headers).status_code,403)
+            with connections() as db:
+                before=db.execute('SELECT (SELECT count(*) FROM editorial.geographic_reviews),'
+                    '(SELECT count(*) FROM editorial.geographic_decisions),(SELECT count(*) FROM editorial.geographic_site_receipts),'
+                    '(SELECT count(*) FROM editorial.civic_positions),'
+                    '(SELECT string_agg(entity_id::text||revision_id::text,\'|\' ORDER BY entity_id) FROM governance.working_heads),'
+                    '(SELECT string_agg(entity_id::text||revision_id::text,\'|\' ORDER BY entity_id) FROM governance.published_heads)').fetchone()
+            preview=client.post(impact_url,params=dict(binding=binding),json=preview_body,headers=headers)
+            self.assertEqual(preview.status_code,200,preview.text)
+            preview=preview.json()
+            repeated=client.post(impact_url,params=dict(binding=binding),json=preview_body,headers=headers)
+            self.assertEqual(repeated.status_code,200,repeated.text)
+            self.assertEqual(preview,repeated.json())
+            with connections() as db:
+                after=db.execute('SELECT (SELECT count(*) FROM editorial.geographic_reviews),'
+                    '(SELECT count(*) FROM editorial.geographic_decisions),(SELECT count(*) FROM editorial.geographic_site_receipts),'
+                    '(SELECT count(*) FROM editorial.civic_positions),'
+                    '(SELECT string_agg(entity_id::text||revision_id::text,\'|\' ORDER BY entity_id) FROM governance.working_heads),'
+                    '(SELECT string_agg(entity_id::text||revision_id::text,\'|\' ORDER BY entity_id) FROM governance.published_heads)').fetchone()
+            self.assertEqual(before,after)
+            self.assertEqual(provider.calls,1)
             decision=dict(expected_heads=found['review']['expected_heads'],impact_digest=preview['digest'],request_key=str(uuid4()),
                 decision=dict(action='adopt',scope='shared',verify=False,note='Explicit HTTP scope choice',
                               observation_id=observation['observation_id'],candidate_id=observation['payload']['candidates'][0]['id']))
-            self.assertEqual(client.post(base+'/reviews/'+review+'/decision',params=dict(binding=binding),json=decision).status_code,409)
-            preview=client.get(base+'/reviews/'+review+'/impact',params=dict(binding=binding,scope='shared')).json()
+            self.assertEqual(client.post(base+'/reviews/'+review+'/decision',params=dict(binding=binding),json=decision,headers=headers).status_code,409)
+            preview=client.post(impact_url,params=dict(binding=binding),json=dict(scope='shared',offset=0,limit=50),headers=headers).json()
             self.assertTrue(preview['items'][0]['label'])
             decision['impact_digest']=preview['digest']
-            result=client.post(base+'/reviews/'+review+'/decision',params=dict(binding=binding),json=decision)
+            result=client.post(base+'/reviews/'+review+'/decision',params=dict(binding=binding),json=decision,headers=headers)
             self.assertEqual(result.status_code,200,result.text)
             self.assertEqual(client.get(base+'/reviews/'+review).status_code,422)
+            self.assertEqual(client.get(base+'/reviews/'+review,params=dict(binding=binding)).status_code,200)
+            with connections() as db:
+                db.execute("UPDATE editorial.preparation_library SET state='archived' WHERE preparation_id=%s",(self.preparation,))
+            try:
+                self.assertEqual(client.get(base+'/reviews/'+review,params=dict(binding=binding)).status_code,200)
+                self.assertEqual(client.post(impact_url,params=dict(binding=binding),json=preview_body,headers=headers).status_code,409)
+            finally:
+                with connections() as db:
+                    db.execute("UPDATE editorial.preparation_library SET state='working' WHERE preparation_id=%s",(self.preparation,))
+            with connections() as db:
+                db.execute('SELECT editorial.revoke_local_sessions()')
+            self.assertEqual(client.post(impact_url,params=dict(binding=binding),json=preview_body,headers=headers).status_code,401)
+            self.assertEqual(client.get(base+'/reviews/'+review,params=dict(binding=binding)).status_code,401)
             self.assertEqual(provider.calls,1)
 

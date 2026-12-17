@@ -58,12 +58,25 @@ class SiteCatalogueGeocoder(CatalogueGeocoder):
         addresses=[dict(address_id=row['address_id'],formatted=row.get('formatted'),line1=row.get('line1'),
                         municipality=row.get('locality'),country=row.get('country_code'),location_id=resolved.get('site_id'),
                         location_revision_id=resolved.get('site_version_id')) for row in body.get('addresses',[])]
+        published=self._public_points(legacy['public_points'],sites['sites'],selected)
+        selected_public=[point for point in published if point['site_relation']=='selected_site']
         return {**result,'site_context':sites,'selected_binding_id':binding,
             'editing':dict(available=editable and physical,reason='physical_site_required' if not physical else None if editable else 'read_only_item'),
             'details':dict(name=edits.get('name',original.get('name','')),address=body.get('address',''),addresses=addresses,
-                public_point=legacy['public_points'][0] if len(legacy['public_points'])==1 else None,
-                public_points=legacy['public_points'],places=sites['sites'],source_places=legacy['source_places'],
+                public_point=selected_public[0] if len(selected_public)==1 else None,
+                public_points=published,places=sites['sites'],source_places=legacy['source_places'],
                 selection_required=selected is None,selected_site=selected,common=sites['common'])}
+
+    @staticmethod
+    def _public_points(points,sites,selected):
+        """Label service publications without assigning another site's point to this binding."""
+        result=[]
+        for point in points:
+            aliases=[site.get('label') or site.get('address') for site in sites if site['site_id']==point['location_id']]
+            label=' / '.join(dict.fromkeys(value for value in aliases if value))
+            relation='unselected' if selected is None else 'selected_site' if selected['site_id']==point['location_id'] else 'other_or_previous_site'
+            result.append({**point,'site_relation':relation,'site_label':label or 'sede precedente o altra sede'})
+        return result
 
     def _selection_target(self,context):
         """Partition receipts by the explicit binding/site versions, leaving quotas shared."""

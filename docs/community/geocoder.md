@@ -484,3 +484,28 @@ actual A095 reader, verified session and item capability before exposing a site
 action. The attribute describes installed route support; it does not assert that
 B115/A095 exist in the database. Older factories without the attribute keep site
 actions unavailable, without dead links.
+
+New site impact previews use the approved private
+`POST /api/community/geography/v1/{pid}/{item}/reviews/{review}/impact?binding=UUID`
+with the closed `{scope,offset,limit}` body. B101 verifies Origin, cookie and form
+token through `mutation=True`; the database still checks every edit capability.
+The preview creates no research, choice, coordinate revision or publication.
+GET does not acquire a mutation context: an open site's operational preview is
+denied there, while retained proof/decision reads stay read-only. The view renders
+proof before requesting the preview, so a denied or unavailable preview cannot
+hide already authorized evidence. A read-only item skips a new operational preview.
+
+Service-level public points carry site_relation/site_label. A public point at a
+different physical site is retained and labelled as another/previous service site,
+and is never supplied as the selected site's public_point. Missing school geography
+therefore remains missing even when another service site has a published point.
+The view also describes detachment only for adoption/manual-point actions, not
+for a journal-only keep/defer/no_match. These presentation facts do not change a
+published head or infer a historical primary binding.
+
+The native HTTP regression now uses B's actual LocalSessions implementation and
+the installed factory, not a callback that always pre-authorizes mutations. It
+checks the prior GET403, protected POST success, missing/wrong Origin and token,
+revocation, archived-item proof access, complete impact digest and unchanged
+geographic/public state after repeated previews. Synthetic session hashes are
+renewed through B's bootstrap between scenarios; revoked hashes are not reused.

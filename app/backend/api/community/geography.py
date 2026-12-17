@@ -137,6 +137,17 @@ def create_geography_router(factory):
             parameters=(offset,limit,scope) if context.get('binding_id') is not None else (offset,limit)
             return await asyncio.to_thread(factory(request,mutation=False).impact,context,str(review_id),*parameters)
 
+    @router.post('/reviews/{review_id}/impact')
+    async def preview_impact(request: Request,preparation_id: UUID,item_id: UUID,review_id: UUID):
+        """Authorize an intentional preview through B101 without adopting or querying a provider."""
+        body=await bounded_body(request,('scope','offset','limit'))
+        with geographic_errors():
+            context=displayed_context(request,preparation_id,item_id)
+            if context.get('binding_id') is None or body['scope'] not in ('single','shared'):
+                raise ValueError('explicit geographic site scope required')
+            return await asyncio.to_thread(factory(request,mutation=True).impact,context,str(review_id),
+                                           body['offset'],body['limit'],body['scope'])
+
     @router.post('/search')
     async def search(request: Request,preparation_id: UUID,item_id: UUID):
         """Run only the explicitly selected configured provider plan at captured heads."""
