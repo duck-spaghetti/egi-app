@@ -1,6 +1,6 @@
 /** Shared controlled site choice; catalogue adapters own identities, facts and writes. */
 import {escapeHtml} from '../../format.js';
-import {geographyPresentation} from './geography-presentation.js';
+import {sitePositionPresentation} from './geography-presentation.js';
 
 /** Validate the display seam without deriving a binding from an address or source key. */
 export function siteSelection({sites = [], selectedId = null, availability = 'ready'} = {}) {
@@ -28,7 +28,7 @@ export function siteSelectorMarkup(value, {translate = (key, values, fallback) =
     <select data-site-select aria-label="${escapeHtml(t('label', 'Sede del servizio'))}"${disabled ? ' disabled' : ''}><option value=""${!selected ? ' selected' : ''}>${escapeHtml(t('placeholder', 'Scegli una sede'))}</option>${state.sites.map(site => `<option value="${escapeHtml(site.id)}"${site === selected ? ' selected' : ''}>${escapeHtml(label(site))}</option>`).join('')}</select></label>
     <p class="service-site-count">${escapeHtml(t('count', `${state.sites.length} ${state.sites.length === 1 ? 'sede' : 'sedi'}`, {count: state.sites.length}))}</p>
     <p data-site-status role="status">${escapeHtml(status)}</p>
-    <div data-site-summary>${selected ? `<h4>${escapeHtml(label(selected))}</h4>${selected.address ? `<p>${escapeHtml(selected.address)}</p>` : ''}${geographyPresentation(selected.geography, {translate}).html}` : ''}</div></div>`;
+    <div data-site-summary>${selected ? `<h4>${escapeHtml(label(selected))}</h4>${selected.address ? `<p>${escapeHtml(selected.address)}</p>` : ''}${sitePositionPresentation(selected, {translate}).html}` : ''}</div></div>`;
 }
 
 /** Request a user choice only; the owner accepts it after its navigation/draft guard. */

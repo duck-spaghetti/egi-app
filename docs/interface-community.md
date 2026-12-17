@@ -373,6 +373,12 @@ It checks explicit binding selection, common values, specific values and explici
 empty overrides at desktop/mobile sizes. Input hashes and the producer's WIP state
 are attached; this is not HTTP integration or final provider-pin evidence. Unknown
 geographic state remains null, without inferring editorial acceptance from a point.
+For `approved_canonical_local` snapshots, explicit published place geometry states
+point availability independently: `geometry: null` shows “Posizione non disponibile”,
+while a valid Point does not show a temporary reader-error message or an accepted
+badge. The controlled selector reuses the same presentation; an absent geometry
+property preserves the previous unknown-state behavior. An explicit selected binding
+limits the header summary to that binding, without selecting another site.
 Structured trial/site costs retain their supplied text alongside the status label,
 without changing the original evidence or the legacy Community cost insertion slot.
 

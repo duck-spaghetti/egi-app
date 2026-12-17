@@ -43,6 +43,25 @@ const {environment} = require('./module_fixture.cjs');
   assert.doesNotMatch(unavailable.html, /data-geography-state="missing"/);
   assert.equal(serviceGeographyPresentation({geography: null}).state, 'unknown');
   assert.equal(serviceGeographyPresentation({geography: exact, places: multiple.places}).entries.length, 1);
+  const published = {data_status: 'approved_canonical_local', geography: null, places: [
+    {binding_id: 'via', address: 'Via prova 1', geography: null, geometry: {type: 'Point', coordinates: [12.5, 41.9]}},
+    {binding_id: 'school', address: 'Via Giolitti 241/g', geography: null, geometry: null},
+  ]};
+  const publishedBefore = JSON.stringify(published), snapshot = serviceGeographyPresentation(published);
+  assert.doesNotMatch(snapshot.html, /temporaneamente/, 'known published geometry is not a reader outage');
+  assert.equal(snapshot.entries[0].state, 'unknown', 'geometry never asserts editorial acceptance');
+  assert.equal(snapshot.entries[0].html, '');
+  assert.match(snapshot.entries[1].html, /Posizione non disponibile/);
+  assert.doesNotMatch(snapshot.html, /data-geography-state|accepted|verificata/);
+  const {siteSelectorMarkup} = await environment().load('features/community/site-selector.js');
+  const markup = siteSelectorMarkup({sites: [{id: 'school', ...published.places[1]}], selectedId: 'school'});
+  assert.match(markup, /Posizione non disponibile/);
+  const selected = serviceGeographyPresentation({...published, selected_binding_id: 'school'});
+  assert.equal(selected.entries.length, 1);
+  assert.doesNotMatch(selected.html, /Via prova 1/);
+  assert.equal(serviceGeographyPresentation({...published, selected_binding_id: 'foreign'}).entries.length, 0);
+  assert.match(serviceGeographyPresentation({places: published.places}).html, /temporaneamente/, 'legacy snapshots keep their existing unknown-state handling');
+  assert.equal(JSON.stringify(published), publishedBefore);
   const {createPresentation} = await environment().load('features/services/presentation.js');
   const presentation = createPresentation({snapshot: () => ({categories: []}), context: {}, translate: (key, values, fallback) => fallback || key});
   const poi = {id: 'public', title: 'Servizio', raw: {...multiple, data_status: 'canonical_public'}, latitude: null, longitude: null};

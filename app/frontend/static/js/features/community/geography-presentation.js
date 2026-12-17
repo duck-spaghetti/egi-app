@@ -31,6 +31,20 @@ export function geographyMarkerHint(geography, options) {
   return `<span class="geography-marker-hint" role="img" aria-label="${escapeHtml(display.markerLabel)}" title="${escapeHtml(display.markerLabel)}">≈</span>`;
 }
 
+/** A published geometry states point availability only, never a live editorial review outcome. */
+export function sitePositionPresentation(site, options = {}) {
+  const display = geographyPresentation(site?.geography, options);
+  if (site?.geography !== null || !Object.hasOwn(site, 'geometry')) return display;
+  if (site.geometry === null) {
+    const label = options.translate?.('map.geography.missing', {}, 'Posizione non disponibile') || 'Posizione non disponibile';
+    return {...display, positionAvailability: 'missing', label,
+      html: `<p class="geography-warning" data-position-availability="missing">${escapeHtml(label)}</p>`};
+  }
+  const geometry = site.geometry;
+  return geometry?.type === 'Point' && Array.isArray(geometry.coordinates) && geometry.coordinates.length === 2 && geometry.coordinates.every(Number.isFinite)
+    ? {...display, positionAvailability: 'available'} : display;
+}
+
 /** Keep per-place facts separate when B does not identify a unique principal place. */
 export function serviceGeographyPresentation(service, {availabilityError = false, ...options} = {}) {
   const t = (key, fallback) => options.translate?.(`map.geography.${key}`, {}, fallback) || fallback;
@@ -43,9 +57,10 @@ export function serviceGeographyPresentation(service, {availabilityError = false
     return {...display, entries: [display], labels: display.label ? [display.label] : []};
   }
   const places = Array.isArray(service?.places) ? service.places : [];
-  const entries = places.map((place, index) => ({...geographyPresentation(place.geography, options),
+  const selectedPlaces = service?.selected_binding_id ? places.filter(place => place.binding_id === service.selected_binding_id) : places;
+  const entries = selectedPlaces.map((place, index) => ({...(service?.data_status === 'approved_canonical_local' ? sitePositionPresentation(place, options) : geographyPresentation(place.geography, options)),
     placeLabel: String(place.name || place.address || `${t('place', 'Sede')} ${index + 1}`)}));
-  const html = entries.length ? `<div class="geography-places">${entries.map(entry => `<section><h3>${escapeHtml(entry.placeLabel)}</h3>${entry.html || (entry.state === 'unknown' ? `<p>${escapeHtml(t('unavailable', 'Posizione temporaneamente non disponibile'))}</p>` : '')}</section>`).join('')}</div>` : '';
+  const html = entries.length ? `<div class="geography-places">${entries.map(entry => `<section><h3>${escapeHtml(entry.placeLabel)}</h3>${entry.html || (entry.state === 'unknown' && !entry.positionAvailability ? `<p>${escapeHtml(t('unavailable', 'Posizione temporaneamente non disponibile'))}</p>` : '')}</section>`).join('')}</div>` : '';
   return {state: entries.length ? 'places' : 'unknown', entries,
     labels: [...new Set(entries.map(entry => entry.label).filter(Boolean))], html};
 }
