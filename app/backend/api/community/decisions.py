@@ -19,7 +19,7 @@ router = APIRouter()
 
 def baseline(row):
     """Match the displayed service fields without copying unrelated source notes."""
-    detail = row['r2_detail']
+    detail = row.get('r2_detail',{})
     return dict(name=row['name'],description=detail.get('description') or row.get('description') or '',
                 operational_status=row.get('operational_status','unknown'),address=row.get('place',{}).get('address',''),
                 phones=phone_values(detail.get('contacts',[])),**{k:detail.get(k,[]) for k in SECTIONS})
@@ -44,6 +44,8 @@ def validate(before, values, concepts):
 
 def check_decisions(db,key,decisions,before,edits,token,when):
     """Only attach citations when an exact proposal still matches its service."""
+    if not decisions:
+        return []
     pending = {fid:(f,d) for fid,f,d in db.execute(
         'SELECT finding,payload,decision FROM editorial.catalogue_queue WHERE source_key=%s',(key,))}
     links = []
@@ -81,6 +83,9 @@ def check_decisions(db,key,decisions,before,edits,token,when):
 def save(db, data, *, recovered=None):
     """Lock the selected card, reject stale input, and keep retries idempotent."""
     key,token = data['service_id'],UUID(data['request_key'])
+    reason = data.get('reason','Revisione Community')
+    if not isinstance(reason,str) or not 1 <= len(reason.strip()) <= 2000:
+        raise ValueError('invalid_reason')
     digest = hashlib.sha256(json.dumps(data,sort_keys=True).encode()).hexdigest()
     found = db.execute('SELECT service_id,original FROM editorial.catalogue_cards WHERE source_key=%s FOR UPDATE',(key,)).fetchone()
     if not found:
@@ -118,9 +123,9 @@ def save(db, data, *, recovered=None):
         body.pop('place',None)
         if loc:
             body['place']=dict(location_id=str(loc))
-    new_rev = db.execute("SELECT governance.save_revision('service',%s,%s,%s,%s,'Revisione Community')",
-                         (sid,rev,published,J(body))).fetchone()[0]
-    event = dict(label='Bozza salvata · '+data['review'],time=when,receipt=str(token),
+    new_rev = db.execute("SELECT governance.save_revision('service',%s,%s,%s,%s,%s)",
+                         (sid,rev,published,J(body),reason)).fetchone()[0]
+    event = dict(label='Bozza salvata · '+data['review'],time=when,receipt=str(token),reason=reason,
                  changes={k:dict(before=v,after=edits[k]) for k,v in before.items() if v!=edits[k]})
     draft = dict(edits=edits,review=data['review'],history=[*prior.get('history',[]),event],provenance_links=links)
     if recovered:

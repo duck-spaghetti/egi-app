@@ -1,0 +1,28 @@
+{% extends 'community/home.html' %}
+{% block title %}Preparazioni · EGI{% endblock %}
+{% block workspace %}
+<meta name="egi-local-token" content="{{ request.state.local_csrf }}">
+<div class="pagehead"><div><div class="eyebrow">Community</div><h1>{{ preparation.title if preparation else 'Preparazioni' }}</h1></div>{% if preparation %}<a class="button" href="/community/preparazioni">Tutte le preparazioni</a>{% endif %}</div>
+{% if not preparation %}
+<p>Scegli una preparazione. Gli archivi restano consultabili in sola lettura.</p>
+{% for entry in library['items'] %}
+<a class="line" href="/community/preparazioni/{{ entry.preparation_id }}"><span><strong>{{ entry.title }}</strong><small>{% if entry.state == 'archived' %}Archivio · sola lettura{% else %}Preparazione di lavoro · {{ entry.counts['items'] }} {{ 'scheda' if entry.counts['items'] == 1 else 'schede' }}{% endif %}</small></span>Apri →</a>
+{% else %}<p role="status">Nessuna preparazione disponibile per questo operatore.</p>{% endfor %}
+{% if library.offset %}<a class="button" href="?offset={{ [0,library.offset-limit]|max }}&amp;limit={{ limit }}">Precedenti</a>{% endif %}
+{% if library.offset + limit < library.total %}<a class="button" href="?offset={{ library.offset+limit }}&amp;limit={{ limit }}">Successive</a>{% endif %}
+{% elif archive is defined %}
+<p>Archivio conservato · sola lettura · {{ archive_total }} {{ 'scheda' if archive_total == 1 else 'schede' }}. L'apertura non riavvia questa preparazione.</p>
+{% for row in archive_rows %}{% set values = row.get('values',{}) %}
+<details class="entry-card"><summary>{{ values.get('name') or ('Scheda ' ~ (offset+loop.index)) }}</summary>
+{% for field,label in [('organization','Organizzazione'),('address','Indirizzo'),('description','Descrizione'),('hours','Orari'),('phone','Contatti'),('access','Accesso'),('audience','Destinatari'),('cost','Costi')] %}{% if values.get(field) %}<p><strong>{{ label }}</strong><br>{{ values[field] }}</p>{% endif %}{% endfor %}
+</details>{% else %}<p>Questo archivio non contiene righe nel formato consultabile.</p>{% endfor %}
+{% if offset %}<a class="button" href="?offset={{ [0,offset-limit]|max }}&amp;limit={{ limit }}">Precedenti</a>{% endif %}
+{% if offset+limit < archive_total %}<a class="button" href="?offset={{ offset+limit }}&amp;limit={{ limit }}">Successive</a>{% endif %}
+{% else %}
+<p>Preparazione di lavoro · {{ preparation.counts.active_items }} schede attive · {{ preparation.counts['items'] }} schede conservate.</p>
+{% for row in items['items'] %}<div class="line"><span><strong>{{ row.name }}</strong><small>{{ 'Ritirata dalla preparazione · storico conservato' if row.item_state == 'retired' else 'Scheda di lavoro' }}</small></span></div>
+{% else %}<p role="status">Questa preparazione non contiene schede.</p>{% endfor %}
+{% if items.offset %}<a class="button" href="?offset={{ [0,items.offset-limit]|max }}&amp;limit={{ limit }}">Precedenti</a>{% endif %}
+{% if items.offset+limit < items.total %}<a class="button" href="?offset={{ items.offset+limit }}&amp;limit={{ limit }}">Successive</a>{% endif %}
+{% endif %}
+{% endblock %}

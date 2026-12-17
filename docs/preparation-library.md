@@ -90,3 +90,50 @@ bootstrap, CSRF/Host/Origin/proxy denial, private-workspace refusal, scoped writ
 restart/revocation and two physical sessions contending on epoch invalidation.
 They do not yet prove the mounted product page, real browser integration or the
 whole milestone's Complete/Integration budgets.
+
+## Real page and scoped HTTP transport
+
+`community.preparations.mount(application,sessions)` now installs the actual
+`/community/preparazioni` page and its scoped `/api/community/preparazioni` routes
+on an explicitly selected local composition. It is not automatically installed in
+the ordinary public application. The composition-root/legacy-section integration
+is still in progress; availability of this mountable provider does not mean every
+old route is already scoped or that M1 is complete.
+
+The library displays working preparations and opens retained archives read-only.
+Archive worksheet rows are paged and escaped; membership count0 is not displayed
+as an archive row count. The retained structured JSON response is not described as
+an upstream byte-exact download. Source-byte download scoping and full corpus
+readback remain acceptance work.
+
+The API supports bounded list/descriptor/items, exact historical item UUIDs,
+retained archives, union preview/status/confirmation, private identity decisions
+and scoped saves. Mutation bodies are closed; all operations use the same local
+session and exact item membership. Root saves delegate to `decisions.save`; derived
+saves validate the shared CM field/component grammar and update private versions.
+Exact receipt replay precedes new-head conflicts. New root reasons are retained
+in governance and local history. Empty decision sets do not require a reviewer
+archive. Full active-run consumer adaptation remains part of M1-P05.
+
+Geography actions remain unavailable unless the actual A view/factory and a verified
+context handoff are mounted. Publication remains unavailable until M2b. C receives
+`community_destinations.preparations.available=true` only from this real page's
+render context; no fake publication page is added.
+
+`tests/test_preparation_library_http_native.py` exercises production templates and
+router with real DB/session providers, including root/derived saves, replay/CAS,
+foreign IDs, safe validation errors and archive immutability/source-markup escaping.
+`checks/preparation_library_fixture.py` and the selected Playwright config compose
+that provider with C's three navigation artifacts read from an exact Git revision.
+They never merge or copy producer code into the product checkout. Desktop1366×900
+and narrow390×844 checks use an owned B55123 HTTP listener and a separate owned DB
+socket, block non-fixture network traffic, preserve HttpOnly cookies and keep
+Publication non-clickable. Screenshots are under `.local/egi_lane_b_library/`.
+This synthetic integrated page proof is separate from the1785/10000 corpus,
+full browser workflow, Complete/Integration and final M1 review.
+
+Current root-composition limit: the new provider is explicitly mountable and verified,
+but `community.local.build` and every legacy section have not yet been switched to
+that mount/session/context boundary. Do not enable a product navigation destination
+merely because its template exists. The isolated B/C test mounts the real provider,
+not a replacement fixture page; ordinary-loopback activation is still dependent work.

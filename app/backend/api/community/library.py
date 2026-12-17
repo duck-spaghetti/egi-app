@@ -50,7 +50,11 @@ class Library:
             if state in ('22023', '22P02', '23514'):
                 raise LibraryFailure(422, 'invalid_request') from None
             raise LibraryFailure(503, 'context_unavailable') from None
-        except (KeyError, TypeError, ValueError):
+        except ValueError as error:
+            if str(error) in ('request_key_conflict', 'draft_version_conflict', 'proposal_is_stale'):
+                raise LibraryFailure(409, 'preparation_changed') from None
+            raise LibraryFailure(422, 'invalid_request') from None
+        except (KeyError, TypeError, AttributeError):
             raise LibraryFailure(422, 'invalid_request') from None
 
     @staticmethod
@@ -129,3 +133,49 @@ class Library:
         return self.run(lambda db: db.execute('SELECT editorial.resolve_preparation_identity(%s,%s,%s,%s,%s,%s,%s)',
             tuple(self.identifier(value) for value in (preparation, kept, retired, kept_version, retired_version))
             + (reason, self.identifier(request_key))).fetchone()[0])
+
+    def save(self, preparation, item, version, changes, review, reason, request_key, decisions=None):
+        """Share CM validation/writer while retaining derived versions and exact replay."""
+        def write(db):
+            """Authorize before history lookup; mutate only the selected item's writer."""
+            from .decisions import baseline, save, validate
+            pid, owned, expected, key = (self.identifier(value) for value in (preparation, item, version, request_key))
+            if not isinstance(changes, dict) or not isinstance(review, str) or not 1 <= len(review.strip()) <= 200:
+                raise LibraryFailure(422, 'invalid_request')
+            if not isinstance(reason, str) or not 1 <= len(reason.strip()) <= 2000:
+                raise LibraryFailure(422, 'invalid_request')
+            if decisions is not None and not isinstance(decisions, dict):
+                raise LibraryFailure(422, 'invalid_request')
+            db.execute('SELECT governance.lock_operation()')
+            current = db.execute('SELECT editorial.read_preparation_item(%s,%s,NULL)', (pid, owned)).fetchone()[0]
+            context = db.execute('SELECT editorial.resolve_preparation_item(%s,%s,%s,%s)',
+                (pid, owned, self.identifier(current['item_version_id']), 'edit')).fetchone()[0]
+            previous = db.execute('SELECT editorial.read_preparation_item(%s,%s,%s)', (pid, owned, expected)).fetchone()[0]
+            before = {**baseline(previous['original']), **previous['draft'].get('edits', {})}
+            if not set(changes) <= before.keys():
+                raise LibraryFailure(422, 'invalid_request')
+            values = {**before, **changes}
+            if context.get('target_kind') == 'derived':
+                if decisions:
+                    raise LibraryFailure(422, 'invalid_request')
+                # A stale successful call may only return a matching durable receipt.
+                # Do not rerun mutable vocabulary validation on that exact replay.
+                if current['item_version_id'] == str(expected):
+                    concepts = db.execute("SELECT payload->'concepts' FROM editorial.catalogue_archives WHERE archive='metadata'").fetchone()
+                    if not concepts:
+                        raise LibraryFailure(503, 'context_unavailable')
+                    normalized = validate(before, values, concepts[0])
+                    if normalized != values:
+                        raise LibraryFailure(422, 'normalization_required')
+                result = db.execute('SELECT editorial.save_preparation_work(%s,%s,%s,%s,%s,%s,%s)',
+                    (pid, owned, expected, Jsonb(changes), review, reason, key)).fetchone()[0]
+            else:
+                result = save(db, dict(service_id=context['source_key'], request_key=str(key),
+                    expected_version=previous['version'], edits=values, review=review, reason=reason,
+                    decisions=decisions or {}))
+                actual = db.execute('SELECT revision_id FROM editorial.catalogue_versions WHERE source_key=%s AND version=%s',
+                    (context['source_key'], result['version'])).fetchone()[0]
+                result = dict(preparation_id=str(pid), item_id=str(owned), item_version_id=str(actual),
+                              version=result['version'], receipt=str(result['receipt']), schema_version=1)
+            return {**result, 'committed': True}
+        return self.run(write)
