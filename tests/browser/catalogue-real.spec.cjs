@@ -9,7 +9,8 @@ if (proof.source_dump_sha256 !== '6c8d7cad2ae9abfdca00423fb6111b2ee48f956dffc3cd
     proof.data_kind !== 'restored_rome' || proof.counts?.services_total !== 1785 ||
     proof.counts.services_with_point + proof.counts.services_without_point !== 1785 ||
     !proof.trial_context_key || !proof.published_context_key || !/^[0-9a-f]{64}$/.test(proof.row_ids_sha256 || '') ||
-    !Number.isInteger(proof.published_services_total) || typeof proof.published_fingerprint !== 'string') {
+    !Number.isInteger(proof.published_services_total) || typeof proof.published_fingerprint !== 'string' ||
+    !/^[0-9a-f]{40}$/.test(proof.application_revision || '')) {
   throw new Error('Verified dump provenance, distinct SQL inventory and context identities are required');
 }
 for (const key of ['with_point_entry_id', 'without_point_entry_id']) {
@@ -53,6 +54,9 @@ test('all 1785 real distinct cards remain consultable and counted in the list', 
   await expect(page.locator('#local-catalogue-summary')).toContainText('1785 servizi totali');
   await expect(page.locator('#local-catalogue-summary')).toContainText(proof.counts.services_with_point + ' con punto');
   await expect(page.locator('#local-catalogue-summary')).toContainText(proof.counts.services_without_point + ' senza punto');
+  const visibleMarkers = await page.locator('#map .place-marker').count();
+  const visibleClusters = await page.locator('#map .marker-cluster').count();
+  expect(visibleMarkers + visibleClusters).toBeGreaterThan(0);
   await list(page);
   await expect(page.locator('#list-count')).toHaveText('1785');
   const ids = await page.locator('#poi-list .service-list-item[data-id]').evaluateAll(nodes => nodes.map(node => node.dataset.id));
@@ -61,7 +65,7 @@ test('all 1785 real distinct cards remain consultable and counted in the list', 
   const digest = crypto.createHash('sha256').update([...ids].sort().join('\n')).digest('hex');
   expect(digest).toBe(proof.row_ids_sha256);
   await info.attach('real-list-coverage.json', {body: JSON.stringify({distinct: ids.length, id_set_sha256: digest,
-    ready_ms_single_sample: readyMs, counts: proof.counts, source_dump_sha256: proof.source_dump_sha256}), contentType: 'application/json'});
+    ready_ms_single_sample: readyMs, visible_marker_elements: visibleMarkers, visible_clusters: visibleClusters, counts: proof.counts, source_dump_sha256: proof.source_dump_sha256}), contentType: 'application/json'});
   await page.screenshot({path: info.outputPath('real-rome-list.png')});
 });
 for (const [kind, field] of [['with-point', 'with_point_entry_id'], ['without-point', 'without_point_entry_id']]) {
@@ -82,7 +86,8 @@ for (const [kind, field] of [['with-point', 'with_point_entry_id'], ['without-po
     await expect(page).toHaveURL(destination.href);
     await expect(page.locator('#community-navigation')).toHaveCount(1);
     const back = page.locator('#community-navigation a.map-return');
-    await expect(back).toHaveAttribute('href', new RegExp('catalogue=' + encodeURIComponent(proof.trial_context_key)));
+    const mapReturn = new URL(await back.getAttribute('href'), target.origin);
+    expect(mapReturn.origin).toBe(target.origin); expect(mapReturn.pathname).toBe('/map');
     await back.click();
     await ready(page, proof.trial_context_key);
   });
@@ -111,4 +116,21 @@ test('real selector and summary remain usable at 320px with 200 percent text', a
   expect(box.x).toBeGreaterThanOrEqual(0); expect(box.x + box.width).toBeLessThanOrEqual(321);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
   await page.screenshot({path: info.outputPath('real-selector-320-text200.png')});
+});
+
+
+test('generic Community entry uses the authorized descriptor rather than a guessed service ID', async ({page}) => {
+  await page.goto(url(proof.trial_context_key)); await ready(page, proof.trial_context_key);
+  await page.locator('[data-sheet="settings"]').click();
+  const entry = page.locator('#open-community');
+  const destination = new URL(await entry.getAttribute('href'), target.origin);
+  expect(destination.origin).toBe(target.origin);
+  expect(destination.pathname).toBe('/community/preparazioni/' + proof.preparation_id);
+  expect(destination.searchParams.get('catalogue')).toBe(proof.trial_context_key);
+  expect(destination.searchParams.has('servizio')).toBe(false);
+  expect(destination.searchParams.has('item')).toBe(false);
+  await entry.click();
+  await expect(page).toHaveURL(destination.href);
+  const back = page.locator('#community-navigation a.map-return');
+  await back.click(); await ready(page, proof.trial_context_key);
 });
