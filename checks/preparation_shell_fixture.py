@@ -14,7 +14,7 @@ from fastapi.templating import Jinja2Templates
 from jinja2 import ChoiceLoader, DictLoader
 
 ROOT = Path(__file__).resolve().parents[1]
-B_REVISION = '2148e206c5e67fc6dbc824f5944ccea9054d77e8'
+B_REVISION = 'eb9132f38ad6f8d033b599c1fe9371f66cee3cbd'
 ROOT_ID = '96000000-0000-0000-0000-000000000001'
 ARCHIVE_ID = '96000000-0000-0000-0000-000000000003'
 app = FastAPI()

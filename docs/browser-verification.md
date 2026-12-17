@@ -110,3 +110,21 @@ only synthetic read-only descriptors. It tests library/detail/archive navigation
 and the private approved-navigation event. Exact producer revisions and any later
 integrated-emitter evidence belong in the lane execution record. It mounts no
 private database or data mutation route.
+
+The native counterpart uses `checks/preparation-navigation-native.playwright.cjs`
+and `tests/browser/preparation-navigation-native.spec.cjs`. Its owned runner is
+recorded in the workspace lane-C execution directory; do not launch the config
+against an existing database or supply ordinary PostgreSQL defaults. The fixture
+requires the exact C export root, database `egi_lane_c_navigation`, resource socket
+prefix and port55135 before connecting. HTTP is bound only to127.0.0.1:55136.
+
+This test consumes an exact B application export and selected B SQL, uses production
+sessions/editor/writer, and pins C's committed template/CSS/navigation module.
+Success saves a real synthetic draft before navigation. Cancellation sends no
+mutation; the failure case deliberately omits the token, exercising the real403
+boundary without saving the new input. The runner verifies the retained successful
+draft and unchanged published heads after the browser tests. Owned resources use
+the existing selected acquisition/teardown helper; no other resource is adopted.
+Exact revisions and reports are in the lane execution record. This is a targeted
+native integration test, not a claim that the full configured Integration profile,
+Map catalogue contexts or Publication have passed.
