@@ -1,6 +1,7 @@
 {% extends 'community/home.html' %}
 {% block title %}Preparazioni · EGI{% endblock %}
 {% block head %}{{ super() }}<link rel="stylesheet" href="/static/community/preparations.css"><script type="module" src="/static/js/features/community/preparation-identity.js"></script><script type="module" src="/static/js/features/community/preparation-item.js"></script><script type="module" src="/static/js/features/community/preparation-union.js"></script>
+{% if history_context and history_context.available %}<link rel="stylesheet" href="/static/css/components/version-history.css"><script type="module" src="/static/js/features/community/preparation-history.js"></script>{% endif %}
 {% if site_context %}<link rel="stylesheet" href="/static/css/components/site-selector.css"><script type="module" src="/static/js/features/community/preparation-sites.js"></script>{% endif %}
 {% endblock %}
 {% block workspace %}
@@ -33,6 +34,14 @@
 {% endif %}
 {% set edits = chosen.draft.get('edits',{}) %}
 {% if not editable %}{% for field,label in [('description','Descrizione'),('address','Indirizzo'),('operational_status','Stato del servizio')] %}<p><strong>{{ label }}</strong><br>{{ edits.get(field,chosen.original.get('place',{}).get('address','') if field == 'address' else chosen.original.get(field,'')) }}</p>{% endfor %}{% endif %}
+{% if history_context %}{% if history_context.available %}
+<section data-preparation-history aria-label="Storico e recupero della scheda"><h2>Storico e recupero</h2>
+<p data-history-status role="status">Caricamento dello storico in sola lettura…</p><div data-history-list></div><button type="button" data-history-previous hidden>Versioni precedenti nella lista</button>
+<div class="preparation-history-tools"><label>Prima<select data-history-left></select></label><label>Dopo<select data-history-right></select></label><button type="button" data-history-compare>Confronta le versioni</button></div><div data-history-comparison></div><div data-history-lineage></div><div data-history-loaded></div>
+<button type="button" data-history-start disabled>Prepara un recupero dalle versioni caricate</button><button type="button" data-history-cancel hidden>Torna alla scelta delle versioni</button>
+<label hidden>Motivazione del recupero<textarea data-history-reason maxlength="1000" required></textarea></label><div data-history-recovery></div>
+</section><script type="application/json" id="preparation-history-bootstrap">{{ history_context|tojson }}</script>
+{% else %}<p role="status">Storico avanzato non disponibile in questa composizione.</p>{% endif %}{% endif %}
 <details><summary>Riferimenti della versione</summary><p>Versione <span id="preparation-item-version">{{ chosen.item_version_id }}</span></p>{% if chosen.get('origin') %}<p>Origine {{ chosen.origin.version_id }}</p>{% endif %}</details>
 {% elif archive is defined %}
 <p>Archivio conservato · sola lettura · {{ archive_total }} {{ 'scheda' if archive_total == 1 else 'schede' }}. L'apertura non riavvia questa preparazione.</p>

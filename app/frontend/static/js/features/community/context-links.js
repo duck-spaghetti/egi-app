@@ -4,7 +4,13 @@ import {localFetch,bindPreparationNavigation,preparationEvents} from './local-re
 let editor=null;
 
 /** Bind a page's real dirty/save lifecycle without duplicating its writer or pending receipt. */
-export function registerContextEditor(value) {editor=value;}
+export function registerContextEditor(value) {
+  const previous=editor;editor=value;
+  return ()=>{if(editor===value)editor=previous;};
+}
+
+/** An exclusive recovery mode starts only after the current editor is clean. */
+export function hasPendingContextEdits() {return Boolean(editor?.dirty());}
 
 /** Bootstrap context links after server rendering and warn without overwriting dirty work. */
 export async function bootPreparationContext(root=globalThis.document,location=globalThis.location) {

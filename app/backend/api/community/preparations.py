@@ -119,8 +119,10 @@ def router(sessions):
                 concepts = selected.run(vocabulary)
                 bootstrap = {'item': chosen, 'baseline': baseline(chosen['original']),
                     'concepts': [{'concept_key': row['key'], 'category': row['category'], 'label': row['label']} for row in concepts]}
+            history=getattr(request.app.state,'preparation_history_bootstrap',None)
+            history_context=history(request,preparation,item,version) if callable(history) else None
             return render(request, preparation=descriptor, chosen=chosen, historic=version is not None,
-                editable=editable, item_bootstrap=bootstrap, site_context=site_context)
+                editable=editable, item_bootstrap=bootstrap, site_context=site_context, history_context=history_context)
         if descriptor['binding_kind'] == 'recovered_archive':
             retained = selected.archive(preparation)
             document = retained['archive'].get('document', {})

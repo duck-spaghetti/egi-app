@@ -1446,3 +1446,6 @@ limits are documented in [preparation-library](docs/preparation-library.md).
 [Private error reports](docs/private-item-reports.md) preserve the viewed work
 version in a separate B114 queue. Opening a form never submits; explicit local
 POST, scoped consultation and receipt/retry stay separate from the public flow.
+
+The optional owned version history and selective recovery composition is described
+in [Private preparation history and recovery](docs/preparation-history.md).
