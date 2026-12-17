@@ -36,7 +36,10 @@ async function filters(page) {
   if (!await page.locator('#local-catalogue').isVisible()) await page.getByRole('button', {name: 'Filtri', exact: true}).click();
   await expect(page.locator('#local-catalogue')).toBeVisible();
 }
+const runtimeErrors = new WeakMap();
 test.beforeEach(async ({page}) => {
+  const errors = []; runtimeErrors.set(page, errors);
+  page.on('pageerror', error => errors.push(error.message));
   await page.route('**/*', route => {
     const request = route.request(), address = new URL(request.url());
     if (address.origin === target.origin) {
@@ -48,6 +51,11 @@ test.beforeEach(async ({page}) => {
     if (request.method() === 'GET' && address.hostname === 'tile.openstreetmap.org' && /^\/\d+\/\d+\/\d+\.png$/.test(address.pathname)) return route.continue();
     return route.abort();
   });
+});
+test.afterEach(async ({page}, info) => {
+  const errors = runtimeErrors.get(page) || [];
+  await info.attach('runtime-errors.json', {body:JSON.stringify(errors), contentType:'application/json'});
+  expect(errors).toEqual([]);
 });
 test('all 1785 real distinct cards remain consultable and counted in the list', async ({page}, info) => {
   const start = Date.now();
