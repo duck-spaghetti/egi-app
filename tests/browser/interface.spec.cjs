@@ -744,3 +744,24 @@ for (const outcome of ['refused', 'throw']) test(`a ${outcome} confirmation neve
   await expect(page.locator('[data-recovery-preview]')).toBeEnabled();
   expect(await page.evaluate(() => window.recoveryConfirmations.length)).toBe(1);
 });
+
+test('site fact values scale with enlarged text instead of retaining the shell paragraph size', async ({page}) => {
+  await mountSites(page, 'shared');
+  await page.evaluate(async () => {
+    const {renderSiteFacts} = await import('/static/js/features/community/site-facts.js');
+    const host = document.createElement('div'); host.id = 'scaled-site-facts'; document.querySelector('main').append(host);
+    host.innerHTML = renderSiteFacts({common: {}, site: {binding_id: 'school', inherited_keys: [], effective: {
+      prestations: [{label: 'Lezione'}], schedules: [{scope: 'delivery', intervals: [{weekday: 1, start: '10:00', end: '12:00'}]}],
+      contacts: [{channel: 'phone', value: '+3906123456', display: 'Segreteria'}], directions: 'Ingresso della scuola'}}});
+  });
+  await page.addStyleTag({content: 'body {font-size:200%}'});
+  const sizes = await page.locator('#scaled-site-facts').evaluate(root => {
+    const size = selector => parseFloat(getComputedStyle(root.querySelector(selector)).fontSize);
+    return {offer: size('.r2-prestations'), hours: size('.r2-hours-row p'), contact: size('.r2-contact-row p'), directions: size('#sec-selected-site-indicazioni p'), label: size('.r2-contact-row small')};
+  });
+  await test.info().attach('site-fact-font-sizes', {body: JSON.stringify(sizes), contentType: 'application/json'});
+  expect(sizes.hours).toBeGreaterThanOrEqual(sizes.offer);
+  expect(sizes.contact).toBeGreaterThanOrEqual(sizes.offer);
+  expect(sizes.directions).toBeGreaterThanOrEqual(sizes.offer);
+  expect(sizes.label).toBeGreaterThanOrEqual(sizes.offer * .8);
+});

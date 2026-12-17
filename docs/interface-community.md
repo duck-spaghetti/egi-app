@@ -345,3 +345,10 @@ checks explicit selection, binding IDs, site-specific text/offerings/directions,
 missing points, switching sites and narrow rendering. Source bytes are hashed and
 unchanged; provenance is attached to the result. This is a real SQL-provider → C
 payload/render check, not HTTP/Map grouping or A095 integration evidence.
+
+Site facts inherit paragraph size inside their own sections and scale contact
+subtitles relatively. This prevents the Community shell's fixed paragraph/small
+rules from leaving timetable, contacts and directions at 13px when its surrounding
+facts are enlarged. The rule is scoped to `.service-site-facts`; existing Map R2
+section sizing and other Community paragraphs are unaffected. A browser regression
+compares actual computed sizes at 200% text.

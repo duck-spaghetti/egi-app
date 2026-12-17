@@ -52,6 +52,7 @@ test('real B115 SQL envelope retains explicit binding, site-specific facts and m
   await expect(page.locator('#provider-site-facts')).not.toContainText('Lezioni');
   await select.selectOption(missing.binding_id);
   await page.setViewportSize({width: 320, height: 900});
+  await page.addStyleTag({content: 'body {font-size:200%}'});
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await page.screenshot({path: '.local/egi_lane_c/b115-results/school-from-real-envelope-320.png', fullPage: true});
   expect(mutations).toEqual([]); expect(errors).toEqual([]);
