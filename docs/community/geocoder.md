@@ -408,3 +408,12 @@ Candidate list selection highlights its map symbol; clicking an available candid
 symbol selects that same radio without saving. The decision preview shows the
 previous/proposed point and precision, unchanged address, selected scope and
 explicit verification intent beside the confirm action. Publication stays separate.
+
+The implicit local provider is resolved from `request.app.state.resources` for
+each request, after B's resource-owner lifespan has run. Installation may happen
+before resources exist. Explicit provider lists, including an empty list, are
+frozen independently and never replaced by that default. The suggestion runtime
+is still created once per installer/application. The native lifecycle regression
+uses the exact B build eb9132f, its real Resources owner and B101 on an owned
+synthetic cluster; it checks local-present/absent and explicit-empty/explicit
+provider cases with no catalogue reads or geographic writes on page/plan access.

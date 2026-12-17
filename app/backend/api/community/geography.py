@@ -200,9 +200,7 @@ def install_geography(application,sessions,*,providers=None,suggestions=None):
     from ...geocoding.reviews import CatalogueGeocoder
     if getattr(application.state,'catalogue_geography_installed',False):
         raise ValueError('catalogue geography already installed')
-    resources = getattr(application.state,'resources',None)
-    catalogue = getattr(resources,'address_catalog',None)
-    configured = tuple(providers) if providers is not None else (Anncsu(catalogue),) if catalogue is not None else ()
+    configured = tuple(providers) if providers is not None else None
     runtime = suggestions if suggestions is not None else CatalogueSuggestions()
 
     def factory(request,*,mutation):
@@ -210,8 +208,13 @@ def install_geography(application,sessions,*,providers=None,suggestions=None):
         if request.url.path.startswith('/community/geografia/'):
             sessions.bootstrap(request)
         ids = {key:request.path_params[key] for key in ('preparation_id','item_id')}
+        selected = configured
+        if selected is None:
+            resources = getattr(request.app.state,'resources',None)
+            catalogue = getattr(resources,'address_catalog',None)
+            selected = (Anncsu(catalogue),) if catalogue is not None else ()
         return CatalogueGeocoder(sessions.transactions(request,mutation=mutation,**ids,purpose='geography'),
-            providers=configured,scope=sessions.quota_scope(request),suggestions=runtime)
+            providers=selected,scope=sessions.quota_scope(request),suggestions=runtime)
 
     application.include_router(create_geography_router(factory))
     application.include_router(create_geography_view(factory))
