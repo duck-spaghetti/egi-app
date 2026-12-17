@@ -1,6 +1,8 @@
 """Adapt authorized PostgreSQL civic lookup and equality without another registry."""
 from dataclasses import asdict
 from contextlib import contextmanager
+import asyncio
+from threading import Event, Lock
 import time
 import psycopg
 from psycopg.types.json import Jsonb
@@ -116,6 +118,74 @@ class CatalogueRegistry(EditorialRegistry):
         rows = await self._query('SELECT editorial.geographic_civic_evidence(%s,%s,%s,%s,%s) AS result',
             (self.preparation_id, self.item_id, address.country, address.municipality, address.line1))
         return rows[0]['result']
+
+
+class TransactionRegistry(CatalogueRegistry):
+    """Use B's verified local transaction without creating an editorial login.
+
+    Blocking psycopg work runs outside the event loop. Cancellation reaches the
+    active connection and waits for its transaction to close before returning.
+    The shared deadline bounds SQL as well as the surrounding resolution.
+    """
+
+    def __init__(self, transactions, preparation_id, item_id):
+        """Bind the exact item and the caller's per-operation session verification."""
+        self.transactions = transactions
+        self.preparation_id, self.item_id = preparation_id, item_id
+        self.deadline = time.monotonic() + 20
+
+    async def _query(self, sql, params):
+        """Run one short verified transaction and cancel its SQL on abandonment."""
+        remaining = self.deadline - time.monotonic()
+        if remaining <= 0:
+            raise TimeoutError('Registry deadline exceeded')
+        cancelled, guard, active = Event(), Lock(), []
+
+        def query():
+            """Publish the connection only during its verified transaction lifetime."""
+            with registry_errors(), self.transactions() as connection:
+                with guard:
+                    active.append(connection)
+                try:
+                    milliseconds = min(8000,int((self.deadline-time.monotonic())*1000))
+                    if cancelled.is_set() or milliseconds <= 0:
+                        raise TimeoutError('Registry deadline exceeded')
+                    connection.execute("SELECT set_config('statement_timeout',%s,true)",(str(milliseconds),))
+                    with connection.cursor(row_factory=dict_row) as cursor:
+                        return cursor.execute(sql,params).fetchall()
+                finally:
+                    with guard:
+                        active.clear()
+
+        def cancel():
+            """Signal this operation's connection without touching any other session."""
+            cancelled.set()
+            with guard:
+                connection = active[0] if active else None
+            if connection is not None:
+                try:
+                    connection.cancel_safe(timeout=1)
+                except psycopg.Error:
+                    pass  # The worker may already have closed this exact connection.
+
+        task = asyncio.create_task(asyncio.to_thread(query))
+        try:
+            return await asyncio.wait_for(asyncio.shield(task),remaining)
+        except (asyncio.CancelledError,TimeoutError):
+            await asyncio.to_thread(cancel)
+            try:
+                await asyncio.shield(task)
+            except Exception:
+                pass  # Preserve timeout/cancellation after transaction rollback.
+            raise
+
+    async def match(self, address, candidates):
+        """Compare only through A's item-scoped helper, without private civic-key grants."""
+        rows = await self._query('SELECT editorial.match_geographic_candidates(%s,%s,%s,%s,%s,%s) AS result',
+            (self.preparation_id,self.item_id,address.country,address.municipality,address.line1,
+             Jsonb([asdict(candidate) for candidate in candidates])))
+        ids = set(rows[0]['result'])
+        return [candidate for candidate in candidates if candidate.id in ids]
 
 
 class AssignedRegistry(ConnectedRegistry):

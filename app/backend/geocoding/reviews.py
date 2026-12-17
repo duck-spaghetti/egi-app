@@ -8,6 +8,7 @@ import asyncio
 from collections.abc import Mapping
 from dataclasses import asdict
 import json
+import hashlib
 from uuid import UUID, uuid4, uuid5
 
 import psycopg
@@ -33,9 +34,12 @@ def _candidate(candidate, provider):
 class CatalogueGeocoder:
     """Expose search, history and explicit decisions for one verified operator/session."""
 
-    def __init__(self, transactions, registry_factory, providers=(), *, scope, deadline=20):
+    def __init__(self, transactions, registry_factory=None, providers=(), *, scope, deadline=20):
         """Bind trusted B factories, configured adapters and the server's quota scope."""
-        self.transactions, self.registry_factory = transactions, registry_factory
+        from .registry import TransactionRegistry
+        self.transactions = transactions
+        self.registry_factory = registry_factory or (lambda resolved: TransactionRegistry(
+            transactions,resolved['preparation_id'],resolved['item_id']))
         configured = tuple(providers)
         self.providers = {provider.name: provider for provider in configured}
         if (len(self.providers) != len(configured) or 'civic_registry' in self.providers or not scope
@@ -68,30 +72,27 @@ class CatalogueGeocoder:
             address = (resolved.get('geographical_body') or {}).get('address') if private else None
             if address is None:
                 address = edits.get('address', original.get('place', {}).get('address', ''))
-            published = None
-            addresses = []
-            if not private:
-                addresses = self._value(db, "SELECT coalesce(jsonb_agg(jsonb_build_object('address_id',component_id,"
-                    "'formatted',formatted,'line1',line1,'municipality',locality,'country',country_code) ORDER BY component_id),'[]') AS value "
-                    'FROM data.addresses WHERE revision_id=%s', (resolved['location_work_revision_id'],))
-                published = self._value(db, "SELECT (SELECT jsonb_build_object('location_id',l.entity_id,"
-                    "'location_revision_id',l.revision_id,'latitude',l.latitude,'longitude',l.longitude) "
-                    'FROM data.service_places p JOIN governance.published_heads h ON h.entity_id=p.location_id '
-                    'JOIN data.location_revisions l ON l.revision_id=h.revision_id WHERE p.revision_id=%s) AS value',
-                    (resolved['canonical_public_revision_id'],))
+            details = self._value(db,'SELECT editorial.read_geographic_item_details(%s,%s,%s) AS value',
+                (context['preparation_id'],context['item_id'],resolved['item_version_id']))
+            selection_required = details['selection_required']
+            if selection_required:
+                value = {**value,'context':{**resolved,'location_id':None,'location_work_revision_id':None,
+                    'location_public_revision_id':None},'geography':dict(state='to_verify',valid=False,
+                    latitude=None,longitude=None,selection_required=True)}
+            published = details['public_points'][0] if len(details['public_points'])==1 else None
             return {**value, 'details': dict(name=edits.get('name', original.get('name', '')),
-                address=address, addresses=addresses, public_point=published)}
+                address=address, addresses=details['addresses'], public_point=published,
+                public_points=details['public_points'],places=details['places'],source_places=details['source_places'],
+                selection_required=selection_required)}
 
     def _subject(self, context):
         """Resolve the requested frozen item version so a retry survives its own new head."""
         with self.transactions() as db:
-            owned = self._value(db, 'SELECT editorial.read_preparation_item(%s,%s,%s) AS value',
-                (context['preparation_id'], context['item_id'], context['item_version_id']))
-            if owned['canonical_revision_id'] is None:
-                return None, None
-            location = self._value(db, 'SELECT (SELECT location_id FROM data.service_places WHERE revision_id=%s) AS value',
-                                   (owned['canonical_revision_id'],))
-            return owned['canonical_service_id'], location
+            details = self._value(db,'SELECT editorial.read_geographic_item_details(%s,%s,%s) AS value',
+                (context['preparation_id'],context['item_id'],context['item_version_id']))
+            if details['selection_required']:
+                raise ValueError('explicit geographic site selection required')
+            return details['service_id'],details['location_id']
 
     def history(self, context, offset=0, limit=50):
         """Read bounded summaries without copying complete observations into the list."""
@@ -125,9 +126,46 @@ class CatalogueGeocoder:
 
     def decide(self, context, review_id, expected_heads, impact, decision, request_key):
         """Apply only an explicit DB-validated choice, with no search or publication side effect."""
-        self.review(context, review_id)
+        reviewed = self.review(context, review_id)
+        self._subject({**context,'item_version_id':reviewed['review']['item_version_id']})
         return self._query('SELECT editorial.decide_geographic_review(%s,%s,%s,%s,%s) AS value',
             (review_id, Jsonb(expected_heads), Jsonb(impact), Jsonb(decision), request_key))
+
+    @staticmethod
+    def _impact_digest(members):
+        """Fingerprint the complete authoritative impact, independently of page size."""
+        return hashlib.sha256(json.dumps(members,sort_keys=True,separators=(',',':')).encode()).hexdigest()
+
+    def impact(self, context, review_id, offset=0, limit=50):
+        """Page every affected service while retaining a digest of the complete preview."""
+        if type(offset) is not int or offset<0 or type(limit) is not int or not 1<=limit<=200:
+            raise ValueError('invalid geographic page')
+        review = self.review(context,review_id)['review']
+        members = [] if review['location_id'] is None else self._query(
+            'SELECT editorial.site_impact(%s) AS value',(review['location_id'],))
+        return dict(offset=offset,limit=limit,total=len(members),items=members[offset:offset+limit],
+                    digest=self._impact_digest(members))
+
+    def decide_preview(self, context, review_id, expected_heads, digest, decision, request_key):
+        """Revalidate the whole displayed impact in the same transaction as the choice.
+
+        A receipt retry uses its frozen impact so a successful single-site fork
+        cannot invalidate its own lost-response replay. The DB owns replay hashes,
+        actor checks and canonical/private optimistic concurrency.
+        """
+        reviewed = self.review(context,review_id)
+        self._subject({**context,'item_version_id':reviewed['review']['item_version_id']})
+        with self.transactions() as db:
+            if reviewed.get('decision') and str(reviewed['decision']['request_key'])==str(request_key):
+                members = reviewed['decision']['impact']
+            else:
+                location = reviewed['review']['location_id']
+                members = [] if location is None else self._value(db,
+                    'SELECT editorial.site_impact(%s) AS value',(location,))
+            if self._impact_digest(members)!=digest:
+                raise psycopg.errors.SerializationFailure('geographic impact changed')
+            return self._value(db,'SELECT editorial.decide_geographic_review(%s,%s,%s,%s,%s) AS value',
+                (review_id,Jsonb(expected_heads),Jsonb(members),Jsonb(decision),request_key))
 
     def _record(self, review_id, provider, stage, outcome, candidates=(), diagnostic=None, cache=None):
         """Retain structured observations under a stable receipt for this stage."""
@@ -201,6 +239,50 @@ class CatalogueGeocoder:
                     await asyncio.shield(observer.unvisited(code or 'address_incomplete_or_search_interrupted'))
         view = await asyncio.to_thread(self.review, context, review_id)
         return {**view, 'proposal': result.to_dict()}
+
+    async def reconfirm(self, context, expected_heads, source_review, request_key):
+        """Explicitly reopen retained evidence at new heads without any provider call."""
+        source = await asyncio.to_thread(self.review, context, source_review)
+        service, location = await asyncio.to_thread(self._subject, context)
+        plan = dict(providers=source['review']['plan']['providers'],
+                    policy_version='retained-review/1:' + str(source_review))
+        started = await asyncio.to_thread(self._query,
+            'SELECT editorial.start_geographic_review(%s,%s,%s,%s,%s,%s,%s) AS value',
+            (Jsonb(context), service, location, Jsonb(expected_heads), Jsonb(source['review']['question']), Jsonb(plan), request_key))
+        review_id = started['review_id']
+        existing = await asyncio.to_thread(self.review, context, review_id)
+        if existing.get('decision') or existing['observations']:
+            return existing
+        if not await asyncio.to_thread(self._claim, review_id, plan['providers']):
+            return await asyncio.to_thread(self.review, context, review_id)
+        # Research details are paged. Retrieve every source observation before
+        # selecting its completed/interrupted result; no hidden first-page limit.
+        observations = list(source['observations'])
+        while len(observations) < source['total']:
+            page = await asyncio.to_thread(self.review, context, source_review, len(observations), 50)
+            if not page['observations']:
+                raise ValueError('incomplete source observation page')
+            observations.extend(page['observations'])
+        for provider in plan['providers']:
+            observed = [row for row in observations if row['provider'] == provider and row['stage'] != 'attempt']
+            if not observed:
+                await asyncio.to_thread(self._record, review_id, provider, 'complete', 'not_executed', (),
+                    dict(code='source_research_incomplete', source_review_id=str(source_review)))
+                continue
+            original = observed[-1]
+            candidates = []
+            for candidate in original['payload']['candidates']:
+                # The original immutable observation owns the full proof. Keep a
+                # reference instead of duplicating a provider response/raw dossier.
+                candidates.append({**candidate, 'method':'retained_observation:' + candidate['method'],
+                    'source_ref':dict(original_review_id=str(source_review), original_observation_id=original['observation_id'],
+                        original_candidate_id=candidate['id'], original_observed_at=original['created_at'],
+                        requires_revalidation=True)})
+            await asyncio.to_thread(self._record, review_id, provider, original['stage'], original['outcome'], candidates,
+                dict(code='retained_review_replay', source_review_id=str(source_review),
+                     source_observation_id=original['observation_id'], provider_called=False), 'review_replay')
+        view = await asyncio.to_thread(self.review, context, review_id)
+        return {**view, 'replayed_from':str(source_review), 'provider_calls':0}
 
 
 class _ObservedRegistry:

@@ -289,3 +289,49 @@ owned by their existing A/B contracts. History summaries are separate from full
 research details. The actual native consumer scenarios are in
 `tests/test_catalogue_geocoder_native.py`, with explicit A/B provider selection,
 real sessions/registry/transactions and controlled non-network adapters.
+
+### Verified catalogue factory and internal routes
+
+The catalogue consumer defaults to `TransactionRegistry`, using B101's actual
+per-operation verified connection callback. Blocking SQL runs off the event loop;
+its shared deadline sets statement_timeout. Cancellation targets only that active
+connection, awaits rollback/closure and creates no separate editorial session.
+Address equality uses A092's item-scoped helper instead of a private civic-key grant.
+A093 supplies typed/current/public/frozen details without table SELECT privileges.
+Multiple retained `source_places` remain source claims: `selection_required`
+suspends an implicit bootstrap-location choice, including private derivations.
+
+`create_geography_router(factory)` and `create_geography_view(factory)` in
+`api.community.geography` are opt-in composition entrypoints. They do not mount
+services or bootstrap their own session. The factory signature is
+`factory(request, mutation=bool) -> CatalogueGeocoder`; it binds the route's
+`preparation_id`/`item_id`, B session transaction and `sessions.quota_scope(request)`.
+For safe page GETs B first calls its existing `sessions.bootstrap(request)` and
+supplies `request.state.local_csrf`. B's middleware owns cookies, private/error
+responses and explicit catalogue-context validation. Entering from the library
+requires no catalogue selector; an explicit invalid selector is never ignored.
+
+The page path is `/community/geografia/{preparation_id}/{item_id}`. Internal API
+prefix: `/api/community/geography/v1/{preparation_id}/{item_id}`. Reads expose item,
+plans, history, review and paged impact. POST search and reconfirm require exact
+item version, mode, purpose, heads and request receipt. POST decision takes the
+complete-preview digest plus the explicit decision. Search/confirmation remain
+separate. Reconfirmation copies structured retained observations to new heads and
+retains original references without provider calls. No actor, URL, DSN or credential
+is accepted in a request body. Strict JSON is streamed to 16 KiB, rejecting duplicate
+fields and non-finite constants. SQL failures produce fixed safe classifications.
+
+Impact paging defaults to 50, maximum 200. Its SHA256 covers the complete ordered
+DB preview, not just one page. The decision transaction rereads the complete array;
+the DB operation locks and compares it again. A successful receipt retry uses its
+frozen impact, so its own single-site fork cannot break a lost-response retry.
+The browser exposes an explicit same-receipt retry after an interrupted request.
+No automatic provider retry, civic verification or publication is introduced.
+
+Native `tests.test_geocoder_local_session_native` composes exact B100/B101/B102
+SQL and the delivered B session/library Python bytes without Git integration.
+It uses a non-editorial operator role with no canonical table grants, controlled
+providers, real journals/private writes and in-process ASGI. Source multisite
+claims are carried through B's actual union rather than fabricated location IDs.
+The page's first render performs no lookup or mutation. UI interaction/visual and
+whole-set acceptance remain separate from this native evidence.

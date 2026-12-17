@@ -21,7 +21,7 @@ class AnncsuNativeTests(unittest.TestCase):
         """Deploy the selected provider and activate a source-shaped test catalogue."""
         database = Path(os.environ['EGI_DATABASE_REPO']).resolve()
         head = subprocess.check_output(['git', '-C', str(database), 'rev-parse', 'HEAD'], text=True).strip()
-        if head != '7f1f63926e1f38ac510d7fa92c7eb3368d236a2b':
+        if head != 'bc5714f29537ad7a837158aba7a5a0b80ea46f6a':
             raise RuntimeError('select the approved composed geographic database provider')
         cls.cluster = Cluster(int(os.environ.get('EGI_GEO_NATIVE_PORT', '55114')), 'egi_lane_a_anncsu_adapter')
         cls.addClassCleanup(cls.cluster.close)

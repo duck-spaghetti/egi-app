@@ -25,22 +25,25 @@ from tests.test_geocoder import Provider
 class CatalogueGeocoderNativeTests(unittest.TestCase):
     """Use real identity, journal, registry and private writes with controlled providers."""
 
+    library_revision = '3d0e9017f7824bb9419e4be19628414ad735cb50'
+    library_changes = ('100_preparation_library','102_preparation_derivation')
+
     @classmethod
     def setUpClass(cls):
         """Compose pinned A/B providers and retain only synthetic fixture data."""
         database = Path(os.environ['EGI_DATABASE_REPO']).resolve()
         library = Path(os.environ['EGI_GEOGRAPHIC_LIBRARY_REPO']).resolve()
-        for name in ('100_preparation_library', '102_preparation_derivation'):
+        for name in cls.library_changes:
             relative = 'deploy/' + name + '.sql'
             expected = subprocess.check_output(['git', '-C', str(library), 'show',
-                '3d0e9017f7824bb9419e4be19628414ad735cb50:' + relative])
+                cls.library_revision + ':' + relative])
             if (library / relative).read_bytes() != expected:
                 raise RuntimeError('B geographic provider differs from its verified commit')
         cls.cluster = Cluster(int(os.environ.get('EGI_GEO_NATIVE_PORT', '55116')), 'egi_lane_a_catalogue_geocoder')
         cls.addClassCleanup(cls.cluster.close)
-        cls.cluster.file(library / 'deploy/100_preparation_library.sql', library / 'deploy/102_preparation_derivation.sql')
+        cls.cluster.file(*(library / ('deploy/'+name+'.sql') for name in cls.library_changes))
         fixture = database / 'tests/integration/geographic-derived-reviews.sql'
-        text = fixture.read_text().replace('\\ir ../contract/helpers.sql', '\\ir ' + str(database / 'tests/contract/helpers.sql'))
+        text = cls.fixture_source(fixture).replace('\\ir ../contract/helpers.sql', '\\ir ' + str(database / 'tests/contract/helpers.sql'))
         text = text.replace('\\ir ../contract/fixtures.sql', '\\ir ' + str(database / 'tests/contract/fixtures.sql'))
         retained = cls.cluster.base / 'catalogue-geocoder-fixture.sql'
         retained.write_text(text.rsplit('ROLLBACK;', 1)[0] + 'COMMIT;\n')
@@ -49,6 +52,11 @@ class CatalogueGeocoderNativeTests(unittest.TestCase):
         with psycopg.connect(cls.cluster.dsn(getpass.getuser())) as owner:
             cls.private_pid, cls.private_item = owner.execute('SELECT preparation_id,item_id FROM editorial.geographic_reviews '
                 'WHERE service_id IS NULL ORDER BY created_at DESC LIMIT 1').fetchone()
+
+    @classmethod
+    def fixture_source(cls, fixture):
+        """Read the owning synthetic setup; specialized scenarios can supply fuller facts."""
+        return fixture.read_text()
 
     @contextmanager
     def transaction(self):
@@ -126,6 +134,15 @@ class CatalogueGeocoderNativeTests(unittest.TestCase):
         replay_after_choice = asyncio.run(service.search(ordinary, heads, address, ['controlled'], request_key))
         self.assertEqual(replay_after_choice['review']['review_id'], first['review']['review_id'])
         self.assertEqual(provider.calls, calls)
+
+        # A new confirmation can reuse immutable observations at the new heads.
+        refreshed, refreshed_heads, before_replay = self.context(service)
+        replayed = asyncio.run(service.reconfirm(refreshed, refreshed_heads, review_id, uuid4()))
+        self.assertEqual(provider.calls, calls)
+        self.assertEqual(service.item(refreshed), before_replay)
+        replay_point = next(row for row in replayed['observations'] if row['provider']=='controlled' and row['stage']=='complete')
+        self.assertEqual(replay_point['payload']['cache'], 'review_replay')
+        self.assertEqual(replay_point['payload']['candidates'][0]['source_ref']['original_observation_id'], candidate['observation_id'])
 
         private, private_heads, _ = self.context(service, private=True)
         root_before = service.item(context)['context']

@@ -1,0 +1,175 @@
+"""Opt-in catalogue geography HTTP operations over B's verified local factory.
+
+create_geography_router exposes bounded private reads and intentional mutations.
+It creates no session, provider, connection or application mount. The composition
+supplies factory(request, mutation=bool) and the existing B error/session boundary.
+"""
+import asyncio
+from contextlib import contextmanager
+import json
+from uuid import UUID
+
+from fastapi import APIRouter, HTTPException, Query, Request
+import psycopg
+
+
+@contextmanager
+def geographic_errors():
+    """Translate internal refusals without returning SQL, addresses or provider keys."""
+    try:
+        yield
+    except psycopg.Error as error:
+        state = error.sqlstate
+        status = 409 if state in ('40001','55000') else 404 if state=='P0002' else 403 if state=='42501' else 422 if state in ('22023','22P02') else 503
+        code = {409:'geographic_confirmation_required',404:'geographic_item_not_found',403:'geographic_access_denied',
+                422:'invalid_geographic_request',503:'geographic_unavailable'}[status]
+        raise HTTPException(status,code) from None
+    except (ValueError,TypeError,KeyError,AttributeError):
+        raise HTTPException(422,'invalid_geographic_request') from None
+
+
+async def bounded_body(request, required, optional=()):
+    """Read at most 16 KiB, rejecting duplicate fields and unrecognized intent."""
+    if request.headers.get('content-type','').split(';',1)[0].strip().lower()!='application/json':
+        raise HTTPException(415,'geographic_json_required')
+    data = bytearray()
+    async for chunk in request.stream():
+        data.extend(chunk)
+        if len(data)>16384:
+            raise HTTPException(413,'geographic_request_too_large')
+
+    def unique(pairs):
+        """Refuse repeated keys at every nested object boundary."""
+        result = {}
+        for key,value in pairs:
+            if key in result:
+                raise ValueError('duplicate field')
+            result[key] = value
+        return result
+
+    def invalid_number(value):
+        """Reject non-JSON NaN/infinity values before they can become coordinates."""
+        raise ValueError('non-finite JSON value')
+
+    try:
+        value = json.loads(data,object_pairs_hook=unique,parse_constant=invalid_number)
+        if not isinstance(value,dict) or not set(required)<=set(value) or set(value)-set(required)-set(optional):
+            raise ValueError('invalid shape')
+        return value
+    except (ValueError,UnicodeDecodeError):
+        raise HTTPException(422,'invalid_geographic_request') from None
+
+
+def choice_context(preparation_id,item_id,body):
+    """Keep target identity in the route and only reviewed revision/intent in the body."""
+    version = str(UUID(body['item_version_id']))
+    mode, purpose = body['mode'], body['purpose']
+    if mode not in ('ordinary','reexamine','compare') or purpose not in ('missing','doubt','comparison','address_changed'):
+        raise ValueError('invalid geographic intent')
+    return dict(preparation_id=str(preparation_id),item_id=str(item_id),item_version_id=version,mode=mode,purpose=purpose)
+
+
+def create_geography_router(factory):
+    """Build internal routes only when B supplies its actual per-request factory."""
+    router = APIRouter(prefix='/api/community/geography/v1/{preparation_id}/{item_id}',tags=['catalogue-geography'])
+
+    @router.get('')
+    async def item(request: Request,preparation_id: UUID,item_id: UUID):
+        """Read current/public/source facts without initiating any lookup."""
+        with geographic_errors():
+            service = factory(request,mutation=False)
+            return await asyncio.to_thread(service.item,dict(preparation_id=str(preparation_id),item_id=str(item_id)))
+
+    @router.get('/plans')
+    async def plans(request: Request,preparation_id: UUID,item_id: UUID):
+        """Describe configured capabilities and limits without disclosure or spending."""
+        with geographic_errors():
+            return await asyncio.to_thread(factory(request,mutation=False).plans,
+                dict(preparation_id=str(preparation_id),item_id=str(item_id)))
+
+    @router.get('/history')
+    async def history(request: Request,preparation_id: UUID,item_id: UUID,
+                      offset: int=Query(0,ge=0),limit: int=Query(50,ge=1,le=200)):
+        """Read a bounded page of immutable research and decision summaries."""
+        with geographic_errors():
+            return await asyncio.to_thread(factory(request,mutation=False).history,
+                dict(preparation_id=str(preparation_id),item_id=str(item_id)),offset,limit)
+
+    @router.get('/reviews/{review_id}')
+    async def review(request: Request,preparation_id: UUID,item_id: UUID,review_id: UUID,
+                     offset: int=Query(0,ge=0),limit: int=Query(50,ge=1,le=200)):
+        """Read only a review bound to the displayed authorized item."""
+        with geographic_errors():
+            return await asyncio.to_thread(factory(request,mutation=False).review,
+                dict(preparation_id=str(preparation_id),item_id=str(item_id)),str(review_id),offset,limit)
+
+    @router.get('/reviews/{review_id}/impact')
+    async def impact(request: Request,preparation_id: UUID,item_id: UUID,review_id: UUID,
+                     offset: int=Query(0,ge=0),limit: int=Query(50,ge=1,le=200)):
+        """Preview all affected identities across pages before a scope choice."""
+        with geographic_errors():
+            return await asyncio.to_thread(factory(request,mutation=False).impact,
+                dict(preparation_id=str(preparation_id),item_id=str(item_id)),str(review_id),offset,limit)
+
+    @router.post('/search')
+    async def search(request: Request,preparation_id: UUID,item_id: UUID):
+        """Run only the explicitly selected configured provider plan at captured heads."""
+        body = await bounded_body(request,('item_version_id','mode','purpose','expected_heads','address','providers','request_key'))
+        with geographic_errors():
+            context = choice_context(preparation_id,item_id,body)
+            if not isinstance(body['providers'],list) or any(not isinstance(name,str) for name in body['providers']):
+                raise ValueError('invalid providers')
+            return await factory(request,mutation=True).search(context,body['expected_heads'],body['address'],
+                body['providers'],UUID(body['request_key']))
+
+    @router.post('/reconfirm')
+    async def reconfirm(request: Request,preparation_id: UUID,item_id: UUID):
+        """Reopen retained observations at new heads without any provider call."""
+        body = await bounded_body(request,('item_version_id','mode','purpose','expected_heads','source_review_id','request_key'))
+        with geographic_errors():
+            return await factory(request,mutation=True).reconfirm(choice_context(preparation_id,item_id,body),
+                body['expected_heads'],str(UUID(body['source_review_id'])),UUID(body['request_key']))
+
+    @router.post('/reviews/{review_id}/decision')
+    async def decide(request: Request,preparation_id: UUID,item_id: UUID,review_id: UUID):
+        """Commit an explicit choice after checking the complete impact digest again."""
+        body = await bounded_body(request,('expected_heads','impact_digest','decision','request_key'))
+        with geographic_errors():
+            return await asyncio.to_thread(factory(request,mutation=True).decide_preview,
+                dict(preparation_id=str(preparation_id),item_id=str(item_id)),str(review_id),body['expected_heads'],
+                body['impact_digest'],body['decision'],UUID(body['request_key']))
+
+    return router
+
+
+def create_geography_view(factory):
+    """Build the item-integrated page using B's bootstrap/session and shared shell.
+
+    B's composition bootstraps safe page GETs and sets request.state.local_csrf.
+    The optional catalogue query remains subject to that composition's validation;
+    a missing selector does not prevent the preparation-library entry point.
+    """
+    router = APIRouter()
+
+    @router.get('/community/geografia/{preparation_id}/{item_id}')
+    async def page(request: Request,preparation_id: UUID,item_id: UUID):
+        """Render current facts, configured plans and history without starting a search."""
+        with geographic_errors():
+            service = factory(request,mutation=False)
+            context = dict(preparation_id=str(preparation_id),item_id=str(item_id))
+            snapshot = await asyncio.to_thread(service.item,context)
+            plans = await asyncio.to_thread(service.plans,context)
+            history = await asyncio.to_thread(service.history,context)
+            if not getattr(request.state,'local_csrf',None):
+                raise HTTPException(503,'geographic_local_factory_required')
+            bootstrap = dict(snapshot=snapshot,plans=plans,history=history,
+                api='/api/community/geography/v1/'+str(preparation_id)+'/'+str(item_id))
+            response = request.app.state.resources.templates.TemplateResponse(request=request,
+                name='community/geography.html',context=dict(geography_bootstrap=bootstrap,
+                community_destinations={'preparations':{'available':True},
+                    'publication':{'available':False,'reason':'Pubblicazione separata dalla scelta geografica'}}))
+            response.headers['Cache-Control'] = 'no-store'
+            response.headers['X-Content-Type-Options'] = 'nosniff'
+            return response
+
+    return router
