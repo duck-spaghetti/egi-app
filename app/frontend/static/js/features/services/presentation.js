@@ -329,6 +329,11 @@ function renderInfoSection(poi) {
 
 /** Lesson times by level, enrolment, reception hours and summer closure of a course site. */
 
+/** Name general canonical sections separately from the controlled site's effective facts. */
+function commonSectionTitle(poi, ordinary, common) {
+  return poi.raw?.data_status === 'approved_canonical_local' && poi.raw?.site_context?.common ? common : ordinary;
+}
+
 function renderContactsSection(poi) {
   if (poi.raw?.data_status === 'egi_live_trial') {
     const card = liveTrialCard(poi);
@@ -338,7 +343,7 @@ function renderContactsSection(poi) {
   if(poi.raw?.preview_members)return renderSourceContacts(poi.raw,contact=>renderContacts([contact]));
   const contacts=[...(poi.contacts || []),...(poi.place_contacts || [])].filter(c=>c?.is_active!==false);
   if(poi.raw?.data_status==='unreviewed_operator_export')return `<section class="detail-section service-section" id="sec-contatti"><h3>Contatti delle fonti</h3>${contacts.length?contacts.map(c=>`<h4>${escapeHtml(c.source_note||'Contatto della fonte')}</h4>${contactActions([c]).length?renderContacts([c]):`<p class="source-contact-literal">${escapeHtml(c.value)}<small>Contatto testuale o composto: da verificare, nessun numero composto automaticamente.</small></p>`}`).join(''):'<p>Contatti non indicati.</p>'}</section>`;
-  return `<section class="detail-section service-section" id="sec-contatti"><h3>Contatti</h3>
+  return `<section class="detail-section service-section" id="sec-contatti"><h3>${escapeHtml(commonSectionTitle(poi, 'Contatti', 'Contatti comuni del servizio'))}</h3>
     ${contactActions(contacts).length ? renderContacts(contacts) : "<p>La fonte non indica contatti.</p>"}
   </section>`;
 }
@@ -721,7 +726,7 @@ function categoryBadge(category, plain=false) {
 function renderCanonicalInfo(poi) {
   const raw=poi.raw;
   const conditions=(raw.conditions || []).filter(row=>row.text);
-  return `<section class="detail-section service-section" id="sec-info"><h3>Informazioni</h3>
+  return `<section class="detail-section service-section" id="sec-info"><h3>${escapeHtml(commonSectionTitle(poi, 'Informazioni', 'Informazioni comuni del servizio'))}</h3>
     ${poi.notes ? `<p>${escapeHtml(poi.notes)}</p>` : "<p>Descrizione non disponibile.</p>"}
     ${conditions.length ? `<h4>Accesso e indicazioni</h4><ul>${conditions.map(row=>`<li>${escapeHtml(row.text)}${row.source_name ? ` <small>(${escapeHtml(row.source_name)})</small>` : ""}${row.state==="unknown" ? " · da verificare" : ""}</li>`).join("")}</ul>` : ""}
     ${(raw.offers || []).length ? `<h4>Prestazioni</h4>${chipList(raw.offers.map(row=>row.label))}` : ""}
@@ -974,7 +979,7 @@ function renderCanonicalHours(poi, now) {
     return `<tr><th scope="row" data-calendar-day="${escapeHtml(day.day)}"${day.day===localDayKey(now)?' aria-current="date"':''}>${escapeHtml(day.label)}</th><td>${label}</td></tr>`;
   }).join("");
   const hours=dailyHours(display,`<table class="hours-table"><tbody>${rows}</tbody></table>`,now);
-  return `<section class="detail-section service-section" id="sec-orari"><h3>Orari dichiarati</h3>${hours}</section>`;
+  return `<section class="detail-section service-section" id="sec-orari"><h3>${escapeHtml(commonSectionTitle(poi, 'Orari dichiarati', 'Orari comuni del servizio'))}</h3>${hours}</section>`;
 }
 
 function resolveCategory(poi) {

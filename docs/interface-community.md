@@ -379,6 +379,11 @@ while a valid Point does not show a temporary reader-error message or an accepte
 badge. The controlled selector reuses the same presentation; an absent geometry
 property preserves the previous unknown-state behavior. An explicit selected binding
 limits the header summary to that binding, without selecting another site.
+Canonical cards with `site_context.common` label their general information,
+hours and contacts as common service values. The effective site widget remains
+separate. The composition owner supplies a separate header/action POI for selected
+site hours and contacts; the general sections continue receiving common values,
+so these labels never relabel specific values or remove the original description.
 Structured trial/site costs retain their supplied text alongside the status label,
 without changing the original evidence or the legacy Community cost insertion slot.
 
