@@ -18,7 +18,9 @@ it is not a committed source-version file. Setuptools reads its dynamic version 
 `app._version`, which delegates to the same runtime resolver. The approved bridge
 exports tracked source and supplies the metadata before building wheel and sdist.
 Ordinary development is an editable/source checkout, with a visibly development
-version including SHA and dirty state; it is not a stable artifact. Copying an
+version including SHA and dirty state; it is not a stable artifact. After changing the source revision, reinstall editable metadata before comparing
+distribution metadata with the restarted runtime; editable metadata is an install
+snapshot, not an automatic Git-version writer. Copying an
 unprepared source tree without Git or release metadata fails explicitly. Do not
 publish an ordinary source `pip wheel` as a release: use the guarded prepare path.
 Prepared development metadata additionally requires a boolean `dirty` consistent

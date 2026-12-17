@@ -12,6 +12,7 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import time
 from urllib.parse import unquote, urlparse
 
 
@@ -104,8 +105,10 @@ def prepare(root: Path, metadata: dict) -> Path:
         command = ('import setuptools.build_meta as backend; '
                    'backend.build_wheel(' + repr(str(artifacts)) + '); '
                    'backend.build_sdist(' + repr(str(artifacts)) + ')')
+        build_started = time.monotonic()
         subprocess.run([sys.executable, '-c', command], cwd=source, env=environment,
                        check=True, timeout=180, stdout=sys.stderr)
+        print(json.dumps({'egi_release_backend_seconds': round(time.monotonic() - build_started, 4)}), file=sys.stderr)
         files = sorted(artifacts.iterdir())
         if len(files) != 2 or not any(p.suffix == '.whl' for p in files) or not any(p.name.endswith('.tar.gz') for p in files):
             raise ValueError('Expected exactly one wheel and one source distribution')

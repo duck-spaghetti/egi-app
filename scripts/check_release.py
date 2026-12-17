@@ -81,9 +81,11 @@ def release(root: Path, node: Path, python: Path, log: Path, success: bool = Tru
                        GIT_AUTHOR_EMAIL=git(ROOT, 'config', 'user.email'),
                        GIT_COMMITTER_NAME=git(ROOT, 'config', 'user.name'),
                        GIT_COMMITTER_EMAIL=git(ROOT, 'config', 'user.email'))
+    started = time.monotonic()
     result = run([str(node), str(ROOT / 'node_modules/semantic-release/bin/semantic-release.js'),
                   '--no-ci'], root, environment, required=False)
     log.write_text(result.stdout)
+    log.with_suffix('.timing.json').write_text(json.dumps({'lifecycle_seconds': round(time.monotonic() - started, 4), 'returncode': result.returncode}) + '\n')
     if (result.returncode == 0) != success:
         raise RuntimeError(result.stdout[-12000:])
     return result.stdout
