@@ -253,3 +253,45 @@ test('map caption fits a complete development identity at narrow widths', async 
     expect(geometry.height).toBeLessThan(80);
   }
 });
+
+test('synthetic selector distinguishes a single preparation and an empty published context', async ({page}) => {
+  await catalogue(page);
+  await page.evaluate(() => {
+    window.fixtureEnvelope.items.push({context_key: 'trial-single', label: 'Singola preparazione sintetica',
+      mode: 'trial', preparation_id: 'p-single', catalogue_revision: 'single-r1', available: true});
+    window.fixtureCatalogue.contexts(window.fixtureEnvelope, 'trial-single');
+    window.fixtureCatalogue.state({context_key: 'trial-single', catalogue_revision: 'single-r1',
+      result_counts: {services_total: 3, services_filtered: 3, services_with_point: 2, services_without_point: 1, markers: 1}});
+  });
+  await expect(page.locator('#local-catalogue option')).toHaveCount(3);
+  await expect(page.locator('#local-catalogue-summary')).toContainText('Singola preparazione sintetica');
+  await expect(page.locator('#catalogue-filter-counts')).toContainText('2 con punto · 1 senza punto · 1 marker');
+  await page.locator('#local-catalogue').selectOption('public-opaque');
+  expect(await page.evaluate(() => window.fixtureSelection)).toEqual(['public-opaque']);
+  await page.evaluate(() => {
+    window.fixtureCatalogue.contexts(window.fixtureEnvelope, 'public-opaque');
+    window.fixtureCatalogue.state({context_key: 'public-opaque', catalogue_revision: 'r1', result_counts: {
+      services_total: 0, services_filtered: 0, services_with_point: 0, services_without_point: 0, markers: 0}});
+  });
+  await expect(page.locator('#local-catalogue-summary')).toContainText('Catalogo pubblicato');
+  await expect(page.locator('#local-catalogue-summary')).toContainText('0 servizi totali · 0 risultati · 0 con punto · 0 senza punto · 0 marker');
+  await expect(page.locator('#local-catalogue-summary')).not.toContainText('1785');
+  await expect(page.locator('#local-catalogue-summary')).not.toContainText('Singola preparazione');
+});
+
+test('synthetic local card presents only the supplied Community handoff without a point', async ({page}) => {
+  await page.goto('/__fixtures/catalogue');
+  await page.evaluate(async () => {
+    const {createPresentation} = await import('/static/js/features/services/presentation.js');
+    const model = createPresentation({snapshot: () => ({categories: [], lang: 'it'}),
+      context: {localCatalogue: {enabled: true, mode: 'trial'}}, translate: (key, values, fallback) => fallback || key});
+    const region = document.createElement('section'); region.id = 'handoff-proof';
+    region.style.cssText = 'position:fixed;inset:100px 16px auto;z-index:20000;background:white;padding:16px';
+    region.innerHTML = model.renderServiceEnd({id: 'never-use-this-public-target', raw: {actions: [{key: 'open_community',
+      available: true, label: 'Apri in Community', href: '/community/preparazioni/p-authorized?item=i-authorized&catalogue=trial%2Fp-authorized'}]}});
+    document.body.append(region);
+  });
+  await expect(page.locator('#handoff-proof').getByRole('link', {name: 'Apri in Community', exact: true}))
+    .toHaveAttribute('href', '/community/preparazioni/p-authorized?item=i-authorized&catalogue=trial%2Fp-authorized');
+  await expect(page.locator('#handoff-proof').getByRole('link', {name: /Segnala/})).toHaveCount(0);
+});

@@ -146,3 +146,26 @@ routes. The matching Playwright config runs only on port55134 with external netw
 blocked. These tests complement B's native build/browser evidence; they do not
 replace it or certify an integrated asynchronous emitter until its exact revision
 is consumed. Pubblicazione and the M2a catalogue providers remain separate gates.
+
+## M2a Map presentation handoff
+
+The `open_community` member of `raw.actions[]` is displayed only when the local
+catalogue is enabled, the action is uniquely offered with `available:true`, and
+its explicit labelled destination is a same-origin Community path. C never
+constructs the destination from an entry, source or canonical ID. Trial cards keep
+the public report flow suppressed, including homonymous IDs. Missing/unavailable
+or ambiguous actions are not replaced with a guessed item link.
+
+`createPresentation().renderGeographySummary(poi)` renders compact factual labels
+for the main result row. B owns the call site in `features/services/index.js`
+during P04/P05; C retains the presentation method/CSS. This complements header,
+chooser and pin warnings. It does not choose a first place, change coordinates,
+calculate eligibility, fetch data or grant access. B preserves `geography` and
+`places[].geography` in `poi.raw`; source claims remain distinct.
+
+The shared navigation accepts B's optional `community_destinations.map` descriptor.
+When present and available, its explicit local `/map` destination is used unchanged
+(including the authorized context/transition receipt). When present but unavailable
+or malformed, the return is a non-link; it never falls back to default Rome. Only
+pages with no map descriptor retain the previous generic Map entry. C does not
+construct a context from the preparation ID or unverified query values.

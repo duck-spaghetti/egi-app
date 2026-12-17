@@ -128,3 +128,29 @@ the existing selected acquisition/teardown helper; no other resource is adopted.
 Exact revisions and reports are in the lane execution record. This is a targeted
 native integration test, not a claim that the full configured Integration profile,
 Map catalogue contexts or Publication have passed.
+
+### Real Rome Map acceptance
+
+`checks/catalogue-real.playwright.cjs` attaches only to an explicitly identified
+owned loopback preview in the agreed B/C port range. It starts no server or database. Both
+EGI_CATALOGUE_REAL_URL (the /map URL) and EGI_CATALOGUE_REAL_PROOF (SQL evidence JSON)
+are mandatory; there is no synthetic fallback. Without them the suite refuses to
+run. Syntax/lint alone is not evidence that these real tests passed.
+
+The proof records `data_kind:restored_rome`, the verified dump SHA256, trial and
+published context keys, `counts.services_total/services_with_point/services_without_point`,
+`row_ids_sha256` (SHA256 of sorted distinct entry IDs joined with LF), point/no-point
+sample UUIDs, `published_services_total` and the before `published_fingerprint`.
+Populate these from the identified owned SQL target, never from a mocked UI label.
+The full inventory must remain1785 distinct real cards. The owning runner must
+re-read the publication fingerprint after browser tests; attaching the before value
+is not proof that publication stayed unchanged. Record producer revisions and any
+unmounted originals separately in the lane evidence.
+
+The prepared suite checks complete list identity against SQL, scoped point counts,
+point/no-point detail and authorized Community handoff, trial/published return, and
+320px/200% text. It permits only the agreed local origin and the existing OSM tile
+transport; geocoding providers are not called. A single measured ready time is not
+p95 or full D08 acceptance. The real-data suite records screenshots and counts, without authentication traces.
+At preparation time the real B P04/P05 transport and the
+owned1785 target are still prerequisites; report an actual successful run separately.

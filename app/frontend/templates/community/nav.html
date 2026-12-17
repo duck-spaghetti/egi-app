@@ -26,6 +26,16 @@
   <nav class="egi-nav-secondary" aria-label="Altri strumenti">
     {% for label,url in [('Contributi','contributi'),('Luoghi','catalogo#luoghi'),('Fonti','acquisizioni'),('Geocoding','geocoding'),('Storico','storico')] %}<a href="/community/{{ url }}">{{ label }}</a>{% endfor %}
   </nav>
-  <a class="map-return" href="/map?lang={{ request.query_params.get('lang', 'it')|urlencode }}{% if selected %}&amp;servizio={{ selected|urlencode }}{% endif %}">EGI Map ↗</a>
+  {% if 'map' in destinations %}
+    {% set map_destination = destinations.get('map') or {} %}
+    {% set map_href = map_destination.get('href') %}
+    {% if map_destination.get('available') == true and map_href is string and (map_href == '/map' or map_href.startswith('/map?')) %}
+      <a class="map-return" href="{{ map_href }}">EGI Map ↗</a>
+    {% else %}
+      <span class="map-return" aria-disabled="true">EGI Map<small>{{ map_destination.get('reason', 'Mappa non disponibile per questo contesto') }}</small></span>
+    {% endif %}
+  {% else %}
+    <a class="map-return" href="/map?lang={{ request.query_params.get('lang', 'it')|urlencode }}{% if selected %}&amp;servizio={{ selected|urlencode }}{% endif %}">EGI Map ↗</a>
+  {% endif %}
 </aside>
 <script type="module" src="/static/js/features/community/navigation.js"></script>

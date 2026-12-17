@@ -384,10 +384,26 @@ function renderServiceOptions(poi){
  <button type="button" disabled>${escapeHtml(t('map.card.claim',{},'Gestisci questo servizio'))}<small>${escapeHtml(t('map.card.coming',{},'In arrivo'))}</small></button><button type="button" disabled>${escapeHtml(t('map.card.photo',{},'Aggiungi foto'))}<small>${escapeHtml(t('map.card.coming',{},'In arrivo'))}</small></button>`;
 }
 
-/** Put the existing report flow at the end of the service content. */
+/** Render only B's explicit local handoff; canonical/source IDs grant no destination. */
+function communityAction(poi) {
+  if (context.localCatalogue?.enabled !== true) return null;
+  const offered = (Array.isArray(poi.raw?.actions) ? poi.raw.actions : []).filter(action => action?.key === 'open_community');
+  if (offered.length !== 1) return null;
+  const action = offered[0];
+  if (action.available !== true || typeof action.href !== 'string' || typeof action.label !== 'string' || !action.label.trim() ||
+      !action.href.startsWith('/') || action.href.startsWith('//')) return null;
+  try {
+    const target = new URL(action.href, window.location.origin);
+    if (target.origin !== window.location.origin || !(target.pathname === '/community' || target.pathname.startsWith('/community/'))) return null;
+    return {kind: 'open-community', label: action.label, href: target.pathname + target.search + target.hash, external: false};
+  } catch { return null; }
+}
+
+/** Keep authorized local handoff and public reporting distinct at the card's end. */
 function renderServiceEnd(poi) {
- const report=reportErrorAction(poi);
- return report?`<section class="service-end-actions">${actionLink(report)}</section>`:'';
+  const community = communityAction(poi), report = reportErrorAction(poi);
+  const links = (community ? actionLink(community, {value: true}) : '') + (report ? actionLink(report) : '');
+  return links ? `<section class="service-end-actions">${links}</section>` : '';
 }
 
 /** Close, anchors, the header's data flag, and the compact header while scrolling. */
@@ -638,12 +654,17 @@ function serviceAccess(poi) {
     ...(raw.access_tags||[]).filter(row=>!known.has(String(row.label||'').trim().toLocaleLowerCase('it'))).map(row=>row.label)]).slice(0,3);
 }
 
+/** Summarize B's geographic facts on compact rows without inventing a point or permission. */
+function renderGeographySummary(poi) {
+  const geography = serviceGeographyPresentation(poi.raw || {}, {translate});
+  return geography.labels.map(label => `<small class="geography-summary">${escapeHtml(label)}</small>`).join('');
+}
+
 function serviceButton(poi, matches = true, showAddress = true) {
   const raw=poi.raw||{},status=sourceOpeningStatus(raw.hours_display);
   const offers=uniqueLabels([...(raw.offers||[]).map(row=>row.label),...(raw.native_classifications?.prestazioni||[]).map(row=>row.nome)]);
   const access=serviceAccess(poi);
-  const geography=serviceGeographyPresentation(raw, {translate});
-  return `<button type="button" class="related-service${matches ? "" : " outside-search"}" data-service-id="${escapeHtml(poi.id)}">${cardBadge(poi)}<span class="related-service-title">${escapeHtml(poi.title)}</span>${offers.length?`<span class="related-service-offers">${offers.map(escapeHtml).join(' · ')}</span>`:''}${status.kind!=='unknown'?`<span class="service-status ${status.kind}">${escapeHtml(status.label)}</span>`:''}${access.length?`<span class="related-service-access">${access.map(escapeHtml).join(' · ')}</span>`:''}${showAddress&&(poi.address||raw.place?.address)?`<small>${escapeHtml(poi.address||raw.place.address)}</small>`:''}${geography.labels.map(label=>`<small class="geography-warning">${escapeHtml(label)}</small>`).join('')}${matches?"":'<em>Altro servizio nel punto · fuori dai filtri attivi</em>'}</button>`;
+  return `<button type="button" class="related-service${matches ? "" : " outside-search"}" data-service-id="${escapeHtml(poi.id)}">${cardBadge(poi)}<span class="related-service-title">${escapeHtml(poi.title)}</span>${offers.length?`<span class="related-service-offers">${offers.map(escapeHtml).join(' · ')}</span>`:''}${status.kind!=='unknown'?`<span class="service-status ${status.kind}">${escapeHtml(status.label)}</span>`:''}${access.length?`<span class="related-service-access">${access.map(escapeHtml).join(' · ')}</span>`:''}${showAddress&&(poi.address||raw.place?.address)?`<small>${escapeHtml(poi.address||raw.place.address)}</small>`:''}${renderGeographySummary(poi)}${matches?"":'<em>Altro servizio nel punto · fuori dai filtri attivi</em>'}</button>`;
 }
 
 /** A source unit without an offering category is not labeled as a service. */
@@ -920,5 +941,5 @@ function describe(poi, now=new Date()) {
   status:sourceOpeningStatus(poi.raw?.hours_display,now),today:todayHours(poi.raw?.hours_display,now)};
 }
 
-return {localDayKey,displayCategory,describe,normalizePublicService,normalizeArea,normalizeCategory,mergeServiceCategories,applyCategoryLabels,normalizeCategoryIconPath,resolveCategory,categoryBadge,serviceTitle,serviceKind,serviceOrganiser,sourceNames,formatDistance,sourceOpeningStatus,todayHours,openingSummary,renderServiceEnd,renderServiceHeader,renderServiceAnchors,renderInfoSection,renderHoursSection,renderDirections,renderContactsSection,renderSourcesSection,renderServiceBar,renderServiceOptions,serviceButton,serviceAccess,SERVICE_SECTIONS,escapeHtml,t};
+return {localDayKey,displayCategory,describe,normalizePublicService,normalizeArea,normalizeCategory,mergeServiceCategories,applyCategoryLabels,normalizeCategoryIconPath,resolveCategory,categoryBadge,serviceTitle,serviceKind,serviceOrganiser,sourceNames,formatDistance,sourceOpeningStatus,todayHours,openingSummary,renderServiceEnd,renderGeographySummary,renderServiceHeader,renderServiceAnchors,renderInfoSection,renderHoursSection,renderDirections,renderContactsSection,renderSourcesSection,renderServiceBar,renderServiceOptions,serviceButton,serviceAccess,SERVICE_SECTIONS,escapeHtml,t};
 }
