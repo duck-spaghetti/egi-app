@@ -598,3 +598,76 @@ test('shared marker clicks preserve binding associations without counting a serv
   expect(chosen.map(choice => choice.items.length)).toEqual([2, 2]);
   for (const choice of chosen) expect(choice.associations).toEqual([{item_id: 'school', binding_id: 'school-at-241'}, {item_id: 'food', binding_id: 'food-at-241'}]);
 });
+
+/** Callback fixtures prove the recovery interaction; B supplies the real transaction. */
+async function mountRecovery(page) {
+  await page.goto('/community');
+  await page.evaluate(async () => {
+    const {createVersionRecovery} = await import('/static/js/features/community/version-recovery.js');
+    document.body.innerHTML = '<main style="margin:12px;max-width:560px"><h1>Recupero delle versioni</h1><div id="recovery-fixture"></div></main>';
+    window.recoveryPreviews = []; window.recoveryConfirmations = []; window.deferPreview = false;
+    window.recoveryData = {currentVersionId: 'v3', versions: [{id: 'v1', label: 'Versione 1', available: true}], fields: [
+      {key: 'hours-school', label: 'Orari', siteLabel: 'Scuola', choices: [{versionId: 'v1', label: 'Versione 1', available: true}]},
+      {key: 'offers-other', label: 'Prestazioni', siteLabel: 'Altra sede', choices: [{versionId: 'v2', label: 'Versione 2', available: true}]},
+    ]};
+    window.recoveryComponent = createVersionRecovery({host: document.getElementById('recovery-fixture'),
+      onPreview: async selection => {
+        window.recoveryPreviews.push(selection);
+        if (window.deferPreview) await new Promise(resolve => {window.releaseRecoveryPreview = resolve;});
+        return {valid: true, currentVersionId: 'v3', previewId: 'preview-1', digest: 'exact-provider-digest', changes: [{label: 'Orari', before: {present: true, text: '9–12'}, after: {present: true, text: '15–17'}}], origins: [{fieldLabel: 'Orari', siteLabel: 'Scuola', versionLabel: 'Versione 1'}]};
+      }, onConfirm: async receipt => {window.recoveryConfirmations.push(receipt); await new Promise(resolve => {window.releaseRecoveryConfirmation = resolve;});}});
+    window.recoveryComponent.update(window.recoveryData);
+  });
+  await page.addStyleTag({url: '/static/css/components/version-history.css'});
+}
+
+test('multi-version recovery invalidates changed previews and confirms only once', async ({page}) => {
+  await mountRecovery(page);
+  await page.getByLabel('Orari · Scuola', {exact: true}).selectOption('v1');
+  await page.getByLabel('Prestazioni · Altra sede', {exact: true}).selectOption('v2');
+  await page.getByRole('button', {name: 'Mostra anteprima rispetto alla corrente', exact: true}).click();
+  const confirm = page.getByRole('button', {name: 'Conferma e crea una nuova versione', exact: true});
+  await expect(confirm).toBeEnabled(); await expect(confirm).toBeFocused();
+  expect(await page.evaluate(() => window.recoveryPreviews[0])).toEqual({currentVersionId: 'v3', mode: 'fields', selections: [{fieldKey: 'hours-school', versionId: 'v1'}, {fieldKey: 'offers-other', versionId: 'v2'}]});
+  await page.getByLabel('Orari · Scuola', {exact: true}).selectOption('');
+  await expect(confirm).toHaveCount(0);
+  await page.getByRole('button', {name: 'Mostra anteprima rispetto alla corrente', exact: true}).click();
+  await expect(confirm).toBeEnabled(); await confirm.click();
+  await expect(confirm).toBeDisabled();
+  await page.locator('[data-recovery-confirm]').dispatchEvent('click');
+  expect(await page.evaluate(() => window.recoveryConfirmations.length)).toBe(1);
+  await page.evaluate(() => window.releaseRecoveryConfirmation());
+  await expect(confirm).toBeDisabled();
+  await expect(page.getByRole('status')).toContainText('Conferma inviata');
+});
+
+test('full recovery and a changed current version reject an obsolete pending preview', async ({page}) => {
+  await mountRecovery(page);
+  await page.getByLabel('Modalità di recupero', {exact: true}).selectOption('complete');
+  await page.getByLabel('Versione completa di origine', {exact: true}).selectOption('v1');
+  await page.evaluate(() => {window.deferPreview = true;});
+  await page.getByRole('button', {name: 'Mostra anteprima rispetto alla corrente', exact: true}).click();
+  await expect(page.locator('#recovery-fixture')).toHaveAttribute('aria-busy', 'true');
+  expect(await page.evaluate(() => window.recoveryPreviews[0])).toEqual({currentVersionId: 'v3', mode: 'complete', completeVersionId: 'v1'});
+  await page.evaluate(() => {window.recoveryComponent.update({...window.recoveryData, currentVersionId: 'v4'}); window.releaseRecoveryPreview();});
+  await expect(page.locator('#recovery-fixture')).not.toHaveAttribute('aria-busy', 'true');
+  await expect(page.locator('[data-recovery-confirm]')).toHaveCount(0);
+  expect(await page.evaluate(() => window.recoveryConfirmations)).toEqual([]);
+});
+
+test('unoffered field origins and a mismatched provider preview cannot be confirmed', async ({page}) => {
+  await mountRecovery(page);
+  await page.evaluate(() => {
+    const select = document.querySelector('[data-recovery-field="hours-school"]');
+    const option = document.createElement('option'); option.value = 'foreign'; option.textContent = 'Foreign'; select.append(option);
+  });
+  await page.getByLabel('Orari · Scuola', {exact: true}).selectOption('foreign');
+  await page.getByRole('button', {name: 'Mostra anteprima rispetto alla corrente', exact: true}).click();
+  expect(await page.evaluate(() => window.recoveryPreviews)).toEqual([]);
+  await expect(page.getByRole('status')).toContainText('Scegli una versione');
+  await page.evaluate(() => window.recoveryComponent.update({...window.recoveryData, currentVersionId: 'v4'}));
+  await page.getByLabel('Orari · Scuola', {exact: true}).selectOption('v1');
+  await page.getByRole('button', {name: 'Mostra anteprima rispetto alla corrente', exact: true}).click();
+  await expect(page.getByRole('button', {name: 'Conferma e crea una nuova versione', exact: true})).toBeDisabled();
+  expect(await page.evaluate(() => window.recoveryConfirmations)).toEqual([]);
+});

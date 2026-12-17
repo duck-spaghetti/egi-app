@@ -287,3 +287,21 @@ browser fixtures prove handoff and count semantics; the B grouping/index adapter
 selected-binding detail and actual map-engine integration remain separate evidence.
 `createPresentation.renderSiteCount(poi)` renders only the supplied `site_count`;
 B owns its call in the primary result row, and headers include it when present.
+
+`version-recovery.js` adds the callback-only recovery draft controller:
+`createVersionRecovery({host,onPreview,onConfirm}).update({currentVersionId,fields,versions})`.
+Updates reset the draft/preview; a field selection is limited to the adapter's
+available choices, and every change invalidates the previous preview. Complete
+recovery and per-field origins produce distinct callback payloads. The adapter maps
+these private camelCase view-model keys to B104's internal API; they do not define
+an HTTP contract.
+
+`onPreview` returns a display preview with `valid`, matching `currentVersionId`,
+`previewId`, `digest`, `changes`, `origins`, `dependencies` and optional message.
+Only that matching preview enables confirmation. Pending operations disable the
+controls, external updates invalidate stale async responses, and a confirmation
+consumes its preview immediately, preventing a second UI request. The confirm
+callback receives only current version, preview identity and digest. B still owns
+real ACL/CAS, receipt/replay, geographic compatibility and the transactional writer.
+Failures require another explicit preview; no application version is advanced by
+this component. Dispose detaches handlers and ignores obsolete callback results.
