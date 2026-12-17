@@ -103,6 +103,21 @@ class EditorialRegistry:
         return [c for c in candidates if c.id in ids]
 
 
+class CatalogueRegistry(EditorialRegistry):
+    """Retain actual civic proof references under a bound library item's read access."""
+
+    def __init__(self, desk, session_digest, preparation_id, item_id):
+        """Reuse the verified editorial identity and cancellable query lifecycle."""
+        super().__init__(desk, session_digest)
+        self.preparation_id, self.item_id = preparation_id, item_id
+
+    async def lookup(self, address):
+        """Read points and immutable verification references in the same DB snapshot."""
+        rows = await self._query('SELECT editorial.geographic_civic_evidence(%s,%s,%s,%s,%s) AS result',
+            (self.preparation_id, self.item_id, address.country, address.municipality, address.line1))
+        return rows[0]['result']
+
+
 class AssignedRegistry(ConnectedRegistry):
     """Use only M4's assigned-row, exact-original-address worker operation."""
 

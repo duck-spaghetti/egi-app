@@ -258,3 +258,34 @@ The pure adapter tests and `tests/test_geocoder_anncsu_native.py` cover this sea
 The native suite requires explicit `EGI_DATABASE_REPO`, deploys the pinned composed
 provider on an owned socket-only cluster, and uses the actual `egi_catalog_reader`
 role. `EGI_GEO_NATIVE_PORT` selects its isolated socket port (lane A: 55114).
+
+### Durable catalogue consumer
+
+`geocoding.reviews.CatalogueGeocoder` accepts B's already verified transaction
+factory, the matching `CatalogueRegistry` factory, configured adapters and the
+server-owned session/quota scope. It creates no session, chooses no database and
+is not automatically mounted into the local application. The composition must
+provide the reviewed D02 session/Origin/token boundary before exposing HTTP.
+
+Opening an item or its history performs no search. An explicit search captures
+matching item/geographic heads, the normalized question and the trusted provider
+plan. All attempts are claimed atomically before provider work; a retry returns
+durable progress and never restarts a claimed provider. Each database transaction
+closes before provider waits. Registry queries reuse the existing cancellable
+async lifecycle and retain the actual verification/address/location IDs. A legacy
+coordinate-only registry reply cannot authorize verified reuse in this consumer.
+
+Ordinary plans retain prudent baseline reuse and record why selected providers
+were not called. Explicit reexamination/comparison preserves the baseline and
+retains each configured provider result. Provider interruption, technical failure,
+no match, quota/policy stop and cache state remain distinct observations. Integral
+responses are not copied into the journal; structured facts and references survive
+cache expiry. Candidate building precision becomes `civic_estimate`, rather than
+an exact civic claim, at the journal boundary.
+
+Selection calls only the DB decision operation. Root versus private application,
+impact/version checks, receipts, civic verification intent and publication remain
+owned by their existing A/B contracts. History summaries are separate from full
+research details. The actual native consumer scenarios are in
+`tests/test_catalogue_geocoder_native.py`, with explicit A/B provider selection,
+real sessions/registry/transactions and controlled non-network adapters.
