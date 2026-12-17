@@ -506,3 +506,11 @@
 .map-wordmark { flex:0 1 auto;min-width:0; }
 .map-wordmark .brand-logo { flex:none; }
 .map-wordmark .map-brand-caption small { white-space:normal; }
+
+/* Keep the identity clear of long territory names at enlarged text on narrow screens. */
+@media(max-width:400px) {
+ .preview-banner.map-topbar { flex-wrap:wrap; }
+ .map-wordmark { flex:0 0 auto;max-width:100%; }
+ .map-brand-caption { max-width:calc(100vw - 110px); }
+ .map-topbar-controls { flex:1 1 100%;max-width:100%;margin-inline-start:auto; }
+}

@@ -120,6 +120,9 @@ test('real selector and summary remain usable at 320px with 200 percent text', a
   await page.goto(url(proof.trial_context_key)); await ready(page, proof.trial_context_key); await filters(page);
   expect(await page.locator('#local-catalogue').count()).toBe(1);
   expect(await page.evaluate(() => globalThis.getComputedStyle(document.documentElement).getPropertyValue('--egi-text-scale').trim())).toBe('2');
+  const identity = await page.locator('.map-wordmark').boundingBox();
+  const controls = await page.locator('.map-topbar-controls').boundingBox();
+  expect(identity.x + identity.width <= controls.x + 1 || identity.y + identity.height <= controls.y + 1).toBe(true);
   const box = await page.locator('#local-catalogue').boundingBox();
   expect(box.height).toBeGreaterThanOrEqual(44);
   expect(box.x).toBeGreaterThanOrEqual(0); expect(box.x + box.width).toBeLessThanOrEqual(321);

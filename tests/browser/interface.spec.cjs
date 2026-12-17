@@ -165,6 +165,7 @@ test('new navigation and map identity remain usable at the existing 200 percent 
   await page.screenshot({path: testInfo.outputPath('community-320-text200.png')});
   await page.goto('/map');
   await expect(page.locator('.map-brand-caption')).toContainText('map');
+  await page.locator('#city-label').evaluate(node => { node.textContent = 'Roma e dintorni'; });
   const caption = await page.locator('.map-brand-caption').boundingBox();
   const controls = await page.locator('.map-topbar-controls').boundingBox();
   expect(caption.x + caption.width <= controls.x + 1 || caption.y + caption.height <= controls.y + 1).toBe(true);
@@ -246,11 +247,11 @@ test('map caption fits a complete development identity at narrow widths', async 
     const geometry = await page.locator('.map-topbar').evaluate(element => {
       const brand = element.querySelector('.map-wordmark').getBoundingClientRect();
       const controls = element.querySelector('.map-topbar-controls').getBoundingClientRect();
-      return {right: brand.right, controls: controls.left, overflow: element.scrollWidth > element.clientWidth, height: element.getBoundingClientRect().height};
+      return {right: brand.right, bottom: brand.bottom, controls: controls.left, controlsTop: controls.top, contentsHeight: brand.height + controls.height, overflow: element.scrollWidth > element.clientWidth, height: element.getBoundingClientRect().height};
     });
-    expect(geometry.right).toBeLessThanOrEqual(geometry.controls);
+    expect(geometry.right <= geometry.controls || geometry.bottom <= geometry.controlsTop).toBe(true);
     expect(geometry.overflow).toBe(false);
-    expect(geometry.height).toBeLessThan(80);
+    expect(geometry.height).toBeLessThanOrEqual(geometry.contentsHeight + 24);
   }
 });
 
