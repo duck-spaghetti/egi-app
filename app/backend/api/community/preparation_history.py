@@ -122,7 +122,7 @@ class History(Library):
             caps=descriptor['capabilities']
             return {**value,'fields':fields_view(fields),'recovery_available':
                 current.get('item_state','active')=='active' and descriptor['state']=='working'
-                and caps['edit']['available'] and caps['restore']['available']}
+                and caps['edit']['available'] and caps['restore']['granted']}
         return self.checked(read,limit)
 
     def version(self, preparation, item, version):

@@ -92,6 +92,7 @@ class HistoryHTTPTests(unittest.TestCase):
     def test_reads_exact_versions_and_page_opening_never_recover(self):
         """History fields/lineage/diff are bounded reads and opening creates no preview."""
         before=self.counts();value=self.get(self.history);version=value['current_version_id']
+        self.assertTrue(value['recovery_available'],value)
         exact=self.get(self.history+'/'+version);self.assertEqual(exact['version_id'],version)
         self.assertNotIn('value',next(iter(exact['fields'].values())))
         self.assertIn('lineage',exact);self.assertIn('origins',exact)
