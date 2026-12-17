@@ -34,7 +34,7 @@ def _candidate(candidate, provider):
 class CatalogueGeocoder:
     """Expose search, history and explicit decisions for one verified operator/session."""
 
-    def __init__(self, transactions, registry_factory=None, providers=(), *, scope, deadline=20):
+    def __init__(self, transactions, registry_factory=None, providers=(), *, scope, deadline=20, suggestions=None):
         """Bind trusted B factories, configured adapters and the server's quota scope."""
         from .registry import TransactionRegistry
         self.transactions = transactions
@@ -46,6 +46,32 @@ class CatalogueGeocoder:
                 or any(not isinstance(name, str) or not name.strip() or len(name)>100 for name in self.providers)):
             raise ValueError('invalid configured geographic providers or session scope')
         self.scope, self.deadline = scope, deadline
+        self.suggestions = suggestions
+
+    def _suggestion_providers(self,names):
+        """Always put configured local ANNCSU before the explicitly selected providers."""
+        from .anncsu import Anncsu
+        if not isinstance(names,(list,tuple)) or len(names)>10 or any(not isinstance(name,str) or name not in self.providers for name in names) or len(set(names))!=len(names):
+            raise ValueError('invalid autocomplete provider plan')
+        local = [provider for provider in self.providers.values() if isinstance(getattr(provider,'adapter',provider),Anncsu)]
+        return local+[self.providers[name] for name in names if self.providers[name] not in local]
+
+    async def autocomplete(self,context,text,city,country,names,input_id,revision,external):
+        """Authorize before/after typeahead; a suggestion never changes a geographic point."""
+        from .policy import AutocompleteRequest
+        request = AutocompleteRequest(text,city,country,input_revision=str(revision))
+        providers = self._suggestion_providers(names)
+        before = await asyncio.to_thread(self.item,context)
+        if str(before['context']['item_version_id'])!=str(context['item_version_id']) or before['details']['selection_required']:
+            raise psycopg.errors.SerializationFailure('geographic input changed')
+        if self.suggestions is None:
+            return dict(outcome='disabled',revision=revision,suggestions=[],attempts=[])
+        result = await self.suggestions.suggest(self.scope,context,input_id,revision,request,providers,
+                                               external=external,deadline=self.deadline)
+        after = await asyncio.to_thread(self.item,context)
+        if before['context']!=after['context']:
+            raise psycopg.errors.SerializationFailure('geographic input changed')
+        return result
 
     def _value(self, db, sql, parameters):
         """Read one fixed operation result independently of the connection row factory."""
@@ -189,7 +215,7 @@ class CatalogueGeocoder:
                 return False
             raise
 
-    async def search(self, context, expected_heads, address, provider_names, request_key):
+    async def search(self, context, expected_heads, address, provider_names, request_key, selection=None):
         """Run one intentional plan; retries observe progress and never restart an attempt."""
         names = tuple(provider_names)
         if len(set(names)) != len(names) or len(names) > 10 or any(name not in self.providers for name in names):
@@ -199,6 +225,9 @@ class CatalogueGeocoder:
         literal = normalized.original if isinstance(normalized.original, str) else json.dumps(normalized.original, ensure_ascii=False, sort_keys=True)
         question = dict(literal=literal, normalized=asdict(normalized), country=normalized.country,
                         municipality=normalized.municipality)
+        if selection is not None:
+            question['normalized']['metadata'] = {**question['normalized'].get('metadata',{}),
+                'autocomplete_selection':selection}
         snapshot = await asyncio.to_thread(self.item, context)
         resolved = snapshot['context']
         private = resolved.get('target_kind') == 'derived'
@@ -210,9 +239,21 @@ class CatalogueGeocoder:
                           scope=self.scope, deadline=self.deadline)
         plan = dict(providers=['civic_registry', *names], policy_version=policy.configuration_id)
         service_id, location_id = await asyncio.to_thread(self._subject, context)
-        started = await asyncio.to_thread(self._query,
-            'SELECT editorial.start_geographic_review(%s,%s,%s,%s,%s,%s,%s) AS value',
-            (Jsonb(context), service_id, location_id, Jsonb(expected_heads), Jsonb(question), Jsonb(plan), request_key))
+        parameters = (Jsonb(context),service_id,location_id,Jsonb(expected_heads),Jsonb(question),Jsonb(plan),request_key)
+
+        def start():
+            """Validate new selection work atomically; retained receipt replay survives expiry."""
+            with self.transactions() as db:
+                value = self._value(db,'SELECT editorial.start_geographic_review(%s,%s,%s,%s,%s,%s,%s) AS value',parameters)
+                if selection is not None:
+                    progress = self._value(db,'SELECT editorial.read_geographic_review(%s,0,1) AS value',(value['review_id'],))
+                    if not progress['observations'] and not progress.get('decision'):
+                        if self.suggestions is None:
+                            raise ValueError('autocomplete selection unavailable')
+                        self.suggestions.selected(self.scope,context,selection,address,self._suggestion_providers(names),self.deadline)
+                return value
+
+        started = await asyncio.to_thread(start)
         review_id = started['review_id']
         view = await asyncio.to_thread(self.review, context, review_id)
         if (view.get('decision') or view['observations'] or view['current_heads'] != started['expected_heads']

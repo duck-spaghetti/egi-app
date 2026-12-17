@@ -27,9 +27,26 @@ from app.backend.geocoding import Candidate
 from app.backend.geocoding.models import ProviderReply
 from app.backend.geocoding.registry import TransactionRegistry
 from app.backend.geocoding.reviews import CatalogueGeocoder
+from app.backend.geocoding.catalogue_suggestions import CatalogueSuggestions
 from app.backend.api.community.geography import create_geography_router, create_geography_view
 from tests.test_catalogue_geocoder_native import CatalogueGeocoderNativeTests
 from tests.test_geocoder import Provider
+
+
+class AutocompleteProvider(Provider):
+    """Keep intentional typing calls separate from full controlled research calls."""
+
+    capabilities = ('search','autocomplete')
+
+    def __init__(self,*args):
+        """Retain the base controlled reply and an independent typeahead counter."""
+        super().__init__(*args)
+        self.typing_calls = 0
+
+    async def autocomplete(self,request,deadline,scope):
+        """Return a real common autocomplete reply without a live endpoint."""
+        self.typing_calls += 1
+        return self.reply
 
 
 class GeocoderLocalSessionNativeTests(CatalogueGeocoderNativeTests):
@@ -82,7 +99,8 @@ class GeocoderLocalSessionNativeTests(CatalogueGeocoderNativeTests):
     def setUp(self):
         """Create one real session instance and mount fixture handlers in-process."""
         self.sessions = self.session_module.LocalSessions(self.connections,self.local_actor,testing=True)
-        self.provider = Provider('controlled',ProviderReply((Candidate('local-point',41.93,12.53,'Roma','Via Esempio 12',precision='civic'),)))
+        self.provider = AutocompleteProvider('controlled',ProviderReply((Candidate('local-point',41.93,12.53,'Roma','Via Esempio 12',precision='civic'),)))
+        self.suggestions = CatalogueSuggestions()
         self.app = FastAPI()
         self.app.state.resources = SimpleNamespace(templates=Jinja2Templates(
             directory=str(Path(__file__).resolve().parents[1]/'app/frontend/templates')))
@@ -133,7 +151,7 @@ class GeocoderLocalSessionNativeTests(CatalogueGeocoderNativeTests):
     def service(self,request,mutation):
         """Bind exactly one B transaction callback and its opaque actor/epoch quota."""
         return CatalogueGeocoder(self.sessions.transactions(request,mutation=mutation,**self.ids(),purpose='geography'),
-            providers=[self.provider],scope=self.sessions.quota_scope(request))
+            providers=[self.provider],scope=self.sessions.quota_scope(request),suggestions=self.suggestions)
 
     def route_service(self,request,*,mutation):
         """Use route UUIDs as the exact B session scope for the real A router."""
@@ -141,13 +159,52 @@ class GeocoderLocalSessionNativeTests(CatalogueGeocoderNativeTests):
             self.sessions.bootstrap(request)
         ids = {key:request.path_params[key] for key in ('preparation_id','item_id')}
         return CatalogueGeocoder(self.sessions.transactions(request,mutation=mutation,**ids,purpose='geography'),
-            providers=[self.provider],scope=self.sessions.quota_scope(request))
+            providers=[self.provider],scope=self.sessions.quota_scope(request),suggestions=self.suggestions)
 
     def headers(self):
         """Fetch an intentional bootstrap and send the real same-origin token."""
         response = self.client.get('/session')
         self.assertEqual(response.status_code,200,response.text)
         return {'origin':'http://testserver','x-egi-local-token':response.json()['token']}
+
+    def test_local_autocomplete_selection_and_durable_retry_after_expiry(self):
+        """Expiry blocks new selection work while recorded search receipts remain readable."""
+        headers = self.headers()
+        base = '/api/community/geography/v1/'+self.ids()['preparation_id']+'/'+self.ids()['item_id']
+        initial = self.client.get(base).json()['context']
+        body = dict(item_version_id=initial['item_version_id'],text='Via Esempio',city='Roma',country='IT',
+            providers=['controlled'],input_id=str(uuid4()),revision=1,external=False)
+        self.assertEqual(self.client.post(base+'/autocomplete',json=body,headers=headers).status_code,200)
+        self.assertEqual(self.provider.typing_calls,0)
+        body.update(revision=2,external=True)
+        response = self.client.post(base+'/autocomplete',json=body,headers=headers)
+        self.assertEqual(response.status_code,200,response.text)
+        selected = response.json()['suggestions'][0]
+        reference = dict(input_id=body['input_id'],revision=2,id=selected['id'])
+        heads = dict(service_work=initial['canonical_work_revision_id'],service_public=initial['canonical_public_revision_id'],
+                     location_work=initial['location_work_revision_id'],location_public=initial['location_public_revision_id'])
+        search = dict(item_version_id=initial['item_version_id'],mode='reexamine',purpose='comparison',
+                      address=selected['address'],selection=reference,providers=['controlled'],expected_heads=heads,request_key=str(uuid4()))
+        forged = {**search,'address':{**selected['address'],'civic':'99'}}
+        self.assertEqual(self.client.post(base+'/search',json=forged,headers=headers).status_code,422)
+        self.assertEqual(self.provider.calls,0)
+        researched = self.client.post(base+'/search',json=search,headers=headers)
+        self.assertEqual(researched.status_code,200,researched.text)
+        self.assertEqual(self.provider.calls,1)
+        self.assertEqual(researched.json()['review']['question']['normalized']['metadata']['autocomplete_selection'],reference)
+        future = time.monotonic()+301
+        self.suggestions.clock = lambda:future
+        replay = self.client.post(base+'/search',json=search,headers=headers)
+        self.assertEqual(replay.status_code,200,replay.text)
+        self.assertEqual(replay.json()['review']['review_id'],researched.json()['review']['review_id'])
+        self.assertEqual(self.provider.calls,1)
+        with psycopg.connect(self.cluster.dsn(getpass.getuser())) as owner:
+            count = owner.execute('SELECT count(*) FROM editorial.geographic_reviews').fetchone()[0]
+        refused = self.client.post(base+'/search',json={**search,'request_key':str(uuid4())},headers=headers)
+        self.assertEqual(refused.status_code,422,refused.text)
+        with psycopg.connect(self.cluster.dsn(getpass.getuser())) as owner:
+            self.assertEqual(owner.execute('SELECT count(*) FROM editorial.geographic_reviews').fetchone()[0],count)
+        self.assertEqual((self.provider.calls,self.provider.typing_calls),(1,1))
 
     def test_local_read_search_and_revocation(self):
         """Use actual civic proof; refuse missing intent and a revoked session."""

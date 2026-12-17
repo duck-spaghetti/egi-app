@@ -56,7 +56,7 @@ async def bounded_body(request, required, optional=()):
         if not isinstance(value,dict) or not set(required)<=set(value) or set(value)-set(required)-set(optional):
             raise ValueError('invalid shape')
         return value
-    except (ValueError,UnicodeDecodeError):
+    except (ValueError,UnicodeDecodeError,RecursionError):
         raise HTTPException(422,'invalid_geographic_request') from None
 
 
@@ -114,13 +114,25 @@ def create_geography_router(factory):
     @router.post('/search')
     async def search(request: Request,preparation_id: UUID,item_id: UUID):
         """Run only the explicitly selected configured provider plan at captured heads."""
-        body = await bounded_body(request,('item_version_id','mode','purpose','expected_heads','address','providers','request_key'))
+        body = await bounded_body(request,('item_version_id','mode','purpose','expected_heads','address','providers','request_key'),('selection',))
         with geographic_errors():
             context = choice_context(preparation_id,item_id,body)
             if not isinstance(body['providers'],list) or any(not isinstance(name,str) for name in body['providers']):
                 raise ValueError('invalid providers')
-            return await factory(request,mutation=True).search(context,body['expected_heads'],body['address'],
-                body['providers'],UUID(body['request_key']))
+            parameters = (context,body['expected_heads'],body['address'],body['providers'],UUID(body['request_key']))
+            service = factory(request,mutation=True)
+            return await service.search(*parameters,**({'selection':body['selection']} if 'selection' in body else {}))
+
+    @router.post('/autocomplete')
+    async def autocomplete(request: Request,preparation_id: UUID,item_id: UUID):
+        """Keep typeahead intent, query revisions and opaque selections in a bound runtime."""
+        body = await bounded_body(request,('item_version_id','text','city','country','providers','input_id','revision','external'))
+        with geographic_errors():
+            if type(body['external']) is not bool or type(body['revision']) is not int or not 1<=body['revision']<=2**53:
+                raise ValueError('invalid autocomplete intent')
+            context = dict(preparation_id=str(preparation_id),item_id=str(item_id),item_version_id=str(UUID(body['item_version_id'])))
+            return await factory(request,mutation=True).autocomplete(context,body['text'],body['city'],body['country'],
+                body['providers'],str(UUID(body['input_id'])),body['revision'],body['external'])
 
     @router.post('/reconfirm')
     async def reconfirm(request: Request,preparation_id: UUID,item_id: UUID):

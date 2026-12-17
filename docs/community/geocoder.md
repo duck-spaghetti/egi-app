@@ -335,3 +335,54 @@ providers, real journals/private writes and in-process ASGI. Source multisite
 claims are carried through B's actual union rather than fabricated location IDs.
 The page's first render performs no lookup or mutation. UI interaction/visual and
 whole-set acceptance remain separate from this native evidence.
+
+### Catalogue address autocomplete
+
+The composition may supply one `CatalogueSuggestions()` per app instance using
+`CatalogueGeocoder(..., suggestions=runtime)`. Without that runtime typeahead is
+explicitly disabled. It adds no session, database table or dependency. The bounded
+selection cache holds at most 128 inputs for 300 seconds; it never expires durable
+research or decisions. It binds opaque selections to the server scope, preparation,
+item, input UUID, exact item version, monotonically increasing query revision and
+actual provider configuration. Same-intent retries coalesce; superseded operations
+are cancelled before fresh results become selectable.
+
+Configured local ANNCSU address suggestions precede external autocomplete. External
+typing requires an explicit checkbox for this question, a selected configured
+provider and its actual autocomplete capability. Three-character/debounce,
+composition events, cancellation, stale-response rejection and keyboard selection
+are handled by `geography-suggestions.js`; opening a page starts no autocomplete.
+A selection fills the address question only. Full research still requires its own
+button and is never a geographic adoption or civic verification.
+
+The strict POST `/autocomplete` accepts item version, query text/territory,
+configured provider names, input UUID/revision and the explicit external flag.
+Search may include the opaque selection reference: altered address components,
+foreign/expired selection or changed configuration/version is refused before new
+provider work. The accepted normalized question retains its semantic address and
+selection reference durably. A previously recorded search receipt remains readable
+after the selection cache expires; an invalid new selection rolls back its research
+creation. Native B101 tests establish that distinction with the real journal.
+
+The initial geographic view uses the existing Community shell and vendored Leaflet.
+Current/public/source points remain separate; approximate points always show the
+required Italian banner. Candidate selection and map clicks only prepare a choice.
+The shared-site preview covers every affected service identity, including those
+outside the preparation. Verification remains unchecked by default. Published
+snapshots remain unchanged by search, doubt or a working-point decision.
+
+Pending local intent blocks navigation rather than invoking a geographic autosave.
+The view supplies B's `registerContextEditor({dirty,save})` hook when that shared
+module is present; its save callback refuses implicit adoption. The operator must
+confirm or explicitly discard local intent. Already retained journal evidence is
+preserved on discard. A same-receipt retry remains explicit after transport failure.
+
+The isolated browser composition uses B101's actual production-mode loopback
+session and synthetic source-backed services, including a shared site outside the
+selected preparation. Checks covered keyboard autocomplete selection, research,
+shared approximation adoption, declared doubt, compatible keep, retained evidence
+reconfirmation, navigation guard/discard and unchanged public coordinates. Journal
+checks confirmed no new civic verification or publication. Long titles and the
+actual 375/320 pixel viewports were visually inspected; zero horizontal overflow
+was measured separately. C's shell template compatibility was also checked in
+memory by C; that does not constitute a real B/C HTTP integration or final review.

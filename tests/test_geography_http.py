@@ -84,10 +84,20 @@ class GeographyHttpTests(unittest.TestCase):
 
     def test_body_bounds_duplicates_and_nonfinite_values(self):
         """Bound chunked content and refuse ambiguous JSON before any DB access."""
-        for source,status in ((b' '*16385,413),(b'{"a":1,"a":2}',422),(b'{"x":NaN}',422),(b'\xff',422)):
+        for source,status in ((b' '*16385,413),(b'{"a":1,"a":2}',422),(b'{"x":NaN}',422),(b'\xff',422),
+                              (b'['*2000+b'0'+b']'*2000,422)):
             response = self.client.post(self.root+'/search',content=source,headers={'content-type':'application/json'})
             self.assertEqual(response.status_code,status,response.text)
         self.assertEqual(self.client.post(self.root+'/search',content='plain').status_code,415)
+        self.assertEqual(self.calls,[])
+
+    def test_autocomplete_cannot_coerce_external_intent_or_revision(self):
+        """Reject non-boolean enablement and non-integer revisions before a factory call."""
+        body = dict(item_version_id=str(uuid4()),text='Via Roma',city='Roma',country='IT',providers=[],
+                    input_id=str(uuid4()),revision=1,external=False)
+        for patch in (dict(external='true'),dict(external=1),dict(revision=True),dict(revision=0),dict(revision='1')):
+            response = self.client.post(self.root+'/autocomplete',json={**body,**patch})
+            self.assertEqual(response.status_code,422,response.text)
         self.assertEqual(self.calls,[])
 
     def test_errors_are_safe_and_preserve_conflict_classification(self):
