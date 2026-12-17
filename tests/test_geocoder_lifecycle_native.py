@@ -95,7 +95,9 @@ class GeocoderLifecycleNativeTests(GeocoderLocalSessionNativeTests):
                 def installer(application,sessions):
                     """Use A's unchanged opt-in signature at B's real pre-startup hook."""
                     self.assertFalse(hasattr(application.state,'resources'))
-                    return install_geography(application,sessions,providers=providers)
+                    factory=install_geography(application,sessions,providers=providers)
+                    self.assertEqual(factory.site_review_version,1)
+                    return factory
                 with mock.patch.dict(os.environ,{'EGI_LOCAL_OPERATOR_ACTOR':'10000000-0000-0000-0000-000000000001',
                         'EGI_LOCAL_DEFAULT_PREPARATION':ids['preparation_id']}), \
                         mock.patch.object(self.local,'operator_connect',self.connections), \

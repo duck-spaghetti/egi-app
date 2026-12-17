@@ -477,3 +477,10 @@ site compositions. Switching binding uses the existing pending-intent guard,
 then navigates to a new authorized bootstrap. It never autosaves a geographic
 choice. The C643bf2d and C94bcd65 selector/facts sources are identical; the composed
 browser fixture still owns the acceptance evidence for these assets and shell.
+
+After mounting its routes, `install_geography` returns a concrete factory with
+`site_review_version = 1`. B uses this single capability signal together with its
+actual A095 reader, verified session and item capability before exposing a site
+action. The attribute describes installed route support; it does not assert that
+B115/A095 exist in the database. Older factories without the attribute keep site
+actions unavailable, without dead links.

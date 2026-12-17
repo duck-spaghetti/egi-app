@@ -245,4 +245,7 @@ def install_geography(application,sessions,*,providers=None,suggestions=None):
     application.include_router(create_geography_router(factory))
     application.include_router(create_geography_view(factory))
     application.state.catalogue_geography_installed = True
+    # Advertise only this installed route/factory contract. B still checks its
+    # actual A095 reader and item capability before emitting a per-site action.
+    factory.site_review_version = 1
     return factory
