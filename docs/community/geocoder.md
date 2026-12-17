@@ -403,3 +403,8 @@ local-source failure, short query and a real empty answer remain distinct. A loc
 catalogue failure does not activate external autocomplete, even if its context was
 enabled. A new explicit query may recover from an earlier failed operation.
 Tooltip content is inserted as text nodes, including untrusted provider labels.
+
+Candidate list selection highlights its map symbol; clicking an available candidate
+symbol selects that same radio without saving. The decision preview shows the
+previous/proposed point and precision, unchanged address, selected scope and
+explicit verification intent beside the confirm action. Publication stays separate.

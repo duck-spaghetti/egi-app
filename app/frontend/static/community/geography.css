@@ -2,3 +2,5 @@
 
 #geo-address-suggestions{border:1px solid #9cac9f;border-radius:8px;max-height:250px;overflow:auto}#geo-address-suggestions button{display:block;width:100%;text-align:left;background:white;border:0;border-bottom:1px solid #d5dfd9;padding:12px;font:inherit;color:inherit}#geo-address-suggestions button[aria-selected=true]{background:#e8f0ea}.geo-suggestion-status{font-size:.85rem}
 #geographic-workspace [hidden]{display:none!important}#geographic-workspace .geo-heading{height:auto;min-height:0;padding:0 0 16px;align-items:flex-start;background:none;border:0}#geographic-workspace .geo-heading>div{min-width:0}#geographic-workspace .geo-heading p{margin:8px 0}#geographic-workspace label:has(>input[type=checkbox]),#geographic-workspace label:has(>input[type=radio]){display:flex;align-items:flex-start;gap:8px}#geographic-workspace input[type=checkbox],#geographic-workspace input[type=radio]{flex:0 0 18px;display:inline-block;margin:2px 0 0}#geo-providers label{flex-wrap:wrap}#geo-providers label small{flex-basis:100%}
+
+#geographic-workspace .geo-selected{outline:2px solid #286149;outline-offset:3px;background:#edf5ee;}

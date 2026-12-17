@@ -18,9 +18,10 @@ const providerLabel=name=>({civic_registry:'Registro civico',anncsu:'ANNCSU'})[n
 const names={missing:'Posizione mancante',to_verify:'Da verificare',discordant:'Discordante',accepted_exact:'Punto adottato',accepted_approximate:'Punto approssimato adottato'};
 const map=window.L?L.map('geo-map',{scrollWheelZoom:false}).setView([41.9,12.5],11):null;
 const markers=map?L.layerGroup().addTo(map):null;
+const candidateMarkers=new Map();
 if(map){
  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'}).addTo(map);
- map.on('click',event=>{if(busy||!snapshot.editing?.available||!$('geo-manual-map').checked||snapshot.details.selection_required)return;$('geo-latitude').value=event.latlng.lat.toFixed(7);$('geo-longitude').value=event.latlng.lng.toFixed(7);$('geo-action').value='manual';draftDirty=true;status('Punto manuale preparato. Documenta precisione, metodo e motivo prima di confermare.');});
+ map.on('click',event=>{if(busy||!snapshot.editing?.available||!$('geo-manual-map').checked||snapshot.details.selection_required)return;$('geo-latitude').value=event.latlng.lat.toFixed(7);$('geo-longitude').value=event.latlng.lng.toFixed(7);$('geo-action').value='manual';draftDirty=true;controls();status('Punto manuale preparato. Documenta precisione, metodo e motivo prima di confermare.');});
 }
 function heads(){const c=snapshot.context;return c.target_kind==='derived'?{item_version_id:c.item_version_id}:{service_work:c.canonical_work_revision_id,service_public:c.canonical_public_revision_id,location_work:c.location_work_revision_id,location_public:c.location_public_revision_id};}
 function context(){return {item_version_id:snapshot.context.item_version_id,mode:$('geo-mode').value,purpose:$('geo-purpose').value,expected_heads:heads()};}
@@ -42,9 +43,26 @@ function controls(){
  for(const field of document.querySelectorAll('#geo-candidates input'))field.disabled=blocked||!!opened?.decision||field.dataset.unavailable==='true';
  $('geo-manual-map').disabled=blocked;$('geo-save').disabled=blocked||!opened||!!opened.decision||!impact;$('geo-reconfirm').disabled=blocked||!opened;
  $('geo-save').textContent=snapshot.context.target_kind==='derived'?'Conferma la decisione privata':$('geo-scope').value==='shared'&&impact?`Conferma per tutti i ${impact.total} servizi`:'Conferma solo per questo servizio';
- let warning=$('geo-readonly-warning');if(!warning){warning=text('p','Questa scheda è consultabile in sola lettura. Ricerca e decisioni non sono disponibili.','geo-warning');warning.id='geo-readonly-warning';$('geo-status').after(warning);}warning.hidden=!readOnly;
+ let warning=$('geo-readonly-warning');if(!warning){warning=text('p','Questa scheda è consultabile in sola lettura. Ricerca e decisioni non sono disponibili.','geo-warning');warning.id='geo-readonly-warning';$('geo-status').after(warning);}warning.hidden=!readOnly;renderChoicePreview();
 }
-function addMarker(point,label,color){if(!map||!pair(point))return;L.circleMarker([point.latitude,point.longitude],{radius:8,color,fillColor:color,fillOpacity:.65}).bindTooltip(text('span',label)).addTo(markers);}
+function addMarker(point,label,color,options={}){if(!map||!pair(point))return null;return L.circleMarker([point.latitude,point.longitude],{radius:8,color,fillColor:color,fillOpacity:.65,...options}).bindTooltip(text('span',label)).addTo(markers);}
+function renderChoicePreview(){
+ const target=$('geo-choice-preview');target.replaceChildren();const action=$('geo-action').value;
+ target.append(text('strong','Anteprima della decisione'));
+ if(!opened){target.append(text('p','Apri una ricerca e le prove prima di decidere.'));return;}
+ const previous=snapshot.geography,chosen=action==='adopt'?selected?.candidate:action==='manual'?{latitude:$('geo-latitude').value?Number($('geo-latitude').value):null,longitude:$('geo-longitude').value?Number($('geo-longitude').value):null,precision:$('geo-precision').value}:previous;
+ const describe=point=>pair(point)?`${point.latitude}, ${point.longitude} · ${precisions[point.precision]||'Precisione non indicata'}`:'Senza punto';
+ target.append(text('p','Prima: '+describe(previous)),text('p',['defer','no_match'].includes(action)?'Dopo: punto precedente conservato; riesame ancora aperto.':chosen?'Dopo: '+describe(chosen):'Dopo: seleziona un candidato.'));
+ if(approximate(chosen?.precision))target.append(text('p',banner(chosen.precision),'geo-banner'));
+ target.append(text('p','Indirizzo della scheda conservato: '+(snapshot.details.address||'non indicato')));
+ target.append(text('p',snapshot.context.target_kind==='derived'?'Ambito: sola versione privata; genitore e canonico invariati.':$('geo-scope').value==='shared'?`Ambito: tutti i ${impact?.total??'…'} servizi dell’anteprima.`:'Ambito: solo questo servizio; eventuale separazione della sede condivisa.'));
+ target.append(text('p',$('geo-verify').checked?(snapshot.context.target_kind==='derived'?'Verifica: sola intenzione privata documentata.':'Verifica editoriale richiesta esplicitamente; il server ricontrolla prova e indirizzo.'):'Nessuna nuova verifica editoriale richiesta.'));
+ target.append(text('small','La revisione pubblica resta invariata. Soltanto il pulsante di conferma registra la decisione.'));
+}
+function highlightCandidate(){
+ for(const [input,marker] of candidateMarkers){const active=input.checked;marker?.setStyle({radius:active?12:8,weight:active?4:2,color:active?'#286149':'#ac7626'});input.closest('label').classList.toggle('geo-selected',active);if(active)marker?.bringToFront();}
+ controls();
+}
 function pointCard(title,point,details=''){
  const card=text('div','','geo-point');card.append(text('strong',title),text('small',details));
  card.append(text('p',pair(point)?`${point.latitude}, ${point.longitude}`:'Senza punto'));
@@ -82,19 +100,19 @@ function renderHistory(){
  $('geo-history-prev').disabled=!history.offset;$('geo-history-next').disabled=history.offset+history.limit>=history.total;
 }
 function renderCandidates(){
- const target=$('geo-candidates');target.replaceChildren();selected=null;
+ const target=$('geo-candidates');target.replaceChildren();selected=null;candidateMarkers.clear();
  if(!opened){target.append(text('p','Nessuna ricerca aperta.'));return;}
  for(const observation of opened.observations){
   if(observation.stage==='attempt')continue;
   const section=text('div','','geo-candidate');section.append(text('strong',`${providerLabel(observation.provider)} · ${outcomes[observation.outcome]||'Esito da consultare'}`));
   const diagnostic=observation.payload?.diagnostic?.code;section.append(text('small',diagnostic==='retained_review_replay'?'Prove conservate, senza nuove chiamate':diagnostic==='baseline_found'?'Riuso prudente della prova disponibile':diagnostic&&diagnostic!=='succeeded'?'Consulta i riferimenti per il dettaglio dell’esito':''));
   for(const candidate of observation.payload?.candidates||[]){const label=text('label','');const input=document.createElement('input');input.type='radio';input.name='candidate';input.disabled=observation.outcome!=='succeeded'||!!opened.decision;input.dataset.unavailable=String(observation.outcome!=='succeeded');
-   input.addEventListener('change',()=>{draftDirty=true;selected={candidate,observation};$('geo-action').value='adopt';status('Candidato selezionato. Nessuna posizione è stata sostituita.');});
+   input.addEventListener('change',()=>{draftDirty=true;selected={candidate,observation};$('geo-action').value='adopt';highlightCandidate();status('Candidato selezionato. Nessuna posizione è stata sostituita.');});
    label.append(input,document.createTextNode(` ${candidate.label||'Candidato'} · ${precisions[candidate.precision]||'Precisione non indicata'}`));section.append(label);
    section.append(text('small',`${candidate.latitude}, ${candidate.longitude} · ${candidate.method?.startsWith('retained_observation:')?'Prova conservata da '+providerLabel(observation.provider):providerLabel(observation.provider)}`));
    if(candidate.source_ref?.attribution)section.append(text('small',candidate.source_ref.attribution));
    if(approximate(candidate.precision))section.append(text('p',banner(candidate.precision),'geo-banner'));
-   addMarker(candidate,candidate.label||candidate.id,'#ac7626');
+   const marker=addMarker(candidate,candidate.label||candidate.id,'#ac7626',{bubblingMouseEvents:false});candidateMarkers.set(input,marker);marker?.on('click',()=>{if(!input.disabled)input.click();});
   }target.append(section);
  }
  $('geo-review-details').textContent=JSON.stringify(opened,null,2);controls();
