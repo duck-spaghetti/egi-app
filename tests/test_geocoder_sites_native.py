@@ -28,6 +28,7 @@ from app.backend.geocoding.catalogue_suggestions import CatalogueSuggestions
 from app.backend.geocoding.models import ProviderReply
 from app.backend.geocoding.site_reviews import SiteCatalogueGeocoder
 from tests.test_geocoder import Provider
+from tests.test_geocoder_local_session_native import AutocompleteProvider
 from tests import native
 from tests.native import PG
 
@@ -428,6 +429,52 @@ class GeographicSitesNativeTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             service.review({**ids,'binding_id':other},found['review']['review_id'])
         self.assertTrue(any(row['action']=='adopt' for row in service.history({**ids,'binding_id':binding})['items']))
+
+    def test_zw_autocomplete_selection_cannot_cross_owned_bindings(self):
+        """The real consumer rejects another site's selection before retaining a search."""
+        with psycopg.connect(self.dsn()) as db:
+            db.execute('SELECT editorial.verify_local_session(%s,%s,\'geography\',%s,%s,true)',
+                       (self.instance,'a'*64,self.preparation,self.item))
+            second=self.add_site(db)
+            first=next(site['binding_id'] for site in self.sites(db)['sites'] if site['binding_id']!=second)
+
+        @contextmanager
+        def transactions():
+            """Keep every typing/research authorization in its own verified transaction."""
+            with psycopg.connect(self.dsn()) as db:
+                db.execute('SELECT editorial.verify_local_session(%s,%s,\'geography\',%s,%s,true)',
+                           (self.instance,'a'*64,self.preparation,self.item))
+                yield db
+
+        provider=AutocompleteProvider('controlled',ProviderReply((Candidate('typed',41.98,12.58,'Roma','Via Esempio 12',
+                                                                         precision='civic',origin='controlled'),)))
+        service=SiteCatalogueGeocoder(transactions,providers=[provider],scope='a095-owned-autocomplete',suggestions=CatalogueSuggestions())
+        contexts=[]
+        snapshots=[]
+        input_id=str(uuid4())
+        results=[]
+        for binding in (first,second):
+            snapshot=service.item(dict(preparation_id=self.preparation,item_id=self.item,binding_id=binding))
+            context={key:snapshot['context'][key] for key in ('preparation_id','item_id','item_version_id','binding_id','binding_version_id','site_version_id')}
+            contexts.append(context)
+            snapshots.append(snapshot)
+            results.append(asyncio.run(service.autocomplete(context,'Via Esempio','Roma','IT',['controlled'],input_id,1,True)))
+        self.assertEqual(provider.typing_calls,2)
+        self.assertNotEqual(results[0]['suggestions'][0]['id'],results[1]['suggestions'][0]['id'])
+        selection=dict(input_id=input_id,revision=1,id=results[0]['suggestions'][0]['id'])
+        address=results[0]['suggestions'][0]['address']
+        with psycopg.connect(self.dsn()) as db:
+            before=db.execute('SELECT count(*) FROM editorial.geographic_reviews').fetchone()[0]
+        with self.assertRaises(ValueError):
+            asyncio.run(service.search({**contexts[1],'mode':'compare','purpose':'comparison'},snapshots[1]['expected_heads'],
+                                      address,['controlled'],uuid4(),selection))
+        self.assertEqual(provider.calls,0)
+        with psycopg.connect(self.dsn()) as db:
+            self.assertEqual(db.execute('SELECT count(*) FROM editorial.geographic_reviews').fetchone()[0],before)
+        found=asyncio.run(service.search({**contexts[0],'mode':'compare','purpose':'comparison'},snapshots[0]['expected_heads'],
+                                      address,['controlled'],uuid4(),selection))
+        self.assertEqual(found['review']['binding_id'],first)
+        self.assertEqual(provider.calls,1)
 
     def test_zy_concurrent_receipt_retry_and_distinct_confirmations(self):
         """Two real transactions produce one receipt or one actual stale-head refusal."""
