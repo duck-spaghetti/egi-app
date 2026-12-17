@@ -412,10 +412,10 @@ function renderServiceOptions(poi){
  <button type="button" disabled>${escapeHtml(t('map.card.claim',{},'Gestisci questo servizio'))}<small>${escapeHtml(t('map.card.coming',{},'In arrivo'))}</small></button><button type="button" disabled>${escapeHtml(t('map.card.photo',{},'Aggiungi foto'))}<small>${escapeHtml(t('map.card.coming',{},'In arrivo'))}</small></button>`;
 }
 
-/** Render only B's explicit local handoff; canonical/source IDs grant no destination. */
-function communityAction(poi) {
+/** Render only B's explicit local action; canonical/source IDs grant no destination. */
+function communityAction(poi, key='open_community', kind='open-community') {
   if (context.localCatalogue?.enabled !== true) return null;
-  const offered = (Array.isArray(poi.raw?.actions) ? poi.raw.actions : []).filter(action => action?.key === 'open_community');
+  const offered = (Array.isArray(poi.raw?.actions) ? poi.raw.actions : []).filter(action => action?.key === key);
   if (offered.length !== 1) return null;
   const action = offered[0];
   if (action.available !== true || typeof action.href !== 'string' || typeof action.label !== 'string' || !action.label.trim() ||
@@ -423,14 +423,14 @@ function communityAction(poi) {
   try {
     const target = new URL(action.href, window.location.origin);
     if (target.origin !== window.location.origin || !(target.pathname === '/community' || target.pathname.startsWith('/community/'))) return null;
-    return {kind: 'open-community', label: action.label, href: target.pathname + target.search + target.hash, external: false};
+    return {kind, label: action.label, href: target.pathname + target.search + target.hash, external: false};
   } catch { return null; }
 }
 
 /** Keep authorized local handoff and public reporting distinct at the card's end. */
 function renderServiceEnd(poi) {
   const community = communityAction(poi), report = reportErrorAction(poi);
-  const links = (community ? actionLink(community, {value: true}) : '') + (report ? actionLink(report) : '');
+  const links = (community ? actionLink(community, {value: true}) : '') + (report ? actionLink(report, {value: context.localCatalogue?.mode === 'trial'}) : '');
   return links ? `<section class="service-end-actions">${links}</section>` : '';
 }
 
@@ -565,6 +565,9 @@ function directionsAction(poi) {
 /** Trial IDs never become public report targets, even when they collide with a public ID. */
 function reportErrorAction(poi) {
   const catalogue = context.localCatalogue;
+  if (catalogue?.mode === 'trial' && poi.raw?.data_status === 'egi_live_trial') {
+    return communityAction(poi, 'report_error', 'report-error');
+  }
   if (!poi?.id || ['trial', 'private'].includes(catalogue?.mode) || catalogue?.selected === 'provisional' ||
       ['egi_canonical_provisional', 'unreviewed_operator_export'].includes(poi.raw?.data_status)) return null;
   const url = new URL("/contribuisci", window.location.origin);

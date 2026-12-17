@@ -196,3 +196,10 @@ retaining the factual text and replacing them with a native keyboard-operable
 orange warning disclosure. Retained CM values and source quotations are never
 rewritten. Uncertainty badges occupy the opposite side from a pin's service count,
 using the shared pin markup in both Leaflet and MapLibre.
+
+A live trial card may additionally display B's unique authorized `report_error`
+action next to `open_community`. The same local Community URL validator is reused;
+its server-provided context, viewed version and destination remain unchanged. No
+form submission occurs while rendering or opening the link. Missing, unavailable
+or ambiguous descriptors offer no fallback public report target. Published cards
+retain their public reporting path. The private form/queue is owned by B.

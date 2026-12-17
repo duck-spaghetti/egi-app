@@ -392,3 +392,19 @@ test('Community retains its cost proposal slot and literal evidence', async ({pa
   await page.keyboard.press('Escape');
   await expect(proof.locator('[data-r2-evidence="condition:0"]')).toBeFocused();
 });
+
+test('trial reporting displays only the private server descriptor without submitting', async ({page}) => {
+  const mutations=[];page.on('request',request=>{if(request.method()!=='GET')mutations.push(request.method());});
+  await page.goto('/map');
+  await page.evaluate(async()=>{
+    const {createPresentation}=await import('/static/js/features/services/presentation.js');
+    const model=createPresentation({snapshot:()=>({categories:[],lang:'it'}),context:{localCatalogue:{enabled:true,mode:'trial'}},translate:(key,values,fallback)=>fallback||key});
+    const region=document.createElement('main');region.id='trial-error-proof';region.style.cssText='position:fixed;inset:100px 16px auto;z-index:20000;background:white;padding:16px';
+    region.innerHTML=model.renderServiceEnd({id:'never-public',raw:{data_status:'egi_live_trial',actions:[
+      {key:'open_community',available:true,label:'Apri in Community',href:'/community/preparazioni/p?item=i&catalogue=trial%2Fp'},
+      {key:'report_error',available:true,label:'Segnala un errore',href:'/community/preparazioni/p/segnalazioni/nuova?item=i&version=v-viewed&catalogue=trial%2Fp'}]}});document.body.append(region);
+  });
+  const proof=page.locator('#trial-error-proof');await expect(proof.locator('a.open-community')).toBeVisible();
+  await expect(proof.getByRole('link',{name:'Segnala un errore',exact:true})).toHaveAttribute('href','/community/preparazioni/p/segnalazioni/nuova?item=i&version=v-viewed&catalogue=trial%2Fp');
+  await expect(proof.locator('a[href*="/contribuisci"]')).toHaveCount(0);expect(mutations).toEqual([]);
+});

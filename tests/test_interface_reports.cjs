@@ -29,5 +29,19 @@ const {environment} = require('./module_fixture.cjs');
     assert.equal(local.renderServiceEnd({...poi, raw: {actions: [invalid]}}), '');
   }
   assert.equal(local.renderServiceEnd({...poi, raw: {actions: [action, {...action, href: '/community/other'}]}}), '', 'ambiguous item destinations are not selected');
+  const reportHref='/community/preparazioni/p-actual/segnalazioni/nuova?item=i-actual&version=v-viewed&catalogue=trial%2Fp-actual';
+  const reportAction={key:'report_error',available:true,label:'Segnala un errore',href:reportHref};
+  const trial={...poi,raw:{data_status:'egi_live_trial',actions:[action,reportAction]}};
+  const reportMarkup=local.renderServiceEnd(trial);
+  assert.match(reportMarkup,/class="[^"]*report-error/);assert(reportMarkup.includes('version=v-viewed'));assert.match(reportMarkup,/Segnala un errore/);
+  assert.doesNotMatch(reportMarkup,/contribuisci|same-public-and-private-id/);
+  for(const invalid of [{...reportAction,available:false},{...reportAction,label:''},{...reportAction,href:'/contribuisci?poi_id=private'},
+    {...reportAction,href:'https://external.invalid/community/private'},{...reportAction,href:'//external.invalid/community/private'},
+    {...reportAction,href:'/community/../../outside'}]) {
+    assert.doesNotMatch(local.renderServiceEnd({...trial,raw:{...trial.raw,actions:[action,invalid]}}),/report-error/);
+  }
+  assert.doesNotMatch(local.renderServiceEnd({...trial,raw:{...trial.raw,actions:[reportAction,reportAction]}}),/report-error/);
+  assert.doesNotMatch(local.renderServiceEnd({...trial,raw:{...trial.raw,actions:[]}}),/report-error|contribuisci/);
+  assert.match(model({localCatalogue:{enabled:true,mode:'published'}}).renderServiceEnd(trial),/contribuisci/,'published retains its public report flow');
   console.log('PASS: trial/private/export IDs never feed public report forms; public actions remain explicit');
 })().catch(error => {console.error(error); process.exitCode = 1;});
