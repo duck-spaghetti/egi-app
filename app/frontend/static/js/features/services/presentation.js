@@ -225,11 +225,15 @@ function openingSummary(status) {
 }
 
 /** Preview puts useful actions and concise status ahead of supporting details. */
-function renderServiceHeader(poi, {notice=""} = {}) {
+function renderServiceHeader(poi, {notice="",now=new Date()} = {}) {
   const raw=poi.raw || {},cat=resolveCategory(poi) || {};
   const badges=raw.preview_categories?.length?raw.preview_categories.map(c=>categoryBadge(c)).join(''):cardBadge(poi);
-  const status=sourceOpeningStatus(raw.hours_display);
-  const distance=serviceDistance(poi);
+  const trial=raw.data_status==='egi_live_trial';
+  const unselectedSite=trial&&raw.site_context?.sites?.length>1&&!raw.selected_binding_id;
+  const status=sourceOpeningStatus(unselectedSite?null:raw.hours_display,now);
+  const distance=unselectedSite?'':serviceDistance(poi);
+  const distanceLabel=distance||(snapshot().userLoc?(raw.site_context?.sites?.length>1&&!raw.selected_binding_id?'Scegli una sede':'Non disponibile per questa sede'):'Scegli un punto di riferimento');
+  const organisers=uniqueLabels([...(raw.organizers||[]).map(item=>item.name),trial?raw.organization_raw:'']);
   return `<header class="service-head">
     <div class="service-identity">${badges}${serviceKind(poi)!==serviceTitle(poi)&&folded(serviceKind(poi))!==folded(cat.label || '')?`<span class="service-kind service-subtitle"><span class="taxonomy-separator" aria-hidden="true">›</span> ${escapeHtml(serviceKind(poi))}</span>`:''}</div>
     <h2 class="service-title">${escapeHtml(serviceTitle(poi))}</h2>
@@ -239,11 +243,11 @@ function renderServiceHeader(poi, {notice=""} = {}) {
     <div class="service-quick-actions">${renderQuickActions(poi)}</div>
     <div class="service-summary">
       ${poi.place_id?`<div class="service-summary-cell service-transit-summary" role="group" aria-label="${escapeHtml(t('map.card.stops',{},'Fermate vicine'))}" data-summary-transit-service="${escapeHtml(String(poi.id))}" hidden></div>`:''}
-      <div class="service-summary-cell" data-opening-cell${status.kind==='unknown'?' hidden':''}><span class="service-summary-label">${raw.summary?.phone_h24?'Accesso in sede':escapeHtml(t('map.card.hours',{},'Orario'))}</span><p class="service-status ${status.kind}" data-opening-summary data-opening-service="${escapeHtml(poi.id)}"><strong title="${escapeHtml(status.label)}">${escapeHtml(openingSummary(status))}</strong><small hidden></small></p></div>
+      <div class="service-summary-cell" data-opening-cell${!trial&&status.kind==='unknown'?' hidden':''}><span class="service-summary-label">${raw.summary?.phone_h24?'Accesso in sede':escapeHtml(t('map.card.hours',{},'Orario'))}</span><p class="service-status ${status.kind}" data-opening-summary${trial?' data-opening-persistent':''} data-opening-service="${escapeHtml(poi.id)}"><strong title="${escapeHtml(status.label)}">${escapeHtml(openingSummary(status))}</strong><small hidden></small></p></div>
       ${raw.summary?.phone_h24?`<div class="service-summary-cell"><span class="service-summary-label">Telefono</span><strong>H24</strong></div>`:''}
       ${raw.summary?.physical_note?`<div class="service-summary-cell"><span class="service-summary-label">Accesso in sede</span><strong>${escapeHtml(raw.summary.physical_note)}</strong></div>`:''}
-      ${distance?`<div class="service-summary-cell"><span class="service-summary-label">${escapeHtml(t('map.card.distance',{},'Distanza'))}</span><span class="service-distance">${escapeHtml(distance)}</span></div>`:''}
-      ${raw.organizers?.length?`<div class="service-summary-cell service-organizers"><span class="service-summary-label">${raw.data_status==='egi_canonical_provisional'?'Ente':escapeHtml(t('map.card.organizer',{},'Organizzatore'))}</span><span>${raw.organizers.map(o=>escapeHtml(o.name)).join(', ')}</span></div>`:''}
+      ${trial||distance?`<div class="service-summary-cell"><span class="service-summary-label">${escapeHtml(t('map.card.distance',{},'Distanza'))}</span><span class="service-distance">${escapeHtml(trial?distanceLabel:distance)}</span></div>`:''}
+      ${trial||organisers.length?`<div class="service-summary-cell service-organizers"><span class="service-summary-label">${trial||raw.data_status==='egi_canonical_provisional'?'Ente':escapeHtml(t('map.card.organizer',{},'Organizzatore'))}</span><span>${organisers.length?organisers.map(escapeHtml).join(', '):'Non indicato'}</span></div>`:''}
     </div>
     ${notice}
   </header>`;

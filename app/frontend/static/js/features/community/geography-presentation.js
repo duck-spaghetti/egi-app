@@ -24,11 +24,11 @@ export function geographyPresentation(geography, {translate = (key, values, fall
   return {state, approximate, label, directions, markerLabel, html};
 }
 
-/** Add a non-color uncertainty cue before selection; coordinates remain B's real point. */
+/** Show approximation only; unresolved warnings remain in the marker label and card. */
 export function geographyMarkerHint(geography, options) {
   const display = geographyPresentation(geography, options);
-  if (!display.markerLabel) return '';
-  return `<span class="geography-marker-hint" role="img" aria-label="${escapeHtml(display.markerLabel)}" title="${escapeHtml(display.markerLabel)}">${display.approximate ? '≈' : '?'}</span>`;
+  if (!display.approximate || !display.markerLabel) return '';
+  return `<span class="geography-marker-hint" role="img" aria-label="${escapeHtml(display.markerLabel)}" title="${escapeHtml(display.markerLabel)}">≈</span>`;
 }
 
 /** Keep per-place facts separate when B does not identify a unique principal place. */

@@ -31,6 +31,7 @@ export function createCataloguePresentation({root = document, onSelect, onAction
   const title = () => selected ? `${selected.label} · ${selected.mode === 'trial' ? labels.trial : selected.mode === 'published' ? labels.published : labels.legacy}` : labels.title;
   function clearResults() {
     recoveryInSummary = false;
+    summary.hidden = true;
     counts.textContent = '';
     removed.textContent = '';
     removed.hidden = true;
@@ -47,6 +48,7 @@ export function createCataloguePresentation({root = document, onSelect, onAction
     status.textContent = message;
     summary.textContent = `${title()} · ${message}`;
     summary.dataset.state = 'error';
+    summary.hidden = false;
   }
   function showActions(items = []) {
     actions.replaceChildren();
@@ -140,6 +142,10 @@ export function createCataloguePresentation({root = document, onSelect, onAction
       removed.textContent = filters.length ? `${labels.removed}: ${filters.map(item =>
         [item.label, typeof item.reason_label === 'string' ? item.reason_label : ''].filter(Boolean).join(' — ')).join('; ')}` : '';
       removed.hidden = !filters.length;
+      if (filters.length) {
+        summary.textContent = `${title()} · ${removed.textContent}`;
+        summary.hidden = false;
+      }
       showActions(snapshot.actions);
     },
     error(code, availableActions = []) {renderError(code);showActions(availableActions);},
@@ -155,6 +161,7 @@ export function mirrorLegacyCatalogue(root = document) {
   if (!select || !status || !summary) return;
   const update = () => {
     if (summary.dataset.schema === 'context.v1') return;
+    summary.hidden = true;
     summary.textContent = [select.selectedOptions?.[0]?.textContent, status.textContent].filter(Boolean).join(' · ');
   };
   new MutationObserver(update).observe(status, {childList: true, subtree: true, characterData: true});

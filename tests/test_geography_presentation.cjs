@@ -25,7 +25,7 @@ const {environment} = require('./module_fixture.cjs');
     assert(!('latitude' in display));
     assert(!('publish' in display));
   }
-  assert.equal(geographyMarkerHint({state: 'missing'}), '', 'no invented missing-point marker');
+  for (const state of ['missing','to_verify','discordant']) assert.equal(geographyMarkerHint({state}), '', 'no question-mark badge on either map engine');
   const multiple = {geography: null, places: [
     {name: '<Sede A>', geography: {...exact, state: 'accepted_approximate', banner: 'app. sulla via'}},
     {name: 'Sede B', geography: {state: 'missing', valid: false, latitude: null, longitude: null}},

@@ -375,3 +375,23 @@ are attached; this is not HTTP integration or final provider-pin evidence. Unkno
 geographic state remains null, without inferring editorial acceptance from a point.
 Structured trial/site costs retain their supplied text alongside the status label,
 without changing the original evidence or the legacy Community cost insertion slot.
+
+### Map trial header and unobstructed canvas
+
+Trial headers keep the existing organiser, distance and opening-summary cells
+visible. A structured `organization_raw` can supply the organiser when the
+organisers array is absent; missing values remain explicit rather than being
+extracted from descriptions or titles. Distance requires a real reference and
+finite coordinates. A multisite record without an explicit selected binding does
+not borrow a first-site point or opening status. The header reuses
+`sourceOpeningStatus`; B supplies conservative source/site display intervals and
+owns periodic refresh from the effective selected POI. `data-opening-persistent`
+keeps a trial's unknown opening cell visible during that refresh.
+
+Unresolved marker warnings remain in accessible names and textual cards; their
+visual question-mark badge is removed in the shared renderer for both engines.
+Service counters, place names and approximation cues remain independent.
+Normal catalogue counts stay in Filters. The canvas summary is hidden initially
+and in normal/loading states, and is shown for errors, expired-return recovery or
+removed-filter warnings. A removed-filter warning does not change the provider's
+ready state. No normal-state counts stripe is displayed on the map.

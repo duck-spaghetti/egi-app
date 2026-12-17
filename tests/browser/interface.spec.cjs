@@ -124,7 +124,8 @@ test('one native catalog selector presents scoped counts and library-only archiv
   await expect(page.locator('#catalogue-filter-counts')).toContainText('4 proposte aperte · 3 servizi con proposte');
   await expect(page.locator('#catalogue-removed-filters')).toContainText('Prestazione precedente — Non disponibile nel catalogo di destinazione <server>');
   await expect(page.locator('#catalogue-removed-filters server')).toHaveCount(0);
-  await expect(page.locator('#local-catalogue-summary')).toContainText('1785 servizi totali · 10 risultati · 8 con punto · 2 senza punto · 6 marker');
+  await expect(page.locator('#local-catalogue-summary')).toContainText('Filtri rimossi');
+  await expect(page.locator('#local-catalogue-summary')).not.toContainText('1785 servizi totali');
   await page.locator('#local-catalogue').selectOption('public-opaque');
   expect(await page.evaluate(() => window.fixtureSelection)).toEqual(['public-opaque']);
   await expect(page.locator('#local-catalogue-summary')).toHaveAttribute('data-state', 'loading');
@@ -354,22 +355,23 @@ test('desktop Filters remains clickable above the map marker pane', async ({page
   await expect(page.locator('#sheet-filters')).toHaveClass(/shown/);
 });
 
-test('uncertainty badge leaves a five-service counter unobscured in both pin wrappers', async ({page}) => {
+test('both pin wrappers retain counts and names without a visual question mark', async ({page}) => {
   await page.goto('/map');
   await page.evaluate(async () => {
     const {pinHtml} = await import('/static/js/features/map/pins.js');
+    const {createPlaceMarker} = await import('/static/js/features/map/place-markers.js');
     const region = document.createElement('div'); region.id = 'pin-separation-proof';
     region.style.cssText = 'position:fixed;inset:150px 100px auto;z-index:20000;background:white;padding:40px;display:flex;gap:100px';
     const html = pinHtml({group_count:5,raw:{geography:{state:'to_verify'}},site_categories:[{label:'Cibo',color:'#b65a1b'}]},()=>({}));
-    region.innerHTML = ['place-leaflet','map3d-marker'].map(engine=>`<div class="${engine}"><div class="place-marker"><button class="place-target">${html}</button></div></div>`).join('');
-    document.body.append(region);
+    for(const engine of ['place-leaflet','map3d-marker']) {const wrapper=document.createElement('div');wrapper.className=engine;const marker=createPlaceMarker({onExpand(){},onChoose(){}});marker.update({html,label:'Via Napoli 58: 5 servizi · Posizione da verificare',name:'Via Napoli 58',compactName:'Via Napoli 58',serviceCount:5});wrapper.append(marker.el);region.append(wrapper);document.body.append(region);marker.measure();marker.name.hidden=false;}
   });
   for (const wrapper of ['.place-leaflet','.map3d-marker']) {
     const marker = page.locator('#pin-separation-proof '+wrapper);
     await expect(marker.locator('.site-total')).toHaveText('5');
-    const total = await marker.locator('.site-total').boundingBox();
-    const hint = await marker.locator('.geography-marker-hint').boundingBox();
-    expect(total.x + total.width <= hint.x || hint.x + hint.width <= total.x || total.y + total.height <= hint.y || hint.y + hint.height <= total.y).toBe(true);
+    await expect(marker.locator('.geography-marker-hint')).toHaveCount(0);
+    await expect(marker.locator('.place-target')).toHaveAttribute('aria-label',/Posizione da verificare/);
+    await expect(marker.locator('.place-name')).toHaveText('Via Napoli 58');
+    await expect(marker).not.toContainText('?');
   }
 });
 
@@ -790,5 +792,32 @@ for (const width of [1366, 320]) {
       await expect(summary).not.toContainText('scaduto');
       await expect(summary.getByRole('button')).toHaveCount(0);
     }
+  });
+}
+
+
+test('normal catalogue counts stay in Filters while warnings and expiry remain visible', async ({page}) => {
+  await catalogue(page);
+  await page.evaluate(() => window.fixtureCatalogue.state({context_key:'trial-opaque',catalogue_revision:'r1',result_counts:{services_total:1785,services_filtered:1785,services_with_point:1592,services_without_point:193,markers:959}}));
+  await expect(page.locator('#local-catalogue-summary')).toBeHidden();
+  await expect(page.locator('#catalogue-filter-counts')).toContainText('1785 servizi totali');
+  await page.evaluate(() => window.fixtureCatalogue.error('transition_expired',[{code:'reload_context',label:'Riapri catalogo'}]));
+  await page.locator('#sheet-filters [data-close]').click();
+  await expect(page.locator('#local-catalogue-summary')).toBeVisible();
+  await expect(page.locator('#local-catalogue-summary [data-catalogue-recovery]')).toBeVisible();
+});
+
+
+for (const width of [1366, 320]) {
+  test(`trial header retains factual and missing summary cells at ${width}px`, async ({page},testInfo) => {
+    await page.setViewportSize({width,height:900});await page.goto('/map');
+    await page.evaluate(async () => {
+      const {createPresentation}=await import('/static/js/features/services/presentation.js');
+      const model=createPresentation({snapshot:()=>({categories:[],lang:'it'}),context:{profile:{timezone:'Europe/Rome'}},translate:(key,values,fallback)=>fallback||key});
+      const region=document.createElement('div');region.id='trial-header-proof';region.style.cssText='position:fixed;inset:100px 8px 8px;overflow:auto;z-index:20000;background:var(--paper)';
+      region.innerHTML=model.renderServiceHeader({id:'serd',address:'Via dei Riari, 48',latitude:41.9,longitude:12.5,raw:{data_status:'egi_live_trial',name:'SERD ASL RM1 - Via dei Riari, 48',description:'ASL Roma 1',organization_raw:null,catalogue_details:{schedules:[]},geography:{state:'to_verify'}}});document.body.append(region);
+    });
+    const header=page.locator('#trial-header-proof');await expect(header.locator('.service-organizers')).toContainText('Non indicato');await expect(header.locator('[data-opening-cell]')).toBeVisible();await expect(header.locator('[data-opening-cell]')).toContainText('Non disponibile');await expect(header).toContainText('Scegli un punto di riferimento');await expect(header).toContainText('Posizione da verificare');
+    await page.screenshot({path:testInfo.outputPath(`trial-header-${width}.png`)});
   });
 }

@@ -26,7 +26,7 @@
 {% endblock %}
 
 {% block body %}
-{% if local_catalogues %}<p class="catalogue-map-summary" id="local-catalogue-summary" role="status" aria-live="polite">Catalogo locale · selezione nei Filtri</p>
+{% if local_catalogues %}<p class="catalogue-map-summary" id="local-catalogue-summary" hidden role="status" aria-live="polite">Catalogo locale · selezione nei Filtri</p>
 <script type="module" src="/static/js/features/community/catalogue-presentation.js"></script>{% endif %}
 <div id="app">
   <div class="stage" id="stage">
