@@ -35,6 +35,7 @@ export async function bootPreparationHistory(root=globalThis.document){
   return rows.map(row=>({id:row.version_id,label:'Versione '+row.version,current:row.current,available:true,
    author:row.author||'',date:row.created_at||'',reason:row.reason||''}));
  }
+ function comparisonChanges(value){return value.changes.map(change=>({...change,siteLabel:change.site_label}));}
  function renderHistory(){
   history.innerHTML=versionHistoryMarkup({versions:versionRows(page.items),total:page.total,offset:page.offset,hasMore:page.offset+page.items.length<page.total});
   const previous=host.querySelector('[data-history-previous]');previous.hidden=page.offset===0;
@@ -99,7 +100,7 @@ export async function bootPreparationHistory(root=globalThis.document){
    loaded.set(id,value);renderLineage(value);renderHistory();
    host.querySelector('[data-history-left]').value=current;host.querySelector('[data-history-right]').value=id;
    const diff=await request(base+'/confronto?'+new URLSearchParams({left:current,right:id}));if(disposed||attempt!==generation)return;
-   comparison.innerHTML=versionComparisonMarkup({fromLabel:label(current),toLabel:label(id),changes:diff.changes});
+   comparison.innerHTML=versionComparisonMarkup({fromLabel:label(current),toLabel:label(id),changes:comparisonChanges(diff)});
    message('Versione caricata in sola lettura. Carica altre origini prima di iniziare il recupero.');
   }catch{message('Versione o confronto non disponibili. Nessuna origine alternativa è stata scelta.');}
   finally{busy=false;}
@@ -117,9 +118,10 @@ export async function bootPreparationHistory(root=globalThis.document){
  function previewVM(value){
   const definitions=recoveryState().fields;
   return {valid:value.valid,currentVersionId:value.current_version_id,previewId:value.preview_id,digest:value.digest,expiresAt:value.expires_at,
-   changes:value.changes.map(change=>({...change,siteLabel:definitions.find(field=>field.key===change.key)?.siteLabel})),
+   changes:value.changes.map(change=>({...change,label:definitions.find(field=>field.key===change.key)?.label||change.label,siteLabel:definitions.find(field=>field.key===change.key)?.siteLabel})),
    origins:value.origins.map(origin=>({fieldLabel:definitions.find(field=>field.key===origin.key)?.label||'Campo',siteLabel:definitions.find(field=>field.key===origin.key)?.siteLabel,versionLabel:label(origin.version_id)})),
-   dependencies:value.dependencies.map(row=>row.message||row.code),message:value.message};
+   dependencies:value.dependencies.map(row=>row.message||row.code),message:value.message,
+   emptyMessage:!value.changes.length&&value.dependencies.some(row=>row.code==='root_geographic_detachment')?'I valori sono invariati; il recupero crea una nuova sede di lavoro per il legame selezionato, come indicato nelle dipendenze.':undefined};
  }
  async function previewDraft(draft){
   if(committed)throw new Error('reload_required');
@@ -171,7 +173,7 @@ export async function bootPreparationHistory(root=globalThis.document){
   else if(target.hasAttribute('data-history-previous'))void loadPage(Math.max(0,page.offset-page.limit));
   else if(target.hasAttribute('data-history-compare')&&!active&&!busy){
    const left=host.querySelector('[data-history-left]').value,right=host.querySelector('[data-history-right]').value;
-   if(versions.has(left)&&versions.has(right))void request(base+'/confronto?'+new URLSearchParams({left,right})).then(value=>{comparison.innerHTML=versionComparisonMarkup({fromLabel:label(left),toLabel:label(right),changes:value.changes});}).catch(()=>message('Confronto non disponibile.'));
+   if(versions.has(left)&&versions.has(right))void request(base+'/confronto?'+new URLSearchParams({left,right})).then(value=>{comparison.innerHTML=versionComparisonMarkup({fromLabel:label(left),toLabel:label(right),changes:comparisonChanges(value)});}).catch(()=>message('Confronto non disponibile.'));
   }
  },{signal:events.signal});
  const beforeUnload=event=>{if(active&&!committed&&(recovery?.selection()||reason.value.trim()||busy||unknown)){event.preventDefault();event.returnValue='';}};

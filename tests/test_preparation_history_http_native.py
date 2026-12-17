@@ -175,4 +175,8 @@ class HistoryHTTPTests(unittest.TestCase):
         before=self.public();receipt=self.post(root+'/conferma',payload)
         self.assertEqual(self.post(root+'/conferma',payload),receipt)
         self.assertNotEqual(receipt['item_version_id'],version);self.assertEqual(self.public(),before)
+        diff=self.get(root+'/confronto?left='+version+'&right='+receipt['item_version_id'])
+        site_changes=[row for row in diff['changes'] if row['key'].startswith('site/')]
+        self.assertTrue(site_changes,diff)
+        self.assertTrue(all(row['site_label'] for row in site_changes),site_changes)
 

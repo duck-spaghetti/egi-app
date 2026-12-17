@@ -10,7 +10,7 @@ from fastapi.testclient import TestClient
 
 from app.backend.api.community.library import LibraryFailure
 from app.backend.api.community.preparation_history import (History, display_value,
-    fields_view, mount_history, preview_view)
+    fields_view, changes_view, mount_history, preview_view)
 
 PID=UUID('99000000-0000-0000-0000-000000000001')
 ITEM=UUID('99100000-0000-0000-0000-000000000001')
@@ -68,6 +68,21 @@ class PreparationHistoryTests(unittest.TestCase):
         mount_history(self.app,Sessions())
         self.client=TestClient(self.app)
         self.base=f'/api/community/preparazioni/{PID}/schede/{ITEM}/versioni'
+
+    def test_site_context_appears_once_in_field_and_comparison_labels(self):
+        """Keep exact binding addresses separate from field captions, including two sites."""
+        fields={'site/b/address':{'binding_id':'b','label':'Indirizzo sede','present':True,'value':'Via uno'},
+            'site/b/conditions':{'binding_id':'b','label':'Accesso · Via uno','present':True,'value':[]},
+            'site/b/included':{'binding_id':'b','label':'Sede inclusa: Via uno','present':True,'value':True}}
+        view=fields_view({'fields':fields})
+        self.assertEqual(view['site/b/conditions']['label'],'Accesso')
+        self.assertEqual(view['site/b/conditions']['site_label'],'Via uno')
+        self.assertEqual(view['site/b/included']['label'],'Sede inclusa')
+        rows=[{'key':'site/'+binding+'/geography','label':'Posizione e precisione',
+            'before':{'present':False},'after':{'present':False}} for binding in ('b','c')]
+        changes=changes_view(rows,{'b':'Via uno','c':'Piazza due'})
+        self.assertEqual([row['site_label'] for row in changes],['Via uno','Piazza due'])
+        self.assertTrue(all(row['label']=='Posizione e precisione' for row in changes))
 
     def test_presence_empty_and_raw_evidence_are_distinct(self):
         """Presence empty and raw evidence are distinct."""

@@ -39,3 +39,11 @@ selected geography, changed root impact (409) and explicit opt-in construction.
 The parent execution record retains actual results and separately tracks browser
 acceptance, the geographic matrix and final milestone review. No publisher, remote
 provider, new dependency or automatic write on navigation is installed.
+
+Field captions and exact authorized binding addresses are mapped separately, so a
+site appears once in selection, comparison and provenance. Comparisons with site
+changes obtain the two authorized site snapshots in the same read transaction;
+common-only comparisons avoid those extra reads. An equal-value root detachment
+passes explicit presentation text from B to C's optional empty-message slot rather
+than implying that the recovery has no effect. These presentation mappings do not
+alter the kernel diff, impact, permissions or writer.

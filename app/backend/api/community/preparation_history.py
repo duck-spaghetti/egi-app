@@ -53,6 +53,17 @@ def display_value(field, present, value):
     return json.dumps(safe, ensure_ascii=False, indent=2)
 
 
+def field_heading(label, site_label):
+    """Remove only an exact already-rendered site suffix; never guess a site identity."""
+    label=label or 'Campo'
+    if site_label:
+        for separator in (' · ', ': '):
+            suffix=separator+site_label
+            if label.endswith(suffix):
+                return label[:-len(suffix)]
+    return label
+
+
 def fields_view(value):
     """Offer server-owned opaque keys and display text without transporting raw values."""
     fields=value['fields']
@@ -62,7 +73,7 @@ def fields_view(value):
     for key,row in fields.items():
         geographic_unavailable=key.endswith('/geography') and (row.get('value') or {}).get('availability')!='available'
         recoverable=row.get('recoverable',True) is True and not geographic_unavailable
-        result[key]={'key':key,'label':row.get('label') or 'Campo',
+        result[key]={'key':key,'label':field_heading(row.get('label'),labels.get(row.get('binding_id'),'')),
             'site_label':labels.get(row.get('binding_id'),''),'present':row.get('present') is True,
             'text':display_value(key,row.get('present') is True,row.get('value')),
             'recoverable':recoverable,'reason':'' if recoverable else
@@ -71,9 +82,14 @@ def fields_view(value):
     return result
 
 
-def changes_view(changes):
+def changes_view(changes, site_labels=None):
     """Strip comparison values to plain display text; only the kernel computes changes."""
-    return [{'key':row['key'],'label':row.get('label') or 'Campo',
+    site_labels=site_labels or {}
+    def site_label(row):
+        """Use B's owned key namespace to name only the exact authorized binding."""
+        return site_labels.get(row['key'].split('/')[1],'') if row['key'].startswith('site/') else ''
+    return [{'key':row['key'],'label':field_heading(row.get('label'),site_label(row)),
+        'site_label':site_label(row),
         'before':{'present':row['before'].get('present') is True,
                   'text':display_value(row['key'],row['before'].get('present') is True,row['before'].get('value'))},
         'after':{'present':row['after'].get('present') is True,
@@ -143,7 +159,13 @@ class History(Library):
             """Compare only kernel-authorized same-item fields."""
             value=db.execute('SELECT editorial.compare_preparation_item_versions(%s,%s,%s,%s)',
                 (preparation,item,left,right)).fetchone()[0]
-            return {**value,'changes':changes_view(value['changes'])}
+            labels={}
+            if any(row['key'].startswith('site/') for row in value['changes']):
+                for version in (left,right):
+                    sites=db.execute('SELECT editorial.read_preparation_sites(%s,%s,%s)',
+                        (preparation,item,version)).fetchone()[0]
+                    labels.update({row['binding_id']:row.get('address') or '' for row in sites['sites']})
+            return {**value,'changes':changes_view(value['changes'],labels)}
         return self.checked(read)
 
     @staticmethod
