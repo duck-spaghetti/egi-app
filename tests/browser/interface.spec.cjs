@@ -110,7 +110,7 @@ async function catalogue(page) {
     window.fixtureCatalogue.state({context_key: 'trial-opaque', catalogue_revision: 'r1',
       result_counts: {services_total: 1785, services_filtered: 10, services_with_point: 8,
         services_without_point: 2, markers: 6, active_proposals: 4, services_with_active_proposals: 3},
-      removed_filters: [{code: 'previous-term', label: 'Prestazione precedente'}]});
+      removed_filters: [{code: 'previous-term', label: 'Prestazione precedente', reason: 'unsupported_target', reason_label: 'Non disponibile nel catalogo di destinazione <server>'}]});
   });
   await page.getByRole('button', {name: 'Filtri', exact: true}).click();
 }
@@ -122,7 +122,8 @@ test('one native catalog selector presents scoped counts and library-only archiv
   await expect(page.locator('#local-catalogue option')).toHaveCount(2);
   await expect(page.locator('#catalogue-library-only')).toContainText('Altre preparazioni');
   await expect(page.locator('#catalogue-filter-counts')).toContainText('4 proposte aperte · 3 servizi con proposte');
-  await expect(page.locator('#catalogue-removed-filters')).toContainText('Prestazione precedente');
+  await expect(page.locator('#catalogue-removed-filters')).toContainText('Prestazione precedente — Non disponibile nel catalogo di destinazione <server>');
+  await expect(page.locator('#catalogue-removed-filters server')).toHaveCount(0);
   await expect(page.locator('#local-catalogue-summary')).toContainText('1785 servizi totali · 10 risultati · 8 con punto · 2 senza punto · 6 marker');
   await page.locator('#local-catalogue').selectOption('public-opaque');
   expect(await page.evaluate(() => window.fixtureSelection)).toEqual(['public-opaque']);
@@ -552,4 +553,24 @@ test('history comparison and multiple field origins remain distinct on narrow sc
   await expect(page.getByText('La geografia richiede nuova verifica', {exact: true})).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await page.screenshot({path: '.local/egi_lane_c/results/version-history-320.png', fullPage: true});
+});
+
+test('private report form preserves hidden states and stacks fluid controls on mobile', async ({page}) => {
+  await page.setViewportSize({width: 320, height: 900});
+  await page.goto('/community');
+  await page.evaluate(() => {
+    document.querySelector('#home').innerHTML = '<div data-private-reports-preparation><h1>Segnala un errore</h1><form id="private-report-form"><label>Descrivi l’errore<textarea name="message" required rows="6"></textarea></label><button type="submit">Invia segnalazione privata</button></form><button id="private-report-reconnect" hidden>Ricollega sessione</button><p id="private-report-status" role="status"></p><p><a href="#queue">Consulta la coda privata</a> · <a href="#preparation">Apri la preparazione</a></p></div>';
+  });
+  await page.addStyleTag({url: '/static/community/private-reports.css'});
+  const form = page.locator('#private-report-form'), textarea = page.getByLabel('Descrivi l’errore');
+  await expect(page.getByRole('button', {name: 'Ricollega sessione', includeHidden: true})).toBeHidden();
+  await textarea.focus(); await expect(textarea).toBeFocused();
+  const box = await textarea.boundingBox(); expect(box.width).toBeGreaterThan(200); expect(box.height).toBeGreaterThanOrEqual(160);
+  expect(await textarea.evaluate(node => {const label = node.parentElement.getBoundingClientRect(), box = node.getBoundingClientRect();return box.top > label.top + 10;})).toBe(true);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await page.screenshot({path: '.local/egi_lane_c/results/private-report-form-320.png', fullPage: true});
+  await page.evaluate(() => {document.getElementById('private-report-form').hidden = true; document.getElementById('private-report-status').textContent = 'Segnalazione ricevuta (fixture)';});
+  await expect(form).toBeHidden(); await expect(page.getByRole('status')).toContainText('ricevuta');
+  await page.evaluate(() => {document.getElementById('private-report-reconnect').hidden = false;});
+  await expect(page.getByRole('button', {name: 'Ricollega sessione', exact: true})).toBeVisible();
 });

@@ -1,0 +1,18 @@
+/* Private reports keep native visibility and readable controls within their own page. */
+[data-private-reports-preparation] [hidden] { display: none !important; }
+[data-private-reports-preparation] { min-width: 0; overflow-wrap: anywhere; }
+[data-private-reports-preparation] form { display: grid; gap: 1rem; max-width: 48rem; margin-block: 1rem; }
+[data-private-reports-preparation] label { display: grid; gap: .5rem; font-weight: 700; }
+[data-private-reports-preparation] textarea,
+[data-private-reports-preparation] input:not([type="checkbox"]):not([type="radio"]),
+[data-private-reports-preparation] select { box-sizing: border-box; width: 100%; min-width: 0; padding: .65rem; border: 1px solid #63767d; border-radius: .4rem; font: inherit; color: inherit; background: #fff; }
+[data-private-reports-preparation] textarea { min-height: 10rem; resize: vertical; }
+[data-private-reports-preparation] button { justify-self: start; max-width: 100%; min-height: 44px; white-space: normal; }
+[data-private-reports-preparation] #private-report-reconnect { margin-block: .5rem; }
+[data-private-reports-preparation] #private-report-status:not(:empty) { padding-block: .5rem; }
+[data-private-reports-preparation] a { display: inline-block; margin-block: .4rem; }
+[data-private-reports-preparation] textarea:focus-visible,
+[data-private-reports-preparation] input:focus-visible,
+[data-private-reports-preparation] select:focus-visible,
+[data-private-reports-preparation] button:focus-visible,
+[data-private-reports-preparation] a:focus-visible { outline: 3px solid #087c92; outline-offset: 3px; }

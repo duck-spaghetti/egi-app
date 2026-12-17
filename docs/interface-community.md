@@ -256,3 +256,17 @@ B owns same-item eligibility, digests, CAS, receipt/replay and the single writer
 Include `css/components/version-history.css` at the composition boundary. Current
 fixture evidence covers presentation only; pagination requests, full/selective
 recovery and real confirmations await B104 provider integration.
+
+## B113 transition explanations and B114 form visibility
+
+Catalogue `removed_filters` display both the provider's `label` and optional
+`reason_label` as plain text; the reason code is not translated or inferred in C.
+The provider owns compatibility and same-site matching. Independent presentation
+checks do not establish canonical populated-catalogue or multisite query semantics.
+
+`static/community/private-reports.css` is scoped to the B-owned
+`[data-private-reports-preparation]` page. It preserves native `[hidden]` for the
+reconnect action and submitted form, stacks labels/controls, makes the textarea
+fluid and keeps keyboard focus and actions readable on mobile. B owns the template
+import and real lifecycle; the C fixture changes hidden states without submitting.
+This asset is not applied to the live preview by a local commit.

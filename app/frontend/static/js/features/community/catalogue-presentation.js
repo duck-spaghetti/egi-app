@@ -127,7 +127,8 @@ export function createCataloguePresentation({root = document, onSelect, onAction
       summary.textContent = [title(), ...parts.slice(0, 5)].join(' · ');
       summary.dataset.state = 'ready';
       const filters = snapshot.removed_filters || [];
-      removed.textContent = filters.length ? `${labels.removed}: ${filters.map(item => item.label).join(', ')}` : '';
+      removed.textContent = filters.length ? `${labels.removed}: ${filters.map(item =>
+        [item.label, typeof item.reason_label === 'string' ? item.reason_label : ''].filter(Boolean).join(' — ')).join('; ')}` : '';
       removed.hidden = !filters.length;
       showActions(snapshot.actions);
     },
