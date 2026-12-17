@@ -304,12 +304,14 @@ test('synthetic live trial details retain structured service information without
     const {createPresentation} = await import('/static/js/features/services/presentation.js');
     const model = createPresentation({snapshot: () => ({categories: [], lang: 'it'}), context: {localCatalogue: {enabled: true, mode: 'trial'}}, translate: (key, values, fallback) => fallback || key});
     const poi = {raw: {data_status: 'egi_live_trial', catalogue_details: {description: 'Descrizione strutturata di prova',
-      prestations: [{category: 'food', label: 'Pasti'}], conditions: [{type: 'audience', text: 'Adulti'}], costs: [{state: 'free'}],
+      prestations: [{category: 'food', label: 'Pasti'}], conditions: [{type:'booking',scope:'unknown',text:'Ambito da chiarire · Ambito da chiarire (scheda condivisa): Centro di ascolto'}, {type: 'audience', text: 'Adulti'}], costs: [{state: 'free'}],
       contacts: [{channel: 'phone', value: '+3906123', display: '06 123'}],
       schedules: [{scope: 'delivery', intervals: [{weekday: 1, start: '09:00', end: '10:00'}]}]}}};
     const region = document.createElement('main'); region.id = 'trial-detail-proof';
     region.style.cssText = 'position:fixed;inset:0;background:white;z-index:20000;padding:16px;overflow:auto';
-    region.innerHTML = model.renderInfoSection(poi) + model.renderHoursSection(poi) + model.renderContactsSection(poi);
+    const content = document.querySelector('#detail-content');
+    content.innerHTML = model.renderInfoSection(poi) + model.renderHoursSection(poi) + model.renderContactsSection(poi);
+    region.append(content);
     document.body.append(region);
   });
   const proof = page.locator('#trial-detail-proof');
@@ -318,6 +320,20 @@ test('synthetic live trial details retain structured service information without
   await expect(proof).toContainText('Gratuito'); await expect(proof).toContainText('09:00–10:00');
   await expect(proof.locator('a[href="tel:+3906123"]')).toBeVisible();
   await expect(proof.locator('[data-r2-evidence]')).toHaveCount(0);
+  await expect(proof.getByRole('heading',{name:'Costi',exact:true})).toHaveCount(1);
+  const hierarchy = await proof.locator('#sec-info').evaluate(section => {
+    const size = node => parseFloat(getComputedStyle(node).fontSize);
+    return {section:size(section.querySelector('h3')),subtitle:size(section.querySelector('h4')),body:size(section.querySelector('p')),costs:section.querySelector('h4').tagName};
+  });
+  expect(hierarchy.section).toBeGreaterThan(hierarchy.subtitle);expect(hierarchy.subtitle).toBeGreaterThan(hierarchy.body);
+  const warning=proof.locator('.trial-scope-warning').first();
+  await expect(warning.locator('summary')).toHaveAttribute('aria-label','Ambito da chiarire');
+  await expect(warning.locator('summary')).toHaveText('!');
+  await expect(proof.locator('.r2-facts li').first()).toContainText('Centro di ascolto');
+  await expect(proof.locator('.r2-facts li').first()).not.toContainText('scheda condivisa');
+  await warning.locator('summary').focus();await page.keyboard.press('Enter');
+  await expect(warning).toHaveAttribute('open','');await expect(warning.locator('.trial-scope-popup')).toBeVisible();
+  await page.keyboard.press('Enter');await expect(warning).not.toHaveAttribute('open','');
   expect(await proof.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
 });
 
@@ -333,4 +349,44 @@ test('desktop Filters remains clickable above the map marker pane', async ({page
   });
   await page.getByRole('button', {name:'Filtri', exact:true}).click({timeout:2000});
   await expect(page.locator('#sheet-filters')).toHaveClass(/shown/);
+});
+
+test('uncertainty badge leaves a five-service counter unobscured in both pin wrappers', async ({page}) => {
+  await page.goto('/map');
+  await page.evaluate(async () => {
+    const {pinHtml} = await import('/static/js/features/map/pins.js');
+    const region = document.createElement('div'); region.id = 'pin-separation-proof';
+    region.style.cssText = 'position:fixed;inset:150px 100px auto;z-index:20000;background:white;padding:40px;display:flex;gap:100px';
+    const html = pinHtml({group_count:5,raw:{geography:{state:'to_verify'}},site_categories:[{label:'Cibo',color:'#b65a1b'}]},()=>({}));
+    region.innerHTML = ['place-leaflet','map3d-marker'].map(engine=>`<div class="${engine}"><div class="place-marker"><button class="place-target">${html}</button></div></div>`).join('');
+    document.body.append(region);
+  });
+  for (const wrapper of ['.place-leaflet','.map3d-marker']) {
+    const marker = page.locator('#pin-separation-proof '+wrapper);
+    await expect(marker.locator('.site-total')).toHaveText('5');
+    const total = await marker.locator('.site-total').boundingBox();
+    const hint = await marker.locator('.geography-marker-hint').boundingBox();
+    expect(total.x + total.width <= hint.x || hint.x + hint.width <= total.x || total.y + total.height <= hint.y || hint.y + hint.height <= total.y).toBe(true);
+  }
+});
+
+test('Community retains its cost proposal slot and literal evidence', async ({page}) => {
+  await page.goto('/map');
+  await page.evaluate(async () => {
+    const {r2Info,bindR2Evidence}=await import('/static/js/features/services/r2-card.js');
+    const literal='Ambito da chiarire (scheda condivisa): Centro di ascolto originale';
+    const raw={data_status:'egi_canonical_provisional',r2_detail:{conditions:[{type:'booking',scope:'unknown',text:literal,evidence:[{id:'condition',text:literal,source:'Fonte conservata'}]}],costs:[{state:'free',evidence:[{id:'cost',text:'Gratuito originale',source:'Fonte conservata'}]}]}};
+    const region=document.createElement('main');region.id='community-cost-proof';region.style.cssText='position:fixed;inset:30px;background:white;z-index:20000;padding:16px;overflow:auto';region.innerHTML=r2Info(raw);document.body.append(region);
+    // Same anchor contract consumed by Community app.js when inserting a cost proposal.
+    const slot=[...region.querySelectorAll('p')].filter(p=>p.querySelector('strong')?.textContent==='Costi:').at(-1);
+    if(!slot)throw Error('Community cost proposal slot missing');slot.dataset.proposalSlotVerified='true';
+    bindR2Evidence(region,raw,new AbortController().signal);
+  });
+  const proof=page.locator('#community-cost-proof');
+  await expect(proof.locator('[data-proposal-slot-verified]')).toContainText('Costi: Gratuito');
+  await expect(proof.locator('.trial-scope-warning')).toHaveCount(0);
+  await proof.locator('[data-r2-evidence="condition:0"]').click();
+  await expect(page.getByRole('dialog')).toContainText('Ambito da chiarire (scheda condivisa): Centro di ascolto originale');
+  await page.keyboard.press('Escape');
+  await expect(proof.locator('[data-r2-evidence="condition:0"]')).toBeFocused();
 });

@@ -184,3 +184,15 @@ Desktop Filters keeps its own control z-index because its parent uses
 button. The real Rome acceptance suite compares all list UUIDs with the SQL set,
 allows only the authorized opaque return receipt on Community navigation, and
 records working composition provenance separately from final committed pins.
+
+## Trial card readability and uncertainty
+
+Map loads the existing shared `community/r2-card.css` so section titles,
+subheadings and body keep the same card hierarchy. Live trial costs are a true
+subheading followed by their value; the legacy/Community `p strong` cost anchor
+stays unchanged for proposal insertion and original evidence remains available.
+Only the live trial display removes recognized leading scope-warning prefixes,
+retaining the factual text and replacing them with a native keyboard-operable
+orange warning disclosure. Retained CM values and source quotations are never
+rewritten. Uncertainty badges occupy the opposite side from a pin's service count,
+using the shared pin markup in both Leaflet and MapLibre.

@@ -896,6 +896,13 @@ table.hours-table th[aria-current="date"] { font-weight:700; }
 .geography-warning strong{display:block}.geography-warning p{margin:6px 0 0}
 .geography-marker-hint{display:inline-grid;place-items:center;min-width:18px;min-height:18px;border:1px solid currentColor;border-radius:50%;background:#fff7e9;color:#563a16;font:700 14px/1 'IBM Plex Sans',sans-serif}
 
-.geography-marker-hints{position:absolute;top:-2px;right:-2px;display:flex;gap:2px;z-index:1;pointer-events:none}
+.geography-marker-hints{position:absolute;top:-2px;left:-6px;right:auto;display:flex;flex-direction:column;gap:2px;z-index:1;pointer-events:none}
 
 .geography-summary{display:block;color:#563a16;font-size:.75rem;line-height:1.4;overflow-wrap:anywhere}
+
+/* Trial-only ambiguity is disclosed beside the factual text, without changing its source. */
+.trial-scope-warning{display:inline-block;vertical-align:middle;line-height:1}
+.trial-scope-warning>summary{display:inline-grid;place-items:center;width:24px;height:24px;list-style:none;cursor:pointer;border-radius:4px}
+.trial-scope-warning>summary::-webkit-details-marker{display:none}
+.trial-scope-warning>summary>span{display:inline-grid;place-items:center;width:16px;height:16px;border-radius:50%;background:#a3540a;color:#fff;font:700 12px/1 'IBM Plex Sans',sans-serif}
+.trial-scope-popup{position:fixed;inset-inline:16px;bottom:24px;z-index:2000;width:fit-content;max-width:calc(100% - 32px);margin-inline:auto;padding:10px 14px;border:1px solid #a3540a;border-radius:8px;background:#fff7e9;color:#563a16;font:600 .875rem/1.4 'IBM Plex Sans',sans-serif;box-shadow:0 3px 14px #0003;overflow-wrap:anywhere}
