@@ -1,7 +1,7 @@
 /** Keep site-specific criteria conjunctive for logical rows, facets and marker clones. */
 export function matchingLiveSites(poi,{filters={},taxonomy={}}={},skip=null){
  const sites=poi.raw?.places;
- if(poi.raw?.mode!=='trial' || !sites?.length)return null;
+ if(!['trial','published'].includes(poi.raw?.mode) || !sites?.length || poi.raw.mode==='published'&&!sites.every(site=>site.filter_facts))return null;
  const cats=filters.cats||new Set(),off=filters.offersOff||new Set();
  return sites.filter(site=>{
   if(skip!=='access' && filters.access && !site.access_tags?.some(row=>row.code===filters.access))return false;
@@ -21,4 +21,11 @@ export function liveSiteFacetValues(poi,state,facet){
  const sites=matchingLiveSites(poi,state,facet);
  if(sites===null)return null;
  return [...new Set(sites.flatMap(site=>(facet==='offer'?site.display_offers:site.access_tags)||[]).map(row=>row.code))];
+}
+
+/** Count a located service only when one matching binding has a real point. */
+export function hasMatchingPoint(poi,state){
+ const sites=matchingLiveSites(poi,state);
+ if(sites!==null)return sites.some(site=>site.geometry?.type==='Point');
+ return Number.isFinite(poi.latitude)&&Number.isFinite(poi.longitude);
 }

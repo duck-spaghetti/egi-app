@@ -159,7 +159,7 @@ class CatalogueReads:
         allowed = {'contacts': {'channel','value','display'},
                    'prestations': {'label','category','code','prestation_id'},
                    'conditions': {'type','text','scope','scope_ref','combination','scope_uncertain'},
-                   'costs': {'state','amount','currency','scope','scope_ref'},
+                   'costs': {'state','amount','currency','scope','scope_ref','text'},
                    'schedules': {'scope','text','scope_ref','prestation_refs','calendar_state','intervals','appointment_required','all_day','valid_from','valid_to','review_state'}}
         for key, keys in allowed.items():
             rows = value.get(key, [])
@@ -198,6 +198,10 @@ class CatalogueReads:
                     terms=db.execute("SELECT coalesce(jsonb_agg(jsonb_build_object('term_id',term_id,'axis_code',axis_code,'presentation',presentation_metadata,'name',api.resolve_text(name_content_id,%s))),'[]') FROM api.public_taxonomy",(language,)).fetchone()[0]
                     instant=db.execute('SELECT statement_timestamp()::text').fetchone()[0]
                     result['canonical_display']=cards({'taxonomy':terms,'services':[{**result['details'],'place':None}], 'evaluated_at':instant})[0]
+                    specifics=result.pop('published_site_specifics',None)
+                    if specifics is not None:
+                        from .public_site_facts import published_site_context
+                        result['site_context']=published_site_context(result['item'],result['details'],result['canonical_display'],specifics)
                 if mode=='trial':
                     result['details'] = self.display_details(result['details'])
                     if 'site_count' in result['item']:

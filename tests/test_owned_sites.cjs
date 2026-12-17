@@ -2,7 +2,7 @@
 const assert=require('node:assert/strict');
 const {environment}=require('./module_fixture.cjs');
 (async()=>{
- const env=environment();const {matchingLiveSites,liveSiteFacetValues}=await env.load('features/services/site-filters.js');const {createSites}=await env.load('features/map/sites.js');
+ const env=environment();const {matchingLiveSites,liveSiteFacetValues,hasMatchingPoint}=await env.load('features/services/site-filters.js');const {createSites}=await env.load('features/map/sites.js');
  const context={canonical:true,localCatalogue:{schema_version:1,protocol:'context.v1',selected:'trial/p',context_key:'trial/p',mode:'trial',access_scope:'local'}};
  const site=(id,binding,geometry={type:'Point',coordinates:[12.5,41.9]})=>({id,site_id:id,binding_id:binding,site_namespace:'canonical',geometry,address:'Via test',geography:{state:geometry?'to_verify':'missing',valid:false}});
  const a={id:'a',raw:{places:[site('shared','a1'),site('school','a2',null)]}};
@@ -20,6 +20,8 @@ const {environment}=require('./module_fixture.cjs');
  const active={filters:{cats:new Set(['food']),offersOff:new Set(['other']),access:'X'},taxonomy:{offers:[{need:'food',code:'P'},{need:'food',code:'other'}]}};
  assert.equal(liveSiteFacetValues(split,active,'offer').length,0,'Split-site P must not inflate P facet under X');
  assert.equal(liveSiteFacetValues(same,active,'offer')[0],'P');
+ split.raw.places[0].geometry=null;split.raw.places[1].geometry={type:'Point',coordinates:[12.5,41.9]};
+ assert.equal(hasMatchingPoint(split,active),false,'A nonmatching site point must not count as a visible point');
  assert.equal(matchingLiveSites(split,active).length,0);assert.equal(matchingLiveSites(same,active).length,1);
  console.log('PASS explicit bindings, shared marker, namespace isolation and unlocated site retention');
 })().catch(error=>{console.error(error);process.exitCode=1;});

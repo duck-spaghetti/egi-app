@@ -137,3 +137,23 @@ refreshed through public APIs or exported into the public offline shell. Stored
 copies remain snapshots until the user removes/saves again. Public and legacy
 preview storage behavior is preserved. Context changes isolate both list names and
 memberships; an unavailable local lookup preserves the previous saved copy.
+
+
+## Published per-site facts (B113 / DB116)
+
+When the private DB116 reader is installed, published detail carries a safe
+`site_context` using the same presentation grammar as private preparation sites.
+The server removes its internal `published_site_specifics` envelope after projecting
+common canonical display values and exact published binding overrides. Explicit
+empty arrays clear inherited values; selection stays explicit, including one site.
+No working body or current editorial geographic decision enters this projection.
+
+Published filter facts carry released semantic codes and access tags per binding.
+The client uses the same matching-site subset for filters, facets, markers and
+with/without-point classification. Summary IDs remain logical service IDs; site
+IDs and binding associations remain distinct. Current canonical opening remains
+independent from the displayed weekly common/site schedule facts.
+
+Tests include `tests/test_public_site_facts.py`, `tests/test_owned_sites.cjs` and
+the DB-owned `test_published_sites_native.py` selected explicitly with this app
+checkout. These checks do not claim browser transitions, capacity or M2b readiness.

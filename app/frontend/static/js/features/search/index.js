@@ -1,4 +1,4 @@
-import {matchingLiveSites,liveSiteFacetValues} from '../services/site-filters.js';
+import {matchingLiveSites,liveSiteFacetValues,hasMatchingPoint} from '../services/site-filters.js';
 import {reconcileMarkup,forgetMarkup} from '../../reconcile.js';
 import {escapeHtml,categoryCaption,folded,distanceKm} from "../../format.js";
 /** createSearch owns its behavior; dependencies and snapshots are explicit. */
@@ -156,7 +156,7 @@ function passesFilters(p, skip = null, now = new Date(), terms = searchTerms()) 
   if (f.section === "directory" && section !== "directory") return false;
   if (f.section === "services" && section === "directory") return false;
   if (f.section === "needs_position" && (p.raw?.data_status==='unreviewed_operator_export'
-    ? p.raw.preview_has_own_coordinates : section === "directory" || (p.latitude !== null && p.longitude !== null))) return false;
+    ? p.raw.preview_has_own_coordinates : section === "directory" || hasMatchingPoint(p,state))) return false;
   if (f.openNow && !["open", "closing"].includes(describe(p,now).status.kind)) return false;
   return true;
 }

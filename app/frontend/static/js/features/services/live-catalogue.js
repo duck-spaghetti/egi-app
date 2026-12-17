@@ -26,7 +26,7 @@ export function createLiveCatalogue({context,http,scope}){
   const remote=['telephone','online'].includes(mode);
   // Original CM occurrence codes and aggregate filter keys are distinct domains.
   const siteOffers=(row.places||[]).flatMap(place=>(place.filter_facts?.prestations||[]).map(value=>({code:value.code,label:value.label,need:value.category})));
-  const offers=[...new Map((row.mode==='trial'&&row.site_count>0?siteOffers:display.offers||[]).map(offer=>{
+  const offers=[...new Map((row.site_count>0&&(row.mode==='trial'||row.places?.every(place=>place.filter_facts))?siteOffers:display.offers||[]).map(offer=>{
    const concept=concepts.find(value=>value.category===offer.need&&(value.key===offer.code||value.code===offer.code||value.original_codes?.includes(offer.code)));
    const value=concept?{...offer,code:concept.key||concept.code,label:concept.label,need:concept.category}:offer;
    return [JSON.stringify([value.need,value.code]),value];
@@ -34,7 +34,7 @@ export function createLiveCatalogue({context,http,scope}){
   const places=(row.places||[]).map(place=>({...place,display_offers:(place.filter_facts?.prestations||[]).map(value=>{
    const concept=concepts.find(row=>row.category===value.category&&(row.key===value.code||row.original_codes?.includes(value.code)));
    return {code:concept?.key||concept?.code||value.code,need:value.category,label:concept?.label||value.label};
-  }),access_tags:(place.filter_facts?.conditions||[]).filter(value=>value.type).map(value=>({code:'cm-condition/'+value.type,label:access.find(row=>row.code==='cm-condition/'+value.type)?.label||value.type}))}));
+  }),access_tags:place.filter_facts?.access||(place.filter_facts?.conditions||[]).filter(value=>value.type).map(value=>({code:'cm-condition/'+value.type,label:access.find(row=>row.code==='cm-condition/'+value.type)?.label||value.type}))}));
   return {...canonicalDisplay,...row,category,category_id:category?.id,needs:row.categories||[],offers,
    data_status:row.mode==='published'?'approved_canonical_local':'egi_live_trial',
    delivery_mode:mode,organization_raw:display.organization||'',operational_status:row.status,
