@@ -4,15 +4,19 @@ This test-only ASGI entrypoint never opens a database, constructs a worker or
 dispatches provider calls. Browser contexts supply their own synthetic API replies.
 """
 import hashlib
+from copy import copy
+from dataclasses import replace
 from pathlib import Path
 from uuid import UUID
-from fastapi import Request
+from fastapi import Depends, Request
 from fastapi.responses import JSONResponse, HTMLResponse, FileResponse
 from fastapi.templating import Jinja2Templates
 from app.backend.config import Configuration, DirectorySettings, ROOT, profile
 from app.backend.main import create_app
 from app.backend.presentation.catalog import Catalog
 from app.backend.api.preparations.fields import dictionary
+from app.backend.api.pages.dependencies import owner as page_owner
+from app.backend.api.preview.dependencies import subject_source
 
 SOURCE = 'Associazione Alfa · catalogo sintetico'
 ORIGINAL = 'Sportello orientamento. Associazione Alfa gestisce il servizio; Comune Beta lo finanzia. Categoria originale: aiuto documenti. Orari da verificare.'
@@ -70,6 +74,18 @@ catalog = Catalog(ROOT / 'translations')
 templates = Jinja2Templates(directory=ROOT / 'app/frontend/templates')
 app = create_app(Configuration(profile(), canonical=True, error_dir=ROOT / '.local/browser/errors',
     directory=DirectorySettings(database_url='synthetic-never-opened')), {'reader': Reader()})
+
+
+def browser_page_owner(request: Request, source=Depends(subject_source)):
+    """Render per-request test capability flags without mounting data providers."""
+    module = page_owner(request, source)
+    if request.headers.get('X-EGI-Test-Local-Layers') == '1':
+        module = copy(module)
+        module.configuration = replace(module.configuration, local_layers=True)
+    return module
+
+
+app.dependency_overrides[page_owner] = browser_page_owner
 
 
 @app.get('/__fixtures/health')

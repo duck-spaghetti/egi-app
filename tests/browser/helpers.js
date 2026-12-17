@@ -1,6 +1,13 @@
 /** Drive visible production controls; imports below seed only synthetic public data. */
 import {expect} from '@playwright/test';
 export const SERVICE='00000000-0000-0000-0000-000000000001';
+/** Ask the isolated fixture to render coherent server controls and client capability. */
+export async function localLayersFixture(page) {
+  await page.route(/\/map\?/,async route=>{
+    const response=await route.fetch({headers:{...route.request().headers(),'X-EGI-Test-Local-Layers':'1'}});
+    await route.fulfill({response});
+  });
+}
 export async function openMap(page, language='it') {
   await page.route('https://**/*', route=>route.abort());
   await page.goto('/map?lang='+language);

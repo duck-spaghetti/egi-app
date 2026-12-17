@@ -32,6 +32,13 @@ factory and substitutes a synthetic canonical reader; Community renders the actu
 templates/modules with an explicit synthetic moderator session and intercepted
 fixture responses. No mock auth/fixture route is mounted by the production entrypoint.
 
+Transport journeys use `localLayersFixture(page)` to ask this isolated fixture's
+page dependency for `local_layers=True` through a test-only request header. The
+copy is per request: both Jinja disabled controls and the client bootstrap reflect
+the same capability. No provider router is mounted and the default fixture stays
+disabled. Replacing only the JavaScript flag in HTML is insufficient and must not
+be used to bypass disabled server controls.
+
 ## Observed boundary
 
 The browser journeys observe menu → empty library → visible exit/focus, result and
