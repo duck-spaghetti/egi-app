@@ -386,3 +386,20 @@ checks confirmed no new civic verification or publication. Long titles and the
 actual 375/320 pixel viewports were visually inspected; zero horizontal overflow
 was measured separately. C's shell template compatibility was also checked in
 memory by C; that does not constitute a real B/C HTTP integration or final review.
+
+`install_geography(application, sessions, providers=None, suggestions=None)` is the
+concrete opt-in callback for B's `local.build(..., geography=installer)` hook. It
+returns the same reviewed factory after installing only A's routes/view. The
+existing local catalogue is used when configured; remote providers are never
+created or enabled by the hook. An explicit trusted provider list overrides that
+local default. A single selection runtime is retained per app instance. Duplicate
+installation is refused rather than leaving an older factory active.
+
+Readiness to edit comes from B's actual preparation descriptor and item state.
+Read-only or retired items remain consultable; their geographic controls are
+unavailable, and the database still rechecks mutation authority. A missing editing
+capability is not inferred from a point or source claim. Provider policy disabled,
+local-source failure, short query and a real empty answer remain distinct. A local
+catalogue failure does not activate external autocomplete, even if its context was
+enabled. A new explicit query may recover from an earlier failed operation.
+Tooltip content is inserted as text nodes, including untrusted provider labels.

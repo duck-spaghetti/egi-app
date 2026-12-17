@@ -185,3 +185,35 @@ def create_geography_view(factory):
             return response
 
     return router
+
+
+def install_geography(application,sessions,*,providers=None,suggestions=None):
+    """Install the reviewed component through B's explicit local-build hook.
+
+    Only an already configured local catalogue is selected by default. Remote
+    adapters require an explicit trusted provider list; this hook activates no
+    live endpoint, new login, service or database. One selection runtime belongs
+    to this application instance, separate from the durable database journal.
+    """
+    from ...geocoding.anncsu import Anncsu
+    from ...geocoding.catalogue_suggestions import CatalogueSuggestions
+    from ...geocoding.reviews import CatalogueGeocoder
+    if getattr(application.state,'catalogue_geography_installed',False):
+        raise ValueError('catalogue geography already installed')
+    resources = getattr(application.state,'resources',None)
+    catalogue = getattr(resources,'address_catalog',None)
+    configured = tuple(providers) if providers is not None else (Anncsu(catalogue),) if catalogue is not None else ()
+    runtime = suggestions if suggestions is not None else CatalogueSuggestions()
+
+    def factory(request,*,mutation):
+        """Reuse B's exact per-item transaction, safe page bootstrap and quota identity."""
+        if request.url.path.startswith('/community/geografia/'):
+            sessions.bootstrap(request)
+        ids = {key:request.path_params[key] for key in ('preparation_id','item_id')}
+        return CatalogueGeocoder(sessions.transactions(request,mutation=mutation,**ids,purpose='geography'),
+            providers=configured,scope=sessions.quota_scope(request),suggestions=runtime)
+
+    application.include_router(create_geography_router(factory))
+    application.include_router(create_geography_view(factory))
+    application.state.catalogue_geography_installed = True
+    return factory

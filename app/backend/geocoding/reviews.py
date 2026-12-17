@@ -94,10 +94,13 @@ class CatalogueGeocoder:
                 raise ValueError('catalogue and canonical heads disagree')
             owned = self._value(db, 'SELECT editorial.read_preparation_item(%s,%s,%s) AS value',
                 (context['preparation_id'], context['item_id'], resolved['item_version_id']))
+            descriptor = self._value(db,'SELECT editorial.preparation_descriptor(%s) AS value',
+                                     (context['preparation_id'],))
             edits, original = owned.get('draft', {}).get('edits', {}), owned['original']
             address = (resolved.get('geographical_body') or {}).get('address') if private else None
             if address is None:
-                address = edits.get('address', original.get('place', {}).get('address', ''))
+                original_place = original.get('place') or {}
+                address = edits.get('address', original_place.get('address', '') if isinstance(original_place,dict) else '')
             details = self._value(db,'SELECT editorial.read_geographic_item_details(%s,%s,%s) AS value',
                 (context['preparation_id'],context['item_id'],resolved['item_version_id']))
             selection_required = details['selection_required']
@@ -106,7 +109,9 @@ class CatalogueGeocoder:
                     'location_public_revision_id':None},'geography':dict(state='to_verify',valid=False,
                     latitude=None,longitude=None,selection_required=True)}
             published = details['public_points'][0] if len(details['public_points'])==1 else None
-            return {**value, 'details': dict(name=edits.get('name', original.get('name', '')),
+            editable = bool(descriptor['capabilities']['edit']['available'] and owned.get('item_state','active')=='active')
+            return {**value, 'editing':dict(available=editable,reason=None if editable else 'read_only_item'),
+                'details': dict(name=edits.get('name', original.get('name', '')),
                 address=address, addresses=details['addresses'], public_point=published,
                 public_points=details['public_points'],places=details['places'],source_places=details['source_places'],
                 selection_required=selection_required)}

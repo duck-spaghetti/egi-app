@@ -29,6 +29,7 @@ class Anncsu:
     name = 'anncsu'
     public = False
     capabilities = ('search',)
+    attribution = 'ANNCSU / Agenzia delle Entrate / Istat, CC BY 4.0'
 
     def __init__(self, catalogue, *, allow_approximate_coordinates=False):
         """Bind the server-selected reader and explicit approximation policy."""
@@ -93,7 +94,7 @@ class Anncsu:
                     id='anncsu:' + digest, latitude=point['latitude'], longitude=point['longitude'],
                     municipality=fields.get('city', ''), line1=' '.join(filter(None,
                         (fields.get('street'), fields.get('civic')))), country=fields.get('country', ''),
-                    precision=precision, origin=self.name, attribution='ANNCSU / Agenzia delle Entrate / Istat, CC BY 4.0',
+                    precision=precision, origin=self.name, attribution=self.attribution,
                     object_id=result.get('id'), retrieved_at=datetime.now(timezone.utc).isoformat(),
                     response_digest=digest, address_fields={'street': fields.get('street'),
                         'civic': fields.get('civic'), 'city': fields.get('city'), 'country': fields.get('country')},

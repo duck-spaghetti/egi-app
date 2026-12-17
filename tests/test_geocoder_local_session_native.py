@@ -28,7 +28,7 @@ from app.backend.geocoding.models import ProviderReply
 from app.backend.geocoding.registry import TransactionRegistry
 from app.backend.geocoding.reviews import CatalogueGeocoder
 from app.backend.geocoding.catalogue_suggestions import CatalogueSuggestions
-from app.backend.api.community.geography import create_geography_router, create_geography_view
+from app.backend.api.community.geography import install_geography
 from tests.test_catalogue_geocoder_native import CatalogueGeocoderNativeTests
 from tests.test_geocoder import Provider
 
@@ -98,7 +98,7 @@ class GeocoderLocalSessionNativeTests(CatalogueGeocoderNativeTests):
 
     def setUp(self):
         """Create one real session instance and mount fixture handlers in-process."""
-        self.sessions = self.session_module.LocalSessions(self.connections,self.local_actor,testing=True)
+        self.sessions = self.session_module.LocalSessions(self.connections,self.local_actor,testing=getattr(self,'testing',True))
         self.provider = AutocompleteProvider('controlled',ProviderReply((Candidate('local-point',41.93,12.53,'Roma','Via Esempio 12',precision='civic'),)))
         self.suggestions = CatalogueSuggestions()
         self.app = FastAPI()
@@ -134,8 +134,7 @@ class GeocoderLocalSessionNativeTests(CatalogueGeocoderNativeTests):
 
         self.client = TestClient(self.app)
         self.addCleanup(self.client.close)
-        self.app.include_router(create_geography_router(self.route_service))
-        self.app.include_router(create_geography_view(self.route_service))
+        self.geography_factory = install_geography(self.app,self.sessions,providers=[self.provider],suggestions=self.suggestions)
 
         @self.app.middleware('http')
         async def private_response(request,call_next):
@@ -151,14 +150,6 @@ class GeocoderLocalSessionNativeTests(CatalogueGeocoderNativeTests):
     def service(self,request,mutation):
         """Bind exactly one B transaction callback and its opaque actor/epoch quota."""
         return CatalogueGeocoder(self.sessions.transactions(request,mutation=mutation,**self.ids(),purpose='geography'),
-            providers=[self.provider],scope=self.sessions.quota_scope(request),suggestions=self.suggestions)
-
-    def route_service(self,request,*,mutation):
-        """Use route UUIDs as the exact B session scope for the real A router."""
-        if request.url.path.startswith('/community/geografia/'):
-            self.sessions.bootstrap(request)
-        ids = {key:request.path_params[key] for key in ('preparation_id','item_id')}
-        return CatalogueGeocoder(self.sessions.transactions(request,mutation=mutation,**ids,purpose='geography'),
             providers=[self.provider],scope=self.sessions.quota_scope(request),suggestions=self.suggestions)
 
     def headers(self):
@@ -205,6 +196,31 @@ class GeocoderLocalSessionNativeTests(CatalogueGeocoderNativeTests):
         with psycopg.connect(self.cluster.dsn(getpass.getuser())) as owner:
             self.assertEqual(owner.execute('SELECT count(*) FROM editorial.geographic_reviews').fetchone()[0],count)
         self.assertEqual((self.provider.calls,self.provider.typing_calls),(1,1))
+
+    def test_local_read_only_item_remains_consultable_without_provider_work(self):
+        """Use B's actual read-only grant for UI readiness and server-side mutation denial."""
+        pid=self.ids()['preparation_id']
+        def grant(caps):
+            """Change only this fixture's local grant through its real preparation owner."""
+            with psycopg.connect(self.cluster.dsn(getpass.getuser())) as owner:
+                revision=owner.execute('SELECT metadata_revision FROM editorial.preparation_library WHERE preparation_id=%s',(pid,)).fetchone()[0]
+                owner.execute('SELECT editorial.set_preparation_grants(%s,%s,%s,%s,%s)',
+                    (pid,self.local_actor,caps,revision,uuid4()))
+        grant(['read'])
+        try:
+            headers=self.headers()
+            base='/api/community/geography/v1/'+pid+'/'+self.ids()['item_id']
+            response=self.client.get(base)
+            self.assertEqual(response.status_code,200,response.text)
+            current=response.json()
+            self.assertFalse(current['editing']['available'])
+            context=current['context']
+            refused=self.client.post(base+'/search',json=dict(item_version_id=context['item_version_id'],mode='ordinary',purpose='comparison',
+                expected_heads={},address='Via Esempio 12, Roma',providers=['controlled'],request_key=str(uuid4())),headers=headers)
+            self.assertEqual(refused.status_code,403,refused.text)
+            self.assertEqual(self.provider.calls,0)
+        finally:
+            grant(['read','edit'])
 
     def test_local_read_search_and_revocation(self):
         """Use actual civic proof; refuse missing intent and a revoked session."""

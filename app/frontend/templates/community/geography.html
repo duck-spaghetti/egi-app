@@ -6,6 +6,7 @@
 <script defer src="/static/vendor/leaflet-1.9.4/leaflet.js"></script>
 {% endblock %}
 {% block workspace %}
+{% set geo_can_edit = geography_bootstrap.snapshot.get('editing',{}).get('available',false) %}
 <meta name="egi-local-token" content="{{ request.state.local_csrf }}">
 <div id="geographic-workspace">
 <header class="geo-heading"><div><p class="eyebrow">Catalogo · Posizioni</p><h1>{{ geography_bootstrap.snapshot.details.name or 'Posizione del servizio' }}</h1><p id="geo-address"></p></div><a class="button" href="/community/preparazioni/{{ geography_bootstrap.snapshot.context.preparation_id }}">Torna alla preparazione</a></header>
@@ -25,7 +26,7 @@
 <label>Motivo<select id="geo-purpose"><option value="comparison">Confronto, senza dichiarare un dubbio</option><option value="doubt">Dubbio esplicito sul punto attuale</option><option value="missing">Posizione mancante</option><option value="address_changed">Indirizzo cambiato</option></select></label>
 <label>Modalità<select id="geo-mode"><option value="ordinary">Riuso prudente della prova disponibile</option><option value="reexamine">Riesame esplicito, conservando il punto precedente</option></select></label>
 <fieldset><legend>Provider da interrogare</legend><div id="geo-providers"></div><small>Il registro civico autorizzato precede i provider. Nessuna chiamata parte all'apertura; limiti e disponibilità sono indicati qui.</small></fieldset>
-<button class="button primary" type="submit">Avvia questa ricerca</button></form>
+<button class="button primary" type="submit" {% if not geo_can_edit or geography_bootstrap.snapshot.details.selection_required %}disabled{% endif %}>Avvia questa ricerca</button></form>
 </section>
 <section aria-labelledby="geo-choice-title"><h2 id="geo-choice-title">Scelta esplicita</h2>
 <form id="geo-decision"><label>Azione<select id="geo-action"><option value="adopt">Adotta il candidato selezionato</option><option value="manual">Adotta un punto manuale</option><option value="keep">Mantieni il punto attuale</option><option value="defer">Rimanda il riesame</option><option value="no_match">Registra nessuna corrispondenza</option></select></label>

@@ -97,3 +97,52 @@ class CatalogueSuggestionsTests(unittest.IsolatedAsyncioTestCase):
         refused = await self.suggest(external=True,input_id=str(uuid4()))
         self.assertEqual((refused['outcome'],self.provider.calls,len(self.runtime.entries)),('deferred',1,1))
         await first
+
+    async def test_disabled_sources_and_short_queries_never_become_empty_searches(self):
+        """Keep disabled capability distinct from a real empty result, with no policy bypass."""
+        from app.backend.geocoding.policy import PolicyProvider
+        local = LocalCatalogue()
+        disabled = PolicyProvider(Anncsu(local),('search',),configured=False)
+        self.provider.configured = False
+        result = await self.suggest(external=True,providers=[disabled,self.provider])
+        self.assertEqual((result['outcome'],self.provider.calls,local.calls),('disabled',0,0))
+        self.request = AutocompleteRequest('!!!',city='Roma')
+        result = await self.suggest(2,external=True,providers=[Anncsu(local)])
+        self.assertEqual(result['attempts'],[dict(code='query_too_short')])
+        self.assertEqual(local.calls,0)
+
+    async def test_local_failure_does_not_activate_external_fallback(self):
+        """An unavailable catalogue stays an error rather than triggering another disclosure."""
+        from app.backend.http import Failure
+
+        class Unavailable(LocalCatalogue):
+            """Represent the actual safe AddressCatalog failure boundary."""
+
+            def suggest(self,**values):
+                """Fail before any address-only suggestion can be selected."""
+                raise Failure(503,'catalogue_unavailable')
+
+        result = await self.suggest(external=True,providers=[Anncsu(Unavailable()),self.provider])
+        self.assertEqual((result['outcome'],self.provider.calls),('failed',0))
+
+    async def test_failed_prior_task_does_not_poison_a_new_explicit_revision(self):
+        """A fresh query can recover after a rejected snapshot, without an implicit retry."""
+        class Changing(LocalCatalogue):
+            """Supply one inconsistent snapshot and then a valid intentional result."""
+
+            inconsistent = True
+
+            def suggest(self,**values):
+                """Invalidate only the first provider response's snapshot binding."""
+                result=super().suggest(**values)
+                if self.inconsistent:
+                    result['snapshot_id']='different'
+                return result
+
+        local=Changing();providers=[Anncsu(local),self.provider]
+        with self.assertRaises(ValueError):
+            await self.suggest(external=True,providers=providers)
+        self.assertEqual((local.calls,self.provider.calls),(1,0))
+        local.inconsistent=False
+        result=await self.suggest(2,external=True,providers=providers)
+        self.assertEqual((result['outcome'],local.calls,self.provider.calls),('found',2,0))

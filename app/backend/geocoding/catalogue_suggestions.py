@@ -55,6 +55,8 @@ class CatalogueSuggestions:
             if revision==entry['revision']:
                 if fingerprint!=entry['fingerprint']:
                     raise ValueError('autocomplete revision reused')
+                if entry['task'].cancelled():
+                    return dict(outcome='cancelled',revision=revision,suggestions=[],attempts=[])
                 if entry['task'].done():
                     return entry['task'].result()
                 return await asyncio.shield(entry['task'])
@@ -67,6 +69,8 @@ class CatalogueSuggestions:
             except asyncio.CancelledError:
                 if asyncio.current_task().cancelling():
                     raise
+            except Exception:
+                pass  # A new explicit question must not inherit the previous task's failure.
             if entry['revision']!=revision:
                 return dict(outcome='cancelled',revision=revision,suggestions=[],attempts=[])
         else:
@@ -84,7 +88,9 @@ class CatalogueSuggestions:
         async def collect():
             """Retain allowlisted address facts; technical failures remain distinct from no match."""
             from .anncsu import Anncsu
-            attempts,rows = [],[]
+            attempts,rows,outcome = [],[],'disabled'
+            if sum(character.isalnum() for character in request.text)<3:
+                return dict(outcome='missing',revision=revision,suggestions=[],attempts=[dict(code='query_too_short')])
             local = next((getattr(provider,'adapter',provider) for provider in providers
                           if getattr(provider,'configured',True) and isinstance(getattr(provider,'adapter',provider),Anncsu)),None)
             if local and request.country.upper()=='IT' and request.city.strip().casefold()=='roma' and len(request.text.strip())>=3:
@@ -92,6 +98,7 @@ class CatalogueSuggestions:
                     result = await local._read(local.catalogue.suggest,time.monotonic()+deadline,
                         query=request.text,allow_approximate_coordinates=False,input_revision=str(revision))
                     attempts.append(dict(provider=local.name,code='succeeded'))
+                    outcome = 'missing'
                     for source in result.get('suggestions',())[:5]:
                         if source.get('kind')=='street_type':
                             continue
@@ -99,31 +106,34 @@ class CatalogueSuggestions:
                             raise ValueError('local suggestion snapshot mismatch')
                         address = Geocoder(None).normalize(source['address'])
                         rows.append(dict(address=address_fields(address),label=address.formatted_address or address.line1,
-                            source=local.name,local=dict(street_id=source['street_id'],snapshot_id=source['snapshot_id'],
+                            source=local.name,attribution=local.attribution,local=dict(street_id=source['street_id'],snapshot_id=source['snapshot_id'],
                                                         civic=source['address'].get('civic'))))
                 except TimeoutError:
                     attempts.append(dict(provider=local.name,code='timeout'))
+                    outcome = 'failed'
                 except Exception as error:
                     from ..http import Failure
                     if not isinstance(error,Failure):
                         raise
                     attempts.append(dict(provider=local.name,code=error.code))
-            if not rows and external:
+                    outcome = 'failed'
+            if not rows and external and outcome!='failed':
                 eligible = [provider for provider in providers if getattr(provider,'configured',True)
                             and 'autocomplete' in getattr(provider,'capabilities',())]
                 external_module = Geocoder(None,eligible,scope=scope,deadline=deadline)
                 result = await external_module.autocomplete(request)
+                outcome = result.outcome
                 attempts.extend(result.attempts)
                 for suggestion in result.suggestions:
                     rows.append(dict(address=address_fields(suggestion.address),label=suggestion.address.formatted_address,
-                        source=result.attempts[-1]['provider'],proof=dict(object_id=suggestion.point.object_id,
+                        source=result.attempts[-1]['provider'],attribution=suggestion.point.attribution,proof=dict(object_id=suggestion.point.object_id,
                             response_digest=suggestion.point.response_digest,retrieved_at=suggestion.point.retrieved_at)))
             if entry['revision']!=revision:
                 return dict(outcome='cancelled',revision=revision,suggestions=[],attempts=attempts)
             for row in rows:
                 row['id'] = secrets.token_urlsafe(24)
                 entry['selections'][row['id']] = row
-            return dict(outcome='found' if rows else 'missing',revision=revision,suggestions=rows,attempts=attempts,
+            return dict(outcome='found' if rows else outcome,revision=revision,suggestions=rows,attempts=attempts,
                         external_enabled=external,local_first=True,expires_in_seconds=self.ttl)
 
         entry['task'] = asyncio.create_task(collect())
