@@ -52,10 +52,23 @@ export function mountCommunityNavigation(root = document, view = window) {
   toggle.addEventListener('click', () => render(!open, {persist: true, focus: true}));
   close.addEventListener('click', () => render(false, {persist: true, focus: true}));
   backdrop.addEventListener('click', () => render(false, {persist: true, focus: true}));
-  panel.addEventListener('click', event => {
-    if (!mobile.matches || !event.target.closest('a[href]')) return;
+  /** Close only presentation after an actual destination choice; preferences stay intact. */
+  function navigationApproved() {
+    if (!mobile.matches) return;
     try { view.sessionStorage.setItem(key + '.transient', 'closed'); } catch { /* No persistent grant depends on this. */ }
     render(false);
+  }
+  // B emits this data-free event only after its asynchronous leave/save guard succeeds.
+  panel.addEventListener('egi:community-navigation-approved', event => {
+    const link = event.target.closest?.('a[href]');
+    if (link && panel.contains(link)) navigationApproved();
+  });
+  // Document editorial guards run before this window-phase listener.
+  view.addEventListener('click', event => {
+    const link = event.target.closest?.('a[href]');
+    if (!mobile.matches || !link || !panel.contains(link) || event.defaultPrevented || event.button !== 0 ||
+        event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || link.target === '_blank' || link.hasAttribute('download')) return;
+    navigationApproved();
   });
   root.addEventListener('keydown', event => {
     if (!mobile.matches || !open) return;

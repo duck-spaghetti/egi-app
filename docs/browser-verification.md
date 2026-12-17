@@ -95,3 +95,18 @@ differences for final product review, not a declaration of visual equality.
 
 See [owned preview lifecycle](preview-lifecycle.md) and the separate
 [native print acceptance](native-print-acceptance.md) procedure.
+
+### Preparation shell handoff
+
+The additional C-owned suite is `checks/preparation-shell.playwright.cjs` and
+`tests/browser/preparation-shell.spec.cjs`. Use the existing application Python and
+Playwright module paths through EGI_CHECK_PYTHON / EGI_PLAYWRIGHT_MODULE, as for the
+interface suite. The server owns127.0.0.1:55134 and refuses listener reuse. Its report
+and screenshots live under `.local/egi_lane_c/preparation-shell/`.
+
+The fixture reads pinned B template/static bytes without Git integration and uses
+only synthetic read-only descriptors. It tests library/detail/archive navigation,
+200% text, denied preferences, rejected leaving, failed asynchronous save callbacks
+and the private approved-navigation event. Exact producer revisions and any later
+integrated-emitter evidence belong in the lane execution record. It mounts no
+private database or data mutation route.

@@ -17,7 +17,7 @@
       {% set available = not key or destination.get('available', false) %}
       {% set parts = url.split('#') %}
       {% if available %}
-        <a href="{{ parts[0] }}{% if selected %}{{ '&' if '?' in parts[0] else '?' }}servizio={{ selected|urlencode }}{% endif %}{% if parts|length > 1 %}#{{ parts[1] }}{% endif %}" {% if (route==url and not request.query_params.get('vista')) or (request.query_params.get('vista')=='dati' and label=='Catalogo dati') or (request.query_params.get('vista')=='dedup' and label=='Deduplicazione') or (label=='Inserimento' and route=='/community/foglio') or (label=='Moderazione' and route=='/community/contributi') %}aria-current="page"{% endif %}>{{ label }}</a>
+        <a href="{{ parts[0] }}{% if selected %}{{ '&' if '?' in parts[0] else '?' }}servizio={{ selected|urlencode }}{% endif %}{% if parts|length > 1 %}#{{ parts[1] }}{% endif %}" {% if (route==url and not request.query_params.get('vista')) or (key=='preparations' and route.startswith('/community/preparazioni/')) or (request.query_params.get('vista')=='dati' and label=='Catalogo dati') or (request.query_params.get('vista')=='dedup' and label=='Deduplicazione') or (label=='Inserimento' and route=='/community/foglio') or (label=='Moderazione' and route=='/community/contributi') %}aria-current="page"{% endif %}>{{ label }}</a>
       {% else %}
         <span class="egi-nav-unavailable" aria-disabled="true">{{ label }}<small>{{ destination.get('reason', 'Non ancora disponibile') }}</small></span>
       {% endif %}

@@ -122,3 +122,27 @@ Provider integration and actual multi-place marker projection still require M2a.
 The offline Favorites shell includes this pure module because its shared service
 presentation imports it. Cache v24 refreshes the module graph; no API, private page
 or geographic provider response is added to the cache allowlist.
+
+## Preparation navigation and asynchronous leave guards
+
+Preparation detail/archive paths retain the Preparations navigation selection.
+Ordinary mobile link clicks close the drawer only in the window bubble phase,
+after the production document guards have had a chance to prevent navigation.
+Modifier clicks, new tabs and downloads do not arm a transient close. A refused
+leave or failed save keeps the drawer and its focused link visible.
+
+For an asynchronous approved departure, B dispatches the private, data-free
+`egi:community-navigation-approved` event from the original anchor, with
+`bubbles: true`, exactly once after `beforeLeave` succeeds and immediately before
+`location.assign`. C listens only on the navigation panel: it records the one-shot
+transient close without changing preferences or performing navigation. No event
+is emitted on cancellation, failure, modifiers or a new tab. This event grants no
+access and carries no preparation/item data.
+
+`checks/preparation_shell_fixture.py` pins B's production preparation template and
+assets at an explicit commit while using C's current shared home/navigation files.
+Its display data is synthetic and read-only; it mounts no B session/database/write
+routes. The matching Playwright config runs only on port55134 with external network
+blocked. These tests complement B's native build/browser evidence; they do not
+replace it or certify an integrated asynchronous emitter until its exact revision
+is consumed. Pubblicazione and the M2a catalogue providers remain separate gates.
