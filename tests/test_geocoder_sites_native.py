@@ -1,0 +1,414 @@
+"""Compose A095 with the exact B115 provider on a light, socket-only A fixture.
+
+No retained database, HTTP server or live provider is used. Each ordinary test
+rolls back its synthetic choices; the owned cluster always closes at class exit.
+"""
+from contextlib import contextmanager
+from concurrent.futures import ThreadPoolExecutor
+import getpass
+import io
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import tarfile
+import tempfile
+import unittest
+from uuid import uuid4
+
+import psycopg
+from psycopg.types.json import Jsonb
+
+from tests import native
+from tests.native import PG
+
+
+@unittest.skipUnless(os.environ.get('EGI_GEOGRAPHIC_SITE_NATIVE')=='1', 'explicit owned multisite fixture required')
+class GeographicSitesNativeTests(unittest.TestCase):
+    """Exercise durable per-site decisions against pinned B identities and writers."""
+
+    provider_revision='04a6e599e032de39c46525f4fce13309296053bc'
+    preparation='99000000-0000-0000-0000-000000000001'
+    item='99100000-0000-0000-0000-000000000001'
+    peer='99100000-0000-0000-0000-000000000002'
+
+    @classmethod
+    def setUpClass(cls):
+        """Freeze B's committed plan, compose A and bootstrap only fixture-local B101."""
+        cls.app=Path(__file__).resolve().parents[1]
+        cls.database=Path(os.environ['EGI_GEOGRAPHIC_SITE_DATABASE_REPO']).resolve()
+        provider=Path(os.environ['EGI_GEOGRAPHIC_LIBRARY_REPO']).resolve()
+        if shutil.disk_usage(cls.app).free/2**30<=15:
+            raise RuntimeError('15 GiB geographic fixture floor')
+        snapshot=tempfile.TemporaryDirectory(prefix='egi-a-sites-provider-')
+        cls.addClassCleanup(snapshot.cleanup)
+        cls.provider=Path(snapshot.name)
+        archive=subprocess.check_output(['git','-C',str(provider),'archive',cls.provider_revision])
+        with tarfile.open(fileobj=io.BytesIO(archive)) as files:
+            files.extractall(cls.provider,filter='data')
+        cls.port=int(os.environ.get('EGI_GEO_NATIVE_PORT','55118'))
+        previous=native.REPOSITORY
+        try:
+            native.REPOSITORY=str(cls.database)
+            cls.cluster=native.Cluster(cls.port,'egi_lane_a_site_reviews')
+        finally:
+            native.REPOSITORY=previous
+        cls.addClassCleanup(cls.cluster.close)
+        cls.resource=cls.cluster.resource
+        cls.env=cls.resource.environment
+        for line in (cls.provider/'sqitch.plan').read_text().splitlines():
+            if line[:3].isdigit() and int(line[:3])>=100:
+                cls.file(cls.provider/'deploy'/(line.split()[0]+'.sql'))
+        cls.file(cls.database/'verify/095_geographic_site_reviews.sql')
+        fixture=(cls.provider/'tests/contract/catalogue-preview-data.sql').read_text()
+        fixture=fixture.replace('\\ir helpers.sql','\\ir '+str(cls.provider/'tests/contract/helpers.sql'))
+        fixture=fixture.replace('\\ir fixtures.sql','\\ir '+str(cls.provider/'tests/contract/fixtures.sql'))
+        fixture=fixture.replace('{"formatted":"Via prova 1"}',
+            '{"formatted":"Via prova 1","country_code":"IT","locality":"Roma","line1":"Via prova 1"}')
+        fixture_path=cls.resource.path/'site-fixture.sql'
+        fixture_path.write_text('BEGIN;\n'+fixture+'\nCOMMIT;\n')
+        cls.file(fixture_path)
+        cls.instance=uuid4()
+        with psycopg.connect(cls.dsn()) as db:
+            baseline=db.execute('SELECT editorial.resolve_preparation_item(%s,%s,NULL)',(cls.preparation,cls.item)).fetchone()[0]
+            for revision in (baseline['location_work_revision_id'],baseline['canonical_work_revision_id']):
+                decision=db.execute('SELECT governance.review_revision(%s,NULL,\'approved\',%s)',
+                    (revision,'Synthetic published baseline preserved by A095')).fetchone()[0]
+                db.execute('SELECT governance.publish_revision(%s,%s,NULL)',(revision,decision))
+            db.execute("SELECT editorial.configure_local_operator('10000000-0000-0000-0000-000000000001')")
+            db.execute('SELECT editorial.start_local_instance(%s)',(cls.instance,))
+            db.execute('SELECT editorial.open_local_session(%s,%s)',(cls.instance,'a'*64))
+
+    @classmethod
+    def dsn(cls):
+        """Address only this owned socket and database."""
+        return f'host={cls.resource.path} port={cls.port} dbname=egi_lane_a_site_reviews user={getpass.getuser()}'
+
+    @classmethod
+    def file(cls,path):
+        """Execute a reviewed local SQL file with bounded native PostgreSQL output."""
+        result=subprocess.run([PG/'psql','-Xq','-v','ON_ERROR_STOP=1','-f',path],env=cls.env,
+                              capture_output=True,text=True,timeout=60)
+        if result.returncode:
+            raise AssertionError(result.stderr)
+
+    @classmethod
+    def sqitch(cls,*arguments,ok=True):
+        """Use A's actual registry on the same owned socket; B remains runtime-composed."""
+        result=subprocess.run([os.environ['EGI_SQITCH'],*arguments,'--db-client',PG/'psql',
+            'db:pg:egi_lane_a_site_reviews'],cwd=cls.database,env=cls.env,capture_output=True,text=True,timeout=60)
+        if ok and result.returncode:
+            raise AssertionError(result.stdout+result.stderr)
+        return result
+
+    @contextmanager
+    def transaction(self,item=None,*,verify=True):
+        """Verify actual B101 mutation scope and roll back every ordinary scenario."""
+        with psycopg.connect(self.dsn()) as db:
+            if verify:
+                db.execute('SELECT editorial.verify_local_session(%s,%s,\'geography\',%s,%s,true)',
+                           (self.instance,'a'*64,self.preparation,item or self.item))
+            try:
+                yield db
+            finally:
+                db.rollback()
+
+    def value(self,db,expression,parameters=()):
+        """Fetch one explicitly named operation without retaining an ambient connection."""
+        return db.execute('SELECT editorial.'+expression,parameters).fetchone()[0]
+
+    def sites(self,db,item=None):
+        """Read the authorized current item snapshot."""
+        return self.value(db,'read_preparation_sites(%s,%s)',(self.preparation,item or self.item))
+
+    def add_site(self,db):
+        """Add a distinct school address without supplying any point."""
+        current=self.sites(db)
+        binding=str(uuid4())
+        self.value(db,'save_preparation_sites(%s,%s,%s,%s,%s,%s)',(self.preparation,self.item,current['item_version_id'],
+            Jsonb([dict(op='add',binding_id=binding,address='Via Giolitti 241/g',specific=dict(schedules=[dict(text='Scuola lunedi')],prestations=[]))]),
+            'Independent synthetic school site',uuid4()))
+        return binding
+
+    def read(self,db,binding,item=None):
+        """Get current A projection and all expected heads for one explicit binding."""
+        return self.value(db,'read_geographic_site(%s,%s,%s)',(self.preparation,item or self.item,binding))
+
+    def start(self,db,binding,purpose='comparison',item=None):
+        """Freeze a research act without performing any provider call."""
+        item=item or self.item
+        snapshot=self.read(db,binding,item)
+        resolved=snapshot['context']
+        context={key:resolved[key] for key in ('preparation_id','item_id','item_version_id','binding_id','binding_version_id','site_version_id')}
+        context.update(mode='compare',purpose=purpose)
+        review=self.value(db,'start_geographic_site_review(%s,%s,%s,%s,%s)',(Jsonb(context),Jsonb(snapshot['expected_heads']),
+            Jsonb(dict(literal='Via Giolitti 241/g',normalized=dict(country='IT',municipality='Roma'))),
+            Jsonb(dict(providers=['controlled'],policy_version='synthetic-sites/1')),uuid4()))
+        return review
+
+    def decide(self,db,review,action='manual',scope='single',request=None,**extra):
+        """Preview the complete authoritative impact before an explicit decision."""
+        impact=self.value(db,'read_preparation_site_impact(%s,%s,%s,%s,%s,%s,%s)',tuple(review[key] for key in
+            ('preparation_id','item_id','item_version_id','binding_id','binding_version_id','site_version_id'))+(scope,))
+        decision=dict(action=action,scope=scope,note='Explicit synthetic site decision',verify=False)
+        decision.update(extra)
+        return self.value(db,'decide_geographic_site_review(%s,%s,%s,%s,%s)',
+            (review['review_id'],Jsonb(review['expected_heads']),Jsonb(impact),Jsonb(decision),request or uuid4()))
+
+    def test_selected_root_and_unchanged_sibling_proof(self):
+        """One site's new revision cannot erase another site's compatible accepted proof."""
+        with self.transaction() as db:
+            first=self.sites(db)['sites'][0]['binding_id']
+            second=self.add_site(db)
+            before=self.sites(db)
+            original_public=db.execute('SELECT entity_id,revision_id FROM governance.published_heads ORDER BY entity_id').fetchall()
+            review=self.start(db,first)
+            kept=self.decide(db,review,'keep',precision='civic',method='Explicit fixture classification')
+            self.assertEqual(self.sites(db)['item_version_id'],before['item_version_id'])
+            self.assertTrue(self.read(db,first)['geography']['valid'])
+            second_review=self.start(db,second)
+            self.decide(db,second_review,point=dict(latitude=41.91,longitude=12.51),precision='street',method='Synthetic manual estimate',
+                        useful=True,directions='Ingresso della scuola al241/g')
+            after=self.sites(db)
+            self.assertNotEqual(after['item_version_id'],before['item_version_id'])
+            first_after=self.read(db,first)['geography']
+            self.assertTrue(first_after['valid'])
+            self.assertEqual(first_after['decision_id'],kept['decision_id'])
+            self.assertIsNone(first_after['verification_id'])
+            self.assertEqual(self.read(db,second)['geography']['banner'],'app. sulla via')
+            self.assertEqual(original_public,db.execute('SELECT entity_id,revision_id FROM governance.published_heads ORDER BY entity_id').fetchall())
+
+    def test_doubt_keep_and_cross_site_decision_guard(self):
+        """Doubt affects only its binding and keep never creates an editorial verification."""
+        with self.transaction() as db:
+            first=self.sites(db)['sites'][0]['binding_id']
+            second=self.add_site(db)
+            initial=self.start(db,first)
+            self.decide(db,initial,'keep',precision='civic',method='Explicit classification')
+            before=self.sites(db)['item_version_id']
+            doubt=self.start(db,first,'doubt')
+            self.assertTrue(self.read(db,first)['geography']['declared_doubt_pending'])
+            self.assertFalse(self.read(db,second)['geography']['declared_doubt_pending'])
+            self.decide(db,doubt,'keep')
+            self.assertFalse(self.read(db,first)['geography']['declared_doubt_pending'])
+            self.assertEqual(self.sites(db)['item_version_id'],before)
+            self.assertEqual(db.execute('SELECT count(*) FROM editorial.civic_positions').fetchone()[0],0)
+            with self.assertRaises(psycopg.errors.InvalidParameterValue),db.transaction():
+                self.value(db,'decide_geographic_review(%s,%s,%s,%s,%s)',
+                    (doubt['review_id'],Jsonb({}),Jsonb([]),Jsonb({}),uuid4()))
+
+    def test_shared_receipt_rechecks_peer_state(self):
+        """A committed-style receipt cannot retain edit access to an archived peer."""
+        with self.transaction() as db:
+            other='99000000-0000-0000-0000-000000000002'
+            binding=self.sites(db)['sites'][0]['binding_id']
+            site=self.read(db,binding)['context']['site_id']
+            foreign_item='99100000-0000-0000-0000-000000000005'
+            foreign=self.value(db,'resolve_preparation_item(%s,%s,NULL)',(other,foreign_item))
+            body=self.value(db,'revision_body(%s)',(foreign['item_version_id'],))
+            body.pop('places',None)
+            body['place']=dict(location_id=site)
+            revision=db.execute('SELECT governance.save_revision(\'service\',%s,%s,%s,%s,%s)',
+                (foreign['canonical_service_id'],foreign['canonical_work_revision_id'],foreign['canonical_public_revision_id'],
+                 Jsonb(body),'Synthetic third shared consumer')).fetchone()[0]
+            self.value(db,'catalogue_record(%s,%s,%s,%s,%s,%s,%s)',('preview-foreign',foreign['item_version'],revision,
+                Jsonb({}),uuid4(),'synthetic-third-consumer',Jsonb({})))
+            review=self.start(db,binding)
+            request=uuid4()
+            selected=dict(point=dict(latitude=41.92,longitude=12.52),precision='civic',method='Synthetic shared choice')
+            result=self.decide(db,review,scope='shared',request=request,**selected)
+            self.assertEqual(len(result['application']['affected']),3)
+            peer_binding=db.execute(
+                'SELECT component_id FROM data.service_places WHERE entity_id=(SELECT canonical_service_id FROM editorial.preparation_members WHERE item_id=%s) '
+                'AND revision_id=(SELECT revision_id FROM governance.working_heads WHERE entity_id=data.service_places.entity_id)',(self.peer,)).fetchone()[0]
+            peer=self.value(db,'read_geographic_site(%s,%s,%s)',(self.preparation,self.peer,peer_binding))
+            self.assertTrue(peer['geography']['valid'])
+            self.value(db,'geographic_projection(%s,%s,%s)',
+                (result['application']['affected'][0]['service_id'],result['application']['affected'][0]['item_version_id'],
+                 result['application']['affected'][0]['site_version_id']))
+            db.execute("UPDATE editorial.preparation_library SET state='archived' WHERE preparation_id=%s",(other,))
+            decision=dict(action='manual',scope='shared',note='Explicit synthetic site decision',verify=False,**selected)
+            with self.assertRaises(psycopg.errors.ObjectNotInPrerequisiteState),db.transaction():
+                self.value(db,'decide_geographic_site_review(%s,%s,%s,%s,%s)',
+                    (review['review_id'],Jsonb(review['expected_heads']),Jsonb(result['site_impact']),Jsonb(decision),request))
+
+    def test_adoption_retains_proof_and_verifies_only_explicitly(self):
+        """An immutable candidate can be adopted; civic verification is a separate intent."""
+        with self.transaction() as db:
+            binding=self.sites(db)['sites'][0]['binding_id']
+            review=self.start(db,binding)
+            candidate=dict(id='controlled-civic',latitude=41.93,longitude=12.53,precision='civic',method='controlled',
+                           label='Synthetic address',source_ref=dict(origin='controlled',object_id='fixture-one'))
+            for stage,outcome,candidates in [('attempt','started',[]),('complete','succeeded',[candidate])]:
+                observation=self.value(db,'record_geographic_observation(%s,0,%s)',(review['review_id'],Jsonb(
+                    dict(provider='controlled',stage=stage,outcome=outcome,candidates=candidates,request_key=str(uuid4())))))
+            address=self.read(db,binding)['context']['context']['geographical_body']['addresses'][0]['address_id']
+            result=self.decide(db,review,'adopt',observation_id=observation['observation_id'],candidate_id=candidate['id'],
+                               **dict(verify=True,address_id=address,verification_precision='civic'))
+            self.assertIsNotNone(result['verification_id'])
+            self.assertEqual(db.execute('SELECT count(*) FROM editorial.civic_positions').fetchone()[0],1)
+            self.assertEqual(result['choice']['selected']['source_ref']['object_id'],'fixture-one')
+            self.assertEqual(len(self.value(db,'read_geographic_site_review(%s)',(review['review_id'],))['observations']),2)
+            kept=self.decide(db,self.start(db,binding),'keep')
+            self.assertIsNone(kept['verification_id'])
+            verifications=self.read(db,binding)['geography']['civic_verifications']
+            self.assertEqual(len(verifications),1)
+            self.assertEqual(verifications[0]['verification_id'],result['verification_id'])
+            self.assertEqual(db.execute('SELECT count(*) FROM editorial.civic_positions').fetchone()[0],1)
+
+    def test_derived_decision_is_private_and_sibling_evidence_survives(self):
+        """Child site changes create only a private version and preserve every parent head."""
+        with self.transaction(verify=False) as db:
+            self.add_site(db)
+            parents=db.execute('SELECT jsonb_agg(jsonb_build_object(\'preparation_id\',preparation_id,\'expected_metadata_revision\',metadata_revision) '
+                'ORDER BY preparation_id) FROM editorial.preparation_library WHERE preparation_id IN (%s,%s)',
+                (self.preparation,'99000000-0000-0000-0000-000000000002')).fetchone()[0]
+            attempt=self.value(db,'prepare_preparation_union(%s,%s,%s)',(Jsonb(parents),'Synthetic child',uuid4()))
+            child=self.value(db,'confirm_preparation_union(%s,%s,%s)',(attempt['attempt_id'],attempt['digest'],uuid4()))['preparation_id']
+            child_item=db.execute('SELECT item_id FROM editorial.preparation_members WHERE preparation_id=%s AND canonical_service_id='
+                '(SELECT canonical_service_id FROM editorial.preparation_members WHERE item_id=%s)',(child,self.item)).fetchone()[0]
+            parents_before=db.execute('SELECT entity_id,revision_id FROM governance.working_heads ORDER BY entity_id').fetchall()
+            self.preparation,self.item=str(child),str(child_item)
+            db.execute('SELECT editorial.verify_local_session(%s,%s,\'geography\',%s,%s,true)',
+                       (self.instance,'a'*64,self.preparation,self.item))
+            sites=self.sites(db)['sites']
+            first=next(site['binding_id'] for site in sites if site['geography']['latitude'] is not None)
+            second=next(site['binding_id'] for site in sites if site['binding_id']!=first)
+            one=self.start(db,first)
+            keep=self.decide(db,one,'keep',precision='civic',method='Explicit private classification')
+            self.assertIsNone(keep['service_revision_id'])
+            two=self.start(db,second)
+            result=self.decide(db,two,point=dict(latitude=41.94,longitude=12.54),precision='civic_estimate',method='Controlled private estimate',
+                               useful=True,directions='Ingresso della scuola')
+            self.assertIsNone(result['verification_id'])
+            self.assertTrue(self.read(db,first)['geography']['valid'])
+            self.assertEqual(self.read(db,first)['geography']['decision_id'],keep['decision_id'])
+            self.assertEqual(self.read(db,second)['geography']['banner'],'approssimazione al civico')
+            self.assertEqual(parents_before,db.execute('SELECT entity_id,revision_id FROM governance.working_heads ORDER BY entity_id').fetchall())
+
+    def test_transactional_token_rollback_and_stale_review(self):
+        """A later doubt invalidates a previous confirmation even without changing heads."""
+        with self.transaction() as db:
+            binding=self.sites(db)['sites'][0]['binding_id']
+            early=self.start(db,binding)
+            old=self.value(db,'geographic_catalogue_revision()')
+            with db.transaction(force_rollback=True):
+                self.start(db,binding,'doubt')
+                self.assertNotEqual(self.value(db,'geographic_catalogue_revision()'),old)
+            self.assertEqual(self.value(db,'geographic_catalogue_revision()'),old)
+            self.start(db,binding,'doubt')
+            with self.assertRaises(psycopg.errors.SerializationFailure),db.transaction():
+                self.decide(db,early,'keep',precision='civic',method='Explicit classification')
+
+    def test_non_editorial_operator_acl_and_session_revocation(self):
+        """The actual limited B101 role can use A APIs but cannot read journals directly."""
+        with self.transaction(verify=False) as db:
+            role='egi_lane_a_site_limited'
+            actor=uuid4()
+            db.execute('CREATE ROLE egi_lane_a_site_limited LOGIN IN ROLE egi_library_operator')
+            db.execute('INSERT INTO governance.actors(actor_id,database_role,display_name) VALUES(%s,%s,%s)',
+                       (actor,role,'Isolated limited geographic operator'))
+            db.execute("INSERT INTO governance.actor_grants(actor_id,capability) SELECT %s,unnest(ARRAY['propose','verify'])",(actor,))
+            metadata=self.value(db,'preparation_descriptor(%s)',(self.preparation,))['metadata_revision']
+            self.value(db,'set_preparation_grants(%s,%s,%s,%s,%s)',(self.preparation,actor,['read','edit'],metadata,uuid4()))
+            # Provision this test's first operator from a clean synthetic state.
+            # The class bootstrap belongs to this rollback-only fixture, not a
+            # live operator replacement; configure's immutability rule is kept.
+            db.execute('DELETE FROM editorial.local_operator')
+            db.execute('SET LOCAL SESSION AUTHORIZATION egi_lane_a_site_limited')
+            self.value(db,'configure_local_operator(%s)',(actor,))
+            instance=uuid4()
+            self.value(db,'start_local_instance(%s)',(instance,))
+            self.value(db,'open_local_session(%s,%s)',(instance,'b'*64))
+            self.value(db,'verify_local_session(%s,%s,\'geography\',%s,%s,true)',
+                       (instance,'b'*64,self.preparation,self.item))
+            binding=self.sites(db)['sites'][0]['binding_id']
+            review=self.start(db,binding)
+            result=self.decide(db,review,'keep',precision='civic',method='Explicit limited operator classification')
+            self.assertEqual(result['actor_id'],str(actor))
+            self.assertTrue(self.read(db,binding)['geography']['valid'])
+            with self.assertRaises(psycopg.errors.InsufficientPrivilege),db.transaction():
+                db.execute('SELECT * FROM editorial.geographic_site_receipts')
+            with self.assertRaises(psycopg.errors.NoDataFound),db.transaction():
+                self.read(db,str(uuid4()))
+            self.value(db,'revoke_local_sessions()')
+            with self.assertRaises(psycopg.errors.InsufficientPrivilege),db.transaction():
+                self.value(db,'verify_local_session(%s,%s,\'geography\',%s,%s,true)',
+                           (instance,'b'*64,self.preparation,self.item))
+
+    def test_empty_reversal_and_populated_history_guard(self):
+        """A095 reverses while empty and refuses to discard retained site research."""
+        self.sqitch('verify','--from','095_geographic_site_reviews','--to','095_geographic_site_reviews')
+        self.sqitch('revert','--to','094_geographic_catalogue_revision','--y')
+        self.sqitch('deploy')
+        self.sqitch('verify','--from','095_geographic_site_reviews','--to','095_geographic_site_reviews')
+        with self.transaction() as db:
+            binding=self.sites(db)['sites'][0]['binding_id']
+            review=self.start(db,binding)
+            sql=(self.database/'revert/095_geographic_site_reviews.sql').read_text()
+            # Execute only the protected precondition in this rollback-owned tx;
+            # a separate connection cannot see an uncommitted synthetic review.
+            guard=sql.split('DO $$',1)[1].split('END $$;',1)[0]
+            with self.assertRaises(psycopg.errors.ObjectNotInPrerequisiteState),db.transaction():
+                db.execute('DO $$'+guard+'END $$;')
+            self.assertEqual(self.value(db,'read_geographic_site_review(%s)',(review['review_id'],))['review']['review_id'],review['review_id'])
+
+    def test_zz_populated_sqitch_revert_refuses_without_history_loss(self):
+        """A real committed retained search blocks the full revert before any DDL."""
+        with psycopg.connect(self.dsn()) as db:
+            db.execute('SELECT editorial.verify_local_session(%s,%s,\'geography\',%s,%s,true)',
+                       (self.instance,'a'*64,self.preparation,self.item))
+            binding=self.sites(db)['sites'][0]['binding_id']
+            review=self.start(db,binding)
+        result=self.sqitch('revert','--to','094_geographic_catalogue_revision','--y',ok=False)
+        self.assertNotEqual(result.returncode,0)
+        self.assertIn('geographic_site_history_present',result.stdout+result.stderr)
+        self.sqitch('verify','--from','095_geographic_site_reviews','--to','095_geographic_site_reviews')
+        with self.transaction() as db:
+            self.assertEqual(self.value(db,'read_geographic_site_review(%s)',(review['review_id'],))['review']['review_id'],review['review_id'])
+
+    def test_zy_concurrent_receipt_retry_and_distinct_confirmations(self):
+        """Two real transactions produce one receipt or one actual stale-head refusal."""
+        def opened(db):
+            """Verify the same approved actor/item in each independently owned transaction."""
+            self.value(db,'verify_local_session(%s,%s,\'geography\',%s,%s,true)',
+                       (self.instance,'a'*64,self.preparation,self.item))
+
+        def impact(db,review):
+            """Freeze the full impact before starting either confirmation session."""
+            return self.value(db,'read_preparation_site_impact(%s,%s,%s,%s,%s,%s,\'single\')',tuple(review[key] for key in
+                ('preparation_id','item_id','item_version_id','binding_id','binding_version_id','site_version_id')))
+
+        def confirm(parameters):
+            """Execute a real atomic confirmation without retrying a failed CAS."""
+            try:
+                with psycopg.connect(self.dsn()) as db:
+                    opened(db)
+                    return self.value(db,'decide_geographic_site_review(%s,%s,%s,%s,%s)',parameters)
+            except psycopg.Error as error:
+                return error.sqlstate
+
+        with psycopg.connect(self.dsn()) as db:
+            opened(db)
+            binding=self.add_site(db)
+            review=self.start(db,binding)
+            full=impact(db,review)
+        decision=dict(action='manual',scope='single',note='Concurrent explicit site choice',verify=False,
+                      point=dict(latitude=41.95,longitude=12.55),precision='civic',method='Synthetic concurrent choice')
+        key=uuid4()
+        parameters=(review['review_id'],Jsonb(review['expected_heads']),Jsonb(full),Jsonb(decision),key)
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            results=list(pool.map(confirm,[parameters,parameters]))
+        self.assertIsInstance(results[0],dict)
+        self.assertEqual(results[0],results[1])
+        with psycopg.connect(self.dsn()) as db:
+            self.assertEqual(db.execute('SELECT count(*) FROM editorial.geographic_decisions WHERE request_key=%s',(key,)).fetchone()[0],1)
+            opened(db)
+            reviews=[self.start(db,binding),self.start(db,binding)]
+            full=impact(db,reviews[0])
+        attempts=[(r['review_id'],Jsonb(r['expected_heads']),Jsonb(full),Jsonb(decision),uuid4()) for r in reviews]
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            results=list(pool.map(confirm,attempts))
+        self.assertEqual(sum(isinstance(result,dict) for result in results),1)
+        self.assertIn('40001',results)
+

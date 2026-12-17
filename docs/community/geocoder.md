@@ -438,3 +438,22 @@ resolver/writer order. A missing binding or expected version is rejected rather
 than resolved to the first site. Its selection-cache target includes binding and
 site versions; the item version remains an additional independent global fence.
 This value object neither resolves membership nor grants a database capability.
+
+The owned-site database composition can be checked without an HTTP service:
+
+```sh
+EGI_GEOGRAPHIC_SITE_NATIVE=1 \
+EGI_GEOGRAPHIC_SITE_DATABASE_REPO=/path/to/egi_database-reconciliation \
+EGI_GEOGRAPHIC_LIBRARY_REPO=/path/to/B/database \
+EGI_GEO_NATIVE_PORT=55118 EGI_SQITCH=/path/to/sqitch \
+python -m unittest tests.test_geocoder_sites_native -v
+```
+
+Use the already selected PostgreSQL18 runtime, Sqitch Perl environment and Python
+environment with psycopg. The suite freezes B11504a6e599 through git archive;
+the provider worktree's later changes cannot alter the tested schema. It deploys
+A's actual Sqitch plan, then B100–115, and synthetic source-backed facts. The
+limited-role case provisions its first operator inside a rollback-only synthetic
+bootstrap; it does not weaken B's ban on replacing a configured operator. All
+fixtures use A's owned resource lifecycle and15GiB floor. This suite is database
+acceptance, not integrated UI/browser or live-provider acceptance.
