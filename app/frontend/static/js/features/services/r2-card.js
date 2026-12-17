@@ -44,8 +44,9 @@ export function r2Info(raw, {sectionId='info'}={}){
  const access=conditionList(conditions.filter(c=>c.type!=='audience'));
  const audience=conditionList(conditions.filter(c=>c.type==='audience'));
  const costValues={free:'Gratuito',paid:'A pagamento',contribution:'Con contributo',variable:'Variabile',unknown:'Da verificare'};
+ const costText=c=>{const label=costValues[c.state],text=String(c.text||'').trim();return c.state==='unknown'&&text?text:label&&text&&label.toLocaleLowerCase()!==text.toLocaleLowerCase()?`${label} · ${text}`:label||text||'Da verificare';};
  const costs=(d.costs||[]).map((c,i)=>trial
-  ? `<div class="trial-card-copy">${trialScopeText(c.state==='unknown'&&c.text?c.text:costValues[c.state]||c.text||'Da verificare',c.scope==='unknown'||/^(?:Ambito|Applicabilità) da chiarire/i.test(c.text||''))} ${evidence('cost:'+i,c.evidence)}</div>`
+  ? `<div class="trial-card-copy">${trialScopeText(costText(c),c.scope==='unknown'||/^(?:Ambito|Applicabilità) da chiarire/i.test(c.text||''))} ${evidence('cost:'+i,c.evidence)}</div>`
   : `<p><strong>Costi:</strong> ${c.scope==='unknown'&&c.text?.startsWith('Ambito da chiarire')?'Applicabilità da chiarire · ':''}${escapeHtml(costValues[c.state]||c.text||'Da verificare')} ${evidence('cost:'+i,c.evidence)}</p>`).join('');
  const admission=trial?(access?`<h4>Indicazioni di accesso</h4>${access}`:'')+(costs?`<h4>Costi</h4>${costs}`:''):access||costs?`<h4>Indicazioni di accesso</h4>${access}${costs}`:'';
  const variants=(d.variants||[]).filter(v=>v.field==='/service/description').map((v,i)=>`<details class="r2-variants"><summary>Altre descrizioni conservate dalle fonti</summary>${v.values.filter(text=>text!==d.description).map(text=>`<p>${escapeHtml(text)}</p>`).join('')}${evidence('variant:'+d.variants.indexOf(v),v.evidence)}</details>`).join('');

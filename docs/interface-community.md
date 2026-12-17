@@ -365,3 +365,13 @@ explicit recovery that removes the expired receipt while preserving the selected
 catalogue, language and view. No automatic fallback occurs. The summary action is
 removed when the presentation changes state; denied or invalid states do not
 inherit the expiry message or action.
+
+The published-site consumer fixture accepts a correlated synthetic B116 SQL export
+and its app view model through `EGI_B116_ENVELOPE` and `EGI_B116_VIEW_MODEL`:
+`node node_modules/@playwright/test/cli.js test -c checks/published-site-provider.playwright.cjs`.
+It checks explicit binding selection, common values, specific values and explicit
+empty overrides at desktop/mobile sizes. Input hashes and the producer's WIP state
+are attached; this is not HTTP integration or final provider-pin evidence. Unknown
+geographic state remains null, without inferring editorial acceptance from a point.
+Structured trial/site costs retain their supplied text alongside the status label,
+without changing the original evidence or the legacy Community cost insertion slot.
