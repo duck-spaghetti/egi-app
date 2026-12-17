@@ -8,6 +8,7 @@ from concurrent.futures import ThreadPoolExecutor
 import asyncio
 import getpass
 import io
+import json
 import os
 from pathlib import Path
 import shutil
@@ -135,12 +136,12 @@ class GeographicSitesNativeTests(unittest.TestCase):
         """Read the authorized current item snapshot."""
         return self.value(db,'read_preparation_sites(%s,%s)',(self.preparation,item or self.item))
 
-    def add_site(self,db):
-        """Add a distinct school address without supplying any point."""
+    def add_site(self,db,address='Via Giolitti 241/g'):
+        """Add an explicit owned fixture address without supplying any point."""
         current=self.sites(db)
         binding=str(uuid4())
         self.value(db,'save_preparation_sites(%s,%s,%s,%s,%s,%s)',(self.preparation,self.item,current['item_version_id'],
-            Jsonb([dict(op='add',binding_id=binding,address='Via Giolitti 241/g',specific=dict(schedules=[dict(text='Scuola lunedi')],prestations=[]))]),
+            Jsonb([dict(op='add',binding_id=binding,address=address,specific=dict(schedules=[dict(text='Scuola lunedi')],prestations=[]))]),
             'Independent synthetic school site',uuid4()))
         return binding
 
@@ -156,7 +157,7 @@ class GeographicSitesNativeTests(unittest.TestCase):
         context={key:resolved[key] for key in ('preparation_id','item_id','item_version_id','binding_id','binding_version_id','site_version_id')}
         context.update(mode='compare',purpose=purpose)
         review=self.value(db,'start_geographic_site_review(%s,%s,%s,%s,%s)',(Jsonb(context),Jsonb(snapshot['expected_heads']),
-            Jsonb(dict(literal='Via Giolitti 241/g',normalized=dict(country='IT',municipality='Roma'))),
+            Jsonb(dict(literal=resolved['context']['geographical_body']['address'],normalized=dict(country='IT',municipality='Roma'))),
             Jsonb(dict(providers=['controlled'],policy_version='synthetic-sites/1')),uuid4()))
         return review
 
@@ -211,6 +212,34 @@ class GeographicSitesNativeTests(unittest.TestCase):
                 self.value(db,'decide_geographic_review(%s,%s,%s,%s,%s)',
                     (doubt['review_id'],Jsonb({}),Jsonb([]),Jsonb({}),uuid4()))
 
+    def test_colocated_street_and_square_keep_distinct_owned_proofs(self):
+        """Two streets without civics and a square can share coordinates without identity reuse."""
+        with self.transaction() as db:
+            original_public=db.execute('SELECT entity_id,revision_id FROM governance.published_heads ORDER BY entity_id').fetchall()
+            sites=[]
+            for address,precision in [('Via dei Servizi SNC','street'),('Viale delle Attivita SNC','street'),('Piazzetta dei Servizi','square')]:
+                binding=self.add_site(db,address)
+                review=self.start(db,binding)
+                decision=self.decide(db,review,point=dict(latitude=41.91,longitude=12.51),precision=precision,
+                    method='Explicit synthetic approximate place',useful=True,directions='Consultare le indicazioni della sede '+address)
+                sites.append((binding,address,precision,decision['decision_id']))
+            location_ids=set()
+            for binding,address,precision,decision_id in sites:
+                result=self.read(db,binding)
+                geography=result['geography']
+                self.assertEqual(result['context']['context']['geographical_body']['address'],address)
+                location_ids.add(result['context']['site_id'])
+                self.assertEqual((geography['latitude'],geography['longitude']),(41.91,12.51))
+                self.assertEqual(geography['decision_id'],decision_id)
+                self.assertEqual(geography['precision'],precision)
+                self.assertEqual(geography['banner'],'app. sulla via')
+                self.assertTrue(geography['valid'])
+                self.assertIsNone(geography['verification_id'])
+            self.assertEqual(len(location_ids),3)
+            self.assertEqual(len({row[3] for row in sites}),3)
+            self.assertEqual(original_public,db.execute('SELECT entity_id,revision_id FROM governance.published_heads ORDER BY entity_id').fetchall())
+            self.assertEqual(db.execute('SELECT count(*) FROM editorial.civic_positions').fetchone()[0],0)
+
     def test_shared_receipt_rechecks_peer_state(self):
         """A committed-style receipt cannot retain edit access to an archived peer."""
         with self.transaction() as db:
@@ -228,10 +257,32 @@ class GeographicSitesNativeTests(unittest.TestCase):
             self.value(db,'catalogue_record(%s,%s,%s,%s,%s,%s,%s)',('preview-foreign',foreign['item_version'],revision,
                 Jsonb({}),uuid4(),'synthetic-third-consumer',Jsonb({})))
             review=self.start(db,binding)
+            preview=self.value(db,'read_preparation_site_impact(%s,%s,%s,%s,%s,%s,%s)',
+                tuple(review[key] for key in ('preparation_id','item_id','item_version_id','binding_id','binding_version_id','site_version_id'))+('shared',))
+            self.assertEqual(len(preview['targets']),3)
+            self.assertEqual({row['item_id'] for row in preview['targets']},{self.item,self.peer,foreign_item})
+            public_before=db.execute('SELECT entity_id,revision_id FROM governance.published_heads ORDER BY entity_id').fetchall()
+            heads_before=db.execute('SELECT entity_id,revision_id FROM governance.working_heads ORDER BY entity_id').fetchall()
+            service_id=self.read(db,binding)['context']['canonical_service_id']
+            with db.transaction(force_rollback=True):
+                single_review=self.start(db,binding)
+                single=self.decide(db,single_review,point=dict(latitude=41.925,longitude=12.525),
+                    precision='civic',method='Explicit single transfer among three consumers')
+                self.assertEqual(len(single['application']['affected']),1)
+                self.assertTrue(single['site_impact']['requires_detachment'])
+                self.assertNotEqual(self.read(db,binding)['context']['site_id'],site)
+                other_heads=db.execute('SELECT entity_id,revision_id FROM governance.working_heads ORDER BY entity_id').fetchall()
+                original_entities={str(entity) for entity,_ in heads_before}
+                self.assertEqual([row for row in heads_before if str(row[0])!=service_id],
+                    [row for row in other_heads if str(row[0]) in original_entities and str(row[0])!=service_id])
+                self.assertEqual(public_before,db.execute('SELECT entity_id,revision_id FROM governance.published_heads ORDER BY entity_id').fetchall())
+            self.assertEqual(heads_before,db.execute('SELECT entity_id,revision_id FROM governance.working_heads ORDER BY entity_id').fetchall())
             request=uuid4()
             selected=dict(point=dict(latitude=41.92,longitude=12.52),precision='civic',method='Synthetic shared choice')
             result=self.decide(db,review,scope='shared',request=request,**selected)
             self.assertEqual(len(result['application']['affected']),3)
+            self.assertEqual({row['item_id'] for row in result['application']['affected']},{self.item,self.peer,foreign_item})
+            self.assertEqual(public_before,db.execute('SELECT entity_id,revision_id FROM governance.published_heads ORDER BY entity_id').fetchall())
             peer_binding=db.execute(
                 'SELECT component_id FROM data.service_places WHERE entity_id=(SELECT canonical_service_id FROM editorial.preparation_members WHERE item_id=%s) '
                 'AND revision_id=(SELECT revision_id FROM governance.working_heads WHERE entity_id=data.service_places.entity_id)',(self.peer,)).fetchone()[0]
@@ -269,6 +320,34 @@ class GeographicSitesNativeTests(unittest.TestCase):
             self.assertEqual(len(verifications),1)
             self.assertEqual(verifications[0]['verification_id'],result['verification_id'])
             self.assertEqual(db.execute('SELECT count(*) FROM editorial.civic_positions').fetchone()[0],1)
+
+    def test_verification_downgrade_and_new_site_revision_preserve_history(self):
+        """Retracted certainty and a later location revision cannot reuse an old civic claim."""
+        with self.transaction() as db:
+            binding=self.sites(db)['sites'][0]['binding_id']
+            initial=self.read(db,binding)
+            address=initial['context']['context']['geographical_body']['addresses'][0]['address_id']
+            confirmed=self.decide(db,self.start(db,binding),point=dict(latitude=41.93,longitude=12.53),
+                precision='civic',method='Synthetic explicit civic verification',verify=True,address_id=address,verification_precision='civic')
+            current=self.read(db,binding)
+            revision=current['context']['site_version_id']
+            address=current['context']['context']['geographical_body']['addresses'][0]['address_id']
+            self.assertEqual(self.value(db,'lookup_civic(%s,%s,%s)',('IT','Roma','Via prova 1'))['status'],'verified')
+            uncertain=self.value(db,'verify_position(%s,%s,%s,%s,%s)',
+                (revision,address,'approximate','other','Explicit synthetic retraction of civic certainty'))
+            self.assertNotEqual(str(uncertain),confirmed['verification_id'])
+            self.assertEqual(self.value(db,'lookup_civic(%s,%s,%s)',('IT','Roma','Via prova 1'))['status'],'missing')
+            self.assertEqual(self.read(db,binding)['geography']['civic_verifications'][0]['precision'],'approximate')
+            self.assertEqual(db.execute('SELECT count(*) FROM governance.verifications WHERE verification_id IN (%s,%s)',
+                (confirmed['verification_id'],uncertain)).fetchone()[0],2)
+            changed=self.decide(db,self.start(db,binding),point=dict(latitude=41.94,longitude=12.54),precision='civic',
+                method='Explicit new location point without a new civic verification')
+            self.assertIsNone(changed['verification_id'])
+            self.assertNotEqual(self.read(db,binding)['context']['site_version_id'],revision)
+            self.assertEqual(self.read(db,binding)['geography']['civic_verifications'],[])
+            self.assertEqual(self.value(db,'lookup_civic(%s,%s,%s)',('IT','Roma','Via prova 1'))['status'],'missing')
+            self.assertEqual(db.execute('SELECT count(*) FROM governance.verifications WHERE verification_id IN (%s,%s)',
+                (confirmed['verification_id'],uncertain)).fetchone()[0],2)
 
     def test_derived_decision_is_private_and_sibling_evidence_survives(self):
         """Child site changes create only a private version and preserve every parent head."""
@@ -437,6 +516,65 @@ class GeographicSitesNativeTests(unittest.TestCase):
             service.review({**ids,'binding_id':other},found['review']['review_id'])
         self.assertTrue(any(row['action']=='adopt' for row in service.history({**ids,'binding_id':binding})['items']))
 
+    def test_zv_new_process_reopens_all_outcomes_without_ephemeral_cache(self):
+        """A new application process reads complete retained proof after selection expiry."""
+        with psycopg.connect(self.dsn()) as db:
+            db.execute('SELECT editorial.verify_local_session(%s,%s,\'geography\',%s,%s,true)',
+                (self.instance,self.session_hash,self.preparation,self.item))
+            binding=self.add_site(db)
+            records=[]
+            for action,outcome in [('manual','succeeded'),('adopt','succeeded'),('keep','succeeded'),('defer','failed'),('no_match','no_match')]:
+                review=self.start(db,binding)
+                candidates=[dict(id='retained-civic',latitude=41.93,longitude=12.53,precision='civic',method='controlled',
+                    label='Synthetic durable proof',source_ref=dict(origin='controlled',object_id='retained-source'))] if outcome=='succeeded' else []
+                for stage,status,points in [('attempt','started',[]),('complete',outcome,candidates)]:
+                    observation=self.value(db,'record_geographic_observation(%s,0,%s)',(review['review_id'],Jsonb(dict(
+                        provider='controlled',stage=stage,outcome=status,candidates=points,
+                        diagnostic=dict(code='timeout' if outcome=='failed' else 'synthetic-retained-result'),request_key=str(uuid4())))))
+                choice=dict(precision='civic',method='Explicit durable classification') if action in ('manual','keep') else {}
+                if action=='manual':
+                    choice['point']=dict(latitude=41.92,longitude=12.52)
+                if action=='adopt':
+                    choice.update(observation_id=observation['observation_id'],candidate_id='retained-civic')
+                result=self.decide(db,review,action,**choice)
+                records.append(dict(review_id=review['review_id'],action=action,decision_id=result['decision_id']))
+
+        @contextmanager
+        def transactions():
+            """Open a fresh verified socket transaction for each application operation."""
+            with psycopg.connect(self.dsn()) as db:
+                db.execute('SELECT editorial.verify_local_session(%s,%s,\'geography\',%s,%s,true)',
+                    (self.instance,self.session_hash,self.preparation,self.item))
+                yield db
+
+        clock=[0.0]
+        runtime=CatalogueSuggestions(ttl=1,clock=lambda:clock[0])
+        provider=AutocompleteProvider('controlled',ProviderReply((Candidate('temporary',41.92,12.52,'Roma','Via Esempio 12',precision='civic'),)))
+        service=SiteCatalogueGeocoder(transactions,providers=[provider],scope='a095-durable-restart',suggestions=runtime)
+        ids=dict(preparation_id=self.preparation,item_id=self.item,binding_id=binding)
+        snapshot=service.item(ids)
+        context={key:snapshot['context'][key] for key in ('preparation_id','item_id','item_version_id','binding_id','binding_version_id','site_version_id')}
+        input_id=str(uuid4())
+        typed=asyncio.run(service.autocomplete(context,'Via Esempio','Roma','IT',['controlled'],input_id,1,True))
+        selected=typed['suggestions'][0]
+        clock[0]=2.0
+        with self.assertRaises(ValueError):
+            asyncio.run(service.search({**context,'mode':'compare','purpose':'comparison'},snapshot['expected_heads'],
+                selected['address'],['controlled'],uuid4(),dict(input_id=input_id,revision=1,id=selected['id'])))
+        self.assertEqual(provider.calls,0)
+        self.assertEqual(provider.typing_calls,1)
+        for row in records:
+            row['expected']=service.review(ids,row['review_id'])
+        expected_history=service.history(ids)
+        config=dict(dsn=self.dsn(),instance=str(self.instance),session_hash=self.session_hash,context=ids,records=records,
+            history=expected_history)
+        result=subprocess.run([sys.executable,'-m','tests.geocoder_durability_probe'],cwd=self.app,
+            input=json.dumps(config),capture_output=True,text=True,timeout=30)
+        self.assertEqual(result.returncode,0,result.stderr)
+        reopened=json.loads(result.stdout)
+        self.assertEqual(reopened,dict(retained_reviews=5,observations=10,provider_calls=0,ephemeral_entries=0,
+            actions=['manual','adopt','keep','defer','no_match']))
+
     def test_zw_autocomplete_selection_cannot_cross_owned_bindings(self):
         """The real consumer rejects another site's selection before retaining a search."""
         with psycopg.connect(self.dsn()) as db:
@@ -570,30 +708,36 @@ class GeographicSitesNativeTests(unittest.TestCase):
 
         self.addCleanup(restore_fixture_instance)
         sessions=session_module.LocalSessions(connections,'10000000-0000-0000-0000-000000000001',testing=True)
-        app=FastAPI()
         failure=session_module.LibraryFailure
 
-        @app.exception_handler(failure)
-        async def refused(request,error):
-            """Retain B's real session status without returning private request data."""
-            return JSONResponse({'error':error.code},status_code=error.status)
+        def build(local_sessions,suggestions):
+            """Construct an independent ASGI application with one actual B101 instance."""
+            application=FastAPI()
 
-        @app.get('/session')
-        def bootstrap(request:Request):
-            """Issue the real HttpOnly cookie and separate form token on a safe GET."""
-            sessions.bootstrap(request)
-            response=JSONResponse({'token':request.state.local_csrf})
-            sessions.cookie(request,response)
-            return response
+            @application.exception_handler(failure)
+            async def refused(request,error):
+                """Retain B's real session status without returning private request data."""
+                return JSONResponse({'error':error.code},status_code=error.status)
 
-        @app.middleware('http')
-        async def private_response(request,call_next):
-            """Apply the existing B cookie and private-response boundary."""
-            response=await call_next(request)
-            sessions.cookie(request,response)
-            return response
+            @application.get('/session')
+            def bootstrap(request:Request):
+                """Issue a real HttpOnly cookie and separate form token on a safe GET."""
+                local_sessions.bootstrap(request)
+                response=JSONResponse({'token':request.state.local_csrf})
+                local_sessions.cookie(request,response)
+                return response
 
-        install_geography(app,sessions,providers=[provider],suggestions=runtime)
+            @application.middleware('http')
+            async def private_response(request,call_next):
+                """Apply the existing B cookie and private-response boundary."""
+                response=await call_next(request)
+                local_sessions.cookie(request,response)
+                return response
+
+            install_geography(application,local_sessions,providers=[provider],suggestions=suggestions)
+            return application
+
+        app=build(sessions,runtime)
         base=f'/api/community/geography/v1/{self.preparation}/{self.item}'
         with TestClient(app) as client:
             token=client.get('/session').json()['token']
@@ -653,7 +797,8 @@ class GeographicSitesNativeTests(unittest.TestCase):
             result=client.post(base+'/reviews/'+review+'/decision',params=dict(binding=binding),json=decision,headers=headers)
             self.assertEqual(result.status_code,200,result.text)
             self.assertEqual(client.get(base+'/reviews/'+review).status_code,422)
-            self.assertEqual(client.get(base+'/reviews/'+review,params=dict(binding=binding)).status_code,200)
+            retained_before_restart=client.get(base+'/reviews/'+review,params=dict(binding=binding))
+            self.assertEqual(retained_before_restart.status_code,200)
             with connections() as db:
                 db.execute("UPDATE editorial.preparation_library SET state='archived' WHERE preparation_id=%s",(self.preparation,))
             try:
@@ -667,4 +812,34 @@ class GeographicSitesNativeTests(unittest.TestCase):
             self.assertEqual(client.post(impact_url,params=dict(binding=binding),json=preview_body,headers=headers).status_code,401)
             self.assertEqual(client.get(base+'/reviews/'+review,params=dict(binding=binding)).status_code,401)
             self.assertEqual(provider.calls,1)
+
+        restarted=session_module.LocalSessions(connections,'10000000-0000-0000-0000-000000000001',testing=True)
+        empty_runtime=CatalogueSuggestions()
+        self.assertNotEqual(restarted.instance_id,sessions.instance_id)
+        with connections() as db:
+            before_restart_read=db.execute('SELECT (SELECT count(*) FROM editorial.geographic_reviews),'
+                '(SELECT count(*) FROM editorial.geographic_observations),(SELECT count(*) FROM editorial.geographic_decisions),'
+                '(SELECT count(*) FROM editorial.geographic_site_receipts),'
+                '(SELECT string_agg(entity_id::text||revision_id::text,\'|\' ORDER BY entity_id) FROM governance.working_heads),'
+                '(SELECT string_agg(entity_id::text||revision_id::text,\'|\' ORDER BY entity_id) FROM governance.published_heads)').fetchone()
+        with TestClient(build(restarted,empty_runtime)) as fresh:
+            fresh.cookies.update(client.cookies)
+            self.assertEqual(fresh.get(base+'/reviews/'+review,params=dict(binding=binding)).status_code,401)
+            fresh_token=fresh.get('/session').json()['token']
+            self.assertNotEqual(fresh_token,token)
+            self.assertEqual(fresh.post(impact_url,params=dict(binding=binding),json=preview_body,headers=headers).status_code,403)
+            retained=fresh.get(base+'/reviews/'+review,params=dict(binding=binding))
+            self.assertEqual(retained.status_code,200,retained.text)
+            self.assertEqual(retained.json(),retained_before_restart.json())
+            history=fresh.get(base+'/history',params=dict(binding=binding)).json()
+            self.assertTrue(any(row['review_id']==review and row['action']=='adopt' for row in history['items']))
+            self.assertEqual(provider.calls,1)
+            self.assertEqual(empty_runtime.entries,{})
+        with connections() as db:
+            after_restart_read=db.execute('SELECT (SELECT count(*) FROM editorial.geographic_reviews),'
+                '(SELECT count(*) FROM editorial.geographic_observations),(SELECT count(*) FROM editorial.geographic_decisions),'
+                '(SELECT count(*) FROM editorial.geographic_site_receipts),'
+                '(SELECT string_agg(entity_id::text||revision_id::text,\'|\' ORDER BY entity_id) FROM governance.working_heads),'
+                '(SELECT string_agg(entity_id::text||revision_id::text,\'|\' ORDER BY entity_id) FROM governance.published_heads)').fetchone()
+        self.assertEqual(before_restart_read,after_restart_read)
 

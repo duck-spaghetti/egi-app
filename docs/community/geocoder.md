@@ -412,6 +412,21 @@ Keeping a point previews an explicitly selected classification and its approxima
 banner while preserving the previous coordinates. With no classification override,
 the preview retains the current precision. The previous-point comparison is unchanged.
 
+Durability checks in `tests.test_geocoder_sites_native` reopen manual, adoption,
+keep, deferred and no-match decisions in a new Python process with an empty
+selection runtime. They compare the complete retained question, observations,
+diagnoses, decision and receipt, not only the current point. An expired selection
+cannot create new research. A separate actual ASGI rebuild with B101 rotates its
+instance/cookie/form token; after a fresh bootstrap, the same proof is readable
+without another provider call or geographic write. These socket-only checks do
+not exercise a retained production catalogue or publication/restore M2b.
+
+The three-service fixture checks explicit single-site detachment and full shared
+impact, including a consumer in another preparation. Civic certainty downgrade
+and a later site revision retain old verification history without reusing it as
+a current civic match. Run these with the existing explicit geographic native
+environment and the pinned B115 provider; no live provider is required.
+
 The implicit local provider is resolved from `request.app.state.resources` for
 each request, after B's resource-owner lifespan has run. Installation may happen
 before resources exist. Explicit provider lists, including an empty list, are
