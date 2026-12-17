@@ -232,3 +232,27 @@ rejection preserves the current choice, and a failure restores focus with a stat
 message. Dispose aborts its event listener. The independent browser fixture covers
 keyboard choice, cancellation, failure, stale selection and 320px with 200% text.
 The B115 data adapter and integrated Community/Map mounting remain separate work.
+
+`site-facts.js` renders the selected binding's `effective` fields and the reader's
+`inherited_keys` attribution, with separately expandable common facts. It does not
+fill absent data, concatenate arrays or lend another site's values. Explicit empty
+schedules/offerings remain empty even when common facts contain values. The shared
+R2 helpers accept optional section IDs so selected/common panels have unique
+anchors; their default IDs and Community evidence/cost insertion slots are intact.
+
+## B104 history and recovery display seam
+
+`features/community/version-history.js` contains independent presentation functions
+for the authorized history page, a two-version comparison, recovery choices and the
+final provider preview. The private view model uses display strings and opaque
+field/version keys from B's adapter; it has no routes, fetches or writer. History
+metadata is shown only when supplied; genealogy contains authorized entries only.
+Changes show explicit before/after presence, including additions/removals per site.
+Field choices preserve one origin per field while allowing different fields to
+select different versions. Ineligible choices are disabled. The provider preview
+shows origins and dependencies; only explicit `valid: true` enables the confirmation
+control. This is a presentation affordance, not permission or concurrency validation.
+B owns same-item eligibility, digests, CAS, receipt/replay and the single writer.
+Include `css/components/version-history.css` at the composition boundary. Current
+fixture evidence covers presentation only; pagination requests, full/selective
+recovery and real confirmations await B104 provider integration.

@@ -8,3 +8,10 @@
 .service-site-count { font-size: .9em; }
 .service-site-selector [data-site-status]:empty { display: none; }
 .service-site-selector [data-site-summary] { min-width: 0; overflow-wrap: anywhere; }
+.service-site-facts { min-width: 0; overflow-wrap: anywhere; }
+.service-site-attribution { display: grid; gap: .4rem; }
+.service-site-attribution div { display: flex; flex-wrap: wrap; gap: .3rem .6rem; }
+.service-site-attribution dt { font-weight: 700; }
+.service-site-attribution dd { margin: 0; }
+.service-site-common { padding-block: .6rem; }
+.service-site-common > summary { cursor: pointer; font-weight: 700; }

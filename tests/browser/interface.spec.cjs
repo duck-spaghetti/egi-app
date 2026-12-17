@@ -509,3 +509,47 @@ test('site selector remains readable at 320 pixels and enlarged text', async ({p
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await page.screenshot({path: '.local/egi_lane_c/results/site-selector-320.png', fullPage: true});
 });
+
+test('specific site hours and offerings coexist with preserved common facts', async ({page}) => {
+  await mountSites(page, 'shared');
+  await page.evaluate(async () => {
+    const {renderSiteFacts} = await import('/static/js/features/community/site-facts.js');
+    const common = {prestations: [{label: 'Pasti comuni'}], schedules: [{scope: 'delivery', intervals: [{weekday: 1, start: '09:00', end: '10:00'}]}], contacts: [], conditions: [], costs: []};
+    const host = document.createElement('div'); host.id = 'site-facts-fixture'; document.querySelector('main').append(host);
+    host.innerHTML = renderSiteFacts({common, site: {binding_id: 'school', label: 'Scuola · Via Giolitti 241/g', inherited_keys: ['conditions', 'costs'], effective: {
+      prestations: [{label: 'Lezione della scuola'}], schedules: [{scope: 'delivery', intervals: [{weekday: 2, start: '15:00', end: '17:00'}]}], contacts: [], conditions: [], costs: []}}});
+  });
+  const host = page.locator('#site-facts-fixture');
+  await expect(host.getByText('Lezione della scuola', {exact: true})).toBeVisible();
+  await expect(host.locator('#sec-selected-site-orari')).toContainText('15:00–17:00');
+  await expect(host.locator('#sec-selected-site-orari')).not.toContainText('09:00');
+  await host.getByText('Valori comuni del servizio', {exact: true}).click();
+  await expect(host.getByText('Pasti comuni', {exact: true})).toBeVisible();
+  await expect(host.locator('#sec-selected-site-common-orari')).toContainText('09:00–10:00');
+  expect(await host.evaluate(root => {const ids = [...root.querySelectorAll('[id]')].map(node => node.id); return new Set(ids).size === ids.length;})).toBe(true);
+});
+
+test('history comparison and multiple field origins remain distinct on narrow screens', async ({page}) => {
+  await page.setViewportSize({width: 320, height: 900});
+  await page.goto('/community');
+  await page.evaluate(async () => {
+    const m = await import('/static/js/features/community/version-history.js');
+    const changes = [{label: 'Orari', siteLabel: 'Scuola', before: {present: false}, after: {present: true, text: 'Mar 15–17'}},
+      {label: 'Prestazioni', siteLabel: 'Sede condivisa', before: {present: true, text: 'Pasti'}, after: {present: false}}];
+    const choices = {fields: [{key: 'hours-school', label: 'Orari', siteLabel: 'Scuola', choices: [{versionId: 'v1', label: 'Versione 1', available: true}]},
+      {key: 'offers-shared', label: 'Prestazioni', siteLabel: 'Sede condivisa', choices: [{versionId: 'v2', label: 'Versione 2', available: true}]}]};
+    document.body.innerHTML = '<main style="margin:12px;max-width:560px">' + m.versionHistoryMarkup({versions: [{id: 'v3', label: 'Versione 3', current: true}], total: 3, hasMore: true}) +
+      m.versionComparisonMarkup({changes}) + m.recoveryChoicesMarkup(choices) + m.recoveryPreviewMarkup({changes, valid: false, dependencies: ['La geografia richiede nuova verifica']}) + '</main>';
+  });
+  await page.addStyleTag({url: '/static/css/components/version-history.css'});
+  await page.getByLabel('Orari · Scuola', {exact: true}).selectOption('v1');
+  await page.getByLabel('Prestazioni · Sede condivisa', {exact: true}).selectOption('v2');
+  await expect(page.getByLabel('Orari · Scuola', {exact: true})).toHaveValue('v1');
+  await expect(page.getByLabel('Prestazioni · Sede condivisa', {exact: true})).toHaveValue('v2');
+  await expect(page.getByRole('button', {name: 'Conferma e crea una nuova versione', exact: true})).toBeDisabled();
+  await expect(page.getByText('Aggiunta', {exact: true}).first()).toBeVisible();
+  await expect(page.getByText('Rimozione', {exact: true}).first()).toBeVisible();
+  await expect(page.getByText('La geografia richiede nuova verifica', {exact: true})).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await page.screenshot({path: '.local/egi_lane_c/results/version-history-320.png', fullPage: true});
+});

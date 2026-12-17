@@ -4,7 +4,7 @@ import {escapeHtml} from '../../format.js';
 const days=['Lun','Mar','Mer','Gio','Ven','Sab','Dom'];
 const unique=values=>[...new Map(values.map(value=>[value.id,value])).values()];
 const evidence=(key,values=[])=>values.length?`<sup class="r2-reference"><button type="button" class="r2-evidence" data-r2-evidence="${escapeHtml(key)}" aria-label="Mostra ${unique(values).length} ${unique(values).length===1?'osservazione originale':'osservazioni originali'}">[${unique(values).length}]</button></sup>`:'';
-const section=(id,title,content)=>`<section class="detail-section service-section" id="sec-${id}"><h3>${title}</h3>${content}</section>`;
+const section=(id,title,content)=>`<section class="detail-section service-section" id="sec-${escapeHtml(id)}"><h3>${title}</h3>${content}</section>`;
 const clock=v=>`${v.start}–${v.end}${v.overnight?' (+1 giorno)':''}`;
 
 /** Replace known trial-only scope prefixes with a native keyboard-operable warning. */
@@ -16,7 +16,7 @@ function trialScopeText(text, unresolved=false) {
 }
 
 /** Show offerings and source prose once; category/provider/attribution have dedicated places. */
-export function r2Info(raw){
+export function r2Info(raw, {sectionId='info'}={}){
  const d=raw.r2_detail||{},items=d.prestations||[],trial=raw.data_status==='egi_live_trial',copyTag=trial?'div':'p',prestationTag=trial?'div':'span';
  const activities=(d.activities||[]).map((a,i)=>({...a,index:i}));
  const extra=activities.filter(a=>a.role!=='course'&&!items.some(p=>p.label.toLocaleLowerCase('it')===a.label.toLocaleLowerCase('it')));
@@ -50,7 +50,7 @@ export function r2Info(raw){
  const admission=trial?(access?`<h4>Indicazioni di accesso</h4>${access}`:'')+(costs?`<h4>Costi</h4>${costs}`:''):access||costs?`<h4>Indicazioni di accesso</h4>${access}${costs}`:'';
  const variants=(d.variants||[]).filter(v=>v.field==='/service/description').map((v,i)=>`<details class="r2-variants"><summary>Altre descrizioni conservate dalle fonti</summary>${v.values.filter(text=>text!==d.description).map(text=>`<p>${escapeHtml(text)}</p>`).join('')}${evidence('variant:'+d.variants.indexOf(v),v.evidence)}</details>`).join('');
  const sites=(d.directory_sites||[]).length?`<h4>Sedi indicate dalla fonte</h4><ul class="r2-facts">${d.directory_sites.map((site,i)=>`<li>${escapeHtml(site.address||'Indirizzo non indicato')} ${evidence('site:'+i,site.evidence)}${site.contacts.length?`<ul>${site.contacts.map(c=>`<li>${escapeHtml(c.display||c.literal||c.value)}</li>`).join('')}</ul>`:''}</li>`).join('')}</ul><p>Le sedi conservano i recapiti locali; non attestano da sole servizi attivi.</p>`:'';
- return section('info','Informazioni',prestations+prose+variants+sites+admission+(audience?`<h4>Destinatari</h4>${audience}`:'')||'<p>La fonte non fornisce altre informazioni.</p>');
+ return section(sectionId,'Informazioni',prestations+prose+variants+sites+admission+(audience?`<h4>Destinatari</h4>${audience}`:'')||'<p>La fonte non fornisce altre informazioni.</p>');
 }
 
 /** Describe only the purpose explicitly bound by the canonical timetable. */
@@ -65,7 +65,7 @@ function scheduleTitle(d,s){
 }
 
 /** Group equal slots only within identical purpose, recipients, turns and modes. */
-export function r2Hours(raw){
+export function r2Hours(raw, {sectionId='orari'}={}){
  const d=raw.r2_detail||{},schedules=d.schedules||[],groups=new Map();
  for(const [i,s] of schedules.entries()){
   const title=scheduleTitle(d,s);
@@ -81,7 +81,7 @@ export function r2Hours(raw){
  const warning=schedules.some(s=>s.review_state)?'<h4>Orari discordanti</h4><p>Sono presenti indicazioni diverse. Verifica gli orari con il servizio.</p>':'';
  const variants=(d.variants||[]).filter(v=>v.field==='/schedules').map(v=>`<details class="r2-variants"><summary>Altri orari conservati dalle fonti</summary>${v.values.map(slots=>`<p>${escapeHtml(Array.isArray(slots)?[...new Set(slots.map(slot=>slot.text||''))].join('; '):typeof slots==='string'?slots:JSON.stringify(slots))}</p>`).join('')}${evidence('variant:'+d.variants.indexOf(v),v.evidence)}</details>`).join('');
  const preference=d.source_preference?`<p>Orari di riferimento: ${escapeHtml(d.source_preference.source)}.</p>`:'';
- return section('orari','Orari',preference+variants+warning+(groups.size?[...groups.values()].map(g=>`<div class="r2-hours-row">${g.title?`<h4>${escapeHtml(g.title)}</h4>`:''}<p>${g.days.length?`<strong>${[...new Set(g.days)].sort().map(n=>days[n-1]).join(' · ')}</strong> `:''}${escapeHtml(g.text)} ${evidence('schedule:'+g.keys.join(','),g.evidence)}</p></div>`).join(''):unassigned?'<p>Orari presenti nella fonte, da attribuire a questo servizio.</p>':'<p>Orari non indicati.</p>'));
+ return section(sectionId,'Orari',preference+variants+warning+(groups.size?[...groups.values()].map(g=>`<div class="r2-hours-row">${g.title?`<h4>${escapeHtml(g.title)}</h4>`:''}<p>${g.days.length?`<strong>${[...new Set(g.days)].sort().map(n=>days[n-1]).join(' · ')}</strong> `:''}${escapeHtml(g.text)} ${evidence('schedule:'+g.keys.join(','),g.evidence)}</p></div>`).join(''):unassigned?'<p>Orari presenti nella fonte, da attribuire a questo servizio.</p>':'<p>Orari non indicati.</p>'));
 }
 
 // A service may list both its own page and its provider's home page.
@@ -107,13 +107,13 @@ function websiteLabel(c, contacts) {
 }
 
 /** Equal direct contact representations share one action and retain all quotations. */
-export function r2Contacts(raw,renderContact){
+export function r2Contacts(raw,renderContact, {sectionId='contatti'}={}){
  const groups=new Map();
  for(const [i,c] of (raw.r2_detail?.contacts||[]).entries()){
   const key=JSON.stringify([c.channel,c.value]);if(!groups.has(key))groups.set(key,{...c,keys:[],evidence:[],purposes:[]});groups.get(key).keys.push(i);groups.get(key).evidence.push(...c.evidence);if(c.purpose&&!['unknown','narrative owner unresolved','source organization page'].includes(c.purpose))groups.get(key).purposes.push(c.purpose);
  }
  const labels={phone:'Telefono',email:'E-mail',website:'Sito web',other:'Contatto'};
- return section('contatti','Contatti',groups.size?`<div class="r2-contacts">${[...groups.values()].map(c=>{
+ return section(sectionId,'Contatti',groups.size?`<div class="r2-contacts">${[...groups.values()].map(c=>{
   const value=c.display||c.literal||c.value,href=c.channel==='phone'&&/^\+?[0-9]{6,15}$/.test(c.value)?'tel:'+c.value:c.channel==='email'&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c.value)?'mailto:'+c.value:c.channel==='website'&&/^https?:\/\//i.test(c.value)?c.value:null;
   const contact={type:c.channel,value,label:value,source_note:[...new Set(c.purposes)].join(' · '),dial:c.channel==='phone'&&href?c.value:null};
   return `<div class="r2-contact-row">${href&&renderContact?renderContact(contact, websiteLabel(c, raw.r2_detail.contacts)):`<p>${escapeHtml(value)}<small>${labels[c.channel]||'Contatto'}</small></p>`}${evidence('contact:'+c.keys.join(','),c.evidence)}</div>`;
