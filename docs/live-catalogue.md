@@ -118,3 +118,9 @@ never sent to the public preview place reader. The independent transport map and
 visitor reference-point search retain their existing providers. This does not
 claim live per-site transit coverage; a dedicated provider would need its own
 reviewed contract.
+
+A subsequent configured Quick run passed in24.060s at product revisionfabaf65.
+The worktree reuses C's existing ignored node_modules directory through a local
+symlink, after verifying the declared and installed Playwright1.65.1 and
+ESLint10.15.0 pins match B. No package was installed and no lockfile changed.
+Complete/Integration and whole-set acceptance remain separate.
