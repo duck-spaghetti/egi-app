@@ -436,10 +436,12 @@ binding/site projections and receipts; it neither manufactures provider evidence
 nor starts, commits, stops or publishes anything. The native test rolls it back;
 an authorized fixture owner may commit its own synthetic scenario for UI checks.
 The seed was initially verified on root items. A dedicated derived-add regression
-now reproduces B115's missing owner_item_id: its reader rekeys the new binding and
-the following A095 read fails. Do not repair identities in this seed or infer
-derived support from the root result. The provider correction requires B's
-separately approved delivery; retained inherited sites remain a distinct scenario.
+reproduced B115's missing owner_item_id, which rekeyed the new binding on read.
+The native suite now pins B117 commit
+`1b4f208f6aeb6ac4b1af0c16d8cd2b6776e4e558`; the unchanged seed passes for both
+root and derived items, preserving the three site proofs and parent/public heads.
+The seed never repairs identities itself. This verifies B117 independently of
+the B104 recovery writer; retained inherited sites remain a distinct scenario.
 
 The implicit local provider is resolved from `request.app.state.resources` for
 each request, after B's resource-owner lifespan has run. Installation may happen

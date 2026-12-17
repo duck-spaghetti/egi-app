@@ -42,7 +42,7 @@ from tests.native import PG
 class GeographicSitesNativeTests(unittest.TestCase):
     """Exercise durable per-site decisions against pinned B identities and writers."""
 
-    provider_revision='04a6e599e032de39c46525f4fce13309296053bc'
+    provider_revision='1b4f208f6aeb6ac4b1af0c16d8cd2b6776e4e558'
     preparation='99000000-0000-0000-0000-000000000001'
     item='99100000-0000-0000-0000-000000000001'
     peer='99100000-0000-0000-0000-000000000002'
