@@ -170,3 +170,25 @@ test('library actions stack without broken labels at 320px and 200 percent text'
  expect(sizes.scroll).toBeLessThanOrEqual(sizes.width+1);
  await page.screenshot({path:path.resolve('.local/egi_lane_b_context/library-320-text200.png'),fullPage:true});
 });
+test('C mobile panel waits for B save approval and stays open on denial',async({page})=>{
+ await page.setViewportSize({width:390,height:844});
+ let approvals=0,deny=true;await page.exposeFunction('recordNavigationApproval',()=>{approvals++;});
+ await page.goto('/community/catalogo?preparation='+PID+'&scheda=context-root');
+ await page.locator('#tab-edit').click();
+ await page.getByRole('textbox',{name:'Nome del servizio',exact:true}).fill('Mobile approved root');
+ await page.evaluate(()=>globalThis.document.getElementById('community-navigation').addEventListener('egi:community-navigation-approved',()=>globalThis.recordNavigationApproval()));
+ await page.route('**/api/queue/draft*',async route=>{
+  if(deny)await route.fulfill({status:422,contentType:'application/json',body:'{"error":"invalid_request"}'});
+  else await route.continue();
+ });
+ await page.locator('[data-nav-toggle]').click();
+ const nav=page.locator('#community-navigation'),link=nav.getByRole('link',{name:'Preparazioni',exact:true});
+ await link.click();
+ await expect(page.locator('#message')).toContainText('Salvataggio rifiutato');
+ await expect(nav).toBeVisible();await expect(link).toBeFocused();
+ await expect(page).toHaveURL(/\/community\/catalogo\?/);expect(approvals).toBe(0);
+ await expect(page.getByRole('textbox',{name:'Nome del servizio',exact:true})).toHaveValue('Mobile approved root');
+ deny=false;await link.click();
+ await expect(page).toHaveURL(/\/community\/preparazioni$/);
+ await expect.poll(()=>approvals).toBe(1);
+});

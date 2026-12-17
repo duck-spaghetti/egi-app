@@ -241,9 +241,10 @@ nothing. C checks `defaultPrevented` after ordinary click propagation. B does no
 own or edit C's navigation implementation.
 
 The transport Node suite checks approval-before-assign ordering, async duplicate
-clicks, denied/throwing guards and modifier/other-context exclusions. Full mobile
-B/C integration needs C's corresponding revision; a browser run pinned to the
-older shell does not constitute that final integration proof.
+clicks, denied/throwing guards and modifier/other-context exclusions. The component mobile B/C proof is now pinned to C79a5c65: an actual denied save
+keeps the drawer/focus/draft and emits no approval; the subsequent real successful
+save emits exactly one approval and navigates. This does not close the whole M1
+or M3 acceptance, or geographic/publication integration.
 
 At320px with the existing200% text preference, library `.line` rows wrap the title
 and action into separate flex lines when necessary. The action is an explicit
