@@ -1,3 +1,4 @@
+import {localFetch as fetch} from '../js/features/community/local-request.js';
 /** Separate identity proposals and inspectable combined plans; never execute mergers. */
 import {labels,stable} from './structured-fields.js';
 import {provenanceDetails} from './provenance.js';

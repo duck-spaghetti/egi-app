@@ -1,3 +1,4 @@
+import {localFetch as fetch} from '../js/features/community/local-request.js';
 const form=document.querySelector('#transfer'), receipt=document.querySelector('#receipt');
 const packet=JSON.parse(document.querySelector('#packet').textContent);
 form.onsubmit=async event=>{

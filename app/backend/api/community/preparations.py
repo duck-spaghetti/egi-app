@@ -11,6 +11,7 @@ from fastapi.responses import JSONResponse
 from fastapi.exceptions import RequestValidationError
 from fastapi.routing import APIRoute
 import psycopg
+from starlette.concurrency import run_in_threadpool
 
 from .library import Library, LibraryFailure
 
@@ -115,10 +116,14 @@ def router(sessions):
         """Read one current/historical item and its authorized, actually mounted actions."""
         value = provider(request, preparation=preparation, item=item).item(preparation, item, version)
         context_key = getattr(request.state, 'community_context_key', None)
-        available = bool(version is None and context_key and getattr(request.app.state, 'community_geography_available', False)
+        available = bool(version is None and getattr(request.app.state, 'community_geography_available', False)
                          and callable(getattr(request.app.state, 'community_geography_factory', None)))
+        supplied = request.query_params.get('catalogue') or request.headers.get('x-egi-local-catalogue')
+        if supplied is not None and supplied != context_key:
+            raise LibraryFailure(503 if context_key is None else 422, 'context_unavailable' if context_key is None else 'invalid_context')
+        destination = f'/community/geografia/{preparation}/{item}' + ('?catalogue=' + quote(context_key, safe='') if context_key else '')
         value['actions'] = [{'key': 'geography', 'available': available,
-            **({'href': f'/community/geografia/{preparation}/{item}?catalogue={quote(context_key, safe="")}'} if available else {'reason': 'geography_unavailable'})}]
+            **({'href': destination} if available else {'reason': 'geography_unavailable'})}]
         return value
 
     @routes.post(BASE + '/{preparation}/schede/{item}')
@@ -157,10 +162,10 @@ def mount(application, sessions):
         if not protected:
             return await call_next(request)
         try:
-            if request.method in ('GET', 'HEAD'):
-                sessions.bootstrap(request)
+            if request.method in ('GET', 'HEAD') and request.url.path.startswith('/community/preparazioni'):
+                await run_in_threadpool(sessions.bootstrap, request)
             else:
-                sessions.transactions(request, mutation=True)
+                sessions.transactions(request, mutation=request.method not in ('GET', 'HEAD'))
             response = await call_next(request)
         except LibraryFailure as error:
             response = JSONResponse({'error': error.code, 'actions': []}, status_code=error.status)

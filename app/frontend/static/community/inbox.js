@@ -1,3 +1,4 @@
+import {localFetch as fetch} from '../js/features/community/local-request.js';
 document.querySelectorAll('[data-contribution]').forEach(form=>{
  form.onsubmit=async event=>{
   event.preventDefault();

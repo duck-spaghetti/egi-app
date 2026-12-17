@@ -12,6 +12,7 @@ from psycopg.types.json import Jsonb as J
 from .catalogue import RUN, archive
 from .local import connect
 from .citations import retained
+from .library import database_failure
 from .structured import SECTIONS, broken_prestation_links, normalize_edits, phone_values, validate_section
 
 router = APIRouter()
@@ -147,6 +148,15 @@ def draft(data: dict):
         with connect() as db:
             return save(db,data)
     except ValueError as exc:
-        return JSONResponse({'error':str(exc)},status_code=422)
-    except (TypeError,KeyError,AttributeError,psycopg.Error):
-        return JSONResponse({'error':'invalid_or_stale_draft'},status_code=409)
+        known = {'request_key_conflict','draft_version_conflict','proposal_is_stale','decision_note_required',
+            'invalid_fields','invalid_decision','unknown_option','accepted_value_mismatch','select_location',
+            'invalid_reason','invalid_prestation_links','conflicting_phone_projection',
+            *('invalid_structured_'+section for section in SECTIONS)}
+        code = str(exc) if str(exc) in known else 'invalid_request'
+        status = 409 if code in ('request_key_conflict','draft_version_conflict','proposal_is_stale') else 422
+        return JSONResponse({'error':code},status_code=status)
+    except psycopg.Error as error:
+        failure = database_failure(error)
+        return JSONResponse({'error':failure.code},status_code=failure.status)
+    except (TypeError,KeyError,AttributeError):
+        return JSONResponse({'error':'invalid_request'},status_code=422)

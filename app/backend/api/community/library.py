@@ -20,6 +20,25 @@ class LibraryFailure(Exception):
         self.status, self.code = status, code
 
 
+def database_failure(error):
+    """Classify a DB refusal once without retaining its SQL, payload or diagnostics."""
+    state = error.sqlstate
+    if state == 'P0002':
+        return LibraryFailure(404, 'preparation_not_found')
+    if state == '42501':
+        if error.diag.message_primary in ('library_actor_inactive', 'session_invalid', 'session_required',
+                                         'local_session_invalid', 'local_operator_required'):
+            return LibraryFailure(401, 'session_invalid')
+        return LibraryFailure(403, 'permission_denied')
+    if state in ('40001', '23505', '55P03', '40P01'):
+        return LibraryFailure(409, 'preparation_changed')
+    if state == '55000':
+        return LibraryFailure(409, 'preparation_read_only')
+    if state in ('22023', '22P02', '23514'):
+        return LibraryFailure(422, 'invalid_request')
+    return LibraryFailure(503, 'context_unavailable')
+
+
 class Library:
     """Read and mutate exactly one owned preparation in each verified transaction."""
 
@@ -35,21 +54,7 @@ class Library:
         except LibraryFailure:
             raise
         except psycopg.Error as error:
-            state = error.sqlstate
-            if state == 'P0002':
-                raise LibraryFailure(404, 'preparation_not_found') from None
-            if state == '42501':
-                code = error.diag.message_primary
-                if code in ('library_actor_inactive', 'session_invalid', 'session_required'):
-                    raise LibraryFailure(401, 'session_invalid') from None
-                raise LibraryFailure(403, 'permission_denied') from None
-            if state in ('40001', '23505', '55P03'):
-                raise LibraryFailure(409, 'preparation_changed') from None
-            if state == '55000':
-                raise LibraryFailure(409, 'preparation_read_only') from None
-            if state in ('22023', '22P02', '23514'):
-                raise LibraryFailure(422, 'invalid_request') from None
-            raise LibraryFailure(503, 'context_unavailable') from None
+            raise database_failure(error) from None
         except ValueError as error:
             if str(error) in ('request_key_conflict', 'draft_version_conflict', 'proposal_is_stale'):
                 raise LibraryFailure(409, 'preparation_changed') from None

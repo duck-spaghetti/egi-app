@@ -1,7 +1,6 @@
 {% extends 'community/home.html' %}
 {% block title %}Preparazioni · EGI{% endblock %}
 {% block workspace %}
-<meta name="egi-local-token" content="{{ request.state.local_csrf }}">
 <div class="pagehead"><div><div class="eyebrow">Community</div><h1>{{ preparation.title if preparation else 'Preparazioni' }}</h1></div>{% if preparation %}<a class="button" href="/community/preparazioni">Tutte le preparazioni</a>{% endif %}</div>
 {% if not preparation %}
 <p>Scegli una preparazione. Gli archivi restano consultabili in sola lettura.</p>

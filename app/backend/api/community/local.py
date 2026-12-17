@@ -1,6 +1,7 @@
 """Compose the canonical application for a single local operator using a Unix socket."""
 import os
 from pathlib import Path
+from uuid import UUID
 
 import psycopg
 from fastapi import APIRouter, HTTPException, Request
@@ -14,12 +15,19 @@ from ..directory.projection import area
 from ..directory.exceptions import DirectoryError
 
 
-def connect():
+def operator_connect():
     """Forbid remote database connections and use one transaction per operation."""
     socket = os.environ['PGHOST']
     if not Path(socket).is_absolute() or ',' in socket or os.getenv('PGHOSTADDR'):
         raise RuntimeError('private PostgreSQL socket required')
     return psycopg.connect(host=socket,dbname=os.environ['PGDATABASE'],connect_timeout=4)
+
+
+def connect():
+    """Use the bound verified transaction in HTTP; keep explicit native operator checks separate."""
+    from .operation import CURRENT
+    operation = CURRENT.get()
+    return operation.connection() if operation is not None else operator_connect()
 
 
 class PublishedDirectory:
@@ -28,13 +36,13 @@ class PublishedDirectory:
     def __init__(self, policy):
         """Use the same territory profile as the map shell."""
         self.policy = policy
-        with connect() as db:
+        with operator_connect() as db:
             self.web = db.execute("SELECT payload->'evidence_sources' FROM editorial.catalogue_archives WHERE archive=%s", (RUN,)).fetchone()[0]
             self.categories = db.execute("SELECT payload->'categories' FROM editorial.catalogue_archives WHERE archive='metadata'").fetchone()[0]
 
     def snapshot(self, language='it'):
         """Provide the public health and city context."""
-        with connect() as db:
+        with operator_connect() as db:
             rows = db.execute('SELECT service_id FROM api.published_catalogue_versions').fetchall()
         return dict(territory=dict(territory_id=None,code=self.policy.territory_code),services=rows)
 
@@ -53,7 +61,7 @@ class PublishedDirectory:
         """Read published versions only. Never return the internal draft envelope."""
         if selection and selection.area_id != 1:
             raise DirectoryError(404)
-        with connect() as db:
+        with operator_connect() as db:
             records = db.execute("""SELECT p.service_id,c.original,v.draft,l.entity_id,l.longitude,l.latitude
               FROM api.published_catalogue_versions p JOIN editorial.catalogue_cards c USING(service_id)
               JOIN editorial.catalogue_versions v ON v.revision_id=p.revision_id
@@ -72,7 +80,7 @@ class PublishedDirectory:
 
     def points(self):
         """Supply transport with valid published geometry only."""
-        with connect() as db:
+        with operator_connect() as db:
             return {str(k):(lon,lat) for k,lon,lat in db.execute('''SELECT DISTINCT l.entity_id,l.longitude,l.latitude
                 FROM api.published_catalogue_versions p JOIN data.service_places sp USING(revision_id)
                 JOIN governance.published_heads h ON h.entity_id=sp.location_id
@@ -111,11 +119,21 @@ def public_card(sid, original, draft, location, lon, lat, web, categories=()):
     return result
 
 
-def build():
+def build(*, testing=False, configuration=None, geography=None):
     """Install the community only in this explicit loopback composition."""
-    policy = profile()
+    policy = configuration.policy if configuration is not None else profile()
+    actor = os.environ.get('EGI_LOCAL_OPERATOR_ACTOR')
+    default = os.environ.get('EGI_LOCAL_DEFAULT_PREPARATION')
+    if not actor or not default:
+        raise RuntimeError('configured local operator actor and default preparation required')
+    from .session import LocalSessions
+    with operator_connect() as db:
+        descriptor = db.execute('SELECT editorial.preparation_descriptor(%s)', (UUID(default),)).fetchone()[0]
+        if descriptor['binding_kind'] != 'cm_catalogue' or descriptor['state'] != 'working':
+            raise RuntimeError('working CM default preparation required')
     reader = PublishedDirectory(policy)
-    cfg = Configuration(policy=policy,canonical=True,map3d_root=Path(os.environ['EGI_MAP3D_ROOT']) if os.getenv('EGI_MAP3D_ROOT') else Configuration.map3d_root)
+    sessions = LocalSessions(operator_connect, actor, testing=testing)
+    cfg = configuration or Configuration(policy=policy,canonical=True,map3d_root=Path(os.environ['EGI_MAP3D_ROOT']) if os.getenv('EGI_MAP3D_ROOT') else Configuration.map3d_root)
     app = create_app(cfg,overrides={'reader':reader,'directory':reader})
     app.state.community = True
     from starlette.middleware.trustedhost import TrustedHostMiddleware
@@ -177,4 +195,15 @@ def build():
     app.include_router(candidates)
     from .identity import router as identity
     app.include_router(identity)
+    from .preparations import mount
+    from .operation import install
+    mount(app, sessions)
+    if geography is not None:
+        factory = geography(app, sessions)
+        if not callable(factory) or not any(getattr(route, 'path', '') == '/community/geografia/{preparation_id}/{item_id}' for route in app.routes):
+            raise RuntimeError('incomplete geographic provider mount')
+        app.state.community_geography_factory = factory
+        app.state.community_geography_available = True
+    install(app, sessions, default)
+
     return app

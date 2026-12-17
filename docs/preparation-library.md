@@ -2,7 +2,9 @@
 
 The library work is being implemented on `ms/preparations-publication` under the
 reviewed M1 set. The components below are available for isolated integration;
-the real Preparations page and local-session composition are not mounted yet.
+the real Preparations page is mounted by the explicit local composition.
+Legacy consumers use the verified boundary described below; unsupported contexts
+fail closed while migration of their consumers continues.
 They do not activate any ordinary server or publish catalogue data.
 
 ## Database gateway
@@ -15,15 +17,14 @@ configured local identity/session in the same transaction before yielding the
 connection. The gateway must not be mounted on a raw connection as an authentication
 substitute. The approved B101 bridge is implemented by `session.LocalSessions`: it keeps
 `preparation.actor()` unchanged and adapts only the four necessary geographic helpers.
-The session factory is available for isolated integration; routing remains in progress.
+The same factory is used by the real library and bound legacy transactions.
 
 All queries call the supported B100/B102 providers with parameters. Compact pages
 have default50/max200 and a512KiB response budget; oversized pages fail instead of
 silently dropping entries. Foreign UUIDs, stale versions, read-only work and
 unavailable providers have fixed safe error classifications. Database diagnostics,
-SQL and raw inputs never become error text. Root saves will reuse `decisions.save`;
-`save_private` refuses roots and never creates a second canonical writer. Full CM
-component validation and HTTP/session mounting remain dependent work.
+SQL and raw inputs never become error text. Root saves reuse `decisions.save`;
+`save_private` refuses roots and never creates a second canonical writer. Derived saves validate the shared CM component grammar before creating a new head.
 
 `tests/test_preparation_library_native.py` requires an explicitly selected owned
 lane-B fixture and refuses ordinary database names/sockets/ports. Four tests were
@@ -62,7 +63,7 @@ acceptance and complete-profile checks remain at M1-P08.
 Construct `LocalSessions(connection_factory, configured_actor_uuid)` only in the
 explicit loopback composition. This requires the configured DB operator and B101;
 it starts a fresh instance/epoch, never an editorial login or private account.
-Use `bootstrap(request)` for automatic GET/HEAD cookies and render
+Use `bootstrap(request)` only for explicit HTML page GET/HEAD loads and render
 `request.state.local_csrf`. Apply `cookie(request,response)` to new cookies/private
 response headers. Mutations require the exact Origin and `X-EGI-Local-Token`.
 
@@ -96,9 +97,8 @@ whole milestone's Complete/Integration budgets.
 `community.preparations.mount(application,sessions)` now installs the actual
 `/community/preparazioni` page and its scoped `/api/community/preparazioni` routes
 on an explicitly selected local composition. It is not automatically installed in
-the ordinary public application. The composition-root/legacy-section integration
-is still in progress; availability of this mountable provider does not mean every
-old route is already scoped or that M1 is complete.
+the ordinary public application. The explicit `community.local.build` installs it using the configured local
+operator. Unsupported legacy contexts fail closed; this does not close M1.
 
 The library displays working preparations and opens retained archives read-only.
 Archive worksheet rows are paged and escaped; membership count0 is not displayed
@@ -132,8 +132,55 @@ Publication non-clickable. Screenshots are under `.local/egi_lane_b_library/`.
 This synthetic integrated page proof is separate from the1785/10000 corpus,
 full browser workflow, Complete/Integration and final M1 review.
 
-Current root-composition limit: the new provider is explicitly mountable and verified,
-but `community.local.build` and every legacy section have not yet been switched to
-that mount/session/context boundary. Do not enable a product navigation destination
-merely because its template exists. The isolated B/C test mounts the real provider,
-not a replacement fixture page; ordinary-loopback activation is still dependent work.
+## Explicit composition and transitional legacy boundary
+
+`community.local.build` requires server-side `EGI_LOCAL_OPERATOR_ACTOR` and
+`EGI_LOCAL_DEFAULT_PREPARATION` UUIDs, a private PostgreSQL socket and B100/101/102.
+It checks the configured default is a working CM preparation before starting the
+local epoch. Public directory reads remain bound to actually published heads;
+private HTTP paths cannot obtain raw operator connections through the adapter.
+No ordinary server is started by importing these components.
+
+`operation.py` binds the immutable request/preparation to worker threads. Every
+actual legacy query connection verifies session, scope, current metadata and
+complete CM membership in its consuming transaction. The legacy bulk adapter
+supports only the complete aggregate and its selected reviewer-tools namespace;
+it does not reinterpret another preparation as Rome. Archive/derived contexts are
+redirected to their own library page for safe reading, while unsupported mutations
+return a fixed refusal. A reviewer activation serializes with an active read;
+subsequent requests refuse the old adapter when the namespace is no longer supported.
+Legacy publishing, unbound intake/worksheet writes, table annotation writes and
+legacy geographic mutations remain unavailable until their proper scoped consumers
+exist. This is a migration limit, not acceptance of an unavailable working feature.
+
+HTML page loads can reconnect the automatic configured local session. API GETs
+require an existing valid cookie and never silently renew revoked sessions. Mutations
+also require exact Origin and token. `local-request.js` adds the token only to
+same-origin private requests, keeps explicit preparation URLs and never adds secrets
+to external providers. A dirty editor can explicitly reconnect the same operator
+without replacing its draft; it must then retry the retained operation deliberately.
+
+`context-links.js` uses the real editor lifecycle and the context kernel for one
+preparation per tab. Explicit library/geography UUID paths win over preferences.
+Failed, uncertain or conflicting saves keep the draft and page; exact retry keeps
+the original request key. Background API responses do not reconnect a different
+session. Cross-tab receipt warnings never overwrite dirty input. Source HTML stays
+escaped and byte downloads are scoped to the complete selected aggregate. The
+current legacy editor preserves a pending receipt until its refreshed head is
+verified; a newer concurrent head requires reconciliation rather than silently
+rebasing local work.
+
+The optional trusted `geography(application,sessions)` installer must return the
+real A factory and mount its real view before geography actions become available.
+M1 links need only preparation/item UUIDs; a Map catalogue context is optional and
+must later be validated by M2a. Without that provider, an explicitly supplied
+catalogue key is refused. No provider keys, review heads or private proof references
+are inserted into URLs, and no A code is merged implicitly.
+
+`tests/test_preparation_legacy_scope_native.py` uses actual `build`, session middleware
+and real writers on an owned55124 fixture. `checks/preparation_local_fixture.py`
+adds only pinned C navigation and isolated resource directories to that same build;
+its browser checks use owned55125, block external network and test durable retry,
+save-before-navigation, invalid explicit contexts and concurrent dirty tabs.
+The whole-set acceptance still requires full corpus/performance checks, remaining
+operative consumers, derived workflow, archive-dependent evidence and final review.

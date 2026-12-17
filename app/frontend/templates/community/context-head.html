@@ -1,0 +1,5 @@
+{% if request.state.local_csrf is defined %}
+<meta name="egi-local-token" content="{{ request.state.local_csrf }}">
+<style>html[data-preparation-pending] main:not(#community-context-error){visibility:hidden}</style>
+<script type="module" src="/static/js/features/community/context-links.js"></script>
+{% endif %}

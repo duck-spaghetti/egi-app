@@ -119,3 +119,17 @@ class LibraryHttpNativeTests(unittest.TestCase):
             'review': 'Da verificare', 'reason': 'Refused archive mutation', 'request_key': str(uuid4())}, headers=headers)
         self.assertEqual(response.status_code, 409)
         self.assertEqual(self.client.get(f'{BASE}/{self.archive}/archivio').json(), original)
+
+    def test_api_does_not_renew_a_revoked_session(self):
+        """Only a real page reload bootstraps a session; old API calls fail closed."""
+        response = self.client.get(BASE)
+        self.assertEqual(response.status_code, 401)
+        self.assertNotIn('set-cookie', response.headers)
+        self.bootstrap()
+        with psycopg.connect(DSN) as db:
+            db.execute('SELECT editorial.revoke_local_sessions()')
+        response = self.client.get(BASE)
+        self.assertEqual(response.status_code, 401)
+        self.assertNotIn('set-cookie', response.headers)
+        self.bootstrap()
+        self.assertEqual(self.client.get(BASE).status_code, 200)
