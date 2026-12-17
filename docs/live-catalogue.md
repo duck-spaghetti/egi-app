@@ -194,3 +194,16 @@ compatibility. Missing canonical presentation codes use the term UUID on all axe
 CM access namespaces retain their explicit condition type, without text parsing.
 Tests cover alias roundtrip, cross-need/label negatives and actual B101 HTTP source
 snapshot/ACL/header-pair denials. Browser trial/public transitions remain separate.
+
+
+Explicit offer selection (approved B116): private transition/handoff state accepts
+`offersSelected`, at most 200 vocabulary codes. Positive codes are authoritative
+for their need and must match the same binding as access criteria. An empty set
+means no positive constraint; legacy `offersOff` still applies to needs without
+positive selections. The one-offer case is intentionally distinct from All.
+All/need removal/reset clear both representations for that need; checkbox removal
+of the final offer can still express zero matches through legacy exclusions.
+Mappings use the existing explicit aliases and report removed positive codes.
+`tests/test_offer_selection.cjs` covers singleton conjunction, split-site refusal,
+multiple choices, legacy compatibility and 2D/3D handoff; transition tests cover
+positive code mapping and bounds. This does not claim completed browser acceptance.

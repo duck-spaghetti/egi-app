@@ -1,3 +1,4 @@
+import {changeOfferSelection,clearOfferSelection} from '../features/services/site-filters.js';
 import {bindMapExits} from '../features/map/exit.js';
 import {hasMatchingPoint} from '../features/services/site-filters.js';
 import {catalogueKeys,catalogueRuntime,isLiveCatalogue} from '../features/services/local-catalogue.js';
@@ -33,7 +34,7 @@ export function createMapPage(context, dependencies={}) {
   transitAvailability: "loading",
   cityOptions: [],
   filters: {
-    cats: new Set(), offersOff: new Set(),
+    cats: new Set(), offersOff: new Set(), offersSelected: new Set(),
     q: "", source: "", sourcePresence: "", issue: "", access: "", audience: "", meal: "", level: "", section: "all", order: "name", openNow: false, favoritesOnly: false, savedCollection: null,
   },
   taxonomy: {needs: [], offers: [], audiences: [], access: [], meal_times: [], paths: [], course_levels: []},
@@ -157,7 +158,7 @@ export function createMapPage(context, dependencies={}) {
  }
  function renderFilters(){shell.languages();shell.cities();}
  function resetFilters(){
-  Object.assign(state.filters,{cats:new Set(),offersOff:new Set(),q:'',sourcePresence:'',issue:'',access:'',audience:'',meal:'',level:'',section:'all',openNow:false,favoritesOnly:false,savedCollection:null});
+  Object.assign(state.filters,{cats:new Set(),offersOff:new Set(),offersSelected:new Set(),q:'',sourcePresence:'',issue:'',access:'',audience:'',meal:'',level:'',section:'all',openNow:false,favoritesOnly:false,savedCollection:null});
   state.savedEntries=null;state.savedListName=null;
   document.getElementById('service-query').value='';document.getElementById('open-now-filter').checked=false;
   document.getElementById('section-filter').value='all';refresh();
@@ -227,23 +228,21 @@ export function createMapPage(context, dependencies={}) {
    case 'allServices':shell.close();resetFilters();
     document.getElementById(state.view==='list' ? 'list-title' : 'view-toggle')?.focus();break;
    case 'filter':state.filters[payload.key]=payload.value;refresh();break;
-   case 'clearNeeds':state.filters.cats.clear();state.filters.offersOff.clear();state.filters.meal='';state.filters.level='';refresh();break;
+   case 'clearNeeds':state.filters.cats.clear();state.filters.offersOff.clear();state.filters.offersSelected.clear();state.filters.meal='';state.filters.level='';refresh();break;
    case 'toggleNeed':{
     const slug=payload.slug;
     if(state.filters.cats.has(slug)){
-     state.filters.cats.delete(slug);(state.taxonomy.offers||[]).filter(row=>row.need===slug).forEach(row=>state.filters.offersOff.delete(row.code));
+     state.filters.cats.delete(slug);clearOfferSelection(state.filters,state.taxonomy,slug);
      if(slug==='mangiare')state.filters.meal='';if(slug==='istruzione')state.filters.level='';
     }else state.filters.cats.add(slug);
     refresh();break;}
-   case 'toggleOffer':if(state.filters.offersOff.has(payload.code))state.filters.offersOff.delete(payload.code);else state.filters.offersOff.add(payload.code);refresh();break;
+   case 'toggleOffer':{
+    const offer=(state.taxonomy.offers||[]).find(row=>row.code===payload.code);
+    if(offer)changeOfferSelection(state.filters,state.taxonomy,offer.need,payload.code,{toggle:true});
+    refresh();break;}
    case 'chooseOffer':{
-    const offers=(state.taxonomy.offers||[]).filter(o=>o.need===payload.need),off=state.filters.offersOff;
-    if(!state.filters.cats.has(payload.need)||payload.code&&!offers.some(o=>o.code===payload.code))break;
-    const all=offers.every(o=>!off.has(o.code));
-    if(!payload.code)offers.forEach(o=>off.delete(o.code));
-    else if(all)offers.forEach(o=>{if(o.code!==payload.code)off.add(o.code);});
-    else if(off.has(payload.code))off.delete(payload.code);else off.add(payload.code);
-    if(offers.every(o=>off.has(o.code)))offers.forEach(o=>off.delete(o.code));
+    if(!state.filters.cats.has(payload.need))break;
+    changeOfferSelection(state.filters,state.taxonomy,payload.need,payload.code);
     refresh();break;}
    case 'select':{const associations=serviceChooser?.associations?.filter(row=>String(row.item_id)===String(payload.id))||[];select(payload.id,true,payload.origin,associations.length===1?associations[0].binding_id:null);break;}
    case 'choose':serviceHistory.length=0;serviceChooser=payload;if(payload.items.length>1){const p=payload.anchor?{latitude:payload.anchor.lat,longitude:payload.anchor.lng}:payload.items[0];map.focusService?.(p.latitude,p.longitude);}services.choose(payload.items,payload.matched);break;

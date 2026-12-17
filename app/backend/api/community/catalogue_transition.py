@@ -78,12 +78,12 @@ def normalize_transition(state, vocabulary, mode, source_vocabulary=None):
     if not isinstance(state, dict) or not state.keys() <= {'filters','userLoc','center','zoom','view','language','city_id'}:
         raise LibraryFailure(422, 'invalid_request')
     filters = state.get('filters', {})
-    allowed = {'cats','offersOff','q','source','sourcePresence','issue','access','audience','meal','level','section','order','openNow','favoritesOnly','savedCollection'}
+    allowed = {'cats','offersOff','offersSelected','q','source','sourcePresence','issue','access','audience','meal','level','section','order','openNow','favoritesOnly','savedCollection'}
     if not isinstance(filters, dict) or not filters.keys() <= allowed:
         raise LibraryFailure(422, 'invalid_request')
     result, removed = {}, []
     for key, value in filters.items():
-        if key in ('cats','offersOff'):
+        if key in ('cats','offersOff','offersSelected'):
             if not isinstance(value, list) or len(value)>200 or any(not isinstance(item,str) or len(item)>200 for item in value):
                 raise LibraryFailure(422, 'invalid_request')
             result[key]=[]

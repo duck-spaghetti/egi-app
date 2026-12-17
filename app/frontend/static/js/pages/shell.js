@@ -100,7 +100,7 @@ function bindUi() {
     state.filters.favoritesOnly=false;
     state.filters.section="directory";
     state.filters.q=""; state.filters.source=""; state.filters.issue=""; state.filters.access=""; state.filters.audience=""; state.filters.meal=""; state.filters.level="";
-    state.filters.openNow=false; state.filters.cats=new Set(); state.filters.offersOff=new Set();
+    state.filters.openNow=false; state.filters.cats=new Set(); state.filters.offersOff=new Set(); state.filters.offersSelected=new Set();
     document.getElementById("section-filter").value="directory";
     document.getElementById("service-query").value="";
     document.getElementById("open-now-filter").checked=false;

@@ -73,9 +73,9 @@ class CatalogueTransitionTests(unittest.TestCase):
                 'concepts':[{'key':'health:lesson','category':'health','original_codes':['school'],'label':'Another label'}],
                 'access':[{'code':'documents_required','original_codes':['documents'],'label':'Different'}]}
         trial=CatalogueReads.vocabulary('trial',trial)
-        state={'filters':{'cats':['salute'],'offersOff':['salute:school'],'access':'cm-condition/documents'}}
+        state={'filters':{'cats':['salute'],'offersOff':['salute:school'],'offersSelected':['salute:school'],'access':'cm-condition/documents'}}
         mapped=normalize_transition(state,public,'published',trial)
-        self.assertEqual(mapped['state']['filters'],{'cats':['health'],'offersOff':['health:lesson'],'access':'documents_required'})
+        self.assertEqual(mapped['state']['filters'],{'cats':['health'],'offersOff':['health:lesson'],'offersSelected':['health:lesson'],'access':'documents_required'})
         self.assertEqual(mapped['removed_filters'],[])
         back=normalize_transition(mapped['state'],trial,'trial',public)
         self.assertEqual(back['state'],state)
@@ -83,6 +83,17 @@ class CatalogueTransitionTests(unittest.TestCase):
         removed=normalize_transition(state,wrong,'published',trial)
         self.assertEqual(removed['state']['filters']['offersOff'],[])
         self.assertTrue(all(item['reason_label'] for item in removed['removed_filters']))
+
+    def test_positive_offer_selection_is_bounded_and_reports_unmapped_codes(self):
+        """A positive constraint uses semantic vocabulary mapping, never a fake code."""
+        value=normalize_transition({'filters':{'offersSelected':['known','removed']}},
+            {'categories':[],'concepts':[{'key':'known'}]},'trial')
+        self.assertEqual(value['state']['filters']['offersSelected'],['known'])
+        self.assertEqual(value['removed_filters'][0]['code'],'offersSelected')
+        for invalid in (['known']*201, 'known', [None]):
+            with self.assertRaises(LibraryFailure) as error:
+                normalize_transition({'filters':{'offersSelected':invalid}}, {'concepts':[]},'trial')
+            self.assertEqual(error.exception.status,422)
 
     def test_ambiguous_or_label_only_aliases_are_removed_with_distinct_reason(self):
         """Ambiguity is explicit; identical labels and malformed aliases prove nothing."""
