@@ -319,3 +319,17 @@ test('synthetic live trial details retain structured service information without
   await expect(proof.locator('[data-r2-evidence]')).toHaveCount(0);
   expect(await proof.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
 });
+
+test('desktop Filters remains clickable above the map marker pane', async ({page}) => {
+  await page.goto('/map');
+  await page.evaluate(() => {
+    const button = document.querySelector('[data-sheet="filters"]');
+    const box = button.getBoundingClientRect();
+    const marker = document.createElement('div');
+    marker.dataset.fixtureMarkerPane = 'true';
+    marker.style.cssText = `position:fixed;left:${box.x}px;top:${box.y}px;width:${box.width}px;height:${box.height}px;z-index:600;background:#999`;
+    document.querySelector('#map').append(marker);
+  });
+  await page.getByRole('button', {name:'Filtri', exact:true}).click({timeout:2000});
+  await expect(page.locator('#sheet-filters')).toHaveClass(/shown/);
+});

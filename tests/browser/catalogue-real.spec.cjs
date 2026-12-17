@@ -13,6 +13,10 @@ if (proof.source_dump_sha256 !== '6c8d7cad2ae9abfdca00423fb6111b2ee48f956dffc3cd
     !/^[0-9a-f]{40}$/.test(proof.application_revision || '')) {
   throw new Error('Verified dump provenance, distinct SQL inventory and context identities are required');
 }
+if (proof.application_state === 'composed_working_snapshot' &&
+    (!/^[0-9a-f]{64}$/.test(proof.composition_sha256 || '') || !Number.isInteger(proof.composition_files_verified))) {
+  throw new Error('Working composition requires a verified producer file manifest');
+}
 for (const key of ['with_point_entry_id', 'without_point_entry_id']) {
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(proof[key] || '')) throw new Error('SQL-owned point/no-point sample IDs are required');
 }
@@ -29,7 +33,7 @@ async function list(page) {
   await expect(page.locator('#list-view')).toHaveAttribute('aria-hidden', 'false');
 }
 async function filters(page) {
-  await page.getByRole('button', {name: 'Filtri', exact: true}).click();
+  if (!await page.locator('#local-catalogue').isVisible()) await page.getByRole('button', {name: 'Filtri', exact: true}).click();
   await expect(page.locator('#local-catalogue')).toBeVisible();
 }
 test.beforeEach(async ({page}) => {
@@ -85,7 +89,9 @@ for (const [kind, field] of [['with-point', 'with_point_entry_id'], ['without-po
     await expect(page.locator('#detail-content a[href*="/contribuisci"]')).toHaveCount(0);
     if (kind === 'without-point') await expect(page.locator('#detail-top')).toContainText(/Posizione non disponibile|Posizione temporaneamente non disponibile/);
     await link.click();
-    await expect(page).toHaveURL(destination.href);
+    await expect(page).toHaveURL(actual => actual.origin === destination.origin && actual.pathname === destination.pathname &&
+      [...destination.searchParams].every(([key, value]) => actual.searchParams.get(key) === value) &&
+      [...actual.searchParams.keys()].every(key => destination.searchParams.has(key) || key === 'return'));
     await expect(page.locator('#community-navigation')).toHaveCount(1);
     const back = page.locator('#community-navigation a.map-return');
     const mapReturn = new URL(await back.getAttribute('href'), target.origin);
@@ -113,6 +119,7 @@ test('real selector and summary remain usable at 320px with 200 percent text', a
   await page.addInitScript(() => globalThis.localStorage.setItem('egi-text-zoom', '200'));
   await page.goto(url(proof.trial_context_key)); await ready(page, proof.trial_context_key); await filters(page);
   expect(await page.locator('#local-catalogue').count()).toBe(1);
+  expect(await page.evaluate(() => globalThis.getComputedStyle(document.documentElement).getPropertyValue('--egi-text-scale').trim())).toBe('2');
   const box = await page.locator('#local-catalogue').boundingBox();
   expect(box.height).toBeGreaterThanOrEqual(44);
   expect(box.x).toBeGreaterThanOrEqual(0); expect(box.x + box.width).toBeLessThanOrEqual(321);
@@ -132,7 +139,9 @@ test('generic Community entry uses the authorized descriptor rather than a guess
   expect(destination.searchParams.has('servizio')).toBe(false);
   expect(destination.searchParams.has('item')).toBe(false);
   await entry.click();
-  await expect(page).toHaveURL(destination.href);
+  await expect(page).toHaveURL(actual => actual.origin === destination.origin && actual.pathname === destination.pathname &&
+      [...destination.searchParams].every(([key, value]) => actual.searchParams.get(key) === value) &&
+      [...actual.searchParams.keys()].every(key => destination.searchParams.has(key) || key === 'return'));
   const back = page.locator('#community-navigation a.map-return');
   await back.click(); await ready(page, proof.trial_context_key);
 });

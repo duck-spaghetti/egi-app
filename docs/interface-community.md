@@ -178,3 +178,9 @@ not offered because this DTO intentionally carries no dossier/evidence provider.
 Description, prestations, conditions, costs, contacts and schedules remain visible;
 malformed structured values yield an explicit unavailable detail, not another
 source's card. The existing published canonical path is unchanged.
+
+Desktop Filters keeps its own control z-index because its parent uses
+`display:contents` at 960px and above. Map marker panes must not intercept the
+button. The real Rome acceptance suite compares all list UUIDs with the SQL set,
+allows only the authorized opaque return receipt on Community navigation, and
+records working composition provenance separately from final committed pins.
