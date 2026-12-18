@@ -4,6 +4,8 @@ const italian = {
   preparations: 'Preparazioni', legacy: 'Catalogo precedente', loading: 'Caricamento del catalogo…',
   unavailable: 'Catalogo non disponibile', changed: 'Il catalogo è cambiato. Ricarica il contesto.',
   expired: 'Il ritorno alla mappa è scaduto. Puoi riaprire questo catalogo senza i filtri del ritorno scaduto.',
+  projectionExpired: 'Il caricamento del catalogo è scaduto. Ricarica questo catalogo.',
+  received: 'schede ricevute', of: 'di',
   invalid: 'Contesto non valido', forbidden: 'Accesso al contesto non disponibile',
   removed: 'Filtri rimossi', library: 'Altre preparazioni consultabili in Community',
   total: 'servizi totali', filtered: 'risultati', placed: 'con punto', unplaced: 'senza punto',
@@ -31,6 +33,8 @@ export function createCataloguePresentation({root = document, onSelect, onAction
   const title = () => selected ? `${selected.label} · ${selected.mode === 'trial' ? labels.trial : selected.mode === 'published' ? labels.published : labels.legacy}` : labels.title;
   function clearResults() {
     recoveryInSummary = false;
+    problem.textContent = '';
+    problem.hidden = true;
     summary.hidden = true;
     counts.textContent = '';
     removed.textContent = '';
@@ -39,8 +43,9 @@ export function createCataloguePresentation({root = document, onSelect, onAction
   }
   function renderError(code) {
     clearResults();
-    recoveryInSummary = code === 'transition_expired';
-    const message = recoveryInSummary ? labels.expired : code === 'catalogue_changed' ? labels.changed :
+    recoveryInSummary = true;
+    const message = code === 'transition_expired' ? labels.expired :
+      code === 'map_projection_expired' ? labels.projectionExpired : code === 'catalogue_changed' ? labels.changed :
       code === 'invalid_context' ? labels.invalid :
       ['permission_denied', 'session_invalid'].includes(code) ? labels.forbidden : labels.unavailable;
     problem.textContent = message;
@@ -73,10 +78,12 @@ export function createCataloguePresentation({root = document, onSelect, onAction
     status.textContent = labels.loading;
     summary.textContent = `${title()} · ${labels.loading}`;
     summary.dataset.state = 'loading';
+    summary.hidden = false;
     onSelect?.(target.context_key);
   }, {signal: abort.signal});
   return {
     contexts(envelope, selectedKey) {
+      clearResults();
       summary.dataset.schema = 'context.v1';
       selected = null;
       contexts = [];
@@ -120,6 +127,21 @@ export function createCataloguePresentation({root = document, onSelect, onAction
       status.textContent = labels.loading;
       summary.textContent = `${title()} · ${labels.loading}`;
       summary.dataset.state = 'loading';
+      summary.hidden = false;
+    },
+    /** Display received rows only; the provider alone validates and adopts a complete projection. */
+    progress(snapshot) {
+      if (!selected || summary.dataset.state !== 'loading' ||
+          snapshot?.context_key !== selected.context_key ||
+          snapshot.catalogue_revision !== selected.catalogue_revision) return;
+      clearResults();
+      const valid = Number.isSafeInteger(snapshot.loaded) && Number.isSafeInteger(snapshot.total) &&
+        snapshot.loaded >= 0 && snapshot.total >= 0 && snapshot.loaded <= snapshot.total;
+      const progress = valid ? ` ${snapshot.loaded} ${labels.of} ${snapshot.total} ${labels.received}` : '';
+      status.textContent = `${labels.loading}${progress}`;
+      summary.textContent = `${title()} · ${status.textContent}`;
+      summary.dataset.state = 'loading';
+      summary.hidden = false;
     },
     state(snapshot) {
       if (!selected || snapshot?.context_key !== selected.context_key ||

@@ -408,7 +408,27 @@ keeps a trial's unknown opening cell visible during that refresh.
 Unresolved marker warnings remain in accessible names and textual cards; their
 visual question-mark badge is removed in the shared renderer for both engines.
 Service counters, place names and approximation cues remain independent.
-Normal catalogue counts stay in Filters. The canvas summary is hidden initially
-and in normal/loading states, and is shown for errors, expired-return recovery or
-removed-filter warnings. A removed-filter warning does not change the provider's
+Normal catalogue counts stay in Filters. The canvas summary is hidden in the normal
+ready state. During B121 projection
+loading it remains visible, including scoped received-row progress, until the
+provider validates the complete result. It also shows errors, explicit provider
+reload actions, expired-return recovery and removed-filter warnings. A removed-filter
+warning does not change the provider's
 ready state. No normal-state counts stripe is displayed on the map.
+
+### B121 projection display seam
+
+`createCataloguePresentation.progress({context_key,catalogue_revision,loaded,total})`
+accepts only the selected context/revision while its state is loading. Progress
+clears old counts/actions and describes received rows; even loaded==total stays
+loading. Only the provider's final `state(snapshot)` supplies ready counts. Late
+progress after ready/error and progress for another snapshot are ignored.
+`contexts()` clears prior counts before a new load. Unknown/invalid progress counts
+keep a generic loading message. No projection data are adopted by this renderer.
+
+`map_projection_expired` is distinct from an expired contextual return. Error
+summaries repeat only a `reload_context` action explicitly supplied by the provider,
+so recovery remains visible with Filters closed. A refusal with no supplied action
+has no recovery button. B owns job/cache lifecycle, epoch/revision checks, aborts,
+complete identity/count validation and all new prepare/status/block transport.
+The component never displays cache keys, job IDs or partial result counts.

@@ -141,7 +141,7 @@ test('revision conflicts clear counts and expose an explicit provider reload act
   await expect(page.locator('#catalogue-filter-counts')).toBeEmpty();
   await expect(page.locator('#local-catalogue-summary')).not.toContainText('1785');
   await page.evaluate(() => window.fixtureCatalogue.error('catalogue_changed', [{code: 'reload_context', label: 'Ricarica contesto'}]));
-  await page.getByRole('button', {name: 'Ricarica contesto'}).click();
+  await page.locator('#catalogue-actions').getByRole('button', {name: 'Ricarica contesto'}).click();
   expect(await page.evaluate(() => window.fixtureActions)).toEqual(['reload_context']);
   await page.evaluate(() => window.fixtureCatalogue.contexts(window.fixtureEnvelope, 'unknown'));
   await expect(page.locator('#catalogue-problem')).toContainText('Contesto non valido');
@@ -837,5 +837,70 @@ for (const width of [1366, 320]) {
     });
     const header=page.locator('#trial-header-proof');await expect(header.locator('.service-organizers')).toContainText('Non indicato');await expect(header.locator('[data-opening-cell]')).toBeVisible();await expect(header.locator('[data-opening-cell]')).toContainText('Non disponibile');await expect(header).toContainText('Scegli un punto di riferimento');await expect(header).toContainText('Posizione da verificare');
     await page.screenshot({path:testInfo.outputPath(`trial-header-${width}.png`)});
+  });
+}
+
+
+for (const width of [1280, 320]) {
+  test(`Map projection progress stays incomplete and recovery stays visible ${width}`, async ({page}, testInfo) => {
+    await page.setViewportSize({width, height: 900});
+    if (width === 320) await page.addInitScript(() => localStorage.setItem('egi-text-zoom', '200'));
+    await catalogue(page);
+    await page.evaluate(() => window.fixtureCatalogue.contexts(window.fixtureEnvelope, 'trial-opaque'));
+    await page.locator('#sheet-filters [data-close]').click();
+    const summary = page.locator('#local-catalogue-summary');
+    await expect(summary).toBeVisible();
+    await expect(summary).toHaveAttribute('data-state', 'loading');
+    await expect(page.locator('#catalogue-filter-counts')).toBeEmpty();
+    await expect(page.locator('#catalogue-removed-filters')).toBeHidden();
+    await page.evaluate(() => window.fixtureCatalogue.progress({context_key: 'trial-opaque', catalogue_revision: 'r1', loaded: 200, total: 10000}));
+    await expect(summary).toContainText('200 di 10000 schede ricevute');
+    await expect(summary).not.toContainText('servizi totali');
+    await expect(page.locator('#catalogue-filter-counts')).toBeEmpty();
+    const currentText = await summary.textContent();
+    for (const [context_key, catalogue_revision] of [['other', 'r1'], ['trial-opaque', 'old']]) {
+      await page.evaluate(value => window.fixtureCatalogue.progress({...value, loaded: 9999, total: 10000}), {context_key, catalogue_revision});
+      await expect(summary).toHaveText(currentText);
+    }
+    for (const [loaded, total] of [[-1, 10000], [10001, 10000], [2, '10000']]) {
+      await page.evaluate(value => window.fixtureCatalogue.progress({context_key: 'trial-opaque', catalogue_revision: 'r1', ...value}), {loaded, total});
+      await expect(summary).toHaveAttribute('data-state', 'loading');
+      await expect(summary).not.toContainText('schede ricevute');
+      await expect(page.locator('#catalogue-filter-counts')).toBeEmpty();
+    }
+    await page.evaluate(() => window.fixtureCatalogue.progress({context_key: 'trial-opaque', catalogue_revision: 'r1', loaded: 10000, total: 10000}));
+    await expect(summary).toHaveAttribute('data-state', 'loading');
+    await expect(page.locator('#catalogue-filter-counts')).toBeEmpty();
+    await page.screenshot({path: testInfo.outputPath('projection-complete-blocks-still-loading.png')});
+    await page.evaluate(() => window.fixtureCatalogue.state({context_key: 'trial-opaque', catalogue_revision: 'r1', result_counts: {services_total: 10000, services_filtered: 10000, services_with_point: 8000, services_without_point: 2000, markers: 7000}}));
+    await expect(summary).toHaveAttribute('data-state', 'ready');
+    await expect(summary).toBeHidden();
+    await expect(page.locator('#catalogue-filter-counts')).toContainText('10000 servizi totali');
+    await page.evaluate(() => window.fixtureCatalogue.progress({context_key: 'trial-opaque', catalogue_revision: 'r1', loaded: 1, total: 10000}));
+    await expect(summary).toHaveAttribute('data-state', 'ready');
+    await expect(page.locator('#catalogue-filter-counts')).toContainText('10000 servizi totali');
+    await page.evaluate(() => window.fixtureCatalogue.error('map_projection_expired', [{code: 'reload_context', label: 'Ricarica questo catalogo'}]));
+    await expect(summary).toBeVisible();
+    await expect(summary).toContainText('Il caricamento del catalogo è scaduto');
+    await expect(summary).not.toContainText('ritorno');
+    await expect(page.locator('#catalogue-filter-counts')).toBeEmpty();
+    await summary.getByRole('button', {name: 'Ricarica questo catalogo', exact: true}).click();
+    expect(await page.evaluate(() => window.fixtureActions)).toEqual(['reload_context']);
+    await page.screenshot({path: testInfo.outputPath('projection-expired-recovery.png')});
+    await page.evaluate(() => window.fixtureCatalogue.error('permission_denied', []));
+    await expect(summary).toContainText('Accesso al contesto non disponibile');
+    await expect(summary.getByRole('button')).toHaveCount(0);
+    await expect(page.locator('#catalogue-actions button')).toHaveCount(0);
+    await page.evaluate(() => window.fixtureCatalogue.progress({context_key: 'trial-opaque', catalogue_revision: 'r1', loaded: 10000, total: 10000}));
+    await expect(summary).toHaveAttribute('data-state', 'error');
+    await expect(page.locator('#catalogue-filter-counts')).toBeEmpty();
+    await page.evaluate(() => window.fixtureCatalogue.error('context_unavailable', [{code: 'reload_context', label: 'Riprova il caricamento'}]));
+    await expect(summary.getByRole('button', {name: 'Riprova il caricamento', exact: true})).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await page.evaluate(() => window.fixtureCatalogue.contexts(window.fixtureEnvelope, 'trial-opaque'));
+    await expect(summary).toHaveAttribute('data-state', 'loading');
+    await expect(page.locator('#catalogue-problem')).toBeHidden();
+    await expect(summary.getByRole('button')).toHaveCount(0);
+    await expect(page).toHaveURL(/__fixtures\/catalogue/);
   });
 }
