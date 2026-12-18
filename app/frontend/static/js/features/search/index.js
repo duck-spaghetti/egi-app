@@ -174,7 +174,7 @@ function facetCounts(now = new Date()) {
       if (!passesFilters(p, facet, now, terms)) continue;
       const values=new Set(liveSiteFacetValues(p,state,facet)||facetValues(p,facet));
       for(const v of values)counts[facet].set(v,(counts[facet].get(v)||0)+1);
-      if(facet==="offer")for(const need of new Set((p.raw?.offers||[]).filter(offer=>values.has(offer.code)).map(offer=>offer.need))){
+      if(facet==="offer")for(const need of new Set(facetValues(p,"cats"))){
        counts.allOffers.set(need,(counts.allOffers.get(need)||0)+1);
       }
     }

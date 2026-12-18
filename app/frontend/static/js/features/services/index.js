@@ -195,7 +195,7 @@ async function openDetail(id,bindingId=null) {
   if(bindingId && siteContext && !selected)return localDetailStatus(poi,'Sede non disponibile in questa versione. Ricarica il contesto.',true);
   if(selected){
    const place=poi.raw.places.find(site=>site.binding_id===bindingId);
-   poi=normalizePublicService({...poi.raw,place,geography:place?.geography,selected_binding_id:bindingId,actions:place?.actions||poi.raw.actions});
+   poi=normalizePublicService({...poi.raw,place,geography:place?.geography,selected_binding_id:bindingId});
   }
   poi.raw.hours_display=trialOpeningDisplay(poi.raw,{timezone:context.profile?.timezone||'Europe/Rome'});
   const actionPoi=siteActionView(poi,selected,{timezone:context.profile?.timezone||'Europe/Rome'});
@@ -298,7 +298,7 @@ function openServiceChooser(items, matched = new Set(items.map(p=>p.id))) {
      ${commonAddress&&commonAddress!==commonName?`<p class="place-service-address">${escapeHtml(commonAddress)}</p>`:''}<div class="place-transit-summary">${placeTransit(items)}</div>${local?renderAddressAlternatives(items)+renderAddressComparison(items):''}</div></div>`;
   document.getElementById("detail-content").innerHTML =
     `<ul class="place-service-list">${items.map(p=>`<li>${renderListItem(p,{position:'site',selectAttribute:'data-service-id',showAddress:!commonAddress,matches:matched.has(p.id),showTransit:false})}</li>`).join("")}</ul>
-     <p class="source-note">${items.some(p=>p.raw?.preview_unit)?"Unità della fonte associate a posizioni osservate; istituti, sedi e offerte restano distinti.":"Servizi nella stessa posizione secondo le fonti; ogni servizio mantiene le proprie caratteristiche."}</p>`;
+     <p class="source-note">${items.some(p=>p.raw?.preview_unit)?"Unità della fonte associate a posizioni osservate; istituti, sedi e offerte restano distinti.":commonAddress?"Servizi nella stessa posizione secondo le fonti; ogni servizio mantiene le proprie caratteristiche.":t('map.location_choices',{},'Scegli la scheda nella sede desiderata.')}</p>`;
   bindServiceButtons();
   favoriteControls?.sync();
   document.querySelector("#sheet-detail .sheet-body").scrollTop=0;

@@ -30,6 +30,7 @@
   },
   "map": {
     "filter_count": "{label} : {count} services",
+    "location_choices": "Choisissez la fiche du lieu souhaité.",
     "remote_services": "Services à distance",
     "title": "Carte",
     "nearby_places": "Services",

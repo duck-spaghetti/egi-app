@@ -4,6 +4,7 @@
   },
   "map": {
     "filter_count": "{label}: {count} serveis",
+    "location_choices": "Tria la fitxa de la ubicació que vols.",
     "preview": {"exit": "Torna al mapa"},
     "walk": {
       "pace": "Velocitat de caminada",

@@ -24,20 +24,26 @@ export function sourceScheduleDisplay(schedules,{timezone='Europe/Rome',now=new 
 export function trialOpeningDisplay(raw,options={}){
  if(raw.data_status!=='egi_live_trial')return raw.hours_display;
  const sites=raw.site_context?.sites;
- if(sites?.length){const selected=sites.find(site=>site.binding_id===raw.selected_binding_id);return selected?sourceScheduleDisplay(selected.effective?.schedules,options):{opening_note:'Scegli una sede per consultarne gli orari'};}
- return sourceScheduleDisplay(raw.catalogue_details?.schedules||raw.schedules,options);
+ if(sites?.length){const selected=sites.find(site=>site.binding_id===raw.selected_binding_id);return selected?effectiveSiteDisplay(selected.effective||{},options).hours_display:{opening_note:'Scegli una sede per consultarne gli orari'};}
+ return effectiveSiteDisplay({schedules:raw.catalogue_details?.schedules||raw.schedules},options).hours_display;
 }
 
 
-/** Header/actions use the chosen effective facts; common detail sections stay intact. */
-export function siteActionView(poi,selected,options={}){
- if(!selected)return poi;
- const facts=selected.effective||{},schedules=Array.isArray(facts.schedules)?facts.schedules:[];
+/** One owner adapts effective contact and timetable facts for cards and their actions. */
+export function effectiveSiteDisplay(facts,options={}){
+ const schedules=Array.isArray(facts.schedules)?facts.schedules:[];
  const zones=[...new Set(schedules.map(row=>row.timezone).filter(Boolean))];
  const display=zones.length>1?{opening_note:'Fusi orari discordanti: da verificare'}:
   sourceScheduleDisplay(schedules,{...options,timezone:zones[0]||options.timezone||'Europe/Rome'});
- if(poi.raw?.data_status==='approved_canonical_local'&&display.days)display.opening_note='Calcolato dagli orari dichiarati per la sede selezionata; verificare con chi eroga il servizio';
  const contacts=(Array.isArray(facts.contacts)?facts.contacts:[]).map(row=>({...row,
   type:row.channel==='website'?'web':row.channel||row.type,label:row.display||row.label||row.value}));
- return {...poi,contacts,place_contacts:[],raw:{...poi.raw,contacts,hours_display:display}};
+ return {contacts,hours_display:display};
+}
+
+/** Header/actions consume the same effective projection as the selected detail sections. */
+export function siteActionView(poi,selected,options={}){
+ if(!selected)return poi;
+ const projected=effectiveSiteDisplay(selected.effective||{},options);
+ if(poi.raw?.data_status==='approved_canonical_local'&&projected.hours_display.days)projected.hours_display.opening_note='Calcolato dagli orari dichiarati per la sede selezionata; verificare con chi eroga il servizio';
+ return {...poi,contacts:projected.contacts,place_contacts:[],raw:{...poi.raw,...projected}};
 }

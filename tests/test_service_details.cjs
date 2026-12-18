@@ -9,9 +9,9 @@ const assert=require('node:assert/strict');const {environment}=require('./module
  const html=model.renderHoursSection(poi);assert.equal((html.match(/aria-current="date"/g)||[]).length,1);assert(html.includes('<th scope="row" data-calendar-day="ven" aria-current="date">ven</th>'),'Rome Friday highlighted while UTC is still Thursday');
  const scoped={...poi,notes:'Common source description',raw:{...poi.raw,site_context:{common:{},sites:[]},selected_binding_id:'school'}};
  const scopedBefore=JSON.stringify(scoped);
- assert.match(model.renderInfoSection(scoped),/<h3>Informazioni comuni del servizio<\/h3>/);
- assert.match(model.renderHoursSection(scoped),/<h3>Orari comuni del servizio<\/h3>/);
- assert.match(model.renderContactsSection(scoped),/<h3>Contatti comuni del servizio<\/h3>/);
+ assert.match(model.renderInfoSection(scoped),/<h3>Informazioni<\/h3>/);
+ assert.match(model.renderHoursSection(scoped),/<h3>Orari dichiarati<\/h3>/);
+ assert.match(model.renderContactsSection(scoped),/<h3>Contatti<\/h3>/);
  assert.match(model.renderInfoSection(scoped),/Common source description/);
  assert.doesNotMatch(model.renderInfoSection(poi),/comuni del servizio/);
  assert.equal(JSON.stringify(scoped),scopedBefore,'scope labels do not change common or selected facts');

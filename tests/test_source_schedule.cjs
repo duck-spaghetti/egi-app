@@ -12,5 +12,8 @@ const assert=require('node:assert/strict');const {environment}=require('./module
  const before=JSON.stringify(common),school={effective:{schedules:rows,contacts:[{channel:'phone',value:'school',display:'Segreteria'}]}};
  const actions=siteActionView(common,school,{now});assert.equal(actions.contacts[0].value,'school');assert.equal(actions.contacts[0].label,'Segreteria');assert.equal(actions.place_contacts.length,0);assert.equal(model.sourceOpeningStatus(actions.raw.hours_display,now).kind,'open');assert(!actions.raw.hours_display.opening_note.includes('prova'));assert.equal(JSON.stringify(common),before);
  const empty=siteActionView(common,{effective:{schedules:[],contacts:[]}},{now});assert.equal(empty.contacts.length,0);assert.equal(empty.place_contacts.length,0);assert.equal(model.sourceOpeningStatus(empty.raw.hours_display,now).kind,'unknown');assert.equal(siteActionView(common,null),common);
+ const foreign={...raw,selected_binding_id:'ny',site_context:{sites:[{binding_id:'ny',effective:{schedules:[{...rows[1],timezone:'America/New_York'}]}}]}};
+ const initial=siteActionView({raw:foreign},foreign.site_context.sites[0],{now,timezone:'Europe/Rome'}).raw.hours_display;
+ const periodic=trialOpeningDisplay(foreign,{now,timezone:'Europe/Rome'});assert.equal(initial.timezone,'America/New_York');assert.equal(periodic.timezone,initial.timezone);assert.equal(model.sourceOpeningStatus(periodic,now).kind,model.sourceOpeningStatus(initial,now).kind);
  console.log('PASS real opening helper: structured Antelao sample, civil time, overnight, ambiguity, text-only, validity, explicit binding and [] override');
 })().catch(error=>{console.error(error);process.exitCode=1;});

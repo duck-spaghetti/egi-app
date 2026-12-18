@@ -1224,7 +1224,7 @@ test('retained named-list copies resolve row options and quick favorites refresh
 
 
 for(const [width,language] of [[320,'ar'],[675,'it'],[1024,'en']]){
- test('single-category subcategories share filters and remain horizontally contained '+language,async({page},info)=>{
+ test('single-category subcategories share counts and form contained vertical rows '+language,async({page},info)=>{
   await page.setViewportSize({width,height:662});
   const offers=[{code:'mensa',need:'mangiare',label:'Pasto sul posto (mensa)'},{code:'asporto',need:'mangiare',label:'Pasto da asporto o in strada'},{code:'viveri',need:'mangiare',label:'Cibo da cucinare: viveri, pacchi, spesa'}];
   await page.route('**/api/public/taxonomy',route=>route.fulfill({json:{needs:[],offers,meal_times:[],course_levels:[]}}));
@@ -1235,11 +1235,12 @@ for(const [width,language] of [[320,'ar'],[675,'it'],[1024,'en']]){
   });
   await openMap(page,language);await page.locator('#view-toggle').press('End');const bar=page.locator('#list-offers');await expect(bar).not.toBeVisible();
   await page.locator('#list-categories [data-need="mangiare"]').press('Enter');await expect(page.locator('#list-count')).toHaveText('5');await expect(bar).toBeVisible();
-  const all=bar.locator('[data-browse-offer=""]'),mensa=bar.locator('[data-browse-offer="mensa"]');await expect(all).toHaveAttribute('aria-pressed','true');await expect(all).toHaveCSS('text-decoration-line','none');await expect(mensa).toHaveCSS('text-decoration-line','none');
+  const all=bar.locator('[data-browse-offer=""]'),mensa=bar.locator('[data-browse-offer="mensa"]');await expect(all).toHaveAttribute('aria-pressed','true');await expect(all.locator('.offer-count')).toHaveText('5');await expect(all).toHaveCSS('text-decoration-line','none');await expect(mensa).toHaveCSS('text-decoration-line','none');
   await mensa.press('Enter');await expect(mensa).toBeFocused();await expect(mensa).toHaveAttribute('aria-pressed','true');await expect(page.locator('#list-count')).toHaveText('3');
   await bar.locator('[data-browse-offer="asporto"]').press('Space');await expect(page.locator('#list-count')).toHaveText('4');
   await expect(page.locator('#offer-groups [data-offer="viveri"]')).toHaveAttribute('aria-pressed','false');
-  const box=await bar.boundingBox();expect(box.x).toBeGreaterThanOrEqual(0);expect(box.x+box.width).toBeLessThanOrEqual(width);if(width===320)expect(await bar.evaluate(el=>el.scrollWidth>el.clientWidth)).toBe(true);
+  const box=await bar.boundingBox();expect(box.x).toBeGreaterThanOrEqual(0);expect(box.x+box.width).toBeLessThanOrEqual(width);expect(await bar.evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
+  const rows=await bar.locator('.offer-chip').evaluateAll(nodes=>nodes.map(node=>{const box=node.getBoundingClientRect();return {top:box.top,bottom:box.bottom};}));for(let i=1;i<rows.length;i++)expect(rows[i].top).toBeGreaterThanOrEqual(rows[i-1].bottom);
   await page.locator('#list-categories [data-need="dormire"]').press('Enter');await expect(bar).not.toBeVisible();await page.locator('#list-categories [data-need="dormire"]').press('Enter');await expect(mensa).toHaveAttribute('aria-pressed','true');
   await all.press('Enter');await expect(page.locator('#list-count')).toHaveText('5');await expect(all).toBeFocused();
   await page.locator('#view-toggle').press('Home');await page.locator('.map-side-left [data-sheet="filters"]').click();await page.locator('#offer-groups [data-offer="viveri"]').click();await page.locator('#filters-search').click();await page.locator('#view-toggle').press('End');

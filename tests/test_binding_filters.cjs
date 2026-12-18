@@ -15,6 +15,8 @@ const {environment}=require('./module_fixture.cjs');
  assert.match(env.get('list-offers').innerHTML,/Tutte: 3 servizi/);
  assert.match(env.get('list-offers').innerHTML,/P: 2 servizi/);
  assert.match(env.get('list-categories').innerHTML,/cat-count/);
+ state.pois.push({id:'remote',title:'Remote',raw:{mode:'trial',needs:['food'],offers:[],placement:{section:'directory'}}});
+ assert.equal(search.select(state).length,4);search.update(state);assert.match(env.get('list-offers').innerHTML,/Tutte: 4 servizi/,'Category-only exception also belongs to Tutte');
  state.filters.offersSelected.add('P');state.filters.access='X';
  assert.equal(search.select(state).length,0,'P at X cannot combine with access at Y');
  search.update(state);assert.match(env.get('offer-groups').innerHTML,/Q <span>1<\/span>/);

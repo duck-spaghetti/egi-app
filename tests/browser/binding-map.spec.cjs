@@ -1,0 +1,102 @@
+/** Exercise production Map composition with explicit synthetic service/location contracts. */
+const {test,expect}=require('@playwright/test');
+/* global window, document, navigator */
+const prep='00000000-0000-0000-0000-000000000099',contextKey='trial/'+prep;
+const id=n=>`00000000-0000-0000-0000-${String(n).padStart(12,'0')}`;
+const snapshot={schema_version:1,row_schema_version:1,context_key:contextKey,catalogue_revision:'binding-map-fixture',mode:'trial',access_scope:'local',preparation_id:prep};
+const offer=code=>({code,label:code==='P'?'Pasti pronti':'Generi alimentari',category:'cibo'});
+const facts=(code,phone,start)=>({prestations:[offer(code)],contacts:[{channel:'phone',value:phone}],conditions:[],costs:[],directions:'Ingresso '+code,schedules:[{scope:'service',intervals:[{weekday:1,start,end:'12:00'}]}]});
+const place=(binding,site,address,code)=>({binding_id:id(binding),id:id(site),site_id:id(site),site_namespace:'canonical',address,geometry:{type:'Point',coordinates:site===21?[12.49,41.9]:[12.51,41.91]},filter_facts:{prestations:[offer(code)],access:[]},actions:[{key:'open_community',available:true,label:'Apri in Community',href:'/community/preparazioni/'+prep+'?item='+id(1)+'&binding='+id(binding)}]});
+const rows=[{...snapshot,id:id(1),item_id:id(1),item_version_id:id(51),name:'Service A',categories:['cibo'],site_count:2,places:[place(11,21,'Via X','P'),place(12,22,'Via Y','Q')],display_fields:{delivery_mode:'in_person',primary_category_code:'cibo'},actions:[{key:'report_error',available:true,label:'Segnala un errore',href:'/community/preparazioni/'+prep+'/segnalazioni/nuova?item='+id(1)+'&version='+id(51)}]},
+ {...snapshot,id:id(2),item_id:id(2),item_version_id:id(52),name:'Service B',categories:['cibo'],site_count:1,places:[place(13,21,'Via X','P')],display_fields:{delivery_mode:'in_person',primary_category_code:'cibo'}}];
+async function fixture(page){
+ const errors=[];page.on('pageerror',error=>errors.push(error.message));
+ await page.route('https://**/*',route=>route.abort());
+ await page.route(/\/map\?/,async route=>{
+  const native=new URL(route.request().url());native.searchParams.set('catalogue','trial/8e422457-e35e-5a8e-a7a2-5d885877933d');
+  const response=await route.fetch({url:native.href});let html=await response.text();
+  html=html.replace(/localCatalogue: [^\n]+/,`localCatalogue: ${JSON.stringify({schema_version:1,protocol:'context.v1',enabled:true,items:[{...snapshot,label:'Binding fixture',available:true}],selected_context_key:contextKey,local_token:'fixture'})},`);
+  html=html.replace(/localLayers: true,/,'localLayers: false,');
+  await route.fulfill({response,body:html});
+ });
+ await page.route('**/api/community/catalogo**',async route=>{
+  const url=new URL(route.request().url()),parent=rows.find(row=>url.pathname.endsWith('/'+row.id));
+  if(url.pathname.endsWith('/tassonomia'))return route.fulfill({json:{...snapshot,vocabulary:{categories:[{code:'cibo',label:'Cibo',color:'#c60'}],concepts:[{key:'P',code:'P',category:'cibo',label:'Pasti pronti'},{key:'Q',code:'Q',category:'cibo',label:'Generi alimentari'}]}}});
+  if(parent){const sites=parent.places.map((p,i)=>({...p,inherited_keys:[],effective:facts(p.filter_facts.prestations[0].code,'+39060000'+(i+1),i?'11:00':'09:00')}));
+   return route.fulfill({json:{...snapshot,item:parent,details:{description:'Parent description',prestations:[offer('P')],contacts:[],schedules:[],conditions:[],costs:[]},site_context:{common:{},sites}}});}
+  return route.fulfill({json:{...snapshot,items:rows,result_counts:{services_total:2},coverage:{total:2,offset:0,limit:200,next_offset:null,complete:true}}});
+ });
+ await page.addInitScript(()=>Object.defineProperty(navigator,'share',{value:async data=>{window.lastSharedUrl=data.url;}}));
+ return errors;
+}
+function path(view='2d',extra=''){return '/map?lang=it&vista='+view+'&catalogue='+encodeURIComponent(contextKey)+extra;}
+for(const view of ['2d','3d'])test('three association cards, exact sheet, counted filters and share round trip '+view,async({page})=>{
+ const errors=await fixture(page);await page.goto(path(view));
+ await expect(page.locator('#list-count')).toHaveText('3');await page.locator('#view-toggle').click();
+ await expect(page.locator('#poi-list .poi-item')).toHaveCount(3);
+ await page.locator('#list-categories [data-need="cibo"]').click();
+ await expect(page.locator('#list-offers [data-browse-offer=""]')).toHaveAccessibleName('Tutte: 3 servizi');
+ await expect(page.locator('#list-offers [data-browse-offer="P"]')).toHaveAccessibleName('Pasti pronti: 2 servizi');
+ await page.locator('#list-offers [data-browse-offer="Q"]').click();await expect(page.locator('#list-count')).toHaveText('1');
+ await page.locator('#poi-list .poi-item').click();
+ await expect(page.locator('#detail-top')).toContainText('Via Y');await expect(page.locator('#sec-orari')).toContainText('11:00–12:00');
+ await expect(page.locator('#sec-contatti')).toContainText('+390600002');
+ await expect(page.locator('#sheet-detail .service-site-selector')).toHaveCount(0);
+ await expect(page.locator('#sheet-detail .service-site-attribution')).toHaveCount(0);
+ await expect(page.locator('#sec-info')).toHaveCount(1);
+ await expect(page.getByRole('link',{name:'Segnala un errore',exact:true})).toHaveAttribute('href',new RegExp('version='+id(51)));
+ await page.getByRole('button',{name:'Condividi la scheda',exact:true}).click();
+ const shared=await page.evaluate(()=>window.lastSharedUrl);expect(new URL(shared).searchParams.get('binding')).toBe(id(12));expect(new URL(shared).searchParams.get('servizio')).toBe(id(1));
+ await page.goto(shared);await expect(page.locator('#detail-top')).toContainText('Via Y');
+ await page.goto(path(view,'&servizio='+id(1)));await expect(page.locator('#sheet-detail .poi-item')).toHaveCount(2);
+ await page.goto(path(view,'&servizio='+id(1)+'&binding='+id(13)));
+ await expect(page.locator('#toast')).toContainText('non disponibile');await expect(page.locator('#sheet-detail')).not.toHaveClass(/shown/);
+ expect(errors).toEqual([]);
+});
+for(const [width,height,zoom,language] of [[629,662,100,'it'],[390,844,100,'it'],[320,568,200,'it'],[390,844,100,'ar'],[1366,900,100,'it']])test('vertical counted choices '+width+' '+zoom+' '+language,async({page},info)=>{
+ const errors=await fixture(page);await page.setViewportSize({width,height});
+ if(zoom===200)await page.addInitScript(()=>window.localStorage.setItem('egi-text-zoom','200'));
+ await page.goto(path().replace('lang=it','lang='+language));await expect(page.locator('#list-count')).toHaveText('3');
+ await page.locator('#view-toggle').click();await page.locator('#view-toggle').press('End');await page.locator('#list-categories [data-need="cibo"]').click();
+ const boxes=await page.locator('#list-offers .offer-chip').evaluateAll(nodes=>nodes.map(node=>{const b=node.getBoundingClientRect();return {x:b.x,y:b.y,bottom:b.bottom,width:b.width};}));
+ expect(boxes).toHaveLength(3);for(let i=1;i<boxes.length;i++){expect(boxes[i].y).toBeGreaterThanOrEqual(boxes[i-1].bottom);expect(Math.abs(boxes[i].x-boxes[0].x)).toBeLessThan(1);}
+ expect(await page.locator('#list-offers').evaluate(node=>node.scrollWidth<=node.clientWidth)).toBe(true);
+ await page.locator('#list-offers .offer-chip').first().focus();await page.keyboard.press('Tab');await expect(page.locator('#list-offers [data-browse-offer="P"]')).toBeFocused();
+ await page.screenshot({path:info.outputPath('choices.png')});expect(errors).toEqual([]);
+});
+
+test('real Rome inventory and Antelao/SERD detail remain coherent',async({page},info)=>{
+ const errors=[];page.on('pageerror',error=>errors.push(error.message));await page.route('https://**/*',route=>route.abort());
+ const native='trial/8e422457-e35e-5a8e-a7a2-5d885877933d';await page.goto('/map?lang=it&vista=3d&catalogue='+encodeURIComponent(native));
+ await expect(page.locator('#list-count')).toHaveText('1785',{timeout:30000});
+ const response=await page.request.get('/api/community/contesti'),envelope=await response.json();const selected=envelope.items.find(row=>row.context_key===native);
+ const snapshotKeys=['schema_version','row_schema_version','context_key','catalogue_revision','mode','access_scope','preparation_id','preparation_revision','vocabulary_revision','geography_revision'];
+ const headers={'X-EGI-Local-Catalogue':native,'X-EGI-Catalogue-Snapshot':JSON.stringify(Object.fromEntries(snapshotKeys.filter(key=>key in selected).map(key=>[key,selected[key]])))};
+ const rows=[];let offset=0;
+ while(offset!==null){const response=await page.request.get('/api/community/catalogo?limit=200&offset='+offset,{headers});expect(response.ok()).toBe(true);const value=await response.json();rows.push(...value.items);offset=value.coverage.next_offset;}
+ const bindings=new Set(rows.flatMap(row=>(row.places||[]).filter(place=>place.binding_id).map(place=>JSON.stringify([row.id,place.binding_id]))));
+ const unlocated=rows.filter(row=>!row.places?.some(place=>place.binding_id));
+ expect(rows).toHaveLength(1785);expect(bindings.size).toBe(1688);expect(unlocated).toHaveLength(97);expect(bindings.size+unlocated.length).toBe(1785);
+ await page.locator('#view-toggle').click();await expect(page.locator('#poi-list .poi-item')).toHaveCount(1785);
+ await page.locator('#service-query').fill('Antelao');await expect(page.locator('#list-count')).toHaveText('1');await page.locator('#poi-list .poi-item').click();
+ await expect(page.locator('#sec-orari')).toContainText('18:00–19:30');await expect(page.locator('#detail-top')).toContainText('A.A. Alcolisti Anonimi APS');
+ await expect(page.locator('#sheet-detail .service-site-selector')).toHaveCount(0);await expect(page.locator('#sec-info')).toHaveCount(1);
+ await expect(page.getByRole('link',{name:'Segnala un errore',exact:true})).toBeVisible();await page.screenshot({path:info.outputPath('antelao.png')});
+ await page.locator('#sheet-detail [data-close]').click();await page.locator('#service-query').fill('Riari');await expect(page.locator('#list-count')).toHaveText('1');await page.locator('#poi-list .poi-item').click();
+ await expect(page.locator('#detail-top')).toContainText('Non indicato');await expect(page.locator('#sec-orari')).toContainText('Orari non indicati');await expect(page.locator('#sheet-detail .service-site-selector')).toHaveCount(0);
+ await page.screenshot({path:info.outputPath('serd.png')});expect(errors).toEqual([]);
+ await info.attach('rome-inventory',{body:JSON.stringify({source_rows:rows.length,bindings:bindings.size,zero_binding_cards:unlocated.length,cards:1785,catalogue_revision:selected.catalogue_revision}),contentType:'application/json'});
+});
+
+test('a delayed parent response cannot replace a newer selected binding',async({page})=>{
+ const errors=await fixture(page);let release,waiting=0;
+ const gate=new Promise(resolve=>{release=resolve;});
+ await page.route(new RegExp('/api/community/catalogo/'+id(1)+'\\?'),async route=>{waiting++;await gate;await route.fallback();});
+ await page.goto(path());await expect(page.locator('#list-count')).toHaveText('3');await page.locator('#view-toggle').click();
+ await page.locator('#poi-list .poi-item').filter({hasText:'Service A'}).filter({hasText:'Via Y'}).click();await expect.poll(()=>waiting).toBe(1);
+ await page.locator('#sheet-detail [data-close]').click();await page.locator('#service-query').fill('Service B');await page.locator('#poi-list .poi-item').click();
+ await expect(page.locator('#detail-top h2')).toHaveText('Service B');
+ const finished=page.waitForResponse(response=>new URL(response.url()).pathname.endsWith('/'+id(1)));release();await finished;
+ await page.evaluate(()=>new Promise(resolve=>window.requestAnimationFrame(()=>window.requestAnimationFrame(resolve))));
+ await expect(page.locator('#detail-top h2')).toHaveText('Service B');expect(errors).toEqual([]);
+});

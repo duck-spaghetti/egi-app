@@ -30,6 +30,7 @@
   },
   "map": {
     "filter_count": "{label}: {count} servizi",
+    "location_choices": "Scegli la scheda nella sede desiderata.",
     "remote_services": "Servizi a distanza",
     "title": "Mappa",
     "nearby_places": "Servizi",

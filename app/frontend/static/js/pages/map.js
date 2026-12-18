@@ -1,4 +1,4 @@
-import {bindingCardId,resolveBindingCards} from '../features/services/binding-cards.js';
+import {bindingCardId,cardReference,resolveBindingCards} from '../features/services/binding-cards.js';
 import {changeOfferSelection,clearOfferSelection} from '../features/services/site-filters.js';
 import {bindMapExits} from '../features/map/exit.js';
 import {hasMatchingPoint} from '../features/services/site-filters.js';
@@ -171,7 +171,7 @@ export function createMapPage(context, dependencies={}) {
   if(isLiveCatalogue(context)){
    const available=resolveBindingCards([...state.pois,...(state.catalogPois||[])],id,bindingId);
    const unique=[...new Map(available.map(poi=>[poi.id,poi])).values()];
-   if(unique.length>1){emit('choose',{items:unique,matched:unique.map(poi=>poi.id)});return;}
+   if(unique.length>1){emit('choose',{items:unique,matched:new Set(unique.map(poi=>poi.id)),origin});return;}
    if(unique.length===1){id=unique[0].id;bindingId=unique[0].raw?.selected_binding_id||null;}
    else {shell.toast('Servizio o sede non disponibile in questa versione. Ricarica il contesto.');return;}
   }
@@ -220,8 +220,8 @@ export function createMapPage(context, dependencies={}) {
     walking?.refreshPace?.();transit.refreshPace?.();refresh();break;
    case 'favoritesChanged':{
     const unavailable=new Set(payload.unavailable || []);
-    const closeSelected=unavailable.has(String(state.selectedId));
-    if(unavailable.size)state.pois=state.pois.filter(poi=>!unavailable.has(String(poi.id)));
+    const closeSelected=unavailable.has(cardReference(state.selectedId).item);
+    if(unavailable.size)state.pois=state.pois.filter(poi=>!unavailable.has(String(poi.raw?.parent_item_id||poi.id)));
     if(mounted && (state.filters.favoritesOnly || unavailable.size))refresh();
     if(closeSelected){
       const shown=document.getElementById('sheet-detail').classList.contains('shown');
@@ -255,7 +255,7 @@ export function createMapPage(context, dependencies={}) {
     changeOfferSelection(state.filters,state.taxonomy,payload.need,payload.code);
     refresh();break;}
    case 'select':{const associations=serviceChooser?.associations?.filter(row=>String(row.item_id)===String(payload.id))||[];select(payload.id,true,payload.origin,associations.length===1?associations[0].binding_id:null);break;}
-   case 'choose':serviceHistory.length=0;serviceChooser=payload;if(payload.items.length>1){const p=payload.anchor?{latitude:payload.anchor.lat,longitude:payload.anchor.lng}:payload.items[0];map.focusService?.(p.latitude,p.longitude);}services.choose(payload.items,payload.matched);break;
+   case 'choose':serviceHistory.length=0;if(payload.origin)serviceHistory.push({origin:payload.origin});state.selectedId=null;serviceChooser=payload;if(payload.items.length>1){const p=payload.anchor?{latitude:payload.anchor.lat,longitude:payload.anchor.lng}:payload.items[0];map.focusService?.(p.latitude,p.longitude);}services.choose(payload.items,payload.matched);break;
    case 'backService':{
     const previous=serviceHistory.pop();
     if(previous?.id)select(previous.id,false);

@@ -1,4 +1,4 @@
-import {sourceScheduleDisplay} from './source-schedule.js';
+import {effectiveSiteDisplay} from './source-schedule.js';
 /** Map cards retain explicit association identity separately from source item identity. */
 export function bindingCardId(item, binding) {
  return `binding:${JSON.stringify([String(item),String(binding)])}`;
@@ -11,18 +11,21 @@ export function bindingCard(row, bindingId) {
  const parent=row.parent_item_id||row.id;
  const site=row.site_context?.sites?.find(value=>value.binding_id===bindingId);
  const facts=site?.effective;
- const contacts=facts?.contacts?.map(value=>({...value,type:value.channel==='website'?'web':value.channel,label:value.display||value.value}));
- const offers=place.display_offers??row.offers;
+ const projected=facts?effectiveSiteDisplay(facts,{timezone:row.hours_display?.timezone||'Europe/Rome'}):{};
+ const remote=['telephone','online'].includes(row.delivery_mode);
+ const declared=place.filter_facts;
+ const siteActions=place.actions||[],overridden=new Set(siteActions.map(action=>action.key));
+ const offers=declared&&Array.isArray(declared.prestations)?place.display_offers:row.offers;
  const needs=place.filter_facts?.prestations? [...new Set((offers||[]).map(value=>value.need))]:row.needs;
  return {...row,id:bindingCardId(parent,bindingId),parent_item_id:parent,
   selected_binding_id:bindingId,place,places:[place],site_count:1,
-  offers,needs,access_tags:place.access_tags??row.access_tags,
+  offers,needs,access_tags:declared&&('access' in declared||'conditions' in declared)?place.access_tags:row.access_tags,
   ...(facts?{map_binding_facts:true,catalogue_details:{...row.catalogue_details,...facts},
-   schedules:facts.schedules,contacts:contacts||[],conditions:facts.conditions||[],costs:facts.costs||[],
-   site_directions:facts.directions||'',
-   hours_display:sourceScheduleDisplay(facts.schedules,{timezone:row.hours_display?.timezone||'Europe/Rome'})}:{}),
-  geography:place.geography,actions:place.actions||row.actions,
-  placement:{...row.placement,section:place.geometry?'services':'needs_position',issue:place.geometry?null:'no_coordinates'}};
+   ...projected,schedules:facts.schedules,conditions:facts.conditions||[],costs:facts.costs||[],
+   site_directions:facts.directions||''}:{}),
+  geography:place.geography,
+  actions:[...(row.actions||[]).filter(action=>!overridden.has(action.key)),...siteActions],
+  placement:{...row.placement,section:remote?'directory':place.geometry?'services':'needs_position',issue:remote||place.geometry?null:'no_coordinates'}};
 }
 
 /** Expand explicit bindings once; retain one existing card when no binding is declared. */

@@ -30,6 +30,7 @@
   },
   "map": {
     "filter_count": "{label}: {count} services",
+    "location_choices": "Choose the card at the location you want.",
     "remote_services": "Remote services",
     "title": "Map",
     "nearby_places": "Services",

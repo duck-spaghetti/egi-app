@@ -30,6 +30,7 @@
   },
   "map": {
     "filter_count": "{label}: {count} خدمات",
+    "location_choices": "اختر بطاقة الموقع المطلوب.",
     "remote_services": "خدمات عن بُعد",
     "title": "الخريطة",
     "nearby_places": "الخدمات",
