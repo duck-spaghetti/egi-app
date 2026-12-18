@@ -6,6 +6,7 @@ import {escapeHtml,categoryCaption,folded,distanceKm,normalizeLang} from "../../
 
 /** createPresentation owns its behavior; dependencies and snapshots are explicit. */
 export function createPresentation({snapshot, context, translate}) {
+const categoryIcons=new Set(['mangiare','dormire','lavarsi','vestiti_coperte','multiservizi','salute','violenza','orientamento','documenti_diritti','istruzione','lavoro']);
 
 function t(key, params = {}, fallback = "") {
   return translate(key, params, fallback);
@@ -14,10 +15,9 @@ function t(key, params = {}, fallback = "") {
 /** UI-only category choices; source taxonomy and stored labels remain unchanged. */
 function displayCategory(category) {
  if(!category)return category;
- const known=new Set(['mangiare','dormire','lavarsi','vestiti_coperte','multiservizi','salute','violenza','orientamento','documenti_diritti','istruzione','lavoro']);
  return {...category,
   label:category.slug==='orientamento'?t('map.category_orientation',{},'Orientamento'):category.label,
-  icon_path:known.has(category.slug)?`/static/assets/icons/categories/${category.slug}.svg`:category.icon_path};
+  icon_path:categoryIcons.has(category.slug)?`/static/assets/icons/categories/${category.slug}.svg`:category.icon_path};
 }
 
 function normalizeExternalHref(value) {
@@ -715,7 +715,10 @@ function serviceButton(poi, matches = true, showAddress = true) {
 }
 
 /** A source unit without an offering category is not labeled as a service. */
-function cardBadge(poi){return categoryBadge(poi.raw?.preview_unit&&!poi.raw.preview_categories?.length?{label:'Unità della fonte'}:resolveCategory(poi));}
+function cardBadge(poi,category){
+ if(poi.raw?.preview_unit&&!poi.raw.preview_categories?.length)return categoryBadge({label:'Unità della fonte'});
+ return categoryBadge(category===undefined?resolveCategory(poi):category);
+}
 
 function categoryBadge(category, plain=false) {
   const c=displayCategory(category) || {};
@@ -986,9 +989,10 @@ function resolveCategory(poi) {
  return displayCategory(snapshot().categories.find(c=>c.id===poi.category_id)||normalizeEmbeddedCategory(poi.category)||null);
 }
 function describe(poi, now=new Date()) {
+ const category=resolveCategory(poi);
  return {title:serviceTitle(poi),kind:serviceKind(poi),organiser:serviceOrganiser(poi),
   sources:sourceNames(poi),sourceName:sourceName(poi),sourceCode:sourceCode(poi),
-  distance:serviceDistance(poi),category:resolveCategory(poi),categoryBadge:cardBadge(poi),
+  distance:serviceDistance(poi),category,categoryBadge:cardBadge(poi,category),
   status:sourceOpeningStatus(poi.raw?.hours_display,now),today:todayHours(poi.raw?.hours_display,now)};
 }
 

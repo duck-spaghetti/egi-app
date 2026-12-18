@@ -432,3 +432,10 @@ so recovery remains visible with Filters closed. A refusal with no supplied acti
 has no recovery button. B owns job/cache lifecycle, epoch/revision checks, aborts,
 complete identity/count validation and all new prepare/status/block transport.
 The component never displays cache keys, job IDs or partial result counts.
+
+Category presentation keeps its icon allowlist private to the presentation instance
+and resolves the category once per description. It does not cache mutable category
+outputs: language/revision changes are read on the next call, and callers cannot
+change source categories by editing a returned display category. Source-unit badges
+retain their dedicated label when no source category is declared. This removes
+repeated allocations without changing catalogue ownership or snapshot isolation.
