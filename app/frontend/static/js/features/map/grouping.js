@@ -1,20 +1,21 @@
 /** Deterministic display-space grouping; authoritative site/card coordinates never change. */
-export const CLUSTER_DISTANCE=60;
+export const CLUSTER_DISTANCE=48;
+const footprint=group=>group.members.length>1?clusterAppearance(group.cards.size).size:44;
 const siteKey=site=>String(site.key||site.viewKey||JSON.stringify([site.lng,site.lat,[...(site.serviceIds||[])].map(String).sort()]));
-/** Merge overlapping maximum-size symbol footprints at every zoom, using bounded grid neighbours. */
+/** Merge only overlapping symbol footprints at every zoom, using bounded grid neighbours. */
 export function clusterSites(entries,project){
  const cells=new Map(),groups=new Set(),cell=point=>[Math.floor(point.x/CLUSTER_DISTANCE),Math.floor(point.y/CLUSTER_DISTANCE)];
  const remove=group=>{cells.get(cell(group.point).join(':'))?.delete(group);groups.delete(group);};
  for(const site of [...entries].sort((a,b)=>siteKey(a).localeCompare(siteKey(b)))){
-  let group={site,members:[site],sumLng:site.lng,sumLat:site.lat,point:project([site.lng,site.lat]),key:siteKey(site)};
+  let group={site,members:[site],cards:new Set(site.serviceIds||[siteKey(site)]),sumLng:site.lng,sumLat:site.lat,point:project([site.lng,site.lat]),key:siteKey(site)};
   if(!Number.isFinite(group.point.x)||!Number.isFinite(group.point.y))continue;
   while(true){
    const [x,y]=cell(group.point),near=[];
-   for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++)for(const candidate of cells.get(`${x+dx}:${y+dy}`)||[]){const distance=Math.hypot(group.point.x-candidate.point.x,group.point.y-candidate.point.y);if(distance<CLUSTER_DISTANCE)near.push({candidate,distance});}
+   for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++)for(const candidate of cells.get(`${x+dx}:${y+dy}`)||[]){const distance=Math.hypot(group.point.x-candidate.point.x,group.point.y-candidate.point.y);if(distance<(footprint(group)+footprint(candidate))/2)near.push({candidate,distance});}
    near.sort((a,b)=>a.distance-b.distance||a.candidate.key.localeCompare(b.candidate.key));const other=near[0]?.candidate;if(!other)break;
    remove(other);
    const first=group.members.length>=other.members.length?group:other,second=first===group?other:group;
-   first.members.push(...second.members);first.sumLng+=second.sumLng;first.sumLat+=second.sumLat;first.key=[first.key,second.key].sort()[0];
+   first.members.push(...second.members);for(const id of second.cards)first.cards.add(id);first.sumLng+=second.sumLng;first.sumLat+=second.sumLat;first.key=[first.key,second.key].sort()[0];
    first.point=project([first.sumLng/first.members.length,first.sumLat/first.members.length]);group=first;
   }
   const key=cell(group.point).join(':');if(!cells.has(key))cells.set(key,new Set());cells.get(key).add(group);groups.add(group);

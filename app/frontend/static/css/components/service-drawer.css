@@ -214,11 +214,17 @@
 /* One compact launcher opens supported camera commands to the right and down. */
 .map-camera-controls {position:absolute;z-index:610;left:var(--map-edge-x,16px);width:48px;height:48px}
 .map-camera-control {display:grid;place-items:center;position:absolute;width:48px;height:48px;border:1px solid #fff9;border-radius:50%;background:var(--control-surface);color:var(--control-ink);box-shadow:0 4px 12px #0003;font:600 22px/1 "IBM Plex Sans",sans-serif;cursor:pointer;pointer-events:auto}
-.map-camera-control svg {width:24px;height:24px}
+.map-camera-control svg,.map-camera-control img {width:24px;height:24px}
 .map-camera-control[aria-pressed="true"] {background:var(--control-ink);color:var(--paper)}
 .map-camera-control:focus-visible {outline:3px solid var(--accent);outline-offset:3px}
-.map-control-commands {position:absolute;inset:0 auto auto 0;width:268px;height:268px;pointer-events:none}
+.map-control-commands {position:absolute;inset:0 auto auto 0;width:148px;height:148px;pointer-events:none}
 .map-control-commands[hidden],.map-camera-control[hidden],.map-bearing-compass[hidden] {display:none}
-.map-bearing-compass {position:absolute;left:60px;top:0;display:grid;place-items:center;width:40px;height:48px;color:var(--control-ink);border-radius:24px;background:var(--control-surface);font:600 10px/1 "IBM Plex Sans",sans-serif;pointer-events:none}
-.map-bearing-compass svg {width:22px;height:22px;transform-origin:center}
+.map-control-commands .map-camera-control {width:44px;height:44px}
+.map-side-left .map-camera-control {position:static;flex:none;width:var(--map-control-size);height:var(--map-control-size);min-width:44px}
+.map-side-left .map-view-toggle {font-size:18px;background:var(--control-surface);color:var(--control-ink)}
+.map-bearing-compass svg {width:32px;height:32px;transform-origin:center}
+@media (min-width:960px) {
+ .map-side-left {display:flex;left:calc(24px + var(--desktop-drawer-width) + 12px);bottom:calc(25px + var(--safe-bottom))}
+ .map-side-left > [data-sheet="filters"] {position:static;inset:auto}
+}
 .stage.sheet-open .map-camera-controls,.stage[data-drawer="full"] .map-camera-controls {visibility:hidden;pointer-events:none}

@@ -52,8 +52,8 @@ const live=c=>c.markers.filter(m=>!m.removed&&m.options.element.children?.[0]);
  map.update({},pois);
  const pins=live(created);
  assert.equal(pins.length,leafletMarkers.length);assert.equal(pins.length,3);
- const first=pins.find(m=>m.getElement().children[0].className==='map-card-cluster');assert(first);
- first.getElement().children[0].click();assert.equal(events.at(-1)[0],'choose');assert.equal(events.at(-1)[1].items.length,2);assert.equal(events.at(-1)[1].grouped,true);
+ const first=pins.find(m=>m.getElement().querySelector('.site-total'));assert(first);assert.equal(first.getElement().children[0].className,'place-marker');
+ first.getElement().querySelector('.place-target').click();assert.equal(events.at(-1)[0],'choose');assert.equal(events.at(-1)[1].items.length,2);assert(first.getElement().querySelector('.place-target').innerHTML.includes('multiple-services.svg'));
  // Re-render keeps the same marker elements (focus survives moves).
  const before=pins.map(m=>m.getElement());gl.fire('moveend');same(live(created).map(m=>m.getElement()),before);
  // Footprint clustering counts readable cards, including their selected member.
@@ -64,7 +64,7 @@ const live=c=>c.markers.filter(m=>!m.removed&&m.options.element.children?.[0]);
  assert.equal(events.filter(([type])=>type==='choose').length,choicesBefore,'a geographic cluster must not open the group sheet');
  assert.equal(gl.last.zoom,14,'a geographic cluster zooms in');assert.equal(clusters[0].getElement().children[0].getAttribute('aria-controls'),'map');
  same(gl.last.center,clusters[0].lngLat,'zoom is centred on the geographic cluster');
- leafletMarkers.find(m=>m.o.icon.html.className==='map-card-cluster').o.icon.html.click();
+ leafletMarkers.find(m=>m.ll[0]===41.9&&m.ll[1]===12.5).o.icon.html.querySelector('.place-target').click();
  assert.equal(flatEvents.at(-1)[0],'choose','a single place with several services still opens its group sheet');
  flatZoom=12;flat.update({},pois);
  const flatChoices=flatEvents.filter(([type])=>type==='choose').length;
@@ -94,7 +94,7 @@ const live=c=>c.markers.filter(m=>!m.removed&&m.options.element.children?.[0]);
  map.servicesVisible(false);assert.equal(live(created).filter(m=>m.getElement().children[0]?.className==='place-marker').length,0);
  map.servicesVisible(true);assert.equal(map.attach(m=>m),gl);assert.equal(map.attach((m,e)=>e.maplibre),lib);
  map.invalidate();assert.equal(gl.resized,true);
- const corrected=live(created).find(m=>m.getElement().children[0]?.className==='map-card-cluster'&&m.lngLat[0]===12.5&&m.lngLat[1]===41.9);
+ const corrected=live(created).find(m=>m.getElement().children[0]?.className==='place-marker'&&m.lngLat[0]===12.5&&m.lngLat[1]===41.9);
  pois[0].latitude=pois[1].latitude=41.91;pois[0].longitude=pois[1].longitude=12.51;
  map.update({},pois);flat.update({},pois);
  same(corrected.lngLat,[12.51,41.91],'3D reuses marker but accepts a corrected source coordinate');

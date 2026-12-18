@@ -5,7 +5,7 @@ import {attachStreetNames} from './street-names.js';
 import {createBridgeScene} from './bridge-scene.js';
 import {createTransportScene} from '../transport-scene/index.js';
 import {siteMarkers,positionMarkers} from "../map/pins.js";
-import {clusterSites,groupCardCount,groupChoice,updateGroupButton,CLUSTER_DISTANCE} from "../map/grouping.js";
+import {clusterSites,updateGroupButton,CLUSTER_DISTANCE} from "../map/grouping.js";
 import {createPlaceMarker,layoutPlaceNames} from "../map/place-markers.js";
 import {egiStyle,liftBridgeLabels,BASEMAP_BOUNDS} from "./style.js";
 /** createMap3d: the 3D mode's map module, on MapLibre GL JS, with the current map's interface.
@@ -144,7 +144,7 @@ export function createMap3d({context,sites,describe,emit,maplibre,pmtiles,transl
     const p=map.project([site.lng,site.lat]);return p.x>=-120&&p.x<=width+120&&p.y>=-120&&p.y<=height+120;
    });
    for(const {site,members,lngLat} of clusterSites(onscreen,p=>runtime.map.project(p))){
-    const count=groupCardCount(members),clustered=members.length>1||count>1;
+    const clustered=members.length>1;
     const key=!clustered?site.key:`cluster:${members.map(s=>s.key).sort().join('|')}`;
     let entry=runtime.markers.get(key);
     if(!entry){
@@ -154,7 +154,7 @@ export function createMap3d({context,sites,describe,emit,maplibre,pmtiles,transl
       el.addEventListener('click',event=>{
        event?.stopPropagation?.();
        if(entry.data.members.length>1)move({center:entry.data.lngLat,zoom:Math.min(map.getMaxZoom(),map.getZoom()+2)});
-       else emit('choose',groupChoice(entry.data.members));
+
       });
      }else{
       entry.view=createPlaceMarker({onExpand:value=>{expandedKey=value===false?null:entry.data.site.key;render();if(value===false)emit('dismissPlace');},onChoose:payload=>emit('choose',payload)});

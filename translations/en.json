@@ -40,7 +40,9 @@
       "zoom_in": "Zoom in",
       "zoom_out": "Zoom out",
       "north": "Orient north",
-      "bearing": "Bearing {bearing}°"
+      "bearing": "Bearing {bearing}°",
+      "view2d": "Switch to 2D view",
+      "view3d": "Switch to 3D view"
     },
     "engine": {
       "menu": "Map menu",

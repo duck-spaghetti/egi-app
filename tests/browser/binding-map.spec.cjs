@@ -29,7 +29,7 @@ async function fixture(page,{extraContacts=false,extraRefinements=false,denseMar
    return route.fulfill({json:{...snapshot,item:parent,details:{description:'Parent description',prestations:[offer('P')],contacts:[],schedules:[],conditions:[],costs:[]},site_context:{common:{},sites}}});}
   return route.fulfill({json:{...snapshot,items:dataRows,result_counts:{services_total:2},coverage:{total:2,offset:0,limit:200,next_offset:null,complete:true}}});
  });
- await page.addInitScript(()=>Object.defineProperty(navigator,'share',{value:async data=>{window.lastSharedUrl=data.url;}}));
+ await page.addInitScript(()=>Object.defineProperty(navigator,'share',{configurable:true,value:async data=>{window.lastSharedUrl=data.url;}}));
  return errors;
 }
 function path(view='2d',extra=''){return '/map?lang=it&vista='+view+'&catalogue='+encodeURIComponent(contextKey)+extra;}
@@ -191,15 +191,16 @@ for(const [width,height,language,zoom,motion]of [[629,662,'it',100,'no-preferenc
  await page.addInitScript(()=>{void import('/static/vendor/maplibre-gl-6.19.0/maplibre-gl.mjs').then(engine=>{const original=engine.Map.prototype.on;engine.Map.prototype.on=function(...args){window.__actualGL=this;return original.apply(this,args);};});});
  if(zoom===200)await page.addInitScript(()=>window.localStorage.setItem('egi-text-zoom','200'));
  await page.goto(path('3d').replace('lang=it','lang='+language));await expect(page.locator('#list-count')).toHaveText('3');await expect(page.locator('#map .maplibregl-canvas')).toHaveCount(1);
- const fan=page.locator('#map-control-commands'),toggle=page.locator('#map-controls-toggle'),compass=page.locator('#map-bearing-compass');await expect(fan).toBeHidden();await expect(compass).toBeHidden();await expect(page.locator('#view3d-toggle,.maplibregl-ctrl-compass,.map3d-controls')).toHaveCount(0);
- await toggle.click();await expect(fan).toBeVisible();await expect(fan.locator('button:visible')).toHaveCount(6);
+ const fan=page.locator('#map-control-commands'),toggle=page.locator('#map-controls-toggle'),compass=page.locator('#map-bearing-compass');await expect(fan).toBeHidden();await expect(compass).toBeHidden();await expect(page.locator('.maplibregl-ctrl-compass,.map3d-controls')).toHaveCount(0);
+ await toggle.click();await expect(fan).toBeVisible();await expect(fan.locator('button:visible')).toHaveCount(4);
  const boxes=await fan.locator('button:visible').evaluateAll(nodes=>nodes.map(node=>{const box=node.getBoundingClientRect();return {left:box.left,right:box.right,top:box.top,bottom:box.bottom};}));
  for(const a of boxes){expect(a.left).toBeGreaterThanOrEqual(0);expect(a.right).toBeLessThanOrEqual(width);expect(a.top).toBeGreaterThanOrEqual(0);expect(a.bottom).toBeLessThanOrEqual(height);}for(let i=0;i<boxes.length;i++)for(let j=i+1;j<boxes.length;j++){const a=boxes[i],b=boxes[j];expect(Math.max(0,Math.min(a.right,b.right)-Math.max(a.left,b.left))*Math.max(0,Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top))).toBe(0);}
  await fan.locator('[data-map-command="rotate_right"]').click();await expect.poll(()=>page.evaluate(()=>Math.round(window.__actualGL.getBearing()))).toBe(30);await expect(compass).toBeVisible();
- await fan.locator('[data-map-command="tilt"]').click();await expect.poll(()=>page.evaluate(()=>Math.round(window.__actualGL.getPitch()))).toBe(0);expect(await page.evaluate(()=>Math.round(window.__actualGL.getBearing()))).toBe(30);
- await fan.locator('[data-map-command="north"]').click();await expect.poll(()=>page.evaluate(()=>Math.round(window.__actualGL.getBearing()))).toBe(0);await expect(compass).toBeHidden();expect(await page.evaluate(()=>Math.round(window.__actualGL.getPitch()))).toBe(0);
- await fan.locator('[data-map-command="tilt"]').click();await expect.poll(()=>page.evaluate(()=>Math.round(window.__actualGL.getPitch()))).toBe(55);await expect(fan.locator('[data-map-command="tilt"]')).toHaveAttribute('aria-pressed','true');
- await fan.locator('[data-map-command="rotate_right"]').click();await expect(compass).toBeVisible();await toggle.click();await expect(fan).toBeHidden();await expect(compass).toBeVisible();await toggle.click();await fan.locator('[data-map-command="tilt"]').focus();await page.keyboard.press('Escape');await expect(toggle).toBeFocused();await expect(fan).toBeHidden();await toggle.click();await page.screenshot({path:info.outputPath('camera-fan.png')});expect(errors).toEqual([]);
+ const stack=await page.locator('#map-bearing-compass,#view3d-toggle,.map-side-left [data-sheet="filters"]').evaluateAll(nodes=>nodes.map(node=>({id:node.id,top:node.getBoundingClientRect().top})));expect(stack[0].top).toBeLessThan(stack[1].top);expect(stack[1].top).toBeLessThan(stack[2].top);
+ await page.locator('#view3d-toggle').click();await expect.poll(()=>page.evaluate(()=>Math.round(window.__actualGL.getPitch()))).toBe(0);expect(await page.evaluate(()=>Math.round(window.__actualGL.getBearing()))).toBe(30);
+ await compass.click();await expect.poll(()=>page.evaluate(()=>Math.round(window.__actualGL.getBearing()))).toBe(0);await expect(compass).toBeHidden();expect(await page.evaluate(()=>Math.round(window.__actualGL.getPitch()))).toBe(0);
+ await page.locator('#view3d-toggle').click();await expect.poll(()=>page.evaluate(()=>Math.round(window.__actualGL.getPitch()))).toBe(55);await expect(page.locator('#view3d-toggle')).toHaveAttribute('aria-pressed','true');
+ await toggle.click();await fan.locator('[data-map-command="rotate_right"]').click();await expect(compass).toBeVisible();await toggle.click();await expect(fan).toBeHidden();await expect(compass).toBeVisible();await toggle.click();await fan.locator('[data-map-command="zoom_in"]').focus();await page.keyboard.press('Escape');await expect(toggle).toBeFocused();await expect(fan).toBeHidden();await toggle.click();await page.screenshot({path:info.outputPath('camera-fan.png')});expect(errors).toEqual([]);
 });
 
 for(const view of ['2d','3d'])test('device acquisition and pixel recenter preserve a manual reference '+view,async({page})=>{
@@ -219,23 +220,23 @@ for(const view of ['2d','3d'])test('device acquisition and pixel recenter preser
  await page.locator('.drawer-menu').click();await page.locator('#map-renderer-switch').click();await expect(page.locator('#map-renderer-switch')).toHaveAttribute('data-engine',view==='3d'?'2d':'3d');await expect(page.locator('#recenter-map')).toHaveAttribute('data-centered','true');await expect(page.locator('#reference-status')).toHaveText(reference);expect(await page.evaluate(()=>window.__fixRequests)).toBe(1);expect(errors).toEqual([]);
 });
 
-for(const view of ['2d','3d'])for(const density of [true,'nearby'])test('maximum-zoom groups expose all exact cards '+view+' '+density,async({page},info)=>{
- const errors=await fixture(page,{denseMarkers:density});await page.emulateMedia({reducedMotion:'reduce'});
+for(const view of ['2d','3d'])test('overlap clusters zoom and single-site groups keep special icons '+view,async({page},info)=>{
+ const errors=await fixture(page);await page.emulateMedia({reducedMotion:'reduce'});
  await page.addInitScript(complete=>{
   if(complete)void import('/static/vendor/maplibre-gl-6.19.0/maplibre-gl.mjs').then(engine=>{const original=engine.Map.prototype.on;engine.Map.prototype.on=function(...args){window.__actualGL=this;return original.apply(this,args);};});
   let leaflet;Object.defineProperty(window,'L',{configurable:true,get:()=>leaflet,set(value){leaflet=value;const initialize=value.Map.prototype.initialize;value.Map.prototype.initialize=function(...args){window.__actualLeaflet=this;return initialize.apply(this,args);};}});
  },view==='3d');
  await page.goto(path(view));await expect(page.locator('#list-count')).toHaveText('3');
  await page.evaluate(complete=>{if(complete)window.__actualGL.jumpTo({center:[12.49,41.9],zoom:19,bearing:37,pitch:55});else window.__actualLeaflet.setView([41.9,12.49],20,{animate:false});},view==='3d');
- const group=page.locator('#map .map-card-cluster');await expect(group).toHaveCount(1);await expect(group).toHaveText('3');await expect(group).toHaveAccessibleName('3 schede nel gruppo');await expect(page.locator('.place-fan,.place-stem,.place-ground')).toHaveCount(0);
- const before=await page.evaluate(complete=>{const map=complete?window.__actualGL:window.__actualLeaflet;return {center:map.getCenter(),zoom:map.getZoom()};},view==='3d');
- await group.focus();await page.keyboard.press('Enter');await expect(page.locator('#sheet-detail .place-service-list [data-service-id]')).toHaveCount(3);await expect(page.locator('#detail-content')).toContainText('Via X');await expect(page.locator('#detail-content')).toContainText('Via Y');await expect(page.locator('[data-frame-group]')).toBeVisible();
- const after=await page.evaluate(complete=>{const map=complete?window.__actualGL:window.__actualLeaflet;return {center:map.getCenter(),zoom:map.getZoom()};},view==='3d');expect(after).toEqual(before);
- await page.locator('#sheet-detail .place-service-list [data-service-id]').filter({hasText:'Via Y'}).click();await expect(page.locator('#detail-top')).toContainText('Via Y');await expect(page.locator('#sec-orari')).toContainText('11:00–12:00');await expect(group).toHaveAttribute('data-selected','true');await expect(group).toHaveText('3');
- await page.getByRole('button',{name:'Condividi la scheda',exact:true}).click();expect(new URL(await page.evaluate(()=>window.lastSharedUrl)).searchParams.get('binding')).toBe(id(12));
- await page.evaluate(complete=>{if(complete)window.__actualGL.jumpTo({bearing:-73,pitch:0});else window.__actualLeaflet.setZoom(19,{animate:false});},view==='3d');await expect(group).toHaveCount(1);await expect(group).toHaveAttribute('data-selected','true');await expect(page.locator('#list-count')).toHaveText('3');await page.screenshot({path:info.outputPath('dense-selected.png')});
- // The selected card's group remains reachable and offers framing without changing data.
- await group.click();await expect(page.locator('#sheet-detail .place-service-list [data-service-id]')).toHaveCount(3);await page.locator('[data-frame-group]').click();await expect(page.locator('#list-count')).toHaveText('3');await expect(page.locator('#sheet-detail .place-service-list [data-service-id]')).toHaveCount(3);expect(errors).toEqual([]);
+ const site=page.locator('#map .place-target').filter({has:page.locator('.site-total')});await expect(site).toHaveCount(1);await expect(site.locator('.site-total')).toHaveText('2');await expect(site.locator('img[src$="multiple-services.svg"]')).toHaveCount(1);
+ await site.click();await expect(page.locator('#sheet-detail .place-service-list [data-service-id]')).toHaveCount(2);await expect(page.locator('#sheet-detail')).toContainText('Via X');await expect(page.locator('[data-frame-group]')).toHaveCount(0);
+ await page.locator('#sheet-detail [data-close-service]').click();
+ await fixture(page,{denseMarkers:'nearby'});await page.goto(path(view));await expect(page.locator('#list-count')).toHaveText('3');
+ await page.evaluate(complete=>{if(complete)window.__actualGL.jumpTo({center:[12.49,41.9],zoom:16,bearing:0,pitch:0});else window.__actualLeaflet.setView([41.9,12.49],16,{animate:false});},view==='3d');
+ const cluster=page.locator('#map .map-card-cluster');await expect(cluster).toHaveCount(1);await expect(cluster).toHaveText('3');
+ await cluster.focus();await page.keyboard.press('Enter');await expect(page.locator('#sheet-detail')).not.toHaveClass(/shown/);
+ await expect.poll(()=>page.evaluate(complete=>(complete?window.__actualGL:window.__actualLeaflet).getZoom(),view==='3d')).toBe(18);
+ await page.screenshot({path:info.outputPath('site-icon-and-geographic-zoom.png')});expect(errors).toEqual([]);
 });
 
 
@@ -252,10 +253,9 @@ test('B whole journey retains a crowded binding through controls, location and e
   Object.defineProperty(navigator,'geolocation',{value:{getCurrentPosition(success){window.__fixRequests++;success({coords:{latitude:41.9,longitude:12.49}});}}});
  });
  await page.goto(path('3d'));await expect(page.locator('#list-count')).toHaveText('3');const identity=await page.evaluate(()=>window.__journeyIdentity);
- await page.locator('#map-controls-toggle').click();await page.locator('[data-map-command="rotate_right"]').click();await page.locator('[data-map-command="tilt"]').click();await expect(page.locator('#map-bearing-compass')).toBeVisible();await page.keyboard.press('Escape');
+ await page.locator('#map-controls-toggle').click();await page.locator('[data-map-command="rotate_right"]').click();await page.locator('#view3d-toggle').click();await expect(page.locator('#map-bearing-compass')).toBeVisible();await page.keyboard.press('Escape');
  await page.locator('#recenter-map').click();await expect(page.locator('#recenter-map')).toHaveAttribute('data-centered','true');
- await page.locator('#view-toggle').click();await page.locator('#service-query').fill('Alpha');await expect(page.locator('#list-count')).toHaveText('2');await page.locator('#list-categories [data-need="cibo"]').click();await page.locator('#view-toggle').press('Home');
- const group=page.locator('#map .map-card-cluster');await expect(group).toHaveText('3');await group.click();await page.locator('.place-service-list [data-service-id]').filter({hasText:'Via Y'}).click();await expect(page.locator('#sec-orari')).toContainText('11:00–12:00');
+ await page.locator('#view-toggle').click();await page.locator('#service-query').fill('Alpha');await expect(page.locator('#list-count')).toHaveText('2');await page.locator('#list-categories [data-need="cibo"]').click();await page.locator('#poi-list .poi-item').filter({hasText:'Via Y'}).click();await expect(page.locator('#sec-orari')).toContainText('11:00–12:00');
  for(const mode of ['2d','3d','2d','3d']){
   await page.locator('#detail-bar [data-service-options]').click();await page.locator('.service-options-dialog [data-map-menu]').click();await page.locator('#map-renderer-switch').click();await expect(page.locator('#map-renderer-switch')).toHaveAttribute('data-engine',mode);
   await expect(page.locator('#detail-top')).toContainText('Via Y');await expect(page.locator('#sec-orari')).toContainText('11:00–12:00');await expect(page.locator('#list-count')).toHaveText('2');await expect(page.locator('#service-query')).toHaveValue('Alpha');await expect(page.locator('#map .map-card-cluster')).toHaveAttribute('data-selected','true');await expect(page.locator('#map .user-dot')).toHaveCount(1);
@@ -350,4 +350,12 @@ test('disposing a dirty report aborts reads and removes its unload guard',async(
 
 test('report popup stays readable at 320 pixels with Arabic and enlarged text',async({page},info)=>{
  await reportFixture(page);await page.setViewportSize({width:320,height:662});await page.addInitScript(()=>window.localStorage.setItem('egi-text-zoom','200'));await page.goto(path().replace('lang=it','lang=ar'));await page.locator('#view-toggle').click();await page.locator('#poi-list .poi-item').filter({hasText:'Via Y'}).click();await page.locator('#detail-content [data-map-report]').click();const modal=page.locator('.map-report-dialog[open]');await expect(modal.locator('[data-map-report-form]')).toBeVisible();const box=await modal.boundingBox();expect(box.x).toBeGreaterThanOrEqual(0);expect(box.x+box.width).toBeLessThanOrEqual(320);expect(await modal.evaluate(node=>node.scrollWidth<=node.clientWidth)).toBe(true);await modal.locator('[data-report-select][value="card/provider"]').check();await modal.locator('[data-entry-correction]').filter({visible:true}).fill('جهة مقترحة');await modal.locator('[type="submit"]').click();await expect(modal.locator('[data-report-send]')).toBeVisible();await page.screenshot({path:info.outputPath('report-ar-320-200.png')});
+});
+
+
+test('disabled management action has opaque styling and separate spacing',async({page})=>{
+ const errors=await fixture(page);await page.setViewportSize({width:319,height:649});await page.goto(path('3d','&servizio='+id(1)+'&binding='+id(11)));
+ const claim=page.locator('.service-end-actions .claim-service'),report=page.locator('.service-end-actions .report-error');await expect(claim).toBeDisabled();
+ const treatment=await claim.evaluate(node=>{const style=window.getComputedStyle(node);return {background:style.backgroundColor,opacity:style.opacity};});expect(treatment).toEqual({background:'rgb(236, 235, 230)',opacity:'1'});
+ const a=await claim.boundingBox(),b=await report.boundingBox();expect(b.y-a.y-a.height).toBeGreaterThanOrEqual(11);expect(errors).toEqual([]);
 });

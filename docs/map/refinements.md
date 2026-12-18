@@ -111,10 +111,12 @@ forces a mode change. No dependency or basemap provider is added.
 
 ## Map refinements B02 — EGI-282
 
-One pill-style launcher below the brand opens camera commands in a lower-right
-quarter circle. Commands are zoom in/out, rotate left/right, north and binary tilt.
-The shared camera owner binds/unbinds the current engine; native GL camera controls
-and the separate renderer/2D–3D shortcut are removed. Leaflet exposes zoom only.
+A map/settings pill below the brand opens a compact lower-right fan containing
+zoom in/out and rotate left/right. Its two close tiers keep 44px target boxes
+disjoint within 148px. The graphical compass/north button and binary 2D/3D button
+form a separate left-hand stack directly above Filters. The shared camera owner
+binds/unbinds the current engine; the 2D/3D button changes MapLibre pitch, never
+renderer. Leaflet exposes zoom only; its renderer switch remains in the menu.
 
 North changes bearing only. Tilt changes pitch only between zero and the fixed
 55-degree ON view; opening another card preserves the chosen perspective. A bearing
@@ -150,8 +152,10 @@ coarse fallback, bounds, stale callbacks, cancellation and marker distinctions.
 ## Map refinements B04 — EGI-284
 
 Both engines use deterministic screen-footprint grouping at every zoom, including
-coincident points at their maximum zoom. The shared 60 CSS pixel separation includes
-the maximum 48 px count symbol and selection/focus clearance. Site/card identities
+coincident points at their maximum zoom. Only actual circular target-footprint
+overlap merges markers: 44px for a site, the actual count-symbol diameter for an
+aggregate (up to 48px). The 48px neighbour grid is a search bound, not a proximity
+clustering threshold. Nearby targets with no overlap remain separate. Site/card identities
 and authoritative coordinates stay intact; only a group's display anchor averages
 its members. Input order does not alter membership, and camera/resize changes
 reconcile stable surviving nodes using the current projection.
@@ -162,8 +166,9 @@ count a card twice. Activating a geographic cluster of distinct site markers zoo
 in by two levels around its display anchor, capped at the engine maximum, without
 opening a group sheet. Only a single site containing several services opens the
 existing service chooser with each card's site/address and outside-filter state.
-The optional frame-group action is explicit. Selecting a member highlights
-its containing group. No cluster cutoff, native spiderfy, radial pin fan, raised
+A single multiservice site always keeps its special icon and count badge, even
+when its services share one category. Its sheet has no frame-group button. Selecting
+a member highlights its containing group. No cluster cutoff, native spiderfy, radial pin fan, raised
 selected head or displacement connector remains. The unused Leaflet markercluster
 runtime imports were removed; no package/dependency was added.
 
@@ -240,7 +245,12 @@ Evidence reads have local failure handling: they do not clear the catalogue or c
 another card. Selection/language changes and disposal abort old reads and remove the
 popup. The source protocol is optional on older compositions: absence yields an
 unavailable-source note, with no dummy reference. The retained Rome schema is not
-migrated by this work. Its running preview cannot establish the new provider contract.
+modified by this work. For the user-authorized follow-up preview alignment, a
+separate owned copy of that catalogue installs existing migrations 122–124; exact
+source/catalogue/editorial fingerprints match before and after deployment. The
+updated Map backend uses this copy while the original Rome database and 55128
+preview remain unchanged. Actual HTTP reads return field references and quoted
+fragments from this real copied catalogue, without synthetic source injection.
 
 Actual owned PostgreSQL → B101 → HTTP checks pass for exact quoted content, private
 and published separation, stale/foreign/invalid targets, unknown reference, missing
@@ -361,3 +371,11 @@ Historical Integration is still blocked at preflight by its absent pinned siblin
 the owned native end-to-end checks remain separately identified evidence. Both final
 review axes have no remaining actionable findings. Acceptance and any delivery beyond
 local commits remain with the user.
+
+## Review follow-up verification
+
+The approved follow-up restores the standalone 2D/3D shortcut and graphical north
+reset above Filters, tightens the fan, reserves numeric clusters for overlapping
+site markers, removes group framing and spaces the disabled management action.
+Camera values remain independent; MapLibre stays mounted during perspective changes.
+The management placeholder has an opaque pale-gray disabled treatment.

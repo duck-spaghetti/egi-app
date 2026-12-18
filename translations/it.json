@@ -40,7 +40,9 @@
       "zoom_in": "Avvicina",
       "zoom_out": "Allontana",
       "north": "Orienta a nord",
-      "bearing": "Orientamento {bearing}°"
+      "bearing": "Orientamento {bearing}°",
+      "view2d": "Passa alla vista 2D",
+      "view3d": "Passa alla vista 3D"
     },
     "engine": {
       "menu": "Menu della mappa",

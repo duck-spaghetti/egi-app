@@ -22,7 +22,7 @@ export function iconPath(iconPath) {
 
 export function pinHtml(poi, describe, geographies = [poi.raw?.geography]) {
   const categories = poi.site_categories || [describe(poi).category || {label:poi.category_label,color:poi.category_color,icon_path:poi.category_icon_path}];
-  const multi=poi.group_count>1, mixed=categories.length>1&&(multi||poi.raw?.data_status==='unreviewed_operator_export');
+  const multi=poi.group_count>1, mixed=multi||(categories.length>1&&poi.raw?.data_status==='unreviewed_operator_export');
   const category=categories[0]||{};
   const icon=iconPath(mixed?'icons/ui/multiple-services.svg':category.icon_path);
   const glyph=icon?`<img src="${escapeHtml(icon)}" alt="">`:escapeHtml(String(category.label||category.slug||'•').trim().charAt(0).toUpperCase());

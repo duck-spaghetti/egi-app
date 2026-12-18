@@ -307,7 +307,7 @@ function placeTransit(items){
  for(const poi of orderedSiblings(items)){const badge=transit.badge(poi);if(badge)return badge;}
  return '';
 }
-function openServiceChooser(items, matched = new Set(items.map(p=>p.id)),{frameGroup=false}={}) {
+function openServiceChooser(items, matched = new Set(items.map(p=>p.id))) {
   fieldEvidence.clear();reports.invalidate();
   detailGeneration++;
   if (items.length === 1) return emit("select",{id:items[0].id});
@@ -322,12 +322,11 @@ function openServiceChooser(items, matched = new Set(items.map(p=>p.id)),{frameG
   const local=items.some(p=>p.raw?.preview_members);
   const count=items.some(p=>p.raw?.preview_unit)?`${new Set(items.map(p=>p.id)).size} unità della fonte`:local?`${new Set(items.map(p=>p.id)).size} schede proposte`:t('map.card.services_count',{count:items.length},`${items.length} servizi`);
   document.querySelector("#sheet-detail .sheet-head").innerHTML =
-    `<div class="place-heading"><div>${frameGroup?`<button type="button" class="place-frame-group" data-frame-group>${escapeHtml(t('map.group.frame',{},'Inquadra il gruppo'))}</button>`:''}<div class="place-title-row"><h2>${escapeHtml(commonName || t('map.card.services_at_point',{},'Servizi in questo punto'))}</h2><p class="place-service-count">${escapeHtml(count)}</p></div>
+    `<div class="place-heading"><div><div class="place-title-row"><h2>${escapeHtml(commonName || t('map.card.services_at_point',{},'Servizi in questo punto'))}</h2><p class="place-service-count">${escapeHtml(count)}</p></div>
      ${commonAddress&&commonAddress!==commonName?`<p class="place-service-address">${escapeHtml(commonAddress)}</p>`:''}<div class="place-transit-summary">${placeTransit(items)}</div>${local?renderAddressAlternatives(items)+renderAddressComparison(items):''}</div></div>`;
   document.getElementById("detail-content").innerHTML =
     `<ul class="place-service-list">${items.map(p=>`<li>${renderListItem(p,{position:'site',selectAttribute:'data-service-id',showAddress:!commonAddress,matches:matched.has(p.id),showTransit:false})}</li>`).join("")}</ul>
      <p class="source-note">${items.some(p=>p.raw?.preview_unit)?"Unità della fonte associate a posizioni osservate; istituti, sedi e offerte restano distinti.":commonAddress?"Servizi nella stessa posizione secondo le fonti; ogni servizio mantiene le proprie caratteristiche.":t('map.location_choices',{},'Scegli la scheda nella sede desiderata.')}</p>`;
-  document.querySelector('[data-frame-group]')?.addEventListener('click',()=>emit('frameGroup'),{signal:scope.signal});
   bindServiceButtons();
   favoriteControls?.sync();
   document.querySelector("#sheet-detail .sheet-body").scrollTop=0;

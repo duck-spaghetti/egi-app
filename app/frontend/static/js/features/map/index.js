@@ -1,6 +1,6 @@
 import {siteMarkers,PIN_SIZE,PIN_ANCHOR,positionMarkers,USER_DOT_SIZE} from './pins.js';
 import {createPlaceMarker,layoutPlaceNames} from './place-markers.js';
-import {clusterSites,groupCardCount,groupChoice,updateGroupButton} from './grouping.js';
+import {clusterSites,updateGroupButton} from './grouping.js';
 /** Own the lightweight Leaflet renderer, sharing identities, footprints and chooser with GL. */
 export function createMap({context,sites,describe,emit,translate=(_key,_params,fallback)=>fallback,leaflet=L}){
  const L=leaflet,runtime={map:null,markersLayer:null,cityBounds:null,positions:[],positionKey:null};
@@ -23,14 +23,14 @@ export function createMap({context,sites,describe,emit,translate=(_key,_params,f
   const size=map.getSize?.(),visible=size?currentSites.filter(site=>{const p=map.latLngToContainerPoint([site.lat,site.lng]);return p.x>=-80&&p.x<=size.x+80&&p.y>=-80&&p.y<=size.y+80;}):currentSites;
   const next=new Map();
   for(const group of clusterSites(visible,([lng,lat])=>map.latLngToContainerPoint([lat,lng]))){
-   const {site,members,lngLat}=group,count=groupCardCount(members),clustered=members.length>1||count>1,key=clustered?'cluster:'+members.map(site=>site.key||site.viewKey||site.serviceIds.join(',')).sort().join('|'):site.key;
+   const {site,members,lngLat}=group,clustered=members.length>1,key=clustered?'cluster:'+members.map(site=>site.key||site.viewKey||site.serviceIds.join(',')).sort().join('|'):site.key;
    let entry=entries.get(key);
    if(!entry){
     entry={group};let element;
     if(clustered){element=document.createElement('button');element.type='button';element.className='map-card-cluster';element.addEventListener('click',event=>{
      event.stopPropagation?.();
      if(entry.group.members.length>1)map.setView(entry.group.lngLat.slice().reverse(),Math.min(map.getMaxZoom(),map.getZoom()+2),{animate:false});
-     else emit('choose',groupChoice(entry.group.members));
+
     });}
     else{entry.view=createPlaceMarker({onExpand:value=>{expandedKey=value===false?null:key;if(value===false)emit('dismissPlace');},onChoose:payload=>emit('choose',payload)});element=entry.view.el;}
     entry.element=element;entry.marker=L.marker([lngLat[1],lngLat[0]],{icon:L.divIcon({className:'place-leaflet',html:element,iconSize:PIN_SIZE,iconAnchor:PIN_ANCHOR}),keyboard:false,bubblingMouseEvents:false});runtime.markersLayer.addLayer(entry.marker);

@@ -24,8 +24,8 @@ const assert=require('node:assert/strict');const {environment}=require('./module
  const singleSite=siteMarkers([unnamed[0]],{sites,describe})[0];assert.equal(singleSite.name,'A');
  const sameCategorySites={groups:list=>[list],siblings:()=>pois.slice(0,2)};
  const sameCategory=siteMarkers(pois.slice(0,2),{sites:sameCategorySites,describe})[0];
- assert.match(sameCategory.html,/place-dot single/);assert.match(sameCategory.html,/icons\/food.svg/);assert.match(sameCategory.html,/site-total">2</);
- assert(!sameCategory.html.includes('multiple-services.svg'));
+ assert.match(sameCategory.html,/place-dot multi/);assert.match(sameCategory.html,/site-total">2</);
+ assert(sameCategory.html.includes('multiple-services.svg'),'every multiservice site retains its special icon, including one category');
  const translated=siteMarkers(unnamed,{sites,describe,translate:(key,p,f)=>key==='map.places.several'?'خدمات متعددة':f})[0];assert.equal(translated.compactName,'خدمات متعددة');
  console.log('PASS: shared pin markup, labels and selection payload');
 })().catch(error=>{console.error(error);process.exitCode=1;});

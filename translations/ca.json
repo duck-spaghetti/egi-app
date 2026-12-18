@@ -14,7 +14,9 @@
       "zoom_in": "Apropa",
       "zoom_out": "Allunya",
       "north": "Orienta al nord",
-      "bearing": "Orientació {bearing}°"
+      "bearing": "Orientació {bearing}°",
+      "view2d": "Canvia a la vista 2D",
+      "view3d": "Canvia a la vista 3D"
     },
     "engine": {
       "menu": "Menú del mapa",

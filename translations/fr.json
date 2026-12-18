@@ -40,7 +40,9 @@
       "zoom_in": "Zoom avant",
       "zoom_out": "Zoom arrière",
       "north": "Orienter vers le nord",
-      "bearing": "Orientation {bearing}°"
+      "bearing": "Orientation {bearing}°",
+      "view2d": "Passer à la vue 2D",
+      "view3d": "Passer à la vue 3D"
     },
     "engine": {
       "menu": "Menu de la carte",
