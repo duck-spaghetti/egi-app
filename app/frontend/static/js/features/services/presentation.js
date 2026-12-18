@@ -17,7 +17,7 @@ function displayCategory(category) {
  if(!category)return category;
  return {...category,
   label:category.slug==='orientamento'?t('map.category_orientation',{},'Orientamento'):category.label,
-  icon_path:categoryIcons.has(category.slug)?`/static/assets/icons/categories/${category.slug}.svg`:category.icon_path};
+  icon_path:category.slug==='beni_essenziali'?'/static/assets/icons/categories/vestiti_coperte.svg':categoryIcons.has(category.slug)?`/static/assets/icons/categories/${category.slug}.svg`:category.icon_path};
 }
 
 function normalizeExternalHref(value) {

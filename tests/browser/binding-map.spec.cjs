@@ -54,13 +54,15 @@ for(const view of ['2d','3d'])test('three association cards, exact sheet, counte
  await expect(page.locator('#toast')).toContainText('non disponibile');await expect(page.locator('#sheet-detail')).not.toHaveClass(/shown/);
  expect(errors).toEqual([]);
 });
-for(const [width,height,zoom,language] of [[629,662,100,'it'],[390,844,100,'it'],[320,568,200,'it'],[390,844,100,'ar'],[1366,900,100,'it']])test('vertical counted choices '+width+' '+zoom+' '+language,async({page},info)=>{
+for(const [width,height,zoom,language] of [[629,662,100,'it'],[390,844,100,'it'],[320,568,200,'it'],[390,844,100,'ar'],[1366,900,100,'it']])test('wrapping readable counted choices '+width+' '+zoom+' '+language,async({page},info)=>{
  const errors=await fixture(page);await page.setViewportSize({width,height});
  if(zoom===200)await page.addInitScript(()=>window.localStorage.setItem('egi-text-zoom','200'));
  await page.goto(path().replace('lang=it','lang='+language));await expect(page.locator('#list-count')).toHaveText('3');
  await page.locator('#view-toggle').click();await page.locator('#view-toggle').press('End');await page.locator('#list-categories [data-need="cibo"]').click();
- const boxes=await page.locator('#list-offers .offer-chip').evaluateAll(nodes=>nodes.map(node=>{const b=node.getBoundingClientRect();return {x:b.x,y:b.y,bottom:b.bottom,width:b.width};}));
- expect(boxes).toHaveLength(3);for(let i=1;i<boxes.length;i++){expect(boxes[i].y).toBeGreaterThanOrEqual(boxes[i-1].bottom);expect(Math.abs(boxes[i].x-boxes[0].x)).toBeLessThan(1);}
+ const boxes=await page.locator('#list-offers .offer-chip').evaluateAll(nodes=>nodes.map(node=>{const b=node.getBoundingClientRect();return {x:b.x,y:b.y,right:b.right,bottom:b.bottom,width:b.width};}));
+ expect(boxes).toHaveLength(3);for(let i=0;i<boxes.length;i++)for(let j=i+1;j<boxes.length;j++){const a=boxes[i],b=boxes[j];expect(Math.max(0,Math.min(a.right,b.right)-Math.max(a.x,b.x))*Math.max(0,Math.min(a.bottom,b.bottom)-Math.max(a.y,b.y))).toBe(0);}
+ const contrast=await page.locator('#list-offers .offer-chip').evaluateAll(nodes=>nodes.map(node=>{const light=color=>{const c=color.match(/[0-9.]+/g).slice(0,3).map(Number).map(v=>{v/=255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4;});return c[0]*.2126+c[1]*.7152+c[2]*.0722;};const style=window.getComputedStyle(node),a=light(style.backgroundColor),b=light(window.getComputedStyle(node.querySelector('.offer-label')).color);return (Math.max(a,b)+.05)/(Math.min(a,b)+.05);}));expect(contrast.every(value=>value>=4.5)).toBe(true);
+ await expect(page.locator('#list-offers .offer-chip').nth(1)).toContainText('Pasti pronti - 2');
  expect(await page.locator('#list-offers').evaluate(node=>node.scrollWidth<=node.clientWidth)).toBe(true);
  await page.locator('#list-offers .offer-chip').first().focus();await page.keyboard.press('Tab');await expect(page.locator('#list-offers [data-browse-offer="P"]')).toBeFocused();
  await page.screenshot({path:info.outputPath('choices.png')});expect(errors).toEqual([]);

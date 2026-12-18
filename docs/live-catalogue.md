@@ -336,3 +336,13 @@ distance summaries are hidden, including periodic clock updates; detailed sectio
 retain their missing-data explanations. The Community detail shortcut is replaced
 by an inactive claim-management placeholder. Territory and full credits remain in
 the general menu; native basemap attribution remains visible on the Map.
+
+
+## Map refinements A02 — EGI-277
+
+Prestation choices are compact wrapping pills with visible label - count text.
+Tutte stays first, followed by contextual count descending and localized label ties.
+This replaces the earlier full-width vertical-row presentation. Child labels inherit
+the button contrast; selected taxonomy colors choose black/white text by luminance.
+Category count badges stay inside their pills, and Beni essenziali reuses the
+vestiti/coperte icon without changing taxonomy data.

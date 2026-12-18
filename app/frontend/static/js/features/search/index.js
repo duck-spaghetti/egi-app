@@ -28,10 +28,20 @@ function activeFilterLabels(withSource = true) {
   ].filter(Boolean);
 }
 
+/** Choose black or white against an explicit hexadecimal taxonomy color. */
+function categoryInk(color){
+ const value=String(color||'#555').replace(/^#/,'');
+ const hex=value.length===3?[...value].map(c=>c+c).join(''):value;
+ if(!/^[a-f0-9]{6}$/i.test(hex))return '#000';
+ const rgb=[0,2,4].map(i=>parseInt(hex.slice(i,i+2),16)/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);
+ const light=rgb[0]*.2126+rgb[1]*.7152+rgb[2]*.0722;
+ return 1.05/(light+.05)>=(light+.05)/.05?'#fff':'#000';
+}
+
 /** Both category surfaces use the same badges and selected filter state. */
 function categoryChoice(category,count=false){
   const slug=category.slug,n=facets?.cats.get(slug)||0,on=state.filters.cats.has(slug);
-  return `<button type="button" class="cat-tile${on?' active':''}${n?'':' empty'}" data-need="${escapeHtml(slug)}" style="--category-color:${escapeHtml(category.color||'#555')}" aria-pressed="${on}">${describe({category,category_id:category.id,raw:{}}).categoryBadge}${count?`<span class="cat-count" aria-label="${escapeHtml(translate('map.filter_count',{label:category.label||slug,count:n},`${category.label||slug}: ${n} servizi`))}">${n}</span>`:''}</button>`;
+  return `<button type="button" class="cat-tile${on?' active':''}${n?'':' empty'}" data-need="${escapeHtml(slug)}" style="--category-color:${escapeHtml(category.color||'#555')};--category-ink:${categoryInk(category.color)}" aria-pressed="${on}">${describe({category,category_id:category.id,raw:{}}).categoryBadge}${count?`<span class="cat-count" aria-label="${escapeHtml(translate('map.filter_count',{label:category.label||slug,count:n},`${category.label||slug}: ${n} servizi`))}">${n}</span>`:''}</button>`;
 }
 function renderCatGrid() {
   const wrap = document.getElementById("cat-grid");
@@ -47,9 +57,12 @@ function renderOfferBrowse(){
  const host=document.getElementById('list-offers');if(!host)return;
  const category=state.filters.cats.size===1?state.categories.find(c=>state.filters.cats.has(c.slug)):null;
  const offers=category?(state.taxonomy.offers||[]).filter(o=>o.need===category.slug&&(facets?.offer.get(o.code)||state.filters.offersOff.has(o.code)||state.filters.offersSelected?.has(o.code))):[];
+ const collator=new Intl.Collator(state.lang||'it');
+ offers.sort((a,b)=>(facets?.offer.get(b.code)||0)-(facets?.offer.get(a.code)||0)||collator.compare(a.label,b.label)||String(a.code).localeCompare(String(b.code)));
  const selected=category?offerSelection(state.filters,state.taxonomy,category.slug):null,all=selected&&!selected.narrowed;
- const button=(code,label,on)=>{const count=code?facets?.offer.get(code)||0:facets?.allOffers.get(category.slug)||0;return `<button type="button" id="browse-offer-${escapeHtml(category.slug)}-${escapeHtml(code||'all')}" class="offer-chip" data-browse-offer="${escapeHtml(code)}" data-need="${escapeHtml(category.slug)}" aria-pressed="${on}" aria-label="${escapeHtml(translate('map.filter_count',{label,count},`${label}: ${count} servizi`))}"><span class="offer-label">${escapeHtml(label)}</span><span class="offer-count" aria-hidden="true">${count}</span></button>`;};
+ const button=(code,label,on)=>{const count=code?facets?.offer.get(code)||0:facets?.allOffers.get(category.slug)||0;return `<button type="button" id="browse-offer-${escapeHtml(category.slug)}-${escapeHtml(code||'all')}" class="offer-chip" data-browse-offer="${escapeHtml(code)}" data-need="${escapeHtml(category.slug)}" aria-pressed="${on}" aria-label="${escapeHtml(translate('map.filter_count',{label,count},`${label}: ${count} servizi`))}"><span class="offer-label">${escapeHtml(label)}</span><span aria-hidden="true"> - </span><span class="offer-count" aria-hidden="true">${count}</span></button>`;};
  host.style.setProperty('--category-color',category?.color||'#555');
+ host.style.setProperty('--category-ink',categoryInk(category?.color));
  reconcileMarkup(host,offers.length?button('',translate('map.all_subcategories',{},'Tutte'),all)+offers.map(o=>button(o.code,o.label,!all&&selected.includes(o.code))).join(''):'',{fallback:()=>document.querySelector('#list-categories [aria-pressed="true"]')||document.getElementById('explore-categories')});
  host.hidden=!offers.length;
 }
