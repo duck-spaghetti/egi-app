@@ -1477,3 +1477,11 @@ payload and offers manual retry with the same key; no automatic send occurs.
 Verification: `tests/test_report_management_http_native.py` uses the explicitly
 owned native fixture selected by `EGI_REPORT_MANAGEMENT_TEST_DSN`; it is not a
 production connection option. Browser acceptance and whole-set review are separate.
+
+
+The local catalogue loader starts only the vocabulary and first bounded200-row page
+in parallel, with the same verified snapshot. It adapts rows after both are available;
+subsequent page concurrency remains three. A conflict aborts outstanding loads, and
+context cancellation clears pending work. This changes neither response budgets nor
+catalogue selection/error policy. Controlled module tests cover delayed vocabulary,
+409 and cancellation; capacity/browser timings are recorded separately.

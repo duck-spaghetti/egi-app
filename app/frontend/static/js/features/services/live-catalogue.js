@@ -50,10 +50,12 @@ export function createLiveCatalogue({context,http,scope}){
  }
  async function load(language){
   try{
-   const vocabulary=await request(`${base}/tassonomia?language=${encodeURIComponent(language)}`);
+   const [vocabulary,first]=await Promise.all([
+    request(`${base}/tassonomia?language=${encodeURIComponent(language)}`),
+    request(`${base}?limit=200&language=${encodeURIComponent(language)}`)
+   ]);
    concepts=vocabulary.vocabulary.concepts||[];access=vocabulary.vocabulary.access||[];
    categories=vocabulary.vocabulary.categories.map((row,index)=>({id:index+1,area_id:null,slug:row.code,label:row.label||row.code,color:row.color||'#555',icon_path:row.icon_path,sort_order:row.sort_order||index+1}));
-   const first=await request(`${base}?limit=200&language=${encodeURIComponent(language)}`);
    const pages=[first],offsets=[];
    for(let offset=first.coverage.next_offset;offset!==null&&offset<first.coverage.total;offset+=200)offsets.push(offset);
    // Every transport response stays bounded; concurrency is bounded too. Only
@@ -70,7 +72,7 @@ export function createLiveCatalogue({context,http,scope}){
    return {categories,rows:rows.map(row=>adapt(row)),languages:[{id:1,code:language,name:language}],categoryTranslations:[],
     areas:[{id:context.cityId||1,slug:area.territory_code||'roma',name:area.name||context.cityName||'Roma',country_code:'IT',default_center:{type:'Point',coordinates:center},geometry_bbox:{type:'Polygon',coordinates:[[[bounds[0],bounds[1]],[bounds[2],bounds[1]],[bounds[2],bounds[3]],[bounds[0],bounds[3]],[bounds[0],bounds[1]]]]}}],
     taxonomy:{needs:categories,offers:concepts.map(row=>({code:row.key||row.code,label:row.label,need:row.category})),audiences:vocabulary.vocabulary.audiences||[],access:vocabulary.vocabulary.access||[],meal_times:vocabulary.vocabulary.meal_times||[],paths:[],course_levels:vocabulary.vocabulary.course_levels||[]}};
-  }catch(error){runtime?.error(error);throw error;}
+  }catch(error){abort.abort();runtime?.error(error);throw error;}
  }
  async function detail(id,language){
   const key=JSON.stringify([expected.context_key,expected.catalogue_revision,language,id]);
