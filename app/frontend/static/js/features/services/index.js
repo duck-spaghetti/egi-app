@@ -16,7 +16,7 @@ export function createServices({context,scope,loader,sites,transit,translate,emi
 let state={pois:[],categories:[],languages:[],categoryTranslations:[],taxonomy:{course_levels:[]},filters:{cats:new Set(),offersOff:new Set()},lang:context.languageCode||'it',matchedIds:new Set()};
 const model=createPresentation({snapshot:()=>state,context,translate});
 const {normalizePublicService,normalizeArea,normalizeCategory,mergeServiceCategories,applyCategoryLabels,categoryBadge,formatDistance,sourceOpeningStatus,renderServiceHeader,renderServiceAnchors,renderInfoSection,renderServiceEnd,renderHoursSection,renderContactsSection,renderSourcesSection,renderServiceBar,serviceButton,serviceTitle,SERVICE_SECTIONS,escapeHtml,t}=model;
-let descriptions=new Map(),refreshTime=null,chooserItems=null,detailGeneration=0,siteSelector=null,renderedDetailPoi=null;
+let descriptions=new Map(),refreshTime=null,chooserItems=null,detailGeneration=0,renderedDetailPoi=null;
 /** Memoization belongs to one coherent refresh, including its clock/reference/language context. */
 function beginRefresh(snapshot,now=new Date()){if(state.lang!==snapshot.lang||state.selectedId!==snapshot.selectedId)detailGeneration++;state=snapshot;refreshTime=now;descriptions=new Map();}
 function describe(poi,now=refreshTime||new Date()){
@@ -140,7 +140,6 @@ function savedCopyNotice(poi) {
 /** Remove all retained detail markup after an authoritative withdrawal. */
 function clearDetail() {
   renderedDetailPoi=null;
-  siteSelector?.dispose();siteSelector=null;
   detailGeneration++;
   chooserItems=null;
   for(const id of ['detail-top','detail-anchors','detail-content','detail-bar'])document.getElementById(id).replaceChildren();
@@ -180,7 +179,6 @@ function localDetailStatus(poi,message,retry=false){
 }
 
 async function openDetail(id,bindingId=null) {
-  siteSelector?.dispose();siteSelector=null;
   const generation=++detailGeneration;
   chooserItems=null;
   let poi=[...state.pois,...(state.catalogPois || [])].find(p=>String(p.id)===String(id));
@@ -212,17 +210,6 @@ async function openDetail(id,bindingId=null) {
   document.getElementById("detail-bar").innerHTML=renderServiceBar(actionPoi,{favorite:favoriteControls?.button(poi.raw?.parent_item_id||poi.id,serviceTitle(poi),'detail') || '',canSave:Boolean(chooseSavedList)});
   favoriteControls?.sync();
   document.querySelector('[data-share-service]')?.addEventListener('click',event=>void shareService(poi,event.currentTarget),{signal:scope.signal});
-  if(siteContext){
-   if(!document.querySelector('link[data-site-styles]')){const style=document.createElement('link');style.rel='stylesheet';style.href='/static/css/components/site-selector.css';style.dataset.siteStyles='';document.head.append(style);}
-   const [{createSiteSelector},{renderSiteFacts}]=await Promise.all([import('../community/site-selector.js'),import('../community/site-facts.js')]);
-   scope.check();if(generation!==detailGeneration)return;
-   const host=document.createElement('section');host.dataset.preparationSites='';
-   const choice=document.createElement('div'),facts=document.createElement('div');facts.dataset.siteFacts='';host.append(choice,facts);
-   document.getElementById('detail-content').prepend(host);
-   if(selected)facts.innerHTML=renderSiteFacts({common:siteContext.common,site:selected});
-   siteSelector=createSiteSelector({host:choice,onSelect:binding=>{void openDetail(id,binding);}});
-   siteSelector.update({sites:siteContext.sites.map(site=>({...site,id:site.binding_id})),selectedId:bindingId,availability:'ready'});
-  }
   bindServiceButtons();
   bindServiceSheet(poi);
   emit("detailReady",{poi});
@@ -238,8 +225,9 @@ function renderArriveSection(poi) {
   const precise=["source_point"].includes(raw.placement?.status) || /house/.test(raw.placement?.status || "");
   const where=raw.itinerant_source ? "Servizio itinerante: il punto indicato non è una sede fissa." : precise ? "" : raw.placement?.label || "";
   return `<section class="detail-section service-section" id="sec-arrivare"><h3>Come arrivare</h3>
-    <p>${facility ? `<strong>${escapeHtml(facility)}</strong><br>` : ""}${escapeHtml(poi.address || "Indirizzo non indicato")}</p>
+    <p>${facility && facility!==poi.address ? `<strong>${escapeHtml(facility)}</strong><br>` : ""}${escapeHtml(poi.address || "Indirizzo non indicato")}</p>
     ${where ? `<p class="service-note">${escapeHtml(where)}</p>` : ""}
+    ${raw.site_directions?`<p>${escapeHtml(raw.site_directions)}</p>`:''}
     ${transit.shell(poi)}
   </section>`;
 }

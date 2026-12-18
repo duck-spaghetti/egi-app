@@ -236,3 +236,12 @@ fallback is allowed. View switches preserve the same pair. Missing bindings rema
 unavailable. Favorites and collection memberships retain their parent UUID and existing
 storage format; displaying a saved parent on the map expands its readable bindings.
 The saved copy is not silently rewritten into a binding-specific storage record.
+
+
+### One effective Map detail — EGI-270
+
+The Map does not mount Community's site selector or editorial attribution panels.
+Its selected binding feeds one normal set of detail sections, opening/contact actions
+and directions from the reader's effective facts. Explicit empty overrides remain empty.
+The parent description and sources stay available; editorial common/specific comparison
+is still owned by Community. A binding card has no redundant single-site count.

@@ -291,11 +291,11 @@ function liveTrialCard(poi) {
   if (typeof details.description === 'string') fields.description = details.description;
   else if (typeof details.description?.text === 'string') fields.description = details.description.text;
   else if (details.description != null) return null;
-  return {...raw, r2_detail: fields};
+  return {...raw, data_status:'egi_live_trial', r2_detail: fields};
 }
 
 function renderInfoSection(poi) {
-  if (poi.raw?.data_status === 'egi_live_trial') {
+  if (poi.raw?.data_status === 'egi_live_trial' || poi.raw?.map_binding_facts) {
     const card = liveTrialCard(poi);
     return card ? r2Info(card) : '<section class="detail-section service-section" id="sec-info"><p role="alert">Dettagli strutturati di questa versione non disponibili.</p></section>';
   }
@@ -331,11 +331,11 @@ function renderInfoSection(poi) {
 
 /** Name general canonical sections separately from the controlled site's effective facts. */
 function commonSectionTitle(poi, ordinary, common) {
-  return poi.raw?.data_status === 'approved_canonical_local' && poi.raw?.site_context?.common ? common : ordinary;
+  return poi.raw?.data_status === 'approved_canonical_local' && poi.raw?.site_context?.common && !poi.raw?.selected_binding_id ? common : ordinary;
 }
 
 function renderContactsSection(poi) {
-  if (poi.raw?.data_status === 'egi_live_trial') {
+  if (poi.raw?.data_status === 'egi_live_trial' || poi.raw?.map_binding_facts) {
     const card = liveTrialCard(poi);
     return card ? r2Contacts(card, (contact, websiteLabel) => renderContacts([contact], websiteLabel)) : '';
   }
@@ -698,6 +698,8 @@ function serviceAccess(poi) {
 /** Summarize B's geographic facts on compact rows without inventing a point or permission. */
 /** Display the provider's included-site count without counting marker clones. */
 function renderSiteCount(poi) {
+  if(poi.raw?.selected_binding_id)return '';
+
  const count=poi.raw?.site_count??poi.site_count;
  return Number.isInteger(count)&&count>=0?`<span class="service-site-count">${escapeHtml(t('map.sites.count',{count},`${count} ${count===1?'sede':'sedi'}`))}</span>`:'';
 }
@@ -807,7 +809,7 @@ function dailyHours(display, week, now) {
 }
 
 function renderHoursSection(poi, now=new Date()) {
-  if (poi.raw?.data_status === 'egi_live_trial') {
+  if (poi.raw?.data_status === 'egi_live_trial' || poi.raw?.map_binding_facts) {
     const card = liveTrialCard(poi);
     return card ? r2Hours(card) : '';
   }

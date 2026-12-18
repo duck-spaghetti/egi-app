@@ -1,3 +1,4 @@
+import {sourceScheduleDisplay} from './source-schedule.js';
 /** Map cards retain explicit association identity separately from source item identity. */
 export function bindingCardId(item, binding) {
  return `binding:${JSON.stringify([String(item),String(binding)])}`;
@@ -8,11 +9,18 @@ export function bindingCard(row, bindingId) {
  const place=row.places?.find(value=>value.binding_id===bindingId);
  if(!place)throw Object.assign(Error('binding_unavailable'),{code:'binding_unavailable'});
  const parent=row.parent_item_id||row.id;
+ const site=row.site_context?.sites?.find(value=>value.binding_id===bindingId);
+ const facts=site?.effective;
+ const contacts=facts?.contacts?.map(value=>({...value,type:value.channel==='website'?'web':value.channel,label:value.display||value.value}));
  const offers=place.display_offers??row.offers;
  const needs=place.filter_facts?.prestations? [...new Set((offers||[]).map(value=>value.need))]:row.needs;
  return {...row,id:bindingCardId(parent,bindingId),parent_item_id:parent,
   selected_binding_id:bindingId,place,places:[place],site_count:1,
   offers,needs,access_tags:place.access_tags??row.access_tags,
+  ...(facts?{map_binding_facts:true,catalogue_details:{...row.catalogue_details,...facts},
+   schedules:facts.schedules,contacts:contacts||[],conditions:facts.conditions||[],costs:facts.costs||[],
+   site_directions:facts.directions||'',
+   hours_display:sourceScheduleDisplay(facts.schedules,{timezone:row.hours_display?.timezone||'Europe/Rome'})}:{}),
   geography:place.geography,actions:place.actions||row.actions,
   placement:{...row.placement,section:place.geometry?'services':'needs_position',issue:place.geometry?null:'no_coordinates'}};
 }
