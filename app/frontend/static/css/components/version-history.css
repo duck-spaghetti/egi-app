@@ -1,0 +1,13 @@
+/* Presence and provenance remain readable without relying on diff colors. */
+.version-history, .version-comparison, .version-recovery, .version-recovery-preview { min-width: 0; overflow-wrap: anywhere; margin-block: 1rem; }
+.version-history ol, .version-comparison ul { padding-inline-start: 1.3rem; }
+.version-history li, .version-comparison li, .version-recovery-field { margin-block: .8rem; }
+.version-diff-values { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
+.version-diff-values > section { border: 1px solid #87979b; border-radius: .4rem; padding: .6rem; }
+.version-diff-values h5 { margin-block: 0 .4rem; font-size: 1em; }
+.version-recovery label { display: grid; gap: .4rem; font-weight: 700; }
+.version-recovery select { box-sizing: border-box; width: 100%; min-width: 0; min-height: 44px; padding: .5rem; font: inherit; }
+.version-history button, .version-recovery button, .version-recovery-preview button { min-height: 44px; max-width: 100%; white-space: normal; }
+.version-recovery button { margin-block: .8rem; }
+.version-recovery select:focus-visible, .version-history button:focus-visible, .version-recovery button:focus-visible, .version-recovery-preview button:focus-visible { outline: 3px solid #087c92; outline-offset: 3px; }
+@media (max-width: 600px) { .version-diff-values { grid-template-columns: 1fr; } }

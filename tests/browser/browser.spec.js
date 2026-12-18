@@ -1,6 +1,6 @@
 /** Visible app journeys, controlled navigation faults and unchanged synthetic snapshots. */
 import {test,expect} from '@playwright/test';
-import {openMap,openSaved,saveTo,seedCollection,SERVICE} from './helpers.js';
+import {openMap,openSaved,saveTo,seedCollection,SERVICE,localLayersFixture} from './helpers.js';
 
 /** Use real HTTP/DOM boundaries with explicit catalogue identities and request revisions. */
 async function catalogueFixture(page){
@@ -153,8 +153,8 @@ test('visible-return assertion rejects an equivalent missing-control fault',asyn
   await exit.click();await expect(page.locator('#sheet-saved')).not.toHaveClass(/shown/);
 });
 
-test('authenticated Community views retain organizations, roles and selective submitted content',async({page,context},info)=>{
-  await context.addCookies([{name:'egi_fixture',value:'moderator',url:'http://127.0.0.1:4341'}]);
+test('authenticated Community views retain organizations, roles and selective submitted content',async({page,context,baseURL},info)=>{
+  await context.addCookies([{name:'egi_fixture',value:'moderator',url:baseURL}]);
   const fixture=await (await page.request.get('/__fixtures/preparation')).json();
   let current=structuredClone(fixture.payload),version=fixture.version,submitted;
   const workspace=()=>({id:fixture.id,title:'Preparazione sintetica',source_id:fixture.source,state:'active',permission:'owner',
@@ -536,7 +536,7 @@ test('service headers and actions do not overlap through resize and compact scro
 test('a station opens departures in the shared half sheet and late replies cannot reopen it',async({page},info)=>{
  await page.setViewportSize({width:390,height:844});
  await page.route('https://**/*',route=>route.abort());
- await page.route(/\/map\?/,async route=>{const response=await route.fetch();await route.fulfill({response,body:(await response.text()).replace('localLayers: false','localLayers: true')});});
+ await localLayersFixture(page);
  const station={type:'Feature',geometry:{type:'Point',coordinates:[12.54,41.92]},properties:{kind:'station',transport_type:'metro',name:'Eur Magliana',stop_ids:['test-stop'],routes:[{route_id:'MB',code:'B',mode:'metro'}]}};
  await page.route('**/api/preview/transport',route=>route.fulfill({json:{availability:'available',features:[station],service_date:'2026-12-02',refresh:{},manifest:{}}}));
  let release;let delayed=false;
@@ -826,6 +826,48 @@ test('overlapping Leaflet pins keep the second service open after the fan closes
  await page.screenshot({path:info.outputPath('overlapping-second-service.png')});
 });
 
+test('local layer fixture renders both server controls and bootstrap consistently',async({page})=>{
+ await page.route('https://**/*',route=>route.abort());await page.goto('/map?vista=2d');
+ expect(await page.evaluate(()=>window.EGI_MAP_CONTEXT.localLayers)).toBe(false);
+ const controls=page.locator('#transport-toggle,#cycle-toggle,#transport-modes input');
+ await expect(controls).toHaveCount(6);
+ for(const control of await controls.all())await expect(control).toBeDisabled();
+ await localLayersFixture(page);await page.reload();
+ expect(await page.evaluate(()=>window.EGI_MAP_CONTEXT.localLayers)).toBe(true);
+ for(const control of await controls.all())await expect(control).toBeEnabled();
+});
+
+for (const label of ['v0.2.0', 'v0.2.0.dev0+g0ab9a34ba4e4.dirty · sviluppo']) for(const zoom of [100,200]) {
+ test('location sheet stays below the actual header after settling '+label+' text '+zoom,async({page},info)=>{
+  await page.setViewportSize({width:320,height:568});
+  await page.addInitScript(value=>window.localStorage.setItem('egi-text-zoom',String(value)),zoom);
+  await page.route(/\/map\?/,async route=>{
+   const response=await route.fetch(),html=await response.text();
+   const body=html.replace(/(class="map-brand-caption"[\s\S]*?<small>)[^<]*(<\/small>)/,(_,start,end)=>start+label+end);
+   expect(body).toContain(label);await route.fulfill({response,body});
+  });
+  await openMap(page);await expect(page.locator('.map-brand-caption small')).toHaveText(label);await page.locator('[data-sheet="location"]').click();
+  const panel=page.locator('#sheet-location');await page.locator('#location-toggle').press('End');
+  for(const width of [320,470,1440]){
+   await page.setViewportSize({width,height:568});
+   await panel.evaluate(async el=>{await Promise.all(el.getAnimations().filter(a=>Number.isFinite(a.effect.getComputedTiming().iterations)).map(a=>a.finished.catch(()=>{})));await new Promise(resolve=>window.requestAnimationFrame(()=>window.requestAnimationFrame(resolve)));});
+   const geometry=await panel.evaluate(el=>({navTop:el.querySelector('[data-close]').getBoundingClientRect().top,
+    panelTop:el.getBoundingClientRect().top,headerBottom:document.querySelector('.map-topbar').getBoundingClientRect().bottom,
+    height:el.getBoundingClientRect().height,maxHeight:window.getComputedStyle(el).maxHeight}));
+   await info.attach('settled-header-geometry-'+width,{body:JSON.stringify(geometry),contentType:'application/json'});
+   expect(geometry.navTop).toBeGreaterThanOrEqual(geometry.headerBottom);
+   if(zoom===200&&width===320){
+    await expect(panel.locator('.location-body')).toHaveCSS('overflow-y','auto');
+    for(const id of ['pick-reference-location','clear-reference']){
+     const action=panel.locator('#'+id);await action.scrollIntoViewIfNeeded();await expect(action).toBeInViewport();
+     expect(await action.evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
+    }
+   }
+   await page.screenshot({path:info.outputPath('location-header-'+width+'.png')});
+  }
+ });
+}
+
 for(const viewport of [{width:470,height:662},{width:390,height:844},{width:320,height:568}]){
  test('location autocomplete reserves space and caps results '+viewport.width,async({page})=>{
   await page.setViewportSize(viewport);await catalogueFixture(page);
@@ -901,16 +943,29 @@ test('different canonical IDs with identical fixed-site evidence reuse service l
 for(const [mode,kind] of [['metro','Metro'],['rail','Treno'],['tram','Tram'],['bus','Bus']]){
  test('transport heading centers mode above stop name '+mode,async({page})=>{
   await page.setViewportSize({width:470,height:662});await page.route('https://**/*',route=>route.abort());
-  await page.route(/\/map\?/,async route=>{const response=await route.fetch();await route.fulfill({response,body:(await response.text()).replace('localLayers: false','localLayers: true')});});
+  await localLayersFixture(page);
   const station={type:'Feature',geometry:{type:'Point',coordinates:[12.54,41.92]},properties:{kind:mode==='metro'||mode==='rail'?'station':'stop',transport_type:mode,name:'Fermata di verifica',code:'77460',stop_ids:['test-stop'],routes:[{route_id:'test-route',code:'A',mode}]}};
   await page.route('**/api/preview/transport',route=>route.fulfill({json:{availability:'available',features:[station],service_date:'2026-12-02',refresh:{},manifest:{}}}));
-  await page.route('**/api/preview/transit/departures?**',route=>route.fulfill({json:{availability:'available',departures:[{code:'A',mode,headsign:'Direzione test',times:[{time:'20:10',in_min:4},{time:'20:15',in_min:9},{time:'20:20',in_min:14}]}],alerts:[],now:'20:06'}}));
+  let releaseDepartures;const departuresReady=new Promise(resolve=>{releaseDepartures=resolve;});
+  await page.route('**/api/preview/transit/departures?**',async route=>{await departuresReady;await route.fulfill({json:{availability:'available',departures:[{code:'A',mode,headsign:'Direzione test',times:[{time:'20:10',in_min:4},{time:'20:15',in_min:9},{time:'20:20',in_min:14}]}],alerts:[],now:'20:06'}});});
   await page.goto('/map?vista=2d&lang=it');await page.locator('[data-sheet="layers"]').click();await page.locator('#transport-toggle').click();await page.locator('#sheet-layers [data-close]').click();
   await expect(page.locator('.tl-icon .transport-line-items')).toHaveCount(0);
   await page.locator('.tl-icon').first().click();
   const meta=page.locator('#sheet-transit .transit-heading-meta');await expect(meta.locator('.line-mode')).toHaveText(kind);await expect(meta.locator('.tl-popup-kind')).toHaveCount(0);await expect(page.locator('#transit-title')).toHaveText('Fermata di verifica');
   const code=page.locator('#sheet-transit .sheet-head>.tl-stop-code');await expect(code).toHaveText('77460');await expect(page.locator('#transit-body .tl-stop-code')).toHaveCount(0);
-  const codeBox=await code.boundingBox(),titleBox=await page.locator('#transit-title').boundingBox();expect(codeBox.y).toBeGreaterThanOrEqual(titleBox.y+titleBox.height);expect(Math.abs(codeBox.x+codeBox.width/2-titleBox.x-titleBox.width/2)).toBeLessThan(2);
+  // Departures replace the header nodes. Read all geometry in one DOM task,
+  // requiring the same visible layout before and after the async update.
+  const headingGeometry=()=>expect.poll(()=>page.locator('#sheet-transit .sheet-head').evaluate(head=>{
+   const code=head.querySelector(':scope>.tl-stop-code'),title=head.querySelector('#transit-title');
+   if(!code||!title)return {visible:false,codeBelowTitle:false,codeCentered:false};
+   const c=code.getBoundingClientRect(),t=title.getBoundingClientRect();
+   return {visible:c.width>0&&c.height>0&&t.width>0&&t.height>0&&window.getComputedStyle(head).visibility==='visible',
+    codeBelowTitle:c.y>=t.y+t.height,codeCentered:Math.abs(c.x+c.width/2-t.x-t.width/2)<2};
+  })).toEqual({visible:true,codeBelowTitle:true,codeCentered:true});
+  await headingGeometry();
+  await expect(page.locator('#transit-body .tl-dep')).toContainText('Carico i prossimi passaggi');
+  releaseDepartures();await expect(page.locator('#transit-body .tl-departure-list li')).toHaveCount(3);
+  await headingGeometry();
   await expect(page.locator('#transit-body .tl-popup-kind,#transit-body .tl-popup-lines')).toHaveCount(0);
   await expect(page.locator('#sheet-transit')).toHaveCSS('transform','matrix(1, 0, 0, 1, 0, 0)');
   await expect.poll(()=>page.locator('#sheet-transit .sheet-head').evaluate(el=>{const meta=el.querySelector('.transit-heading-meta'),title=el.querySelector('#transit-title');return Boolean(meta&&meta.getBoundingClientRect().bottom<=title.getBoundingClientRect().top);})).toBe(true);
@@ -939,7 +994,7 @@ test('saved-library service back restores its saved origin',async({page})=>{
 test('service summary reuses stops and organizer facts, removes redundant advice and exits focus',async({page},info)=>{
  await page.setViewportSize({width:470,height:662});
  let requests=0;
- await page.route(/\/map\?/,async route=>{const response=await route.fetch();await route.fulfill({response,body:(await response.text()).replace('localLayers: false','localLayers: true')});});
+ await localLayersFixture(page);
  const line={route_id:'MA',code:'A',mode:'metro',color:'#ffffff',stop_ids:['test-stop']};
  const stops=[{stop_name:'Termini',modes:['metro','rail'],distance_m:280,walk_min:5,lines:[line,{...line,mode:'rail',code:'REG',route_id:'rail',color:'#b5651d'}],stop_ids:['test-stop']},
  {stop_name:'Repubblica',modes:['metro'],distance_m:350,walk_min:7,lines:[line],stop_ids:['second-stop']},
@@ -994,7 +1049,7 @@ test('address panel holds its height until two quiet seconds after shorter resul
 for(const [width,language] of [[470,'it'],[320,'ar']]){
  test('busy transport groups disclose complete routes without opening a service '+language,async({page},info)=>{
   await page.setViewportSize({width,height:662});
-  await page.route(/\/map\?/,async route=>{const response=await route.fetch();await route.fulfill({response,body:(await response.text()).replace('localLayers: false','localLayers: true')});});
+  await localLayersFixture(page);
   const lines=Array.from({length:12},(_,i)=>({route_id:'bus-'+i,mode:'bus',code:String(100+i),color:'#3d4a5c'}));
   const stop={mode:'bus',stop_name:'Fermata con molte linee',modes:['bus'],stop_ids:['busy'],distance_m:100,walk_min:2,lines};
   let details=0;
@@ -1030,7 +1085,7 @@ test.describe('transport legend and compact identifiers',()=>{
  test.use({hasTouch:true});
  test('native mode filters sit by expanded mode-only badges and readable chips retain touch targets',async({page},info)=>{
   await page.setViewportSize({width:320,height:662});const modes=[];
-  await page.route(/\/map\?/,async route=>{const response=await route.fetch();await route.fulfill({response,body:(await response.text()).replace('localLayers: false','localLayers: true')});});
+  await localLayersFixture(page);
   const station={type:'Feature',geometry:{type:'Point',coordinates:[12.54,41.92]},properties:{kind:'stop',transport_type:'bus',name:'Fermata compatta',stop_ids:['test-stop'],routes:[{route_id:'90',code:'90',mode:'bus'}]}};
   await page.route('**/api/preview/transport',route=>{modes.push(route.request().postDataJSON().modes);return route.fulfill({json:{availability:'available',features:[station],refresh:{}}});});
   const accessLine={route_id:'90',mode:'bus',code:'90',stop_ids:['test-stop'],stop_name:'Fermata compatta',distance_m:100,walk_min:2};
@@ -1056,7 +1111,7 @@ test.describe('transport legend and compact identifiers',()=>{
 
 test('live arrivals have inline dots and scheduled arrivals keep equal readable size',async({page})=>{
  await page.setViewportSize({width:675,height:662});
- await page.route(/\/map\?/,async route=>{const response=await route.fetch();await route.fulfill({response,body:(await response.text()).replace('localLayers: false','localLayers: true')});});
+ await localLayersFixture(page);
  const station={type:'Feature',geometry:{type:'Point',coordinates:[12.54,41.92]},properties:{kind:'stop',transport_type:'tram',name:'Fermata live',code:'77460',stop_ids:['live-stop'],routes:[{route_id:'3',code:'3',mode:'tram'}]}};
  await page.route('**/api/preview/transport',route=>route.fulfill({json:{availability:'available',features:[station],refresh:{}}}));
  await page.route('**/api/preview/transit/departures?**',route=>route.fulfill({json:{availability:'available',now:'00:14',realtime:{status:'live'},alerts:[],departures:[{route_id:'3',code:'3',mode:'tram',headsign:'VALLE GIULIA',realtime:[{time:'00:48',in_min:34,delay_min:14},{time:'00:58',in_min:44,delay_min:10}],times:[{time:'00:14',in_min:0},{time:'00:34',in_min:20},{time:'00:54',in_min:40}]}]}}));
@@ -1071,7 +1126,7 @@ test('live arrivals have inline dots and scheduled arrivals keep equal readable 
 
 test('short transport cards ignore scroll expansion until disclosure content needs space',async({page})=>{
  await page.setViewportSize({width:675,height:662});
- await page.route(/\/map\?/,async route=>{const response=await route.fetch();await route.fulfill({response,body:(await response.text()).replace('localLayers: false','localLayers: true')});});
+ await localLayersFixture(page);
  const station={type:'Feature',geometry:{type:'Point',coordinates:[12.54,41.92]},properties:{kind:'stop',transport_type:'bus',name:'STAZIONE S. PIETRO (FL)',code:'30836',stop_ids:['short-stop'],routes:[{route_id:'62',mode:'bus',code:'62'}]}};
  await page.route('**/api/preview/transport',route=>route.fulfill({json:{availability:'available',features:[station],refresh:{}}}));
  await page.route('**/api/preview/transit/departures?**',route=>route.fulfill({json:{availability:'available',departures:[],alerts:[{header:'Avviso di verifica',description:Array(60).fill('Dettaglio utile della deviazione.').join('\n')}],now:'00:14'}}));
@@ -1087,7 +1142,7 @@ test('short transport cards ignore scroll expansion until disclosure content nee
 for(const [width,language] of [[320,'ar'],[675,'it'],[1024,'en']]){
  test('compact service metadata hides missing fields and surface transport '+width,async({page},info)=>{
   await page.setViewportSize({width,height:662});
-  await page.route(/\/map\?/,async route=>{const response=await route.fetch();await route.fulfill({response,body:(await response.text()).replace('localLayers: false','localLayers: true')});});
+  await localLayersFixture(page);
   await page.route(/\/api\/public\/services\?/,async route=>{
    const response=await route.fetch(),rows=await response.json();
    rows[0].place_id='compact-place';rows[0].place.id='compact-place';
@@ -1211,7 +1266,7 @@ test('internal card options retain modal keyboard return on narrow RTL',async({p
 
 test('shared-address place uses address heading, adjacent count and one transport summary',async({page},info)=>{
  await page.setViewportSize({width:675,height:662});
- await page.route(/\/map\?/,async route=>{const response=await route.fetch();await route.fulfill({response,body:(await response.text()).replace('localLayers: false','localLayers: true')});});
+ await localLayersFixture(page);
  const address='V.le Giuseppe Mazzini, 73, 00195 Roma RM, Italia';
  await page.route(/\/api\/public\/services\?/,async route=>{
   const response=await route.fetch(),first=(await response.json())[0];

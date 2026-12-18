@@ -80,7 +80,7 @@
  .map-side-tools .nav-btn,.map-side-tools .recenter-btn { width:44px;min-width:44px; }
  .map-side-tools .control-icon,.map-side-tools .recenter-btn { width:44px;height:44px; }
  .stage .map-side-tools .view3d-trigger { position:absolute;inset-inline-end:28px;inset-inline-start:auto;top:calc(250px + var(--safe-top)); }
- .map-side-left > [data-sheet="filters"] { position:absolute;inset-inline-start:calc(24px + var(--desktop-drawer-width) + 12px);bottom:calc(25px + var(--safe-bottom)); }
+ .map-side-left > [data-sheet="filters"] { position:absolute;z-index:620;inset-inline-start:calc(24px + var(--desktop-drawer-width) + 12px);bottom:calc(25px + var(--safe-bottom)); }
  .stage[data-drawer="full"] .map-side-tools { visibility:visible; }
 }
 

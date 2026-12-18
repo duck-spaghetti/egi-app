@@ -201,7 +201,7 @@ html[dir="rtl"] .sheet-back-head .arrow,
 .location-search.service-search label { margin:0; }
 .location-search-row input { align-self:stretch; }
 .location-reference-actions { display:flex;flex-wrap:wrap;gap:8px; }
-.location-reference-actions .btn { flex:1;min-width:0;white-space:normal; }
+.location-reference-actions .btn { flex:1 1 10rem;min-width:0;white-space:normal; }
 .location-body > :empty { display:none; }
 @media(min-width:960px) {
  #sheet-settings,#sheet-filters,#sheet-saved,#sheet-sos,#sheet-credits,#sheet-location,#sheet-layers {
@@ -219,8 +219,8 @@ html[dir="rtl"] .sheet-back-head .arrow,
 .sheet-nav-row .sheet-head-actions { grid-column:3;gap:0; }
 
 /* The location menu occupies real space; the whole body remains scrollable. */
-#sheet-location {bottom:calc(8px + var(--location-bottom,0px));max-height:min(85dvh,calc(var(--location-height,100dvh) - 16px))}
-#sheet-location.detail-expanded {height:calc(var(--location-height,100dvh) - 16px)}
+#sheet-location {bottom:calc(8px + var(--location-bottom,0px));max-height:min(85dvh,var(--location-available-height,calc(var(--location-height,100dvh) - 16px)))}
+#sheet-location.detail-expanded {height:var(--location-available-height,calc(var(--location-height,100dvh) - 16px))}
 #sheet-location .location-body {display:flex;flex-direction:column;flex:none;flex-shrink:1;min-height:0}
 #sheet-location .location-body>* {flex-shrink:0}
 #sheet-location .catalogue-options {flex-shrink:0}

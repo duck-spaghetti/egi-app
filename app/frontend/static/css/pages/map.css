@@ -4,6 +4,7 @@
 @import url("../components/controls.css");
 @import url("../components/panels.css");
 @import url("../components/services.css");
+@import url("../../community/r2-card.css");
 @import url("../components/transport.css");
 @import url("../components/transport-badges.css");
 @import url("../components/cycleways.css");
@@ -14,19 +15,16 @@
 @import url("../components/service-drawer.css");
 @import url("../components/address-catalogue.css");
 
-/* Explicit local comparison only; the ordinary app does not mount this control. */
-.local-catalogue-control{pointer-events:auto;display:flex;flex-wrap:wrap;align-items:center;gap:.4rem;font-size:.8rem;max-width:60vw;background:#fff;border-radius:1rem;padding:.3rem .6rem}
-.local-catalogue-control select{max-width:100%;font:inherit;border:1px solid #bac9c6;border-radius:.5rem;padding:.3rem}
-.local-catalogue-control small{flex-basis:100%;font-size:.65rem;line-height:1.2}
-@media(max-width:960px){
- .local-catalogue-topbar{display:grid!important;grid-template-columns:auto minmax(0,1fr)}
- .local-catalogue-topbar .local-catalogue-control{grid-row:2;grid-column:1/-1;max-width:none;flex-wrap:wrap}
- .local-catalogue-topbar .local-catalogue-control select{min-width:0;flex:1}
- .local-catalogue-topbar .map-topbar-controls{grid-row:1;grid-column:2;max-width:none}
- .local-catalogue-topbar #city-label{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
- .local-catalogue-topbar .local-catalogue-control small{display:block;flex-basis:100%}
- .local-catalogue-topbar .map-topbar-controls{white-space:nowrap}
-}
+/* Local context controls: one native selector in Filters, one informational summary. */
+.catalogue-filter-group{display:grid;gap:8px;min-width:0;margin:0 0 18px;padding:14px;border:1px solid var(--line);border-radius:12px;background:var(--paper)}
+.catalogue-filter-group legend{font-weight:700;padding-inline:4px}
+.catalogue-filter-group select{width:100%;min-width:0;min-height:44px;font:inherit;border:1px solid var(--line);border-radius:8px;padding:8px;background:var(--paper);color:var(--ink)}
+.catalogue-filter-group p{margin:0;font-size:.75rem;line-height:1.5;overflow-wrap:anywhere}
+.catalogue-filter-group [hidden]{display:none}
+.catalogue-filter-group button{min-height:44px;font:inherit}
+.catalogue-map-summary{position:fixed;top:calc(var(--egi-banner-height,60px) + 6px);left:var(--map-edge-x);right:var(--map-edge-x);z-index:6;width:fit-content;max-width:calc(100% - 2 * var(--map-edge-x));margin:0;padding:6px 10px;border:1px solid var(--line);border-radius:10px;background:var(--paper);color:var(--ink);font:500 .6875rem/1.35 'IBM Plex Sans',sans-serif;pointer-events:none;overflow-wrap:anywhere}
+.catalogue-map-summary[data-state=error]{color:#8e2815;border-color:#a43417}
 
-/* Desktop display:contents removes the rail stacking context; keep local map tools above geographic markers. */
-.local-catalogue-topbar ~ #app .map-side-left > .nav-btn{z-index:620}
+/* A stale return needs a visible provider action even while Filters is closed. */
+.catalogue-map-summary [data-catalogue-recovery]{pointer-events:auto;display:inline-block;max-width:100%;min-height:44px;margin-top:6px;padding:8px 12px;border:1px solid currentColor;border-radius:8px;background:var(--paper);color:inherit;font:inherit;font-weight:700;white-space:normal;cursor:pointer}
+.catalogue-map-summary [data-catalogue-recovery]:focus-visible{outline:2px solid currentColor;outline-offset:3px}

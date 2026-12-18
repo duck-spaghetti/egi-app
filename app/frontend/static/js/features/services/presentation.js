@@ -1,3 +1,4 @@
+import {serviceGeographyPresentation} from '../community/geography-presentation.js';
 import {r2Info,r2Hours,r2Contacts,r2Sources} from './r2-card.js';
 import {renderUnitAssessment} from './unit-readiness.js';
 import {renderSourceInformation,renderSourceContacts,renderSourceHours as renderEgiSourceHours} from './source-facts.js';
@@ -5,6 +6,7 @@ import {escapeHtml,categoryCaption,folded,distanceKm,normalizeLang} from "../../
 
 /** createPresentation owns its behavior; dependencies and snapshots are explicit. */
 export function createPresentation({snapshot, context, translate}) {
+const categoryIcons=new Set(['mangiare','dormire','lavarsi','vestiti_coperte','multiservizi','salute','violenza','orientamento','documenti_diritti','istruzione','lavoro']);
 
 function t(key, params = {}, fallback = "") {
   return translate(key, params, fallback);
@@ -13,10 +15,9 @@ function t(key, params = {}, fallback = "") {
 /** UI-only category choices; source taxonomy and stored labels remain unchanged. */
 function displayCategory(category) {
  if(!category)return category;
- const known=new Set(['mangiare','dormire','lavarsi','vestiti_coperte','multiservizi','salute','violenza','orientamento','documenti_diritti','istruzione','lavoro']);
  return {...category,
   label:category.slug==='orientamento'?t('map.category_orientation',{},'Orientamento'):category.label,
-  icon_path:known.has(category.slug)?`/static/assets/icons/categories/${category.slug}.svg`:category.icon_path};
+  icon_path:categoryIcons.has(category.slug)?`/static/assets/icons/categories/${category.slug}.svg`:category.icon_path};
 }
 
 function normalizeExternalHref(value) {
@@ -224,23 +225,29 @@ function openingSummary(status) {
 }
 
 /** Preview puts useful actions and concise status ahead of supporting details. */
-function renderServiceHeader(poi, {notice=""} = {}) {
+function renderServiceHeader(poi, {notice="",now=new Date()} = {}) {
   const raw=poi.raw || {},cat=resolveCategory(poi) || {};
   const badges=raw.preview_categories?.length?raw.preview_categories.map(c=>categoryBadge(c)).join(''):cardBadge(poi);
-  const status=sourceOpeningStatus(raw.hours_display);
-  const distance=serviceDistance(poi);
+  const trial=raw.data_status==='egi_live_trial';
+  const unselectedSite=trial&&raw.site_context?.sites?.length>1&&!raw.selected_binding_id;
+  const status=sourceOpeningStatus(unselectedSite?null:raw.hours_display,now);
+  const distance=unselectedSite?'':serviceDistance(poi);
+  const distanceLabel=distance||(snapshot().userLoc?(raw.site_context?.sites?.length>1&&!raw.selected_binding_id?'Scegli una sede':'Non disponibile per questa sede'):'Scegli un punto di riferimento');
+  const organisers=uniqueLabels([...(raw.organizers||[]).map(item=>item.name),trial?raw.organization_raw:'']);
   return `<header class="service-head">
     <div class="service-identity">${badges}${serviceKind(poi)!==serviceTitle(poi)&&folded(serviceKind(poi))!==folded(cat.label || '')?`<span class="service-kind service-subtitle"><span class="taxonomy-separator" aria-hidden="true">›</span> ${escapeHtml(serviceKind(poi))}</span>`:''}</div>
     <h2 class="service-title">${escapeHtml(serviceTitle(poi))}</h2>
     <p class="service-where">${escapeHtml(poi.address || raw.placement?.label || "")}</p>
+    ${renderSiteCount(poi)}
+    ${serviceGeographyPresentation(raw, {translate}).html}
     <div class="service-quick-actions">${renderQuickActions(poi)}</div>
     <div class="service-summary">
       ${poi.place_id?`<div class="service-summary-cell service-transit-summary" role="group" aria-label="${escapeHtml(t('map.card.stops',{},'Fermate vicine'))}" data-summary-transit-service="${escapeHtml(String(poi.id))}" hidden></div>`:''}
-      <div class="service-summary-cell" data-opening-cell${status.kind==='unknown'?' hidden':''}><span class="service-summary-label">${raw.summary?.phone_h24?'Accesso in sede':escapeHtml(t('map.card.hours',{},'Orario'))}</span><p class="service-status ${status.kind}" data-opening-summary data-opening-service="${escapeHtml(poi.id)}"><strong title="${escapeHtml(status.label)}">${escapeHtml(openingSummary(status))}</strong><small hidden></small></p></div>
+      <div class="service-summary-cell" data-opening-cell${!trial&&status.kind==='unknown'?' hidden':''}><span class="service-summary-label">${raw.summary?.phone_h24?'Accesso in sede':escapeHtml(t('map.card.hours',{},'Orario'))}</span><p class="service-status ${status.kind}" data-opening-summary${trial?' data-opening-persistent':''} data-opening-service="${escapeHtml(poi.id)}"><strong title="${escapeHtml(status.label)}">${escapeHtml(openingSummary(status))}</strong><small hidden></small></p></div>
       ${raw.summary?.phone_h24?`<div class="service-summary-cell"><span class="service-summary-label">Telefono</span><strong>H24</strong></div>`:''}
       ${raw.summary?.physical_note?`<div class="service-summary-cell"><span class="service-summary-label">Accesso in sede</span><strong>${escapeHtml(raw.summary.physical_note)}</strong></div>`:''}
-      ${distance?`<div class="service-summary-cell"><span class="service-summary-label">${escapeHtml(t('map.card.distance',{},'Distanza'))}</span><span class="service-distance">${escapeHtml(distance)}</span></div>`:''}
-      ${raw.organizers?.length?`<div class="service-summary-cell service-organizers"><span class="service-summary-label">${raw.data_status==='egi_canonical_provisional'?'Ente':escapeHtml(t('map.card.organizer',{},'Organizzatore'))}</span><span>${raw.organizers.map(o=>escapeHtml(o.name)).join(', ')}</span></div>`:''}
+      ${trial||distance?`<div class="service-summary-cell"><span class="service-summary-label">${escapeHtml(t('map.card.distance',{},'Distanza'))}</span><span class="service-distance">${escapeHtml(trial?distanceLabel:distance)}</span></div>`:''}
+      ${trial||organisers.length?`<div class="service-summary-cell service-organizers"><span class="service-summary-label">${trial||raw.data_status==='egi_canonical_provisional'?'Ente':escapeHtml(t('map.card.organizer',{},'Organizzatore'))}</span><span>${organisers.length?organisers.map(escapeHtml).join(', '):'Non indicato'}</span></div>`:''}
     </div>
     ${notice}
   </header>`;
@@ -271,7 +278,27 @@ function uncoveredPrestazioni(raw) {
     .filter(n=>!covered.has(n.toLowerCase()) && !levels.some(l=>n.toLowerCase().includes(l)));
 }
 
+/** Reuse the CM display grammar without offering evidence controls absent from this DTO. */
+function liveTrialCard(poi) {
+  const raw = poi.raw || {}, details = raw.catalogue_details;
+  if (!details || typeof details !== 'object' || Array.isArray(details)) return null;
+  const fields = {};
+  for (const key of ['contacts', 'prestations', 'conditions', 'costs', 'schedules']) {
+    const values = details[key] ?? [];
+    if (!Array.isArray(values) || values.some(value => !value || typeof value !== 'object' || Array.isArray(value))) return null;
+    fields[key] = values.map(value => ({...value, evidence: []}));
+  }
+  if (typeof details.description === 'string') fields.description = details.description;
+  else if (typeof details.description?.text === 'string') fields.description = details.description.text;
+  else if (details.description != null) return null;
+  return {...raw, r2_detail: fields};
+}
+
 function renderInfoSection(poi) {
+  if (poi.raw?.data_status === 'egi_live_trial') {
+    const card = liveTrialCard(poi);
+    return card ? r2Info(card) : '<section class="detail-section service-section" id="sec-info"><p role="alert">Dettagli strutturati di questa versione non disponibili.</p></section>';
+  }
   if(poi.raw?.data_status==='egi_canonical_provisional')return r2Info(poi.raw);
   if(poi.raw?.preview_unit)return renderUnitAssessment(poi.raw);
   if(poi.raw?.preview_members)return renderSourceInformation(poi.raw);
@@ -302,17 +329,30 @@ function renderInfoSection(poi) {
 
 /** Lesson times by level, enrolment, reception hours and summer closure of a course site. */
 
+/** Name general canonical sections separately from the controlled site's effective facts. */
+function commonSectionTitle(poi, ordinary, common) {
+  return poi.raw?.data_status === 'approved_canonical_local' && poi.raw?.site_context?.common ? common : ordinary;
+}
+
 function renderContactsSection(poi) {
+  if (poi.raw?.data_status === 'egi_live_trial') {
+    const card = liveTrialCard(poi);
+    return card ? r2Contacts(card, (contact, websiteLabel) => renderContacts([contact], websiteLabel)) : '';
+  }
   if(poi.raw?.data_status==='egi_canonical_provisional')return r2Contacts(poi.raw, (contact, websiteLabel) => renderContacts([contact], websiteLabel));
   if(poi.raw?.preview_members)return renderSourceContacts(poi.raw,contact=>renderContacts([contact]));
   const contacts=[...(poi.contacts || []),...(poi.place_contacts || [])].filter(c=>c?.is_active!==false);
   if(poi.raw?.data_status==='unreviewed_operator_export')return `<section class="detail-section service-section" id="sec-contatti"><h3>Contatti delle fonti</h3>${contacts.length?contacts.map(c=>`<h4>${escapeHtml(c.source_note||'Contatto della fonte')}</h4>${contactActions([c]).length?renderContacts([c]):`<p class="source-contact-literal">${escapeHtml(c.value)}<small>Contatto testuale o composto: da verificare, nessun numero composto automaticamente.</small></p>`}`).join(''):'<p>Contatti non indicati.</p>'}</section>`;
-  return `<section class="detail-section service-section" id="sec-contatti"><h3>Contatti</h3>
+  return `<section class="detail-section service-section" id="sec-contatti"><h3>${escapeHtml(commonSectionTitle(poi, 'Contatti', 'Contatti comuni del servizio'))}</h3>
     ${contactActions(contacts).length ? renderContacts(contacts) : "<p>La fonte non indica contatti.</p>"}
   </section>`;
 }
 
 function renderSourcesSection(poi) {
+  if (poi.raw?.data_status === 'egi_live_trial') {
+    const names = uniqueLabels((poi.raw.sources || []).map(source => source.source_name || source.name).filter(name => typeof name === 'string'));
+    return `<section class="detail-section service-section" id="sec-fonti"><h3>Fonti</h3>${names.length ? `<ul>${names.map(name => `<li>${escapeHtml(name)}</li>`).join('')}</ul>` : ''}<p>Provenienza e originali sono conservati nella scheda Community.</p></section>`;
+  }
   if(poi.raw?.data_status==='egi_canonical_provisional')return r2Sources(poi.raw);
   if (poi.raw?.data_status === "approved_canonical_local") return renderCanonicalSources(poi);
   const raw=poi.raw || {};
@@ -382,10 +422,26 @@ function renderServiceOptions(poi){
  <button type="button" disabled>${escapeHtml(t('map.card.claim',{},'Gestisci questo servizio'))}<small>${escapeHtml(t('map.card.coming',{},'In arrivo'))}</small></button><button type="button" disabled>${escapeHtml(t('map.card.photo',{},'Aggiungi foto'))}<small>${escapeHtml(t('map.card.coming',{},'In arrivo'))}</small></button>`;
 }
 
-/** Put the existing report flow at the end of the service content. */
+/** Render only B's explicit local action; canonical/source IDs grant no destination. */
+function communityAction(poi, key='open_community', kind='open-community') {
+  if (context.localCatalogue?.enabled !== true) return null;
+  const offered = (Array.isArray(poi.raw?.actions) ? poi.raw.actions : []).filter(action => action?.key === key);
+  if (offered.length !== 1) return null;
+  const action = offered[0];
+  if (action.available !== true || typeof action.href !== 'string' || typeof action.label !== 'string' || !action.label.trim() ||
+      !action.href.startsWith('/') || action.href.startsWith('//')) return null;
+  try {
+    const target = new URL(action.href, window.location.origin);
+    if (target.origin !== window.location.origin || !(target.pathname === '/community' || target.pathname.startsWith('/community/'))) return null;
+    return {kind, label: action.label, href: target.pathname + target.search + target.hash, external: false};
+  } catch { return null; }
+}
+
+/** Keep authorized local handoff and public reporting distinct at the card's end. */
 function renderServiceEnd(poi) {
- const report=reportErrorAction(poi);
- return report?`<section class="service-end-actions">${actionLink(report)}</section>`:'';
+  const community = communityAction(poi), report = reportErrorAction(poi);
+  const links = (community ? actionLink(community, {value: true}) : '') + (report ? actionLink(report, {value: context.localCatalogue?.mode === 'trial'}) : '');
+  return links ? `<section class="service-end-actions">${links}</section>` : '';
 }
 
 /** Close, anchors, the header's data flag, and the compact header while scrolling. */
@@ -516,8 +572,14 @@ function directionsAction(poi) {
   };
 }
 
+/** Trial IDs never become public report targets, even when they collide with a public ID. */
 function reportErrorAction(poi) {
-  if (!poi?.id) return null;
+  const catalogue = context.localCatalogue;
+  if (catalogue?.mode === 'trial' && poi.raw?.data_status === 'egi_live_trial') {
+    return communityAction(poi, 'report_error', 'report-error');
+  }
+  if (!poi?.id || ['trial', 'private'].includes(catalogue?.mode) || catalogue?.selected === 'provisional' ||
+      ['egi_canonical_provisional', 'unreviewed_operator_export'].includes(poi.raw?.data_status)) return null;
   const url = new URL("/contribuisci", window.location.origin);
   url.searchParams.set("city_id", String(context.cityId || ""));
   url.searchParams.set("lang", normalizeLang(snapshot().lang));
@@ -633,15 +695,30 @@ function serviceAccess(poi) {
     ...(raw.access_tags||[]).filter(row=>!known.has(String(row.label||'').trim().toLocaleLowerCase('it'))).map(row=>row.label)]).slice(0,3);
 }
 
+/** Summarize B's geographic facts on compact rows without inventing a point or permission. */
+/** Display the provider's included-site count without counting marker clones. */
+function renderSiteCount(poi) {
+ const count=poi.raw?.site_count??poi.site_count;
+ return Number.isInteger(count)&&count>=0?`<span class="service-site-count">${escapeHtml(t('map.sites.count',{count},`${count} ${count===1?'sede':'sedi'}`))}</span>`:'';
+}
+
+function renderGeographySummary(poi) {
+  const geography = serviceGeographyPresentation(poi.raw || {}, {translate});
+  return geography.labels.map(label => `<small class="geography-summary">${escapeHtml(label)}</small>`).join('');
+}
+
 function serviceButton(poi, matches = true, showAddress = true) {
   const raw=poi.raw||{},status=sourceOpeningStatus(raw.hours_display);
   const offers=uniqueLabels([...(raw.offers||[]).map(row=>row.label),...(raw.native_classifications?.prestazioni||[]).map(row=>row.nome)]);
   const access=serviceAccess(poi);
-  return `<button type="button" class="related-service${matches ? "" : " outside-search"}" data-service-id="${escapeHtml(poi.id)}">${cardBadge(poi)}<span class="related-service-title">${escapeHtml(poi.title)}</span>${offers.length?`<span class="related-service-offers">${offers.map(escapeHtml).join(' · ')}</span>`:''}${status.kind!=='unknown'?`<span class="service-status ${status.kind}">${escapeHtml(status.label)}</span>`:''}${access.length?`<span class="related-service-access">${access.map(escapeHtml).join(' · ')}</span>`:''}${showAddress&&(poi.address||raw.place?.address)?`<small>${escapeHtml(poi.address||raw.place.address)}</small>`:''}${matches?"":'<em>Altro servizio nel punto · fuori dai filtri attivi</em>'}</button>`;
+  return `<button type="button" class="related-service${matches ? "" : " outside-search"}" data-service-id="${escapeHtml(poi.id)}">${cardBadge(poi)}<span class="related-service-title">${escapeHtml(poi.title)}</span>${offers.length?`<span class="related-service-offers">${offers.map(escapeHtml).join(' · ')}</span>`:''}${status.kind!=='unknown'?`<span class="service-status ${status.kind}">${escapeHtml(status.label)}</span>`:''}${access.length?`<span class="related-service-access">${access.map(escapeHtml).join(' · ')}</span>`:''}${showAddress&&(poi.address||raw.place?.address)?`<small>${escapeHtml(poi.address||raw.place.address)}</small>`:''}${renderGeographySummary(poi)}${matches?"":'<em>Altro servizio nel punto · fuori dai filtri attivi</em>'}</button>`;
 }
 
 /** A source unit without an offering category is not labeled as a service. */
-function cardBadge(poi){return categoryBadge(poi.raw?.preview_unit&&!poi.raw.preview_categories?.length?{label:'Unità della fonte'}:resolveCategory(poi));}
+function cardBadge(poi,category){
+ if(poi.raw?.preview_unit&&!poi.raw.preview_categories?.length)return categoryBadge({label:'Unità della fonte'});
+ return categoryBadge(category===undefined?resolveCategory(poi):category);
+}
 
 function categoryBadge(category, plain=false) {
   const c=displayCategory(category) || {};
@@ -652,7 +729,7 @@ function categoryBadge(category, plain=false) {
 function renderCanonicalInfo(poi) {
   const raw=poi.raw;
   const conditions=(raw.conditions || []).filter(row=>row.text);
-  return `<section class="detail-section service-section" id="sec-info"><h3>Informazioni</h3>
+  return `<section class="detail-section service-section" id="sec-info"><h3>${escapeHtml(commonSectionTitle(poi, 'Informazioni', 'Informazioni comuni del servizio'))}</h3>
     ${poi.notes ? `<p>${escapeHtml(poi.notes)}</p>` : "<p>Descrizione non disponibile.</p>"}
     ${conditions.length ? `<h4>Accesso e indicazioni</h4><ul>${conditions.map(row=>`<li>${escapeHtml(row.text)}${row.source_name ? ` <small>(${escapeHtml(row.source_name)})</small>` : ""}${row.state==="unknown" ? " · da verificare" : ""}</li>`).join("")}</ul>` : ""}
     ${(raw.offers || []).length ? `<h4>Prestazioni</h4>${chipList(raw.offers.map(row=>row.label))}` : ""}
@@ -730,6 +807,10 @@ function dailyHours(display, week, now) {
 }
 
 function renderHoursSection(poi, now=new Date()) {
+  if (poi.raw?.data_status === 'egi_live_trial') {
+    const card = liveTrialCard(poi);
+    return card ? r2Hours(card) : '';
+  }
   if(poi.raw?.data_status==='egi_canonical_provisional')return r2Hours(poi.raw);
   if(poi.raw?.preview_members)return renderEgiSourceHours(poi.raw);
   if(poi.raw?.data_status==='unreviewed_operator_export')return `<section class="detail-section service-section" id="sec-orari"><h3>Orari e periodi delle fonti</h3><p>Nessun orario generale o stato di apertura corrente scelto. Corso, iscrizioni e ambiti irrisolti restano distinti.</p>${(poi.raw.preview_hours||[]).map(group=>`<h4>${escapeHtml(group.source)} · ${escapeHtml(group.title)}</h4>${group.values.length?group.values.map(o=>`<p class="source-hours-text"><strong>${escapeHtml(o.scope)}</strong><br>${escapeHtml(o.text)}</p>`).join(''):'<p>Orari non indicati in questa scheda.</p>'}`).join('')}</section>`;
@@ -901,18 +982,19 @@ function renderCanonicalHours(poi, now) {
     return `<tr><th scope="row" data-calendar-day="${escapeHtml(day.day)}"${day.day===localDayKey(now)?' aria-current="date"':''}>${escapeHtml(day.label)}</th><td>${label}</td></tr>`;
   }).join("");
   const hours=dailyHours(display,`<table class="hours-table"><tbody>${rows}</tbody></table>`,now);
-  return `<section class="detail-section service-section" id="sec-orari"><h3>Orari dichiarati</h3>${hours}</section>`;
+  return `<section class="detail-section service-section" id="sec-orari"><h3>${escapeHtml(commonSectionTitle(poi, 'Orari dichiarati', 'Orari comuni del servizio'))}</h3>${hours}</section>`;
 }
 
 function resolveCategory(poi) {
  return displayCategory(snapshot().categories.find(c=>c.id===poi.category_id)||normalizeEmbeddedCategory(poi.category)||null);
 }
 function describe(poi, now=new Date()) {
+ const category=resolveCategory(poi);
  return {title:serviceTitle(poi),kind:serviceKind(poi),organiser:serviceOrganiser(poi),
   sources:sourceNames(poi),sourceName:sourceName(poi),sourceCode:sourceCode(poi),
-  distance:serviceDistance(poi),category:resolveCategory(poi),categoryBadge:cardBadge(poi),
+  distance:serviceDistance(poi),category,categoryBadge:cardBadge(poi,category),
   status:sourceOpeningStatus(poi.raw?.hours_display,now),today:todayHours(poi.raw?.hours_display,now)};
 }
 
-return {localDayKey,displayCategory,describe,normalizePublicService,normalizeArea,normalizeCategory,mergeServiceCategories,applyCategoryLabels,normalizeCategoryIconPath,resolveCategory,categoryBadge,serviceTitle,serviceKind,serviceOrganiser,sourceNames,formatDistance,sourceOpeningStatus,todayHours,openingSummary,renderServiceEnd,renderServiceHeader,renderServiceAnchors,renderInfoSection,renderHoursSection,renderDirections,renderContactsSection,renderSourcesSection,renderServiceBar,renderServiceOptions,serviceButton,serviceAccess,SERVICE_SECTIONS,escapeHtml,t};
+return {localDayKey,displayCategory,describe,normalizePublicService,normalizeArea,normalizeCategory,mergeServiceCategories,applyCategoryLabels,normalizeCategoryIconPath,resolveCategory,categoryBadge,serviceTitle,serviceKind,serviceOrganiser,sourceNames,formatDistance,sourceOpeningStatus,todayHours,openingSummary,renderServiceEnd,renderSiteCount,renderGeographySummary,renderServiceHeader,renderServiceAnchors,renderInfoSection,renderHoursSection,renderDirections,renderContactsSection,renderSourcesSection,renderServiceBar,renderServiceOptions,serviceButton,serviceAccess,SERVICE_SECTIONS,escapeHtml,t};
 }
