@@ -161,3 +161,5 @@ transport; geocoding providers are not called. A single measured ready time is n
 p95 or full D08 acceptance. The real-data suite records screenshots and counts, without authentication traces.
 At preparation time the real B P04/P05 transport and the
 owned1785 target are still prerequisites; report an actual successful run separately.
+
+Transport heading checks hold the synthetic departure response until the initial station heading has been measured, then verify the same geometry after departure rendering. Read the title and public stop-code rectangles in one DOM task: the departure update replaces the code node, so separate bounding-box reads can sample a detached node. Both phases require visible dimensions, code below the title and centring within the unchanged2px tolerance.

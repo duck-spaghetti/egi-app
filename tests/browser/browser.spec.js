@@ -946,13 +946,26 @@ for(const [mode,kind] of [['metro','Metro'],['rail','Treno'],['tram','Tram'],['b
   await localLayersFixture(page);
   const station={type:'Feature',geometry:{type:'Point',coordinates:[12.54,41.92]},properties:{kind:mode==='metro'||mode==='rail'?'station':'stop',transport_type:mode,name:'Fermata di verifica',code:'77460',stop_ids:['test-stop'],routes:[{route_id:'test-route',code:'A',mode}]}};
   await page.route('**/api/preview/transport',route=>route.fulfill({json:{availability:'available',features:[station],service_date:'2026-12-02',refresh:{},manifest:{}}}));
-  await page.route('**/api/preview/transit/departures?**',route=>route.fulfill({json:{availability:'available',departures:[{code:'A',mode,headsign:'Direzione test',times:[{time:'20:10',in_min:4},{time:'20:15',in_min:9},{time:'20:20',in_min:14}]}],alerts:[],now:'20:06'}}));
+  let releaseDepartures;const departuresReady=new Promise(resolve=>{releaseDepartures=resolve;});
+  await page.route('**/api/preview/transit/departures?**',async route=>{await departuresReady;await route.fulfill({json:{availability:'available',departures:[{code:'A',mode,headsign:'Direzione test',times:[{time:'20:10',in_min:4},{time:'20:15',in_min:9},{time:'20:20',in_min:14}]}],alerts:[],now:'20:06'}});});
   await page.goto('/map?vista=2d&lang=it');await page.locator('[data-sheet="layers"]').click();await page.locator('#transport-toggle').click();await page.locator('#sheet-layers [data-close]').click();
   await expect(page.locator('.tl-icon .transport-line-items')).toHaveCount(0);
   await page.locator('.tl-icon').first().click();
   const meta=page.locator('#sheet-transit .transit-heading-meta');await expect(meta.locator('.line-mode')).toHaveText(kind);await expect(meta.locator('.tl-popup-kind')).toHaveCount(0);await expect(page.locator('#transit-title')).toHaveText('Fermata di verifica');
   const code=page.locator('#sheet-transit .sheet-head>.tl-stop-code');await expect(code).toHaveText('77460');await expect(page.locator('#transit-body .tl-stop-code')).toHaveCount(0);
-  const codeBox=await code.boundingBox(),titleBox=await page.locator('#transit-title').boundingBox();expect(codeBox.y).toBeGreaterThanOrEqual(titleBox.y+titleBox.height);expect(Math.abs(codeBox.x+codeBox.width/2-titleBox.x-titleBox.width/2)).toBeLessThan(2);
+  // Departures replace the header nodes. Read all geometry in one DOM task,
+  // requiring the same visible layout before and after the async update.
+  const headingGeometry=()=>expect.poll(()=>page.locator('#sheet-transit .sheet-head').evaluate(head=>{
+   const code=head.querySelector(':scope>.tl-stop-code'),title=head.querySelector('#transit-title');
+   if(!code||!title)return {visible:false,codeBelowTitle:false,codeCentered:false};
+   const c=code.getBoundingClientRect(),t=title.getBoundingClientRect();
+   return {visible:c.width>0&&c.height>0&&t.width>0&&t.height>0&&window.getComputedStyle(head).visibility==='visible',
+    codeBelowTitle:c.y>=t.y+t.height,codeCentered:Math.abs(c.x+c.width/2-t.x-t.width/2)<2};
+  })).toEqual({visible:true,codeBelowTitle:true,codeCentered:true});
+  await headingGeometry();
+  await expect(page.locator('#transit-body .tl-dep')).toContainText('Carico i prossimi passaggi');
+  releaseDepartures();await expect(page.locator('#transit-body .tl-departure-list li')).toHaveCount(3);
+  await headingGeometry();
   await expect(page.locator('#transit-body .tl-popup-kind,#transit-body .tl-popup-lines')).toHaveCount(0);
   await expect(page.locator('#sheet-transit')).toHaveCSS('transform','matrix(1, 0, 0, 1, 0, 0)');
   await expect.poll(()=>page.locator('#sheet-transit .sheet-head').evaluate(el=>{const meta=el.querySelector('.transit-heading-meta'),title=el.querySelector('#transit-title');return Boolean(meta&&meta.getBoundingClientRect().bottom<=title.getBoundingClientRect().top);})).toBe(true);
