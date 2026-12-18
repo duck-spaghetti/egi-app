@@ -35,12 +35,10 @@ export const PIN_SIZE=[44,44], PIN_ANCHOR=[22,22];
 export const USER_DOT_HTML='<div class="user-dot"></div>', USER_DOT_SIZE=[18,18];
 export const USER_DOT_LABEL="Punto di riferimento scelto";
 
-/** Device fixes and chosen search references have independent markers and identities. */
+/** The latest selected position is blue regardless of GPS, address or map input. */
 export function positionMarkers(state,t=(_key,_params,fallback)=>fallback){
- const result=[],device=state.deviceLoc,reference=state.userLoc;
- if(reference&&(!device||Math.abs(reference.lat-device.lat)>1e-8||Math.abs(reference.lng-device.lng)>1e-8))result.push({...reference,key:'reference',html:'<div class="user-dot reference-dot"></div>',label:t('map.reference_position',{},USER_DOT_LABEL)});
- if(device)result.push({...device,key:'device',html:USER_DOT_HTML,label:t('map.detected_position',{},'Posizione rilevata')});
- return result;
+ const position=state.userLoc||state.deviceLoc;
+ return position?[{...position,key:'position',html:USER_DOT_HTML,label:t('map.position',{},'La mia posizione')}]:[];
 }
 
 /** Preserve explicit binding associations; service counts never count bindings twice. */

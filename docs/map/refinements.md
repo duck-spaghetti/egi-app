@@ -131,23 +131,23 @@ startup recovery and direct-lightweight resource checks also pass with these con
 
 ## Map refinements B03 — EGI-283
 
-The location button acquires one device fix when none is known, with pending and
-failure states. Later clicks recenter on that fix without acquiring again, closing
-the card or replacing a manually chosen distance reference. A first fix supplies
-the reference only if none is chosen. Explicit new acquisitions still cancel on a
-newer reference intent; denied/outside/disposed callbacks cannot invent a location.
+The location button acquires a device fix only when no position has been chosen.
+GPS, map selection and address selection update one active position, shown as one
+blue dot and used as both distance origin and recenter target. Later navigation
+clicks recenter without acquiring again or closing the card. Explicit GPS acquisition
+replaces the chosen point; newer manual intent cancels pending acquisition. Denied,
+outside, disposed or late callbacks cannot invent or overwrite a position.
 
 Filled/outline state is computed from projection into the actual map viewport:
 within 16 CSS pixels of center is filled, farther away is outline. Camera movement,
 zoom, bearing and pitch are observed; no degree-based distance proxy is used.
-Device position remains ephemeral shared page state across renderer switches.
-A blue device dot and an outlined reference dot distinguish separate points; an
-identical initial device/reference point has one dot. No tracking/history is added.
+The latest selected position is shared across renderer switches and restored from
+tab/territory sessionStorage after reload. No tracking/history is added.
 
-Real Leaflet/MapLibre tests use synthetic positions only. They verify pending,
-manual-reference preservation, 10 px / 30 px camera offsets, recenter without another
-fix and renderer round trips. Focused module tests cover inclusive 16 px, denied and
-coarse fallback, bounds, stale callbacks, cancellation and marker distinctions.
+Real Leaflet/MapLibre tests use synthetic positions only. They verify manual
+selection as the recenter target without GPS, one blue marker, reload restoration,
+subsequent explicit GPS acquisition and renderer round trips. Focused module tests
+cover inclusive 16 px, denied/coarse fallback, bounds, stale callbacks and cancellation.
 
 ## Map refinements B04 — EGI-284
 
@@ -386,11 +386,11 @@ The compass has a graduated dial, a red north indicator and a fixed central
 cardinal/intercardinal heading. Only the dial rotates; it remains a north-reset
 action and hides at north. Camera commands use equal angular spacing and radius.
 
-A successful device fix is retained in sessionStorage for this tab and territory,
-restored as a blue GPS marker after reload, and remains independent of a manually
-selected reference. Restoring a fix requests no new device access. The navigation
-button returns to that last fix and fills only while the camera is within the
-existing 16 CSS pixel centering tolerance. Addresses are never inferred to be GPS.
+The latest selected position (GPS, map or address) is retained in sessionStorage
+for this tab and territory and restored as one blue marker after reload. Restoring
+it requests no new device access. Navigation uses the existing 16 CSS pixel
+centering tolerance; manual input is equivalent for selection and recentering,
+without being represented as a device acquisition.
 
 Source badges share the field references' stable source-number map. Badges without
 field evidence remain unnumbered. Contact links and their source buttons are
@@ -400,3 +400,14 @@ link. Multiple retained passages keep a compact selector; technical locators,
 dates, assertion-kind labels and repeated card/field context are omitted. Missing
 retained passages and stale/forbidden reads remain explicit; quotations are not
 inferred from display text.
+
+## Position selection clarification
+
+Marco clarified that selecting a point on the map sets the user's position,
+equivalent to choosing GPS. This supersedes the earlier separate manual-reference
+model. GPS, map clicks and address selection now update one active position, shown
+as one blue marker. The latest explicit selection is the distance origin and
+recenter target, is restored in the same tab, and requires no GPS call to recenter.
+An explicit subsequent GPS acquisition replaces the selected point. Late canceled
+fixes still cannot overwrite newer manual intent. No location source is inferred
+from labels and no device permission is requested by restoration.

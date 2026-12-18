@@ -3,9 +3,9 @@ import {createAddressCatalogue} from './catalogue.js';
 /** createOrigin owns its behavior; dependencies and snapshots are explicit. */
 export function createOrigin({context,scope,http,contains,translate,emit,distanceFromCenter=()=>null}) {
 let state={};const runtime={addressRequest:null};const locStatus=document.getElementById("loc-status");const t=translate;const isWithinCityBounds=contains;const managedFetch=http.request;const toast=message=>emit("toast",{message});
-let detected=null, locating=false, generation=0, centered=false, restored=false;
-const deviceKey='egi.map.device-location.'+(context.cityId||context.cityName);
-try{const fix=JSON.parse(globalThis.sessionStorage?.getItem(deviceKey)||'null');if(Number.isFinite(fix?.lat)&&Number.isFinite(fix?.lng)&&isWithinCityBounds(fix.lat,fix.lng))detected={lat:fix.lat,lng:fix.lng,label:t('map.detected_position')};}catch{/* Optional tab storage never grants device access. */}
+let selectedPosition=null, locating=false, generation=0, centered=false, restored=false;
+const positionKey='egi.map.position.'+(context.cityId||context.cityName);
+try{const fix=JSON.parse(globalThis.sessionStorage?.getItem(positionKey)||'null');if(Number.isFinite(fix?.lat)&&Number.isFinite(fix?.lng)&&isWithinCityBounds(fix.lat,fix.lng))selectedPosition={lat:fix.lat,lng:fix.lng,label:String(fix.label||t('map.position'))};}catch{/* Optional tab storage never grants device access. */}
 const navigation=document.getElementById('recenter-map');
 const geoButton=document.getElementById('geo-btn');
 const catalogue=(context.canonical||context.localCatalogue?.addressCatalogue)?createAddressCatalogue({scope,http,translate,select:setUserLocation,onSelectIntent:cancelDevice}):null;
@@ -20,14 +20,14 @@ function cancelPending(){
   cancelDevice();catalogue?.cancel();
 }
 
-/** Reflect an actual detected position, independently of a manually chosen reference. */
+/** GPS, address and map selection share one current position and centering target. */
 function navigationState(){
   if(!navigation)return;
-  const distance=detected?distanceFromCenter(detected):null;centered=Number.isFinite(distance)&&distance<=16;
+  const position=state.userLoc||selectedPosition,distance=position?distanceFromCenter(position):null;centered=Number.isFinite(distance)&&distance<=16;
   navigation.dataset.centered=String(centered);
   navigation.setAttribute('aria-pressed',String(centered));
   navigation.setAttribute('aria-busy',String(locating));
-  navigation.setAttribute('aria-label',t(detected?'map.geo.recenter':'map.find_my_position'));
+  navigation.setAttribute('aria-label',t(position?'map.geo.recenter':'map.find_my_position'));
 }
 
 /** Surface the browser's distinct failure without discarding the previous reference. */
@@ -53,10 +53,9 @@ function locateUser() {
     if(!Number.isFinite(lat)||!Number.isFinite(lng)){locationError('map.geo.unavailable');return;}
     if(!isWithinCityBounds(lat,lng)){locationError('map.geo.outside');return;}
     locating=false;geoButton.disabled=false;geoButton.removeAttribute('aria-busy');
-    detected={lat,lng,label:t('map.detected_position')};
-    try{globalThis.sessionStorage?.setItem(deviceKey,JSON.stringify({lat,lng}));}catch{/* Device position still works without storage. */}
-    emit('deviceLocation',{...detected});
-    if(!state.userLoc)setUserLocation(lat,lng,detected.label);else emit('center',{lat,lng});
+    const label=t('map.detected_position');
+    emit('deviceLocation',{lat,lng,label});
+    setUserLocation(lat,lng,label);
     navigationState();
   };
   const failed=(error,retried)=>{
@@ -72,10 +71,11 @@ function locateUser() {
   requestFix(true);
 }
 
-/** Return to the last device fix; choosing an address never overwrites that fix. */
+/** Return to the latest selected position without requesting GPS again. */
 function recenter(){
-  if(!detected){locateUser();return;}
-  emit('center',{lat:detected.lat,lng:detected.lng});navigationState();
+  const position=state.userLoc||selectedPosition;
+  if(!position){locateUser();return;}
+  emit('center',{lat:position.lat,lng:position.lng});navigationState();
 }
 
 /** Camera comparisons also catch service focus, zoom gestures and programmatic pans. */
@@ -85,7 +85,9 @@ function setUserLocation(lat,lng,label) {
   cancelPending();
   if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat)>90 || Math.abs(lng)>180) return toast("Coordinate non valide");
   if (!isWithinCityBounds(lat,lng)) return toast(`Scegli un punto nell’area di ${context.cityName}`);
-  emit("reference",{lat,lng,label});
+  selectedPosition={lat,lng,label:label||t('map.position')};
+  try{globalThis.sessionStorage?.setItem(positionKey,JSON.stringify(selectedPosition));}catch{/* Selection still works without tab storage. */}
+  emit("reference",{...selectedPosition});
   document.getElementById("sort-services").value="distance";
   showReference({lat,lng,label});
   emit("center",{lat,lng});
@@ -132,7 +134,7 @@ function chooseReferencePoint() {
 }
 
 function update(snapshot){
-  state=snapshot;if(!restored){restored=true;if(detected&&!state.deviceLoc)emit('deviceLocation',{...detected});}navigationState();
+  state=snapshot;if(!restored){restored=true;if(!state.userLoc&&selectedPosition)emit('reference',{...selectedPosition});}navigationState();
   if(state.userLoc){
     showReference(state.userLoc);
   }

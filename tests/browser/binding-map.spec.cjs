@@ -204,25 +204,21 @@ for(const [width,height,language,zoom,motion]of [[629,662,'it',100,'no-preferenc
  await toggle.click();await fan.locator('[data-map-command="rotate_right"]').click();await expect(compass).toBeVisible();await toggle.click();await expect(fan).toBeHidden();await expect(compass).toBeVisible();await toggle.click();await fan.locator('[data-map-command="zoom_in"]').focus();await page.keyboard.press('Escape');await expect(toggle).toBeFocused();await expect(fan).toBeHidden();await toggle.click();await page.screenshot({path:info.outputPath('camera-fan.png')});expect(errors).toEqual([]);
 });
 
-for(const view of ['2d','3d'])test('device acquisition and pixel recenter preserve a manual reference '+view,async({page})=>{
- const errors=await fixture(page,{extraRefinements:true});await page.emulateMedia({reducedMotion:'reduce'});
+for(const view of ['2d','3d'])test('map selection and GPS share one blue position and recenter target '+view,async({page})=>{
+ const errors=await fixture(page);await page.emulateMedia({reducedMotion:'reduce'});
  await page.addInitScript(()=>{
   window.__fixRequests=0;Object.defineProperty(navigator,'geolocation',{value:{getCurrentPosition(success,error){window.__fixRequests++;window.__fix={success,error};}}});
   void import('/static/vendor/maplibre-gl-6.19.0/maplibre-gl.mjs').then(engine=>{const original=engine.Map.prototype.on;engine.Map.prototype.on=function(...args){window.__actualGL=this;return original.apply(this,args);};});
   let leaflet;Object.defineProperty(window,'L',{configurable:true,get:()=>leaflet,set(value){leaflet=value;const initialize=value.Map.prototype.initialize;value.Map.prototype.initialize=function(...args){window.__actualLeaflet=this;return initialize.apply(this,args);};}});
- },view==='3d');
- await page.goto(path(view));await expect(page.locator('#list-count')).toHaveText('3');await page.locator('#view-toggle').click();await page.locator('#service-query').fill('Alpha');await expect(page.locator('#list-count')).toHaveText('2');await page.locator('#view-toggle').press('Home');
- await page.locator('[data-sheet="location"]').click();await page.locator('#pick-reference-location').click();await page.locator('#map').click({position:{x:400,y:200}});await expect(page.locator('#map .reference-dot')).toHaveCount(1);
- const reference=await page.locator('#reference-status').textContent();await page.locator('#recenter-map').click();await expect(page.locator('#recenter-map')).toHaveAttribute('aria-busy','true');expect(await page.evaluate(()=>window.__fixRequests)).toBe(1);
- await page.evaluate(()=>window.__fix.success({coords:{latitude:41.9,longitude:12.5}}));await expect(page.locator('#recenter-map')).toHaveAttribute('data-centered','true');await expect(page.locator('#reference-status')).toHaveText(reference);await expect(page.locator('#map .reference-dot')).toHaveCount(1);await expect(page.locator('#map .user-dot:not(.reference-dot)')).toHaveCount(1);
- await page.evaluate(complete=>{const map=complete?window.__actualGL:window.__actualLeaflet;map.panBy([10,0],complete?{duration:0}:{animate:false});},view==='3d');await expect(page.locator('#recenter-map')).toHaveAttribute('data-centered','true');
- await page.evaluate(complete=>{const map=complete?window.__actualGL:window.__actualLeaflet;map.panBy([20,0],complete?{duration:0}:{animate:false});},view==='3d');await expect(page.locator('#recenter-map')).toHaveAttribute('data-centered','false');
- await page.locator('#recenter-map').click();await expect(page.locator('#recenter-map')).toHaveAttribute('data-centered','true');expect(await page.evaluate(()=>window.__fixRequests)).toBe(1);await expect(page.locator('#reference-status')).toHaveText(reference);await expect(page.locator('#service-query')).toHaveValue('Alpha');await expect(page.locator('#list-count')).toHaveText('2');
- await page.locator('.drawer-menu').click();await page.locator('#map-renderer-switch').click();await expect(page.locator('#map-renderer-switch')).toHaveAttribute('data-engine',view==='3d'?'2d':'3d');await expect(page.locator('#recenter-map')).toHaveAttribute('data-centered','true');await expect(page.locator('#reference-status')).toHaveText(reference);expect(await page.evaluate(()=>window.__fixRequests)).toBe(1);
- await page.reload();await expect(page.locator('#list-count')).toHaveText('3');await expect(page.locator('#map .user-dot:not(.reference-dot)')).toHaveCount(1);expect(await page.evaluate(()=>window.__fixRequests)).toBe(0);
- await page.locator('#recenter-map').click();await expect(page.locator('#recenter-map')).toHaveAttribute('data-centered','true');expect(await page.evaluate(()=>window.__fixRequests)).toBe(0);
- expect(await page.locator('#recenter-map path').evaluate(node=>window.getComputedStyle(node).fill)).not.toBe('none');
- await page.evaluate(()=>{const complete=document.getElementById('map-renderer-switch').dataset.engine==='3d',map=complete?window.__actualGL:window.__actualLeaflet;map.panBy([50,0],{duration:0,animate:false});});await expect(page.locator('#recenter-map')).toHaveAttribute('data-centered','false');expect(await page.locator('#recenter-map path').evaluate(node=>window.getComputedStyle(node).fill)).toBe('none');expect(errors).toEqual([]);
+ });
+ await page.goto(path(view));await expect(page.locator('#list-count')).toHaveText('3');
+ await page.locator('[data-sheet="location"]').click();await page.locator('#pick-reference-location').click();await page.locator('#map').click({position:{x:400,y:200}});
+ await expect(page.locator('#map .user-dot')).toHaveCount(1);await expect(page.locator('#map .reference-dot')).toHaveCount(0);await expect(page.locator('#recenter-map')).toHaveAttribute('data-centered','true');expect(await page.evaluate(()=>window.__fixRequests)).toBe(0);
+ const reference=await page.locator('#reference-status').textContent();
+ await page.evaluate(complete=>{const map=complete?window.__actualGL:window.__actualLeaflet;map.panBy([50,0],{duration:0,animate:false});},view==='3d');await expect(page.locator('#recenter-map')).toHaveAttribute('data-centered','false');
+ await page.locator('#recenter-map').click();await expect(page.locator('#recenter-map')).toHaveAttribute('data-centered','true');await expect(page.locator('#reference-status')).toHaveText(reference);expect(await page.evaluate(()=>window.__fixRequests)).toBe(0);
+ await page.reload();await expect(page.locator('#list-count')).toHaveText('3');await expect(page.locator('#map .user-dot')).toHaveCount(1);await page.locator('#recenter-map').click();await expect(page.locator('#recenter-map')).toHaveAttribute('data-centered','true');await expect(page.locator('#reference-status')).toHaveText(reference);expect(await page.evaluate(()=>window.__fixRequests)).toBe(0);
+ await page.locator('[data-sheet="location"]').click();await page.locator('#geo-btn').click();await page.evaluate(()=>window.__fix.success({coords:{latitude:41.9,longitude:12.5}}));await expect(page.locator('#recenter-map')).toHaveAttribute('data-centered','true');await expect(page.locator('#map .user-dot')).toHaveCount(1);await expect(page.locator('#map .reference-dot')).toHaveCount(0);expect(await page.evaluate(()=>window.__fixRequests)).toBe(1);expect(errors).toEqual([]);
 });
 
 for(const view of ['2d','3d'])test('overlap clusters zoom and single-site groups keep special icons '+view,async({page},info)=>{
