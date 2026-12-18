@@ -435,3 +435,23 @@ Real MapLibre browser tests verify independent camera values, no duplicated cont
 focus and non-overlapping in-viewport targets at629px,320px with200%text and390px RTL.
 The narrow enlarged layout was visually inspected. Existing renderer round-trip,
 startup recovery and direct-lightweight resource checks also pass with these controls.
+
+## Map refinements B03 — EGI-283
+
+The location button acquires one device fix when none is known, with pending and
+failure states. Later clicks recenter on that fix without acquiring again, closing
+the card or replacing a manually chosen distance reference. A first fix supplies
+the reference only if none is chosen. Explicit new acquisitions still cancel on a
+newer reference intent; denied/outside/disposed callbacks cannot invent a location.
+
+Filled/outline state is computed from projection into the actual map viewport:
+within16CSSpixels of center is filled, farther away is outline. Camera movement,
+zoom, bearing and pitch are observed; no degree-based distance proxy is used.
+Device position remains ephemeral shared page state across renderer switches.
+A blue device dot and an outlined reference dot distinguish separate points; an
+identical initial device/reference point has one dot. No tracking/history is added.
+
+Real Leaflet/MapLibre tests use synthetic positions only. They verify pending,
+manual-reference preservation,10px/30px camera offsets, recenter without another
+fix and renderer round trips. Focused module tests cover inclusive16px, denied and
+coarse fallback, bounds, stale callbacks, cancellation and marker distinctions.

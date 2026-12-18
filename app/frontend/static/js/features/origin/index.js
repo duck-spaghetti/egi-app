@@ -1,7 +1,7 @@
 import {escapeHtml} from "../../format.js";
 import {createAddressCatalogue} from './catalogue.js';
 /** createOrigin owns its behavior; dependencies and snapshots are explicit. */
-export function createOrigin({context,scope,http,contains,translate,emit}) {
+export function createOrigin({context,scope,http,contains,translate,emit,distanceFromCenter=()=>null}) {
 let state={};const runtime={addressRequest:null};const locStatus=document.getElementById("loc-status");const t=translate;const isWithinCityBounds=contains;const managedFetch=http.request;const toast=message=>emit("toast",{message});
 let detected=null, locating=false, generation=0, centered=false;
 const navigation=document.getElementById('recenter-map');
@@ -10,7 +10,7 @@ const catalogue=(context.canonical||context.localCatalogue?.addressCatalogue)?cr
 
 /** Invalidate a device callback as soon as a newer explicit reference intent starts. */
 function cancelDevice(){
-  generation++;locating=false;geoButton.disabled=false;geoButton.removeAttribute('aria-busy');
+  generation++;locating=false;geoButton.disabled=false;geoButton.removeAttribute('aria-busy');navigationState();
 }
 
 /** A newer reference intent invalidates both catalogue replies and device-fix callbacks. */
@@ -21,6 +21,7 @@ function cancelPending(){
 /** Reflect an actual detected position, independently of a manually chosen reference. */
 function navigationState(){
   if(!navigation)return;
+  const distance=detected?distanceFromCenter(detected):null;centered=Number.isFinite(distance)&&distance<=16;
   navigation.dataset.centered=String(centered);
   navigation.setAttribute('aria-pressed',String(centered));
   navigation.setAttribute('aria-busy',String(locating));
@@ -50,8 +51,10 @@ function locateUser() {
     if(!Number.isFinite(lat)||!Number.isFinite(lng)){locationError('map.geo.unavailable');return;}
     if(!isWithinCityBounds(lat,lng)){locationError('map.geo.outside');return;}
     locating=false;geoButton.disabled=false;geoButton.removeAttribute('aria-busy');
-    detected={lat,lng,label:t('map.detected_position')};centered=true;
-    setUserLocation(lat,lng,detected.label);navigationState();
+    detected={lat,lng,label:t('map.detected_position')};
+    emit('deviceLocation',{...detected});
+    if(!state.userLoc)setUserLocation(lat,lng,detected.label);else emit('center',{lat,lng});
+    navigationState();
   };
   const failed=(error,retried)=>{
     if(!current())return;
@@ -69,14 +72,11 @@ function locateUser() {
 /** Return to the last device fix; choosing an address never overwrites that fix. */
 function recenter(){
   if(!detected){locateUser();return;}
-  centered=true;setUserLocation(detected.lat,detected.lng,detected.label);navigationState();
+  emit('center',{lat:detected.lat,lng:detected.lng});navigationState();
 }
 
 /** Camera comparisons also catch service focus, zoom gestures and programmatic pans. */
-function camera({lat,lng}){
-  centered=Boolean(detected&&Math.abs(lat-detected.lat)<.0001&&Math.abs(lng-detected.lng)<.0001);
-  navigationState();
-}
+function camera(){navigationState();}
 
 function setUserLocation(lat,lng,label) {
   cancelPending();
@@ -84,13 +84,16 @@ function setUserLocation(lat,lng,label) {
   if (!isWithinCityBounds(lat,lng)) return toast(`Scegli un punto nell’area di ${context.cityName}`);
   emit("reference",{lat,lng,label});
   document.getElementById("sort-services").value="distance";
-  const named = !/^(Punto|Posizione rilevata|Detected)/i.test(label);
-  const display = named ? label : `${label} · ${lat.toFixed(4)}, ${lng.toFixed(4)}`;
-  document.getElementById("reference-status").textContent=`Distanze in linea d’aria da ${display}`;
-  locStatus.className="loc-status ok";
-  locStatus.textContent=display;
+  showReference({lat,lng,label});
   emit("center",{lat,lng});
   emit("closeSheets");
+}
+
+/** Keep the same chosen-reference description through device and filter refreshes. */
+function showReference({lat,lng,label=t('map.position')}){
+ const named=!/^(Punto|Posizione rilevata|Detected)/i.test(label),display=named?label:`${label} · ${lat.toFixed(4)}, ${lng.toFixed(4)}`;
+ document.getElementById('reference-status').textContent=`Distanze in linea d’aria da ${display}`;
+ locStatus.className='loc-status ok';locStatus.textContent=display;
 }
 
 async function geocodeAddress(address) {
@@ -128,9 +131,7 @@ function chooseReferencePoint() {
 function update(snapshot){
   state=snapshot;navigationState();
   if(state.userLoc){
-    const label=state.userLoc.label||t('map.position');
-    locStatus.className='loc-status ok';locStatus.textContent=label;
-    document.getElementById('reference-status').textContent=label;
+    showReference(state.userLoc);
   }
 }
 function dispose(){generation++;runtime.addressRequest?.abort();catalogue?.dispose();}

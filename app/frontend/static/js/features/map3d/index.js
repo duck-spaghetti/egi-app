@@ -6,7 +6,7 @@ import {constrainCoverage} from './coverage.js';
 import {attachStreetNames} from './street-names.js';
 import {createBridgeScene} from './bridge-scene.js';
 import {createTransportScene} from '../transport-scene/index.js';
-import {placeGroupCount,siteMarkers,USER_DOT_HTML,USER_DOT_LABEL} from "../map/pins.js";
+import {placeGroupCount,siteMarkers,positionMarkers} from "../map/pins.js";
 import {clusterSites,clusterAppearance,CLUSTER_DISTANCE} from "./sites.js";
 import {createPlaceMarker,layoutPlaceNames,PLACE_CLUSTER_ZOOM} from "../map/place-markers.js";
 import {egiStyle,liftBridgeLabels,BASEMAP_BOUNDS} from "./style.js";
@@ -39,7 +39,7 @@ export function createMap3d({context,sites,describe,emit,maplibre,pmtiles,transl
   clock=()=>globalThis.performance?.now?.()??Date.now(),heap=()=>globalThis.performance?.memory?.usedJSHeapSize??null}) {
  let expandedKey=null,previousSelected=null;
  let state={},entries=[],visible=true,disposed=false,namesDirty=false,transportScene=null,bridgeScene=null;
- const runtime={map:null,markers:new Map(),user:null,bounds:null,cleanups:[]};
+ const runtime={map:null,markers:new Map(),positions:[],bounds:null,cleanups:[]};
  const fan=createPlaceFan({enabled:()=>!state.choosingReference&&runtime.map?.getZoom()>=PLACE_CLUSTER_ZOOM,translate});
  const t=(key,fallback)=>translate(key,{},fallback);
  // Camera coverage is the intersection of the chosen territory and retained tiles.
@@ -74,7 +74,7 @@ export function createMap3d({context,sites,describe,emit,maplibre,pmtiles,transl
   map.on("move",()=>fan.close());
   map.on("resize",()=>fan.close());
   map.on("moveend",render);
-  map.on('moveend',()=>{const point=map.getCenter();emit('cameraChanged',{lat:point.lat,lng:point.lng});});
+  const cameraChanged=()=>{const point=map.getCenter();emit('cameraChanged',{lat:point.lat,lng:point.lng});};map.on('move',cameraChanged);map.on('moveend',cameraChanged);
   map.on("move",queueNameLayout);
   map.on("render",flushNameLayout);
   runtime.cleanups.push(()=>{map.off("move",queueNameLayout);map.off("render",flushNameLayout);cancelNameLayout();});
@@ -179,11 +179,8 @@ export function createMap3d({context,sites,describe,emit,maplibre,pmtiles,transl
   }
   for(const [key,entry] of runtime.markers)if(!next.has(key))entry.marker.remove();
   runtime.markers=next;fan.reconcile(state.selectedId);layoutNames();
-  runtime.user?.remove();runtime.user=null;
-  if(state.userLoc){
-   const dot=document.createElement('div');dot.innerHTML=USER_DOT_HTML;dot.setAttribute('role','img');dot.setAttribute('aria-label',USER_DOT_LABEL);
-   runtime.user=new maplibre.Marker({element:dot,anchor:'center'}).setLngLat([state.userLoc.lng,state.userLoc.lat]).addTo(map);
-  }
+  runtime.positions.forEach(marker=>marker.remove());
+  runtime.positions=positionMarkers(state,translate).map(point=>{const dot=document.createElement('div');dot.innerHTML=point.html;dot.setAttribute('role','img');dot.setAttribute('aria-label',point.label);return new maplibre.Marker({element:dot,anchor:'center'}).setLngLat([point.lng,point.lat]).addTo(map);});
  }
 
  function contains(lat,lng){
@@ -215,7 +212,7 @@ export function createMap3d({context,sites,describe,emit,maplibre,pmtiles,transl
   disposed=true;
   for(const clean of runtime.cleanups.splice(0))clean();
   for(const entry of runtime.markers.values())entry.marker.remove();
-  runtime.markers.clear();runtime.user?.remove();runtime.user=null;
+  runtime.markers.clear();runtime.positions.forEach(marker=>marker.remove());runtime.positions=[];
   bridgeScene?.dispose();bridgeScene=null;
   transportScene?.dispose();transportScene=null;
   runtime.map?.remove();runtime.map=null;

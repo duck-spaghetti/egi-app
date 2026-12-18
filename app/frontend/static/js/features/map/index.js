@@ -1,11 +1,11 @@
 import {isPrivateCatalogue} from '../services/local-catalogue.js';
 import {createPlaceFan} from "./place-fan.js";
-import {placeGroupCount,siteMarkers,PIN_SIZE,PIN_ANCHOR,USER_DOT_HTML,USER_DOT_SIZE,USER_DOT_LABEL} from "./pins.js";
+import {placeGroupCount,siteMarkers,PIN_SIZE,PIN_ANCHOR,positionMarkers,USER_DOT_SIZE} from "./pins.js";
 import {createPlaceMarker,layoutPlaceNames,PLACE_CLUSTER_ZOOM} from "./place-markers.js";
 /** createMap owns its behavior; dependencies and snapshots are explicit. */
 export function createMap({context,sites,describe,emit,translate=(key,params,fallback)=>fallback,leaflet=L}) {
 const L=leaflet;
-let state={},expandedKey=null,previousSelected=null,entries=new Map();const runtime={map:null,markersLayer:null,cityBounds:null,userMarker:null};
+let state={},expandedKey=null,previousSelected=null,entries=new Map();const runtime={map:null,markersLayer:null,cityBounds:null,positions:[]};
 const fan=createPlaceFan({enabled:()=>!state.choosingReference&&runtime.map?.getZoom()>=PLACE_CLUSTER_ZOOM,translate});
 function initMap() {
   runtime.cityBounds = L.latLngBounds(
@@ -58,7 +58,7 @@ function initMap() {
   });
   runtime.map.on("move resize",()=>fan.close());
   runtime.map.on("move zoomend animationend",layoutNames);
-  runtime.map.on('moveend',()=>{const point=runtime.map.getCenter();emit('cameraChanged',{lat:point.lat,lng:point.lng});});
+  runtime.map.on('move moveend',()=>{const point=runtime.map.getCenter();emit('cameraChanged',{lat:point.lat,lng:point.lng});});
   runtime.markersLayer.on?.("animationend",layoutNames);
 }
 
@@ -84,8 +84,11 @@ function renderMarkers(list) {
   }
   if(expandedKey&&!entries.has(expandedKey))expandedKey=null;
   refreshExpansion();
-  if (runtime.userMarker) {runtime.userMarker.remove();runtime.userMarker=null;}
-  if (state.userLoc) runtime.userMarker=L.marker([state.userLoc.lat,state.userLoc.lng],{icon:L.divIcon({className:"",html:USER_DOT_HTML,iconSize:USER_DOT_SIZE,iconAnchor:[9,9]}),alt:USER_DOT_LABEL}).addTo(runtime.map);
+  runtime.positions.forEach(marker=>marker.remove());
+  runtime.positions=positionMarkers(state,translate).map(point=>{
+   const marker=L.marker([point.lat,point.lng],{icon:L.divIcon({className:'',html:point.html,iconSize:USER_DOT_SIZE,iconAnchor:[9,9]}),keyboard:false,alt:point.label}).addTo(runtime.map);
+   marker.getElement?.()?.setAttribute('role','img');marker.getElement?.()?.setAttribute('aria-label',point.label);return marker;
+  });
 }
 
 /** Expand at most one card without rebuilding markers or losing keyboard focus. */
@@ -120,7 +123,7 @@ function focusService(lat,lng){
  runtime.map.setView([lat,lng],Math.max(runtime.map.getZoom(),16),{animate:false});
  runtime.map.panBy(size.x>=960?[-Math.min(220,size.x*.18),0]:[0,size.y*.25],{animate:false});
 }
-function dispose(){fan.dispose();entries.clear();const container=runtime.map?.getContainer?.();runtime.map?.remove();if(container){String(container.className).split(/\s+/).filter(name=>name.startsWith('leaflet-')).forEach(name=>container.classList.remove(name));container.removeAttribute('tabindex');}runtime.map=null;runtime.markersLayer=null;runtime.userMarker=null;}
+function dispose(){fan.dispose();entries.clear();const container=runtime.map?.getContainer?.();runtime.map?.remove();if(container){String(container.className).split(/\s+/).filter(name=>name.startsWith('leaflet-')).forEach(name=>container.classList.remove(name));container.removeAttribute('tabindex');}runtime.map=null;runtime.markersLayer=null;runtime.positions=[];}
 
 return {mount:initMap,update,attach,center,focusService,clearSelection(){expandedKey=null;refreshExpansion();},contains:isWithinCityBounds,invalidate:()=>runtime.map?.invalidateSize(),servicesVisible(visible){fan.close();if(visible)runtime.map.addLayer(runtime.markersLayer);else runtime.map.removeLayer(runtime.markersLayer);},dispose};
 }

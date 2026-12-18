@@ -63,3 +63,5 @@ html[dir="rtl"] .place-name { direction:rtl; }
  font:600 12px/1.2 system-ui;text-align:center;overflow-wrap:anywhere;pointer-events:none; }
 .detail-overlap-hidden {visibility:hidden!important}
 .place-fan .place-fan-next { font:600 .75rem system-ui;background:var(--paper);box-shadow:0 1px 5px #0005; }
+
+.reference-dot {background:var(--paper);border-color:var(--accent);box-shadow:0 0 0 4px #a7682633}

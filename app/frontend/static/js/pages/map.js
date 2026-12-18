@@ -1,3 +1,4 @@
+import {screenDistanceFromCenter} from '../features/map/camera.js';
 import {createCameraControls} from '../features/map/camera-controls.js';
 import {bindingCardId,cardReference,resolveBindingCards} from '../features/services/binding-cards.js';
 import {changeOfferSelection,clearOfferSelection} from '../features/services/site-filters.js';
@@ -41,7 +42,7 @@ export function createMapPage(context, dependencies={}) {
   },
   taxonomy: {needs: [], offers: [], audiences: [], access: [], meal_times: [], paths: [], course_levels: []},
   view: "map",
-  userLoc: null,
+  userLoc: null,deviceLoc:null,
   city: context.cityName || "Territorio",
   lang: normalizeLang(context.languageCode || "it"),
 };
@@ -58,7 +59,7 @@ export function createMapPage(context, dependencies={}) {
  const services=factories.services({context,scope,loader,sites,transit,translate:i18n.t,emit});
  const map=factories.map({context,sites,describe:services.describe,emit,leaflet:dependencies.leaflet||globalThis.L,translate:i18n.t});
  const search=factories.search({scope,describe:services.describe,emit,debug,timezone:context.profile?.timezone||'Europe/Rome',translate:i18n.t});
- const origin=factories.origin({context,scope,http,contains:(...values)=>map.contains(...values),translate:i18n.t,emit});
+ const origin=factories.origin({context,scope,http,contains:(...values)=>map.contains(...values),distanceFromCenter:position=>map.attach(instance=>screenDistanceFromCenter(instance,position)),translate:i18n.t,emit});
  const cycle=factories.cycleways();
  let walking=context.view?.mode==='3d'&&factories.walking?factories.walking({context,scope,translate:i18n.t,getWalkingPace,preview}):null;
  let buses=context.view?.mode==='3d'&&context.localLayers!==false&&factories.buses?factories.buses({scope,http,translate:i18n.t,container:document.getElementById("live-buses-controls")}):null;
@@ -300,6 +301,7 @@ export function createMapPage(context, dependencies={}) {
     globalThis.history?.replaceState(null,'',switchUrl(browser.location,{view:payload.mode,lang:state.lang,service:state.selectedId,catalogue:context.localCatalogue?.selected,catalogueKeys:catalogueKeys(context)}));
     refresh();if(payload.failure)shell.toast(i18n.t('map.engine.unavailable',{},'Mappa completa non disponibile. Puoi usare la mappa leggera.'));break;
    case 'cameraChanged':origin.camera?.(payload);break;
+   case 'deviceLocation':state.deviceLoc=payload;refresh();break;
    case 'pickedReference':origin.set(payload.lat,payload.lng,payload.label);break;
    case 'previewVisibility':map.servicesVisible(payload.visible);break;
    case 'reference':walking?.clear();state.choosingReference=false;state.userLoc=payload;state.filters.order='distance';refresh();transit.referenceChanged();map.center(payload.lat,payload.lng);{const poi=state.pendingWalkId&&state.pois.find(p=>String(p.id)===state.pendingWalkId);if(poi)walkTo(poi);}break;
