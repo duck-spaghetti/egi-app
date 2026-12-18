@@ -12,8 +12,9 @@ import {egiStyle,liftBridgeLabels,BASEMAP_BOUNDS} from "./style.js";
  *
  * mount, update(snapshot, list), attach(factory), center, contains, invalidate,
  * servicesVisible and dispose behave as in features/map/index.js. Services are upright,
- * keyboard-focusable HTML markers from the shared pin markup and site grouping; at
- * overlapping maximum-size symbol footprints form one compact card chooser at any zoom.
+ * keyboard-focusable HTML markers from the shared pin markup and site grouping;
+ * overlapping maximum-size symbol footprints form compact zoom clusters at any zoom;
+ * only a single site with several services opens its card chooser.
  * Initial pitch 55°; rotation by buttons, compass reset and keyboard; explicit tilt control;
  * reduced motion respected. maplibre is the vendored module, pmtiles the reader
  * (both injected, so tests can pass fakes).
@@ -150,7 +151,11 @@ export function createMap3d({context,sites,describe,emit,maplibre,pmtiles,transl
      entry={data:null};let el;
      if(clustered){
       el=document.createElement('button');el.type='button';el.className='map-card-cluster';
-      el.addEventListener('click',event=>{event?.stopPropagation?.();emit('choose',groupChoice(entry.data.members));});
+      el.addEventListener('click',event=>{
+       event?.stopPropagation?.();
+       if(entry.data.members.length>1)move({center:entry.data.lngLat,zoom:Math.min(map.getMaxZoom(),map.getZoom()+2)});
+       else emit('choose',groupChoice(entry.data.members));
+      });
      }else{
       entry.view=createPlaceMarker({onExpand:value=>{expandedKey=value===false?null:entry.data.site.key;render();if(value===false)emit('dismissPlace');},onChoose:payload=>emit('choose',payload)});
       el=entry.view.el;

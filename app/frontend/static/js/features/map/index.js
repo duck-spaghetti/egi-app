@@ -27,7 +27,11 @@ export function createMap({context,sites,describe,emit,translate=(_key,_params,f
    let entry=entries.get(key);
    if(!entry){
     entry={group};let element;
-    if(clustered){element=document.createElement('button');element.type='button';element.className='map-card-cluster';element.addEventListener('click',event=>{event.stopPropagation?.();emit('choose',groupChoice(entry.group.members));});}
+    if(clustered){element=document.createElement('button');element.type='button';element.className='map-card-cluster';element.addEventListener('click',event=>{
+     event.stopPropagation?.();
+     if(entry.group.members.length>1)map.setView(entry.group.lngLat.slice().reverse(),Math.min(map.getMaxZoom(),map.getZoom()+2),{animate:false});
+     else emit('choose',groupChoice(entry.group.members));
+    });}
     else{entry.view=createPlaceMarker({onExpand:value=>{expandedKey=value===false?null:key;if(value===false)emit('dismissPlace');},onChoose:payload=>emit('choose',payload)});element=entry.view.el;}
     entry.element=element;entry.marker=L.marker([lngLat[1],lngLat[0]],{icon:L.divIcon({className:'place-leaflet',html:element,iconSize:PIN_SIZE,iconAnchor:PIN_ANCHOR}),keyboard:false,bubblingMouseEvents:false});runtime.markersLayer.addLayer(entry.marker);
    }

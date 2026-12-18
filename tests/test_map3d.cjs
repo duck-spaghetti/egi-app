@@ -6,7 +6,7 @@ function fakeMapLibre(zoom=16){
   on(name,fn){(this.handlers[name]||=[]).push(fn);} once(name,fn){this.on(name,fn);} off(){}
   fire(name,event={}){(this.handlers[name]||[]).forEach(fn=>fn(event));}
   addControl(control,position){this.controls.push({control,position,element:control.onAdd?.(this)});}
-  getCenter(){const p=this.last?.center||this.options.center;return {lng:p[0],lat:p[1]};} getZoom(){return this.zoom;} getBearing(){return this.bearing;} getPitch(){return this.pitch;}
+  getCenter(){const p=this.last?.center||this.options.center;return {lng:p[0],lat:p[1]};} getZoom(){return this.zoom;} getMaxZoom(){return this.options.maxZoom;} getBearing(){return this.bearing;} getPitch(){return this.pitch;}
   setBearing(b){this.bearing=b;} rotateTo(b){this.bearing=b;} jumpTo(o){this.last=o;if(o.pitch!==undefined)this.pitch=o.pitch;} easeTo(o){this.jumpTo(o);}
   addSource(){} project([lng,lat]){return {x:lng*100000*2**(this.zoom-16),y:-lat*100000*2**(this.zoom-16)};} resize(){this.resized=true;} remove(){this.removed=true;}}
  class Marker{constructor(options){this.options=options;this.removed=false;created.markers.push(this);}
@@ -36,11 +36,11 @@ const live=c=>c.markers.filter(m=>!m.removed&&m.options.element.children?.[0]);
  failing.mount();failure.created.maps[0].fire('error',{sourceId:'basemap'});assert(failedContext.view.failed);assert.deepEqual(failureEvents,['engineFailed']);
  failing.dispose();failure.created.maps[0].fire('error',{});assert.equal(failureEvents.length,1,'disposed engine never announces later failures');
  // Same sites and counts as the current module for the same list.
- const leafletMarkers=[];const L={latLngBounds:()=>({contains:()=>true}),latLng:()=>({}),divIcon:o=>o,
-  map:()=>({setView(){return this;},attributionControl:{setPrefix(){}},getZoom:()=>16,latLngToContainerPoint:([lat,lng])=>({x:lng*100000,y:-lat*100000}),getBoundsZoom:()=>10,setMinZoom(){},on(){},setMaxBounds(){},panInsideBounds(){},hasLayer:()=>true,addLayer(){},remove(){}}),
+ const leafletMarkers=[],flatEvents=[];let flatZoom=16;const flatCamera={};const L={latLngBounds:()=>({contains:()=>true}),latLng:()=>({}),divIcon:o=>o,
+  map:()=>({setView(center,zoom){flatCamera.center=center;flatCamera.zoom=zoom;return this;},attributionControl:{setPrefix(){}},getZoom:()=>flatZoom,getMaxZoom:()=>20,latLngToContainerPoint:([lat,lng])=>({x:lng*100000*2**(flatZoom-16),y:-lat*100000*2**(flatZoom-16)}),getBoundsZoom:()=>10,setMinZoom(){},on(){},setMaxBounds(){},panInsideBounds(){},hasLayer:()=>true,addLayer(){},remove(){}}),
   tileLayer:()=>({addTo(){}}),layerGroup:()=>({clearLayers(){leafletMarkers.length=0;},addTo(){},addLayer(m){leafletMarkers.push(m);},removeLayer(m){leafletMarkers.splice(leafletMarkers.indexOf(m),1);}}),
   marker:(ll,o)=>({ll,o,on(){},setLatLng(value){this.ll=value;return this;},addTo(){return this;}})};
- const flat=createMap({context,sites,describe,emit(){},leaflet:L});flat.mount();flat.update({},pois);
+ const flat=createMap({context,sites,describe,emit:(...args)=>flatEvents.push(args),leaflet:L});flat.mount();flat.update({},pois);
  const events=[];const {lib,created}=fakeMapLibre(16);
  const map=createMap3d({context,sites,describe,emit:(type,payload)=>events.push([type,payload]),maplibre:lib,pmtiles:{Protocol:class{tile(){}}},origin:'http://localhost',reduceMotion:true});
  map.mount();const gl=created.maps[0];assert.equal(gl.pitch,55,"3D starts at the fixed ON inclination");
@@ -59,6 +59,21 @@ const live=c=>c.markers.filter(m=>!m.removed&&m.options.element.children?.[0]);
  // Footprint clustering counts readable cards, including their selected member.
  gl.fire('click',{});gl.zoom=12;gl.fire('moveend');const clusters=live(created).filter(m=>m.getElement().children[0].className==='map-card-cluster');
  assert.equal(clusters.length,1);assert.equal(clusters[0].getElement().children[0].textContent,'3');
+ const choicesBefore=events.filter(([type])=>type==='choose').length;
+ clusters[0].getElement().children[0].click();
+ assert.equal(events.filter(([type])=>type==='choose').length,choicesBefore,'a geographic cluster must not open the group sheet');
+ assert.equal(gl.last.zoom,14,'a geographic cluster zooms in');assert.equal(clusters[0].getElement().children[0].getAttribute('aria-controls'),'map');
+ same(gl.last.center,clusters[0].lngLat,'zoom is centred on the geographic cluster');
+ leafletMarkers.find(m=>m.o.icon.html.className==='map-card-cluster').o.icon.html.click();
+ assert.equal(flatEvents.at(-1)[0],'choose','a single place with several services still opens its group sheet');
+ flatZoom=12;flat.update({},pois);
+ const flatChoices=flatEvents.filter(([type])=>type==='choose').length;
+ leafletMarkers.find(m=>m.o.icon.html.className==='map-card-cluster').o.icon.html.click();
+ assert.equal(flatEvents.filter(([type])=>type==='choose').length,flatChoices,'Leaflet geographic clusters must not open a group sheet');
+ assert.equal(flatCamera.zoom,14,'Leaflet geographic clusters zoom in');
+ flatZoom=16;flat.update({},pois);
+ const flatCorrected=leafletMarkers.find(marker=>marker.ll[0]===41.9&&marker.ll[1]===12.5);
+
  map.update({selectedId:3},pois);assert(live(created).some(m=>m.getElement().children[0].getAttribute('aria-current')==='true'),'selected member highlights its containing group');
  map.update({selectedId:2},pois.filter(p=>p.id!==2));assert(live(created).some(m=>m.getElement().children[0].getAttribute('aria-current')==='true'),'selected filtered-out sibling remains in the readable group');
  gl.zoom=17;map.update({},pois);
@@ -83,7 +98,7 @@ const live=c=>c.markers.filter(m=>!m.removed&&m.options.element.children?.[0]);
  pois[0].latitude=pois[1].latitude=41.91;pois[0].longitude=pois[1].longitude=12.51;
  map.update({},pois);flat.update({},pois);
  same(corrected.lngLat,[12.51,41.91],'3D reuses marker but accepts a corrected source coordinate');
- same(leafletMarkers[0].ll,[41.91,12.51],'2D reuses marker but accepts a corrected source coordinate');
+ same(flatCorrected.ll,[41.91,12.51],'2D reuses marker but accepts a corrected source coordinate');
  map.dispose();assert.equal(gl.removed,true);assert.equal(created.markers.filter(m=>!m.removed).length,0);
  // View choice: URL, device memory, WebGL2 and data availability.
  const store=new Map();const storage={getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)};

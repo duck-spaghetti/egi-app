@@ -158,9 +158,11 @@ reconcile stable surviving nodes using the current projection.
 
 Count symbols represent distinct readable cards, including already-readable
 same-site siblings outside current filters. Multiple observation anchors do not
-count a card twice. Choosing a group opens the existing service chooser with each
-card's site/address and outside-filter state. The optional frame-group action is
-explicit; opening a group does not zoom automatically. Selecting a member highlights
+count a card twice. Activating a geographic cluster of distinct site markers zooms
+in by two levels around its display anchor, capped at the engine maximum, without
+opening a group sheet. Only a single site containing several services opens the
+existing service chooser with each card's site/address and outside-filter state.
+The optional frame-group action is explicit. Selecting a member highlights
 its containing group. No cluster cutoff, native spiderfy, radial pin fan, raised
 selected head or displacement connector remains. The unused Leaflet markercluster
 runtime imports were removed; no package/dependency was added.

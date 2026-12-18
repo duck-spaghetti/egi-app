@@ -35,5 +35,5 @@ export function updateGroupButton(button,members,selectedId,translate=(_key,_par
  const count=groupCardCount(members),selected=members.some(site=>site.serviceIds?.includes(String(selectedId))),appearance=clusterAppearance(count);
  if(button.textContent!==String(count))button.textContent=String(count);button.style.width=button.style.height=appearance.size+'px';button.style.background=appearance.background;button.style.color=appearance.ink;
  const label=translate(count===1?'map.group.one':'map.group.many',{count},`${count} schede nel gruppo`),selection=selected?translate('map.group.selected',{},'Contiene la scheda selezionata'):'';
- button.setAttribute('aria-label',[label,selection].filter(Boolean).join(' · '));button.setAttribute('aria-controls','sheet-detail');button.setAttribute('aria-current',String(selected));button.dataset.selected=String(selected);
+ button.setAttribute('aria-label',[label,selection].filter(Boolean).join(' · '));button.setAttribute('aria-controls',members.length>1?'map':'sheet-detail');button.setAttribute('aria-current',String(selected));button.dataset.selected=String(selected);
 }
