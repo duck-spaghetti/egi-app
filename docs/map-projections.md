@@ -90,3 +90,22 @@ HTTP regression now includes the real operation.install middleware: four failure
 before the one-line path fix, then4/4passed0.408s with all B101 checks preserved.
 No generic private-route bypass or expanded privilege was added. The original10k
 run and minimal reproduction remain failed evidence, not performance samples.
+
+
+## Empty-code transitions
+
+An explicitly mounted B121 application no longer scans source/target taxonomies
+when the carried state has no category, positive/excluded offer, access, audience,
+meal or course-level codes to map. It still uses the real protected B101 read
+transaction, current source/target authorization, and catalogue_map_check for the
+expected source snapshot before normalizing state and issuing the same opaque
+receipt. No client-supplied vocabulary or cache-derived authorization is used.
+Nonempty codes retain both semantic-vocabulary reads. Older non-B121 compositions
+keep their previous reader/schema path. Unsupported capabilities still produce
+explicit removal reasons; malformed state remains rejected by the normalizer.
+
+Two new route tests reproduced unnecessary taxonomy reads before the fix. All17
+transition unit tests passed afterward. Five real HTTP/native tests passed0.488s
+on a disposable B121/A095 database, including Origin/token/stale-source negatives,
+no editorial writes, and both same-context and cross-context transitions by actual
+read-only actor93. These functional checks do not claim a new browser switch time.

@@ -139,6 +139,26 @@ class MapProjectionHTTPTests(unittest.TestCase):
             db.execute('SELECT editorial.revoke_local_sessions()')
         self.assertEqual(self.client.get(self.base+'/'+job['job_id']+'/chunks', headers=self.headers).status_code, 401)
 
+    def test_empty_transition_keeps_protection_snapshot_and_no_editorial_writes(self):
+        """The optimized real route preserves source drift, CSRF and read-only state."""
+        before=self.counts()
+        endpoint='/api/community/contesti/transizione'
+        payload={'target_context_key':'published','state':{'filters':{'q':'Synthetic search',
+            'cats':[],'offersOff':[],'offersSelected':[],'access':''},'view':'3d','language':'it'}}
+        response=self.client.post(endpoint,json=payload,headers=self.headers)
+        self.assertEqual(response.status_code,200,response.text)
+        self.assertEqual(response.json()['state'],payload['state'])
+        self.assertTrue(response.json()['transition_receipt'])
+        same=self.client.post(endpoint,json={**payload,'target_context_key':'trial/'+PID},headers=self.headers)
+        self.assertEqual(same.status_code,200,same.text)
+        stale=json.loads(self.headers['x-egi-catalogue-snapshot'])
+        stale['catalogue_revision']='obsolete'
+        response=self.client.post(endpoint,json=payload,headers={**self.headers,'x-egi-catalogue-snapshot':json.dumps(stale)})
+        self.assertEqual(response.status_code,409,response.text)
+        self.assertEqual(self.client.post(endpoint,json=payload).status_code,403)
+        self.assertEqual(self.client.post(endpoint,json=payload,headers={**self.headers,'origin':'https://foreign.invalid'}).status_code,403)
+        self.assertEqual(self.counts(),before)
+
     def test_real_read_only_actor_can_prepare_without_edit(self):
         """The actual registered role93 read capability suffices for protected prepare."""
         actor = '10000000-0000-0000-0000-000000000093'
@@ -160,6 +180,15 @@ class MapProjectionHTTPTests(unittest.TestCase):
             self.ready(job, client, headers)
             response = client.get(self.base+'/'+job['job_id']+'/chunks', headers=headers)
             self.assertEqual(response.status_code, 200, response.text)
+            payload={'target_context_key':'published','state':{'filters':{'cats':[],'offersSelected':[]},'view':'3d','language':'it'}}
+            response=client.post('/api/community/contesti/transizione',json=payload,headers=headers)
+            self.assertEqual(response.status_code,200,response.text)
+            same=client.post('/api/community/contesti/transizione',json={**payload,'target_context_key':'trial/'+PID},headers=headers)
+            self.assertEqual(same.status_code,200,same.text)
+            stale={**value['snapshot'],'catalogue_revision':'obsolete'}
+            refusal=client.post('/api/community/contesti/transizione',json=payload,
+                headers={**headers,'x-egi-catalogue-snapshot':json.dumps(stale)})
+            self.assertEqual(refusal.status_code,409,refusal.text)
         finally:
             with psycopg.connect(DSN) as db:
                 db.execute('DELETE FROM editorial.local_operator')

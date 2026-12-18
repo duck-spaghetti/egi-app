@@ -73,6 +73,13 @@ def semantic_filter_code(value, axis, vocabulary, source):
     return (mapped,None) if mapped is not None else (None,'target_vocabulary_unavailable')
 
 
+def transition_requires_vocabulary(state):
+    """Detect mapping codes only; strict shape validation stays in the normalizer."""
+    filters = state.get('filters', {}) if isinstance(state, dict) else {}
+    return isinstance(filters, dict) and any(filters.get(key) for key in
+        ('cats','offersOff','offersSelected','access','audience','meal','level'))
+
+
 def normalize_transition(state, vocabulary, mode, source_vocabulary=None):
     """Keep compatible preferences while explicitly reporting unsupported filters."""
     if not isinstance(state, dict) or not state.keys() <= {'filters','userLoc','center','zoom','view','language','city_id'}:

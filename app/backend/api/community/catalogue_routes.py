@@ -9,7 +9,7 @@ from starlette.concurrency import run_in_threadpool
 
 from .catalogue_reads import CatalogueReads
 from .library import LibraryFailure
-from .catalogue_transition import CatalogueTransitions, normalize_transition
+from .catalogue_transition import CatalogueTransitions, normalize_transition, transition_requires_vocabulary
 from .preparations import LibraryRoute
 
 SNAPSHOT = 'x-egi-catalogue-snapshot'
@@ -103,15 +103,24 @@ def create_catalogue_router(sessions, default_preparation, transitions=None, *, 
             """Use the same RR for target ACL, vocabulary and normalized filters."""
             current = reader.snapshot(db, target)
             mode,pid = reader.resolve(target)
-            vocabulary = reader.vocabulary(mode,db.execute('SELECT editorial.catalogue_taxonomy(%s,%s,%s)', (mode,pid,Jsonb(current))).fetchone()[0]['vocabulary'])
+            # Only the explicit B121 mount has its authorized cheap comparator.
+            # Older mounts retain their existing reader/schema requirements.
+            light = getattr(request.app.state, 'map_projections', None) is not None and not transition_requires_vocabulary(data['state'])
+            vocabulary = {} if light else reader.vocabulary(mode,db.execute('SELECT editorial.catalogue_taxonomy(%s,%s,%s)', (mode,pid,Jsonb(current))).fetchone()[0]['vocabulary'])
             source_vocabulary=None
             if source_key==target:
-                db.execute('SELECT editorial.check_catalogue_snapshot(%s,%s)',(Jsonb(source_expected),Jsonb(current)))
+                if light:
+                    db.execute('SELECT editorial.catalogue_map_check(%s,%s,%s)',(mode,pid,Jsonb(source_expected)))
+                else:
+                    db.execute('SELECT editorial.check_catalogue_snapshot(%s,%s)',(Jsonb(source_expected),Jsonb(current)))
                 source_vocabulary=vocabulary
             elif source_key is not None:
                 reader.snapshot(db,source_key)
                 source_mode,source_pid=reader.resolve(source_key)
-                source_vocabulary=reader.vocabulary(source_mode,db.execute('SELECT editorial.catalogue_taxonomy(%s,%s,%s)',(source_mode,source_pid,Jsonb(source_expected))).fetchone()[0]['vocabulary'])
+                if light:
+                    db.execute('SELECT editorial.catalogue_map_check(%s,%s,%s)',(source_mode,source_pid,Jsonb(source_expected)))
+                else:
+                    source_vocabulary=reader.vocabulary(source_mode,db.execute('SELECT editorial.catalogue_taxonomy(%s,%s,%s)',(source_mode,source_pid,Jsonb(source_expected))).fetchone()[0]['vocabulary'])
             return {**normalize_transition(data['state'], vocabulary, mode, source_vocabulary), 'vocabulary_revision':current['vocabulary_revision']}
         payload = await run_in_threadpool(reader.run, prepare)
         scope = await run_in_threadpool(sessions.quota_scope, request)
