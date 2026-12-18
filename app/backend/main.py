@@ -10,6 +10,7 @@ from starlette.middleware.gzip import GZipMiddleware
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from .config import Configuration, ROOT
 from .dependencies import Resources
+from .release import current_release
 from .diagnostics import safe_response
 from .exceptions import ApplicationError
 from .api.moderation.desk import Refused
@@ -59,7 +60,7 @@ def create_app(configuration=None, overrides=None):
             finally:
                 resources.close()
 
-    application = FastAPI(title='EGI local directory', version='0.2.0', lifespan=lifespan)
+    application = FastAPI(title='EGI local directory', version=current_release().version, lifespan=lifespan)
     application.add_middleware(TrustedHostMiddleware, allowed_hosts=['127.0.0.1', 'localhost', '[::1]', 'testserver'])
     application.add_middleware(GZipMiddleware, minimum_size=1000, compresslevel=5)
     application.mount('/static', StaticFiles(directory=ROOT / 'app/frontend/static'), name='static')

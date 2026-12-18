@@ -1316,3 +1316,18 @@ test('active filters expose translucent map reset but none in full results '+wid
 });
 
 }
+
+for(const width of [1440,320]){
+ test('credits menu uses the same software identity as the map masthead at '+width,async({page},testInfo)=>{
+  await page.setViewportSize({width,height:900});await openMap(page);
+  const masthead=(await page.locator('.map-brand-caption small').textContent()).trim();
+  await page.locator('[data-sheet="settings"]').click();
+  const credits=page.locator('#sheet-settings .app-meta-block .v');
+  await expect(credits).toBeVisible();
+  expect((await credits.textContent()).trim().startsWith(masthead+' — ')).toBe(true);
+  await expect(credits).not.toContainText('v0.2 preview');
+  await credits.scrollIntoViewIfNeeded();await expect(credits).toBeInViewport();
+  const box=await credits.boundingBox();expect(box.x+box.width).toBeLessThanOrEqual(width);
+  await page.screenshot({path:testInfo.outputPath('credits-'+width+'.png')});
+ });
+}
