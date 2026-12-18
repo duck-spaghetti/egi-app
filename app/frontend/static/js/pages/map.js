@@ -156,7 +156,7 @@ export function createMapPage(context, dependencies={}) {
    transit.update(view);origin.update(view);services.update(view,list);search.update(view,now);
    map.update(view,state.focusSiteKey?view.pois.filter(row=>sites.key(row)===state.focusSiteKey):list);
    shell.update();
-   const loaded=loader.state?.();if(loaded?.loaded_coverage?.complete)catalogue?.state({...loaded,result_counts:{...loaded.result_counts,services_filtered:list.length,services_with_point:list.filter(row=>hasMatchingPoint(row,state)).length,services_without_point:list.filter(row=>!(hasMatchingPoint(row,state))).length,markers:sites.groups(list).length,active_proposals:list.reduce((total,row)=>total+(row.raw?.active_proposals||0),0),services_with_active_proposals:list.filter(row=>row.raw?.active_proposals>0).length}});
+   const loaded=loader.state?.();if(loaded?.loaded_coverage?.complete)catalogue?.state({...loaded,result_counts:{...loaded.result_counts,services_total:state.pois.length,services_filtered:list.length,services_with_point:list.filter(row=>hasMatchingPoint(row,state)).length,services_without_point:list.filter(row=>!(hasMatchingPoint(row,state))).length,markers:sites.groups(list).length,active_proposals:list.reduce((total,row)=>total+(row.raw?.active_proposals||0),0),services_with_active_proposals:list.filter(row=>row.raw?.active_proposals>0).length}});
   }while(refreshAgain&&!scope.signal.aborted);}finally{rendering=false;}
  }
  function renderFilters(){shell.languages();shell.cities();}

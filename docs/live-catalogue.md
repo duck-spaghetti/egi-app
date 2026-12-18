@@ -245,3 +245,13 @@ Its selected binding feeds one normal set of detail sections, opening/contact ac
 and directions from the reader's effective facts. Explicit empty overrides remain empty.
 The parent description and sources stay available; editorial common/specific comparison
 is still owned by Community. A binding card has no redundant single-site count.
+
+
+### Association counts — EGI-271
+
+Search, total results, facets and marker associations consume the same binding cards.
+Each facet value counts a card once, even if its facts repeat the value. Counts retain
+contextual facet behavior (other filters apply, its own selection is omitted). The
+Tutte value is a distinct-card union per category, not a sum of overlapping offers.
+The status envelope preserves source_result_counts and logical loaded_coverage while
+services_total reports derived Map cards. Site grouping still reports marker groups.

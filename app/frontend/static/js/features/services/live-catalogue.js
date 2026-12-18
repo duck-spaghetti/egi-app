@@ -86,7 +86,9 @@ export function createLiveCatalogue({context,http,scope,cleanup=(url,options)=>g
    categories=vocabulary.vocabulary.categories.map((row,index)=>({id:index+1,area_id:null,slug:row.code,label:row.label||row.code,color:row.color||'#555',icon_path:row.icon_path,sort_order:row.sort_order||index+1}));
    const adapted=bindingCards(rows.map(row=>adapt(row)));
    cards.clear();for(const card of adapted)cards.set(String(card.id),card);
-   lastPage={...lastPage,card_coverage:{cards:adapted.length,source_rows:rows.length}};
+   lastPage={...lastPage,source_result_counts:lastPage.result_counts,
+    result_counts:{...lastPage.result_counts,services_total:adapted.length},
+    card_coverage:{cards:adapted.length,source_rows:rows.length}};
    cancelProjection();runtime?.state(lastPage);
    const area=context.profile||{},bounds=area.bounds||[12,41,13,43],center=area.center||[12.5,41.9];
    return {categories,rows:adapted,languages:[{id:1,code:language,name:language}],categoryTranslations:[],

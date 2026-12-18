@@ -116,6 +116,7 @@ function sourceFacets(poi){
 
 function facetValues(poi, facet) {
   const raw = poi.raw || {};
+  if (facet === "cats" && raw.selected_binding_id && Array.isArray(raw.needs)) return raw.needs;
   if (facet === "cats") return raw.needs?.length ? raw.needs : [describe(poi).category?.slug || "other"];
   if (facet === "source") return sourceFacets(poi).map(source=>source.code);
   if (facet === "offer") return (raw.offers || []).map(o => o.code);
@@ -166,12 +167,16 @@ function passesFilters(p, skip = null, now = new Date(), terms = searchTerms()) 
 
 function facetCounts(now = new Date()) {
   const terms = searchTerms();
-  const counts = {cats: new Map(), source: new Map(), issue: new Map(), offer: new Map(), access: new Map(), audience: new Map(), meal: new Map(), level: new Map(), shown: 0};
+  const counts = {cats: new Map(), source: new Map(), issue: new Map(), offer: new Map(), access: new Map(), audience: new Map(), meal: new Map(), level: new Map(), allOffers: new Map(), shown: 0};
   for (const p of state.pois) {
     if (passesFilters(p, null, now, terms)) counts.shown++;
     for (const facet of ["cats", "source", "issue", "offer", "access", "audience", "meal", "level"]) {
       if (!passesFilters(p, facet, now, terms)) continue;
-      for (const v of liveSiteFacetValues(p,state,facet)||facetValues(p, facet)) counts[facet].set(v, (counts[facet].get(v) || 0) + 1);
+      const values=new Set(liveSiteFacetValues(p,state,facet)||facetValues(p,facet));
+      for(const v of values)counts[facet].set(v,(counts[facet].get(v)||0)+1);
+      if(facet==="offer")for(const need of new Set((p.raw?.offers||[]).filter(offer=>values.has(offer.code)).map(offer=>offer.need))){
+       counts.allOffers.set(need,(counts.allOffers.get(need)||0)+1);
+      }
     }
   }
   return counts;
