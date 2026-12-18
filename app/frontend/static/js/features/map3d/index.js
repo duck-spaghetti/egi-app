@@ -1,3 +1,5 @@
+import {TILT,ROTATE_STEP} from '../map/camera.js';
+export {TILT,ROTATE_STEP};
 import {isPrivateCatalogue} from '../services/local-catalogue.js';
 import {createPlaceFan} from "../map/place-fan.js";
 import {constrainCoverage} from './coverage.js';
@@ -19,7 +21,7 @@ import {egiStyle,liftBridgeLabels,BASEMAP_BOUNDS} from "./style.js";
  * (both injected, so tests can pass fakes).
  */
 const PROTOCOLS = new WeakSet(); // MapLibre instances with the pmtiles protocol registered
-export const CLUSTER_PX = CLUSTER_DISTANCE, CLUSTER_MAX_ZOOM = PLACE_CLUSTER_ZOOM, TILT = 55, ROTATE_STEP = 30;
+export const CLUSTER_PX = CLUSTER_DISTANCE, CLUSTER_MAX_ZOOM = PLACE_CLUSTER_ZOOM;
 // Budget (spec, Performance): at least 30 fps while moving, JS memory under 150 MB.
 export const MIN_FPS = 30, MAX_HEAP_MB = 150, BUDGET_SAMPLES = 3;
 
@@ -53,7 +55,7 @@ export function createMap3d({context,sites,describe,emit,maplibre,pmtiles,transl
   const map=runtime.map=new maplibre.Map({
    container:"map",style:egiStyle(base,Boolean(context.map3d.bridgeMesh),context.map3d.roadDetails,Boolean(context.map3d.flatBridgeMesh)),
    center:[Number(context.longitude),Number(context.latitude)],zoom:Math.max(Number(context.zoom)||12,11),
-   pitch:45,maxPitch:60,touchPitch:false,pitchWithRotate:false,
+   pitch:TILT,maxPitch:TILT,touchPitch:false,pitchWithRotate:false,
    // Attributions (CTRN Regione Lazio, OpenStreetMap, Protomaps) always shown in full.
    attributionControl:{compact:false},fadeDuration:reduceMotion?0:300,
    // Pixel ratio capped at 2 (3x screens would draw 2.25 times the pixels for no visible
@@ -62,8 +64,6 @@ export function createMap3d({context,sites,describe,emit,maplibre,pmtiles,transl
    maxTileCacheSize:120,renderWorldCopies:false,maxBounds:runtime.bounds,minZoom:10,maxZoom:19,
   });
   runtime.cleanups.push(constrainCoverage(map,runtime.bounds));
-  map.addControl(new maplibre.NavigationControl({visualizePitch:true,showCompass:true,showZoom:true}),"top-left");
-  map.addControl(controls(),"top-left");
   map.on("click",event=>{
    if(event.originalEvent?.target?.closest?.(".place-marker"))return;
    expandedKey=null;render();emit("dismissPlace");
@@ -109,27 +109,6 @@ export function createMap3d({context,sites,describe,emit,maplibre,pmtiles,transl
    if(result.over)emit("map3dBudget",result);
   });
   runtime.cleanups.push(()=>{done=true;cancelFrame?.(id);});
- }
-
- /** Rotate left/right and tilt: explicit buttons, labelled, keyboard reachable. */
- function controls() {
-  let box=null;
-  const button=(key,fallback,glyph,action)=>{
-   const b=document.createElement("button");b.type="button";b.className=`map3d-ctrl ${key}`;
-   const label=t(`map.map3d.${key}`,fallback);b.title=label;b.setAttribute("aria-label",label);b.textContent=glyph;
-   b.addEventListener("click",action);return b;
-  };
-  const rotate=by=>{const bearing=runtime.map.getBearing()+by;reduceMotion?runtime.map.setBearing(bearing):runtime.map.rotateTo(bearing,{duration:300});};
-  return {onAdd(){
-   box=document.createElement("div");box.className="maplibregl-ctrl maplibregl-ctrl-group map3d-controls";
-   const tilt=button("tilt","Inclina la vista","⛰",()=>{
-    const flat=runtime.map.getPitch()<1;move({pitch:flat?TILT:0});tilt.setAttribute("aria-pressed",String(flat));
-   });
-   tilt.setAttribute("aria-pressed",String(runtime.map.getPitch()>=1));
-   runtime.map.on("pitchend",()=>tilt.setAttribute("aria-pressed",String(runtime.map.getPitch()>=1)));
-   for(const b of [button("rotate_left","Ruota a sinistra","⟲",()=>rotate(-ROTATE_STEP)),button("rotate_right","Ruota a destra","⟳",()=>rotate(ROTATE_STEP)),tilt])box.append(b);
-   return box;
-  },onRemove(){box?.remove();}};
  }
 
  /** Keep a selected site reachable while grouping other nearby sites. */
@@ -228,7 +207,7 @@ export function createMap3d({context,sites,describe,emit,maplibre,pmtiles,transl
  function focusService(lat,lng){
   if(!runtime.map||!contains(lat,lng))return;
   const box=runtime.map.getContainer?.();const width=box?.clientWidth||725,height=box?.clientHeight||741;
-  move({center:[lng,lat],zoom:17.5,pitch:TILT,offset:width>=960?[Math.min(220,width*.18),0]:[0,-height*.25],duration:reduceMotion?0:650});
+  move({center:[lng,lat],zoom:17.5,pitch:runtime.map.getPitch(),offset:width>=960?[Math.min(220,width*.18),0]:[0,-height*.25],duration:reduceMotion?0:650});
  }
  function servicesVisible(value){fan.close();visible=Boolean(value);render();}
  function dispose(){

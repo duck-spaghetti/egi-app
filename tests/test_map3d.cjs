@@ -38,7 +38,7 @@ const live=c=>c.markers.filter(m=>!m.removed&&m.options.element.children?.[0]);
  const flat=createMap({context,sites,describe,emit(){},leaflet:L});flat.mount();flat.update({},pois);
  const events=[];const {lib,created}=fakeMapLibre(16);
  const map=createMap3d({context,sites,describe,emit:(type,payload)=>events.push([type,payload]),maplibre:lib,pmtiles:{Protocol:class{tile(){}}},origin:'http://localhost',reduceMotion:true});
- map.mount();const gl=created.maps[0];assert.equal(gl.pitch,45,"3D starts inclined");
+ map.mount();const gl=created.maps[0];assert.equal(gl.pitch,55,"3D starts at the fixed ON inclination");
  assert(gl.controls.every(c=>c.position==='top-left'),'camera tools stay on the left');
  same(created.protocols,['pmtiles']);
  assert.equal(gl.options.style.sources.basemap.url,'pmtiles://http://localhost/map3d/20261126T120000Z/basemap.pmtiles');
@@ -72,9 +72,8 @@ const live=c=>c.markers.filter(m=>!m.removed&&m.options.element.children?.[0]);
  map.update({choosingReference:true},pois);gl.fire('click',{lngLat:{lat:41.91,lng:12.52}});
  same(events.at(-1),['pickedReference',{lat:41.91,lng:12.52,label:'Punto scelto sulla mappa'}]);
  map.update({userLoc:{lat:41.9,lng:12.5}},pois);assert(created.markers.some(m=>!m.removed&&/user-dot/.test(m.getElement().innerHTML)));
- // Controls: rotation and tilt only by explicit buttons.
- const box=gl.controls[1].element;assert.equal(box.children.length,3);
- box.children[1].click();assert.equal(gl.bearing,30);box.children[2].click();assert.equal(gl.pitch,0);box.children[2].click();assert.equal(gl.pitch,55);
+ assert.equal(gl.controls.length,0,'The shared camera fan owns every camera command');
+ gl.pitch=0;map.focusService(41.9,12.5);assert.equal(gl.last.pitch,0,'Opening a card retains the chosen flat perspective');
  // Interface parity.
  assert.equal(map.contains(41.9,12.5),true);assert.equal(map.contains(45,9),false);
  map.center(41.9,12.5);same(gl.last.center,[12.5,41.9]);

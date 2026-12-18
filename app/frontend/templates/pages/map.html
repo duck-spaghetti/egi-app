@@ -59,8 +59,18 @@
       <button type="button" id="list-back-top" class="list-back-top" hidden data-i18n="map.browse.top">Torna su</button>
     </section>
 
+    <div id="map-camera-controls" class="map-camera-controls">
+      <button type="button" id="map-controls-toggle" class="map-camera-control" aria-expanded="false" aria-controls="map-control-commands" aria-label="Controlli della mappa"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M4 7h16M8 3v8M4 17h16M16 13v8"/></svg></button>
+      <output id="map-bearing-compass" class="map-bearing-compass" role="img" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l6 19-6-4-6 4z" fill="currentColor"/></svg><span aria-hidden="true">N</span></output>
+      <div id="map-control-commands" class="map-control-commands" hidden>
+        <button type="button" class="map-camera-control" data-map-command="zoom_in">+</button><button type="button" class="map-camera-control" data-map-command="zoom_out">−</button>
+        <button type="button" class="map-camera-control" data-map-command="rotate_left">↶</button><button type="button" class="map-camera-control" data-map-command="rotate_right">↷</button>
+        <button type="button" class="map-camera-control" data-map-command="north">↑N</button>
+        <button type="button" class="map-camera-control" data-map-command="tilt" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M2 20L9 8l4 6 3-10 6 16z"/></svg></button>
+      </div>
+    </div>
     <div class="map-side-tools map-side-left" aria-label="Vista e filtri">
-    <button type="button" class="nav-btn view3d-trigger" id="view3d-toggle" aria-pressed="false"><span class="control-icon view3d-icon" aria-hidden="true"><span class="view3d-to-3d">3D</span><span class="view3d-to-2d">2D</span></span><span class="control-label view3d-to-3d" data-i18n="map.map3d.label_3d">vista 3D</span><span class="control-label view3d-to-2d" data-i18n="map.map3d.label_2d">mappa piana</span></button>
+
       <button type="button" class="nav-btn" data-sheet="filters" aria-label="Filtri" data-i18n-aria-label="map.filters"><span class="control-icon"><img src="/static/assets/icons/ui/filters.svg" alt="" aria-hidden="true"></span></button>
     </div>
     <div class="map-side-tools map-side-right" aria-label="Livelli e posizione">

@@ -29,6 +29,7 @@
     "open_map": "Open the map"
   },
   "map": {
+    "controls": {"title": "Map controls", "zoom_in": "Zoom in", "zoom_out": "Zoom out", "north": "Orient north", "bearing": "Bearing {bearing}°"},
     "engine": {"menu": "Map menu","light": "Lightweight map", "full": "Return to complete map", "unavailable": "Complete map unavailable. You can use the lightweight map."},
     "browse": {"hide": "Hide filters", "show": "Show filters", "top": "Back to top", "all": "All categories"},
     "refine": {"active": "Active extra filters","title": "Refine search", "audiences": "Who it is for", "costs": "Cost", "access": "Access requirements", "levels": "Course levels", "meals": "Meal type", "free": "Free", "paid": "Paid", "contribution": "Contribution", "variable": "Variable", "unknown": "Include unspecified values", "remove": "Remove filter", "opening": "Opening hours", "now": "Open now", "at": "Service local date and time", "reset": "Reset extra filters", "active": "Extra filters active"},

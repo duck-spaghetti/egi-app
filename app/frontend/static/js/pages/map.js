@@ -1,3 +1,4 @@
+import {createCameraControls} from '../features/map/camera-controls.js';
 import {bindingCardId,cardReference,resolveBindingCards} from '../features/services/binding-cards.js';
 import {changeOfferSelection,clearOfferSelection} from '../features/services/site-filters.js';
 import {bindMapExits} from '../features/map/exit.js';
@@ -68,6 +69,7 @@ export function createMapPage(context, dependencies={}) {
   renderFilters,resetFilters,
   chooseReferencePoint:origin.choose,geocodeAddress:origin.search,locateUser:origin.locate,recenter:origin.recenter,loadOriginTransit:transit.origin}});
 
+ const cameraControls=createCameraControls({scope,map,translate:i18n.t});
  const catalogue=catalogueRuntime(context);
  catalogue?.bind({
   clear(){languageGeneration++;loader.clear?.();walking?.clear();state.pois=[];state.selectedId=null;state.focusSiteKey=null;serviceHistory.length=0;services.clearDetail();shell.close();refresh();},
@@ -99,10 +101,9 @@ export function createMapPage(context, dependencies={}) {
   renderEngineChoice();
   document.getElementById('map-engine-recover')?.addEventListener('click',()=>void map.switch?.('2d'),{signal:scope.signal});
   document.getElementById('map-renderer-switch')?.addEventListener('click',()=>{if(shell.back)shell.back();else shell.close();void map.switch?.(context.view?.mode==='3d'?'2d':'3d');},{signal:scope.signal});
-  document.getElementById('view3d-toggle')?.addEventListener('click',()=>void map.switch?.(context.view?.mode==='3d'?'2d':'3d'),{signal:scope.signal});
  }
  /** End map-specific previews before releasing their rendering resources. */
- function detachEngine(){preview.exit();walking?.dispose();walking=null;buses?.dispose();buses=null;transit.dispose();cycle.dispose();}
+ function detachEngine(){cameraControls.detach();preview.exit();walking?.dispose();walking=null;buses?.dispose();buses=null;transit.dispose();cycle.dispose();}
  function attachEngine(definition={}){
   if(context.view?.mode==='3d'){
    if(definition.walking){walking=definition.walking({context,scope,translate:i18n.t,getWalkingPace,preview});walking.mount(map.attach);}
@@ -201,7 +202,7 @@ export function createMapPage(context, dependencies={}) {
    if(!dictionary.commit())return;
    const chosen=new Set(state.filters.cats);Object.assign(state,data);state.lang=code;
    state.filters.cats=new Set(state.categories.map(row=>row.slug).filter(slug=>chosen.has(slug)));
-   refresh();renderFilters();shell.translate();walking?.clear();buses?.refreshLabels();shell.close();
+   refresh();renderFilters();shell.translate();cameraControls.translate();renderEngineChoice();walking?.clear();buses?.refreshLabels();shell.close();
    if(state.selectedId)select(state.selectedId);
   }catch(error){if(!scope.signal.aborted && generation===languageGeneration)shell.toast('Catalogo temporaneamente non disponibile. Riprova.');}
  }
@@ -273,7 +274,7 @@ export function createMapPage(context, dependencies={}) {
     saveHandoff(browser,'3d',state,context.localCatalogue?.selected);
     browser.location.assign(switchUrl(browser.location,{view:'3d',lang:state.lang,service:state.selectedId,catalogue:context.localCatalogue?.selected,catalogueKeys:catalogueKeys(context)}));break;
    case 'map3dBudget':{
-    const button=document.getElementById('view3d-toggle');
+    const button=document.getElementById('map-renderer-switch');
     const text=i18n.t('map.map3d.slow',{},'La vista 3D è lenta su questo dispositivo: puoi tornare alla mappa piana.');
     if(button){button.dataset.warning='true';button.title=text;}
     shell.toast(text);break;}
@@ -294,7 +295,7 @@ export function createMapPage(context, dependencies={}) {
    case 'engineFailed':{const recovery=document.getElementById('map-engine-status');if(recovery)recovery.hidden=!context.view?.failed;shell.toast(i18n.t('map.engine.unavailable',{},'Mappa completa non disponibile. Puoi usare la mappa leggera.'));break;}
    case 'engineChanged':
     {const recovery=document.getElementById('map-engine-status');if(recovery)recovery.hidden=true;}
-    attachEngine(payload.definition);renderEngineChoice();
+    attachEngine(payload.definition);renderEngineChoice();cameraControls.mount();
     try{browser.local?.setItem(VIEW_KEY,payload.mode);}catch{/* Optional preference. */}
     globalThis.history?.replaceState(null,'',switchUrl(browser.location,{view:payload.mode,lang:state.lang,service:state.selectedId,catalogue:context.localCatalogue?.selected,catalogueKeys:catalogueKeys(context)}));
     refresh();if(payload.failure)shell.toast(i18n.t('map.engine.unavailable',{},'Mappa completa non disponibile. Puoi usare la mappa leggera.'));break;
@@ -319,7 +320,7 @@ export function createMapPage(context, dependencies={}) {
     await i18n.setLanguage(state.lang);scope.check();
     map.mount();mounted=true;scope.own(()=>map.dispose());scope.own(sites.dispose);
     scope.own(search.dispose||(()=>{}));scope.own(services.dispose);scope.own(origin.dispose);scope.own(transit.dispose);scope.own(cycle.dispose);
-    shell.bind();shell.layout();shell.translate();bindView();
+    shell.bind();shell.layout();shell.translate();bindView();cameraControls.mount();
     scope.own(()=>{walking?.dispose();buses?.dispose();});
     if(walking&&!context.view?.failed){walking.mount(map.attach);}
     if(buses&&!context.view?.failed){buses.mount(map.attach);}

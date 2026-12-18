@@ -417,3 +417,21 @@ Direct lightweight entry requests no MapLibre/PMTiles vendor assets. GL startup
 failure leaves the catalogue usable and exposes an explicit lightweight recovery
 button. A failed later GL load retains the current engine; no performance threshold
 forces a mode change. No dependency or basemap provider is added.
+
+## Map refinements B02 — EGI-282
+
+One pill-style launcher below the brand opens camera commands in a lower-right
+quarter circle. Commands are zoom in/out, rotate left/right, north and binary tilt.
+The shared camera owner binds/unbinds the current engine; native GL camera controls
+and the separate renderer/2D–3D shortcut are removed. Leaflet exposes zoom only.
+
+North changes bearing only. Tilt changes pitch only between zero and the fixed
+55-degree ON view; opening another card preserves the chosen perspective. A bearing
+compass appears away from north, including with the fan closed, and disappears at
+north. It uses no orientation sensor. Keyboard Escape closes the fan and returns
+focus to its launcher. Existing reduced-motion preference controls camera animation.
+
+Real MapLibre browser tests verify independent camera values, no duplicated controls,
+focus and non-overlapping in-viewport targets at629px,320px with200%text and390px RTL.
+The narrow enlarged layout was visually inspected. Existing renderer round-trip,
+startup recovery and direct-lightweight resource checks also pass with these controls.
