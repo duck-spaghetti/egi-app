@@ -29,3 +29,20 @@ export function bindingCards(rows) {
  }
  return [...result.values()];
 }
+
+/** Decode only our explicit card identity; source IDs remain opaque. */
+export function cardReference(id) {
+ if(typeof id==='string'&&id.startsWith('binding:')){
+  try {const value=JSON.parse(id.slice(8));if(Array.isArray(value)&&value.length===2&&value.every(part=>typeof part==='string'&&part))return {item:value[0],binding:value[1]};}catch{/* invalid references resolve to no readable card */}
+ }
+ return {item:String(id),binding:null};
+}
+
+/** Resolve old parent-only entries to all readable cards, never an arbitrary first site. */
+export function resolveBindingCards(pois,id,binding=null) {
+ const reference=cardReference(id),parent=reference.item,selected=binding||reference.binding;
+ return pois.filter(poi=>{
+  const raw=poi.raw||poi;
+  return String(raw.parent_item_id||poi.id)===parent&&(!selected||raw.selected_binding_id===selected);
+ });
+}

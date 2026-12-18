@@ -1,3 +1,4 @@
+import {bindingCardId,resolveBindingCards} from '../features/services/binding-cards.js';
 import {changeOfferSelection,clearOfferSelection} from '../features/services/site-filters.js';
 import {bindMapExits} from '../features/map/exit.js';
 import {hasMatchingPoint} from '../features/services/site-filters.js';
@@ -138,7 +139,9 @@ export function createMapPage(context, dependencies={}) {
    document.getElementById('section-filter').value=state.filters.section||'all';
    if(returned?.center)map.attach?.(instance=>{if(instance.jumpTo)instance.jumpTo({center:returned.center,zoom:returned.zoom});else instance.setView([returned.center[1],returned.center[0]],returned.zoom);});
   }
-  return new URLSearchParams(browser.location?.search||'').get('servizio');
+  const params=new URLSearchParams(browser.location?.search||'');
+  const item=params.get('servizio'),binding=params.get('binding');
+  return item&&binding?bindingCardId(item,binding):item;
  }
  /** Commit one snapshot/clock to every consumer; reentrant filter repair gets a fresh pass. */
  function refresh(){
@@ -165,6 +168,13 @@ export function createMapPage(context, dependencies={}) {
  }
  function select(id,remember=true,origin=null,bindingId=null){
   if(scope.signal.aborted)return;
+  if(isLiveCatalogue(context)){
+   const available=resolveBindingCards([...state.pois,...(state.catalogPois||[])],id,bindingId);
+   const unique=[...new Map(available.map(poi=>[poi.id,poi])).values()];
+   if(unique.length>1){emit('choose',{items:unique,matched:unique.map(poi=>poi.id)});return;}
+   if(unique.length===1){id=unique[0].id;bindingId=unique[0].raw?.selected_binding_id||null;}
+   else {shell.toast('Servizio o sede non disponibile in questa versione. Ricarica il contesto.');return;}
+  }
   if(remember){
    const sheet=document.getElementById('sheet-detail');
    if(!sheet.classList.contains('shown')){serviceHistory.length=0;if(origin)serviceHistory.push({origin});}
@@ -308,8 +318,9 @@ export function createMapPage(context, dependencies={}) {
     const chosen=restore();
     refresh();renderFilters();
     if(state.userLoc)transit.referenceChanged();
-    const service=chosen&&state.pois.find(row=>String(row.id)===chosen);
-    if(service){select(service.id);if(state.pendingWalkId===String(service.id))walkTo(service);}
+    if(chosen)select(chosen);
+    const service=state.pois.find(row=>String(row.id)===String(state.selectedId));
+    if(service&&state.pendingWalkId===String(service.id))walkTo(service);
     if(context.localLayers!==false){void transit.summaries();scope.every(transit.summaries,300000);}
     scope.every(()=>{refresh();services.refreshHours();void refreshOpening();},30000);
     document.addEventListener('visibilitychange',()=>{if(!document.hidden){refresh();services.refreshHours();void refreshOpening();}},{signal:scope.signal});

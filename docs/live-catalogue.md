@@ -225,3 +225,14 @@ Each card retains one binding and its point, including null geometry. An existin
 service without bindings stays one remote/unlocated card; no association is inferred.
 Parent details are shared between bindings, with no detail read during expansion.
 card_coverage reports card and source-row totals separately.
+
+
+### Binding navigation — EGI-269
+
+Map links use servizio=<parent item>&binding=<explicit binding ID>, retaining the
+catalogue context. Both values are checked against readable loaded cards. Parent-only
+links and old saved entries open a unique binding or the outer chooser; no first-site
+fallback is allowed. View switches preserve the same pair. Missing bindings remain
+unavailable. Favorites and collection memberships retain their parent UUID and existing
+storage format; displaying a saved parent on the map expands its readable bindings.
+The saved copy is not silently rewritten into a binding-specific storage record.

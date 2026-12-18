@@ -1,3 +1,4 @@
+import {cardReference} from '../services/binding-cards.js';
 /** Choose between the current map and the optional 3D mode, and carry state across the switch.
  *
  * The mode is chosen when the page starts: `?vista=3d` (or `2d`) in the URL, else the
@@ -56,7 +57,7 @@ export function applyHandoff(state, data) {
     state.filters[key] = key === "cats" || key === "offersOff" || key === "offersSelected" ? new Set(Array.isArray(value) ? value : []) : value;
   }
   if(typeof data.savedListName==='string'&&data.savedListName.length<=80)state.savedListName=data.savedListName;
-  if(typeof data.walkTo==="string"&&data.walkTo.length<100)state.pendingWalkId=data.walkTo;
+  if(typeof data.walkTo==="string"&&data.walkTo.length<300)state.pendingWalkId=data.walkTo;
   const loc = data.userLoc;
   if (loc && Number.isFinite(loc.lat) && Number.isFinite(loc.lng)) state.userLoc = {lat: loc.lat, lng: loc.lng, label: String(loc.label || "")};
 }
@@ -69,6 +70,6 @@ export function switchUrl(location, {view, lang, service, catalogue, catalogueKe
   if (lang) next.set("lang", lang);
   next.set("vista", view);
   if(catalogueKeys.includes(catalogue))next.set("catalogue",catalogue);
-  if (service !== null && service !== undefined && service !== "") next.set("servizio", String(service));
+  if (service !== null && service !== undefined && service !== "") {const reference=cardReference(service);next.set("servizio",reference.item);if(reference.binding)next.set("binding",reference.binding);}
   return `${location.pathname}?${next}`;
 }

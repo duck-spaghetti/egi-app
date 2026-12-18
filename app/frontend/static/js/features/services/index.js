@@ -1,3 +1,4 @@
+import {cardReference} from './binding-cards.js';
 import {trialOpeningDisplay,siteActionView} from './source-schedule.js';
 import {bindUnitInspection} from './unit-readiness.js';
 import {bindSourceInspection,renderAddressAlternatives,renderAddressComparison,bindAddressComparison} from './source-facts.js';
@@ -95,7 +96,10 @@ async function refreshSavedPanel() {
 
 /** Reuse current public cards where available; retain saved copies and scrubbed unavailable entries. */
 function savedServices(snapshot) {
-  return (snapshot.filters.savedCollection && snapshot.filters.savedCollection!=='favorites' ? collectionEntries.get(snapshot.filters.savedCollection) || [] : favoriteControls?.entries() || []).map(entry=>projectSavedEntry(entry,snapshot.pois));
+  return (snapshot.filters.savedCollection && snapshot.filters.savedCollection!=='favorites' ? collectionEntries.get(snapshot.filters.savedCollection) || [] : favoriteControls?.entries() || []).flatMap(entry=>{
+   const current=entry.status==='saved'?snapshot.pois.filter(poi=>String(poi.raw?.parent_item_id||poi.id)===entry.id):[];
+   return current.length?current:[projectSavedEntry(entry,snapshot.pois)];
+  });
 }
 function projectSavedEntry(entry,catalog) {
   const current=catalog.find(poi=>String(poi.id)===entry.id);
@@ -145,7 +149,9 @@ function clearDetail() {
 /** Share only the public service identity, never map position or private list state. */
 async function shareService(poi, button) {
  const url=new URL('/map',window.location.origin);
- url.searchParams.set('lang',state.lang);url.searchParams.set('servizio',String(poi.id));
+ const reference=cardReference(poi.id);
+ url.searchParams.set('lang',state.lang);url.searchParams.set('servizio',reference.item);
+ if(reference.binding)url.searchParams.set('binding',reference.binding);
  if(context.localCatalogue?.selected)url.searchParams.set('catalogue',context.localCatalogue.selected);
  button.disabled=true;
  try {
@@ -185,6 +191,7 @@ async function openDetail(id,bindingId=null) {
    try{const row=await loader.detail(id,language);scope.check();if(generation!==detailGeneration||state.lang!==language)return;poi=normalizePublicService(row);}
    catch(error){if(!scope.signal.aborted&&generation===detailGeneration)localDetailStatus(poi,'Dettagli di questa versione non disponibili. Ricarica la pagina o riprova: nessuna scheda alternativa è stata scelta.',true);return;}
   }
+  bindingId=bindingId||poi.raw?.selected_binding_id||null;
   const siteContext=poi.raw?.site_context;
   const selected=siteContext?.sites.find(site=>site.binding_id===bindingId);
   if(bindingId && siteContext && !selected)return localDetailStatus(poi,'Sede non disponibile in questa versione. Ricarica il contesto.',true);
@@ -202,7 +209,7 @@ async function openDetail(id,bindingId=null) {
   document.getElementById("detail-content").innerHTML=[
     renderInfoSection(poi), renderHoursSection(poi), renderContactsSection(poi),
     renderArriveSection(poi), renderOtherServices(poi), renderSourcesSection(poi), renderServiceEnd(poi)].join("");
-  document.getElementById("detail-bar").innerHTML=renderServiceBar(actionPoi,{favorite:favoriteControls?.button(poi.id,serviceTitle(poi),'detail') || '',canSave:Boolean(chooseSavedList)});
+  document.getElementById("detail-bar").innerHTML=renderServiceBar(actionPoi,{favorite:favoriteControls?.button(poi.raw?.parent_item_id||poi.id,serviceTitle(poi),'detail') || '',canSave:Boolean(chooseSavedList)});
   favoriteControls?.sync();
   document.querySelector('[data-share-service]')?.addEventListener('click',event=>void shareService(poi,event.currentTarget),{signal:scope.signal});
   if(siteContext){
@@ -330,7 +337,7 @@ function renderListItem(poi,{position='list',selectAttribute='data-id',showAddre
       ${raw.preview_mapping_review_count?'<small class="preview-review-warning">Corrispondenze attuali in revisione: apri i dettagli</small>':''}
       ${raw.preview_unit?`<small>${raw.preview_readiness.ready?'Pronta nel report HSDS':'Da integrare o verificare'} · ${raw.preview_readiness.problem_count} rilievi · ${raw.preview_unit.offering_count} offerte contenute</small>`:''}${savedCopyNotice(poi)}
       ${matches?'':'<em>Altro servizio nel punto · fuori dai filtri attivi</em>'}
-    </span></button>${position.startsWith('saved-')?renderServiceBar(poi,{favorite:favoriteControls?.button(poi.id,display.title,position,{quick:true})||'',canSave:Boolean(chooseSavedList),compact:true}):''}${showTransit?transit.badge(poi):''}</div>`;
+    </span></button>${position.startsWith('saved-')?renderServiceBar(poi,{favorite:favoriteControls?.button(poi.raw?.parent_item_id||poi.id,display.title,position,{quick:true})||'',canSave:Boolean(chooseSavedList),compact:true}):''}${showTransit?transit.badge(poi):''}</div>`;
 }
 function renderList(list) {
   document.getElementById("list-count").textContent=String(list.length);
