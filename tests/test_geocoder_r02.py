@@ -29,6 +29,36 @@ class ExtendedResolutionTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((result.baseline.assessment, provider.calls), ('verified_registry', 0))
         self.assertEqual(result.results, ({'provider': 'one', 'code': 'baseline_found', 'attempted': False},))
 
+    async def test_explicit_reexamination_retains_verified_baseline_and_queries_selected_provider(self):
+        """A trusted reexamination plan preserves the old point without substituting a fake registry."""
+        point = Candidate('new', 41.92, 12.52, 'Roma', 'Via Roma 12', precision='building')
+        provider = Provider('chosen', ProviderReply((point,)))
+        registry = Registry('verified', [{'latitude': 41, 'longitude': 12}], accepted=('new',))
+        module = Geocoder(registry, [provider], comparison=True, reexamine=True)
+        result = await module.resolve(ResolutionRequest({'street': 'Via Roma', 'civic': '12', 'city': 'Roma', 'country': 'IT'}))
+        self.assertEqual((provider.calls, result.baseline.assessment), (1, 'verified_registry'))
+        self.assertEqual(result.baseline.candidates[0].latitude, 41)
+        self.assertEqual(result.results[0]['result']['assessment'], 'reliable_candidate')
+        self.assertEqual(result.results[0]['result']['selected'], 'new')
+
+    async def test_reexamination_preserves_source_point_when_provider_fails(self):
+        """Failed research never clears the retained source baseline or silently selects it."""
+        provider = Provider('chosen', ProviderReply(code='timeout'))
+        result = await Geocoder(Registry(), [provider], comparison=True, reexamine=True).resolve(
+            ResolutionRequest({'street': 'Via Roma', 'civic': '12', 'city': 'Roma', 'country': 'IT'},
+                              coordinates={'latitude': 41.9, 'longitude': 12.5}))
+        self.assertEqual(provider.calls, 1)
+        self.assertEqual(result.baseline.outcome, 'found')
+        self.assertEqual(result.results[0]['result']['outcome'], 'failed')
+        self.assertIsNone(result.results[0]['result']['selected'])
+
+    def test_reexamination_requires_an_explicit_comparison_plan(self):
+        """Default and ordinary callers retain their existing prudent reuse policy."""
+        with self.assertRaises(ValueError):
+            Geocoder(Registry(), reexamine=True)
+        self.assertNotEqual(Geocoder(Registry(), comparison=True).configuration_id,
+                            Geocoder(Registry(), comparison=True, reexamine=True).configuration_id)
+
     async def test_selected_suggestion_reuses_geometry_but_cannot_survive_an_edit(self):
         """Only an actual scoped class suggestion matching all address components is reused."""
         point = Candidate('point', 41.9, 12.5, 'Roma', 'Via Roma 12A', precision='building', origin='fixture')

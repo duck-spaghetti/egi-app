@@ -1,0 +1,54 @@
+{% extends 'community/home.html' %}
+{% block title %}Posizioni · EGI{% endblock %}
+{% block head %}{{ super() }}
+<link rel="stylesheet" href="/static/vendor/leaflet-1.9.4/leaflet.css">
+<link rel="stylesheet" href="/static/community/geography.css">
+{% if geography_bootstrap.snapshot.get('site_context') %}<link rel="stylesheet" href="/static/css/components/site-selector.css">{% endif %}
+<script defer src="/static/vendor/leaflet-1.9.4/leaflet.js"></script>
+{% endblock %}
+{% block workspace %}
+{% set geo_can_edit = geography_bootstrap.snapshot.get('editing',{}).get('available',false) %}
+<meta name="egi-local-token" content="{{ request.state.local_csrf }}">
+<div id="geographic-workspace">
+<header class="geo-heading"><div><p class="eyebrow">Catalogo · Posizioni</p><h1>{{ geography_bootstrap.snapshot.details.name or 'Posizione del servizio' }}</h1><p id="geo-address"></p></div><a class="button" href="/community/preparazioni/{{ geography_bootstrap.snapshot.context.preparation_id }}">Torna alla preparazione</a></header>
+<p id="geo-status" role="status" aria-live="polite">Scegli una ricerca o consulta lo storico.</p>
+<section id="geo-site-selector" aria-label="Sede del servizio" hidden></section>
+<section id="geo-site-facts" aria-label="Dati della sede selezionata" hidden></section>
+<p id="geo-selection-warning" class="geo-warning" hidden>La fonte descrive più sedi. Sono mostrate separatamente come prove sorgente: manca una scelta editoriale della sede. Ricerca e salvataggio restano sospesi.</p>
+<div class="geo-grid">
+<section aria-labelledby="geo-comparison-title"><h2 id="geo-comparison-title">Confronto delle posizioni</h2><p>Il punto di lavoro, il pubblicato e le prove sorgente restano distinti. Selezionare un candidato non lo salva.</p>
+<div id="geo-map" role="region" aria-label="Mappa di confronto delle posizioni"></div>
+<div class="geo-map-controls"><label><input id="geo-manual-map" type="checkbox"> Prepara un punto manuale con un clic sulla mappa</label><span>Il clic compila soltanto le coordinate.</span></div>
+<div id="geo-points" class="geo-points" aria-live="polite"></div>
+<h3>Risultati della ricerca</h3><div id="geo-candidates"><p>Nessuna ricerca aperta.</p></div>
+</section>
+<div class="geo-work">
+<section aria-labelledby="geo-research-title"><h2 id="geo-research-title">Ricerca intenzionale</h2>
+<form id="geo-search"><label>Indirizzo da cercare<input id="geo-query" maxlength="2000" required autocomplete="off"></label>
+<div class="geo-pair"><label>Comune<input id="geo-city" maxlength="200" value="Roma" required></label><label>Paese<input id="geo-country" maxlength="2" value="IT" required></label></div>
+<label>Motivo<select id="geo-purpose"><option value="comparison">Confronto, senza dichiarare un dubbio</option><option value="doubt">Dubbio esplicito sul punto attuale</option><option value="missing">Posizione mancante</option><option value="address_changed">Indirizzo cambiato</option></select></label>
+<label>Modalità<select id="geo-mode"><option value="ordinary">Riuso prudente della prova disponibile</option><option value="reexamine">Riesame esplicito, conservando il punto precedente</option></select></label>
+<fieldset><legend>Provider da interrogare</legend><div id="geo-providers"></div><small>Il registro civico autorizzato precede i provider. Nessuna chiamata parte all'apertura; limiti e disponibilità sono indicati qui.</small></fieldset>
+<button class="button primary" type="submit" {% if not geo_can_edit or geography_bootstrap.snapshot.details.selection_required %}disabled{% endif %}>Avvia questa ricerca</button></form>
+</section>
+<section aria-labelledby="geo-choice-title"><h2 id="geo-choice-title">Scelta esplicita</h2>
+<form id="geo-decision"><label>Azione<select id="geo-action"><option value="adopt">Adotta il candidato selezionato</option><option value="manual">Adotta un punto manuale</option><option value="keep">Mantieni il punto attuale</option><option value="defer">Rimanda il riesame</option><option value="no_match">Registra nessuna corrispondenza</option></select></label>
+<div id="geo-manual-fields"><div class="geo-pair"><label>Latitudine<input id="geo-latitude" type="number" step="any" min="-90" max="90"></label><label>Longitudine<input id="geo-longitude" type="number" step="any" min="-180" max="180"></label></div>
+<label>Precisione documentata<select id="geo-precision"><option value="">Riusa solo una prova compatibile</option><option value="entrance">Ingresso</option><option value="civic">Civico</option><option value="civic_estimate">Approssimazione al civico</option><option value="street">Sulla via</option><option value="square">Piazza / piazzetta</option></select></label><label>Metodo / prova della classificazione<input id="geo-method" maxlength="1000"></label></div>
+<label><input id="geo-useful" type="checkbox"> Il punto approssimato è utile per raggiungere il servizio</label><label>Indicazioni per arrivare<textarea id="geo-directions" maxlength="2000"></textarea></label>
+<label id="geo-scope-label">Ambito<select id="geo-scope"><option value="single">Solo questa sede del servizio</option><option value="shared">Questa sede per tutti i servizi indicati</option></select></label>
+<div id="geo-impact"><p>Apri una ricerca per vedere l'anteprima completa dei servizi interessati.</p></div>
+<label><input id="geo-verify" type="checkbox"> Richiedo anche una verifica editoriale esplicita e documentata</label><p id="geo-verification-help">Adottare un candidato non verifica un civico. Nelle derivate questa resta un'intenzione privata.</p>
+<label>Indirizzo da verificare<select id="geo-verification-address"><option value="">Scegli un indirizzo tipizzato</option></select></label>
+<label>Tipo di verifica<select id="geo-verification-precision"><option value="civic">Civica</option><option value="approximate">Approssimata</option></select></label>
+<label>Motivo e prova della decisione<textarea id="geo-note" maxlength="1000" required></textarea></label>
+<div id="geo-choice-preview" class="geo-point" aria-live="polite"></div>
+<button id="geo-save" class="button primary" type="submit" disabled>Conferma la decisione</button>
+<p>Pubblicazione separata: senza punto sono ammissibili solo servizi telefonici o online con canale adeguato documentato. Tutti restano consultabili in prova.</p>
+</form></section>
+</div></div>
+<section class="geo-history" aria-labelledby="geo-history-title"><h2 id="geo-history-title">Storico e revisioni</h2><p>Ricerca e decisione hanno registrazioni distinte. Un cambio di revisione richiede una nuova conferma e non rilancia i provider.</p><div id="geo-history"></div><div class="geo-pair"><button class="button" id="geo-history-prev" type="button">Precedenti</button><button class="button" id="geo-history-next" type="button">Successive</button></div><button id="geo-reconfirm" class="button" type="button" disabled>Riapri queste prove alle revisioni attuali, senza chiamate</button><details><summary>Riferimenti della ricerca aperta</summary><pre id="geo-review-details">Nessuna ricerca aperta.</pre></details></section>
+</div>
+<script type="application/json" id="geo-bootstrap">{{ geography_bootstrap|tojson }}</script>
+<script type="module" src="/static/community/geography.js"></script>
+{% endblock %}
