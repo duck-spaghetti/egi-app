@@ -3,6 +3,7 @@
     "title": "Zoom del text"
   },
   "map": {
+    "filter_count": "{label}: {count} serveis",
     "preview": {"exit": "Torna al mapa"},
     "walk": {
       "pace": "Velocitat de caminada",

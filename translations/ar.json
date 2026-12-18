@@ -29,6 +29,7 @@
     "open_map": "افتح الخريطة"
   },
   "map": {
+    "filter_count": "{label}: {count} خدمات",
     "remote_services": "خدمات عن بُعد",
     "title": "الخريطة",
     "nearby_places": "الخدمات",

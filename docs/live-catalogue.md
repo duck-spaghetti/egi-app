@@ -255,3 +255,12 @@ contextual facet behavior (other filters apply, its own selection is omitted). T
 Tutte value is a distinct-card union per category, not a sum of overlapping offers.
 The status envelope preserves source_result_counts and logical loaded_coverage while
 services_total reports derived Map cards. Site grouping still reports marker groups.
+
+
+### Counted subcategory choices — EGI-273
+
+Result-drawer subcategories, including Tutte, render one choice per row with an
+aligned numeric count. Long labels wrap; bounded vertical scrolling keeps the
+result list reachable on short/enlarged layouts. Categories show the same contextual
+counts in the drawer and full filter panel. Both surfaces use the shared facet model;
+new accessible count labels are translated in it/en/fr/ar/ca.

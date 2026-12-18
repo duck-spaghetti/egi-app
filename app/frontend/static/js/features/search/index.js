@@ -31,13 +31,13 @@ function activeFilterLabels(withSource = true) {
 /** Both category surfaces use the same badges and selected filter state. */
 function categoryChoice(category,count=false){
   const slug=category.slug,n=facets?.cats.get(slug)||0,on=state.filters.cats.has(slug);
-  return `<button type="button" class="cat-tile${on?' active':''}${n?'':' empty'}" data-need="${escapeHtml(slug)}" style="--category-color:${escapeHtml(category.color||'#555')}" aria-pressed="${on}">${describe({category,category_id:category.id,raw:{}}).categoryBadge}${count?`<span class="cat-count" aria-label="${n} servizi">${n}</span>`:''}</button>`;
+  return `<button type="button" class="cat-tile${on?' active':''}${n?'':' empty'}" data-need="${escapeHtml(slug)}" style="--category-color:${escapeHtml(category.color||'#555')}" aria-pressed="${on}">${describe({category,category_id:category.id,raw:{}}).categoryBadge}${count?`<span class="cat-count" aria-label="${escapeHtml(translate('map.filter_count',{label:category.label||slug,count:n},`${category.label||slug}: ${n} servizi`))}">${n}</span>`:''}</button>`;
 }
 function renderCatGrid() {
   const wrap = document.getElementById("cat-grid");
   reconcileMarkup(wrap,state.categories.map(category=>categoryChoice(category,true)).join(''),{fallback:()=>document.querySelector('#sheet-filters.shown [data-close]')||document.getElementById('view-toggle')});
   const browse=document.getElementById('list-categories');
-  if(browse)reconcileMarkup(browse,`<button type="button" class="category-explore" id="explore-categories" aria-pressed="${!state.filters.cats.size}">${escapeHtml(translate('map.explore',{},'Esplora'))}</button>${state.categories.map(category=>categoryChoice(category)).join('')}`);
+  if(browse)reconcileMarkup(browse,`<button type="button" class="category-explore" id="explore-categories" aria-pressed="${!state.filters.cats.size}">${escapeHtml(translate('map.explore',{},'Esplora'))}</button>${state.categories.map(category=>categoryChoice(category,true)).join('')}`);
   renderOfferGroups();
   renderOfferBrowse();
 }
@@ -48,7 +48,7 @@ function renderOfferBrowse(){
  const category=state.filters.cats.size===1?state.categories.find(c=>state.filters.cats.has(c.slug)):null;
  const offers=category?(state.taxonomy.offers||[]).filter(o=>o.need===category.slug&&(facets?.offer.get(o.code)||state.filters.offersOff.has(o.code)||state.filters.offersSelected?.has(o.code))):[];
  const selected=category?offerSelection(state.filters,state.taxonomy,category.slug):null,all=selected&&!selected.narrowed;
- const button=(code,label,on)=>`<button type="button" id="browse-offer-${escapeHtml(category.slug)}-${escapeHtml(code||'all')}" class="offer-chip" data-browse-offer="${escapeHtml(code)}" data-need="${escapeHtml(category.slug)}" aria-pressed="${on}">${escapeHtml(label)}</button>`;
+ const button=(code,label,on)=>{const count=code?facets?.offer.get(code)||0:facets?.allOffers.get(category.slug)||0;return `<button type="button" id="browse-offer-${escapeHtml(category.slug)}-${escapeHtml(code||'all')}" class="offer-chip" data-browse-offer="${escapeHtml(code)}" data-need="${escapeHtml(category.slug)}" aria-pressed="${on}" aria-label="${escapeHtml(translate('map.filter_count',{label,count},`${label}: ${count} servizi`))}"><span class="offer-label">${escapeHtml(label)}</span><span class="offer-count" aria-hidden="true">${count}</span></button>`;};
  host.style.setProperty('--category-color',category?.color||'#555');
  reconcileMarkup(host,offers.length?button('',translate('map.all_subcategories',{},'Tutte'),all)+offers.map(o=>button(o.code,o.label,!all&&selected.includes(o.code))).join(''):'',{fallback:()=>document.querySelector('#list-categories [aria-pressed="true"]')||document.getElementById('explore-categories')});
  host.hidden=!offers.length;

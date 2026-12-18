@@ -29,6 +29,7 @@
     "open_map": "Ouvrir la carte"
   },
   "map": {
+    "filter_count": "{label} : {count} services",
     "remote_services": "Services à distance",
     "title": "Carte",
     "nearby_places": "Services",
