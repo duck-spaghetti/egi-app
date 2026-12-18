@@ -9,7 +9,7 @@ const facts=(code,phone,start)=>({prestations:[offer(code)],contacts:[{channel:'
 const place=(binding,site,address,code)=>({binding_id:id(binding),id:id(site),site_id:id(site),site_namespace:'canonical',address,geometry:{type:'Point',coordinates:site===21?[12.49,41.9]:[12.51,41.91]},filter_facts:{prestations:[offer(code)],access:[]},actions:[{key:'open_community',available:true,label:'Apri in Community',href:'/community/preparazioni/'+prep+'?item='+id(1)+'&binding='+id(binding)}]});
 const rows=[{...snapshot,id:id(1),item_id:id(1),item_version_id:id(51),name:'Service A',categories:['cibo'],site_count:2,places:[place(11,21,'Via X','P'),place(12,22,'Via Y','Q')],display_fields:{delivery_mode:'in_person',primary_category_code:'cibo'},actions:[{key:'report_error',available:true,label:'Segnala un errore',href:'/community/preparazioni/'+prep+'/segnalazioni/nuova?item='+id(1)+'&version='+id(51)}]},
  {...snapshot,id:id(2),item_id:id(2),item_version_id:id(52),name:'Service B',categories:['cibo'],site_count:1,places:[place(13,21,'Via X','P')],display_fields:{delivery_mode:'in_person',primary_category_code:'cibo'}}];
-async function fixture(page){
+async function fixture(page,{extraContacts=false}={}){
  const errors=[];page.on('pageerror',error=>errors.push(error.message));
  await page.route('https://**/*',route=>route.abort());
  await page.route(/\/map\?/,async route=>{
@@ -23,6 +23,7 @@ async function fixture(page){
   const url=new URL(route.request().url()),parent=rows.find(row=>url.pathname.endsWith('/'+row.id));
   if(url.pathname.endsWith('/tassonomia'))return route.fulfill({json:{...snapshot,vocabulary:{categories:[{code:'cibo',label:'Cibo',color:'#c60'}],concepts:[{key:'P',code:'P',category:'cibo',label:'Pasti pronti'},{key:'Q',code:'Q',category:'cibo',label:'Generi alimentari'}]}}});
   if(parent){const sites=parent.places.map((p,i)=>({...p,inherited_keys:[],effective:facts(p.filter_facts.prestations[0].code,'+39060000'+(i+1),i?'11:00':'09:00')}));
+   if(extraContacts)sites[0].effective.contacts.push({channel:'phone',value:'+3906123456'},{channel:'email',value:'office@example.org'},{channel:'website',value:'https://example.org'});
    return route.fulfill({json:{...snapshot,item:parent,details:{description:'Parent description',prestations:[offer('P')],contacts:[],schedules:[],conditions:[],costs:[]},site_context:{common:{},sites}}});}
   return route.fulfill({json:{...snapshot,items:rows,result_counts:{services_total:2},coverage:{total:2,offset:0,limit:200,next_offset:null,complete:true}}});
  });
@@ -83,7 +84,7 @@ test('real Rome inventory and Antelao/SERD detail remain coherent',async({page},
  await expect(page.locator('#sheet-detail .service-site-selector')).toHaveCount(0);await expect(page.locator('#sec-info')).toHaveCount(1);
  await expect(page.getByRole('link',{name:'Segnala un errore',exact:true})).toBeVisible();await page.screenshot({path:info.outputPath('antelao.png')});
  await page.locator('#sheet-detail [data-close]').click();await page.locator('#service-query').fill('Riari');await expect(page.locator('#list-count')).toHaveText('1');await page.locator('#poi-list .poi-item').click();
- await expect(page.locator('#detail-top')).toContainText('Non indicato');await expect(page.locator('#sec-orari')).toContainText('Orari non indicati');await expect(page.locator('#sheet-detail .service-site-selector')).toHaveCount(0);
+ await expect(page.locator('#detail-top .service-organizers')).toHaveCount(0);await expect(page.locator('#sec-orari')).toContainText('Orari non indicati');await expect(page.locator('#sheet-detail .service-site-selector')).toHaveCount(0);
  await page.screenshot({path:info.outputPath('serd.png')});expect(errors).toEqual([]);
  await info.attach('rome-inventory',{body:JSON.stringify({source_rows:rows.length,bindings:bindings.size,zero_binding_cards:unlocated.length,cards:1785,catalogue_revision:selected.catalogue_revision}),contentType:'application/json'});
 });
@@ -99,4 +100,23 @@ test('a delayed parent response cannot replace a newer selected binding',async({
  const finished=page.waitForResponse(response=>new URL(response.url()).pathname.endsWith('/'+id(1)));release();await finished;
  await page.evaluate(()=>new Promise(resolve=>window.requestAnimationFrame(()=>window.requestAnimationFrame(resolve))));
  await expect(page.locator('#detail-top h2')).toHaveText('Service B');expect(errors).toEqual([]);
+});
+
+
+test('full binding options retain all contacts and omit the Community shortcut',async({page})=>{
+ const errors=await fixture(page,{extraContacts:true});
+ await page.goto(path());await expect(page.locator('#list-count')).toHaveText('3');await page.locator('#view-toggle').click();
+ await page.locator('#poi-list .poi-item').filter({hasText:'Service A'}).filter({hasText:'Via X'}).click();
+ await expect(page.locator('#sec-contatti')).toContainText('office@example.org');
+ await page.locator('#detail-bar [data-service-options]').click();
+ const menu=page.locator('.service-options-dialog');
+ await expect(menu.locator('a[href^="tel:"]')).toHaveCount(2);
+ await expect(menu.locator('a[href="mailto:office@example.org"]')).toBeVisible();
+ await expect(menu.locator('a[href="https://example.org"],a[href="https://example.org/"]')).toBeVisible();
+ await expect(menu.locator('[data-share-service]')).toBeVisible();
+ await expect(menu.locator('[data-add-to-list]')).toBeVisible();
+ await expect(menu.locator('[data-favorite-quick]')).toHaveCount(1);
+ await expect(menu.getByRole('button',{name:'Reclama gestione del servizio In arrivo'})).toBeDisabled();
+ await expect(page.locator('.open-community')).toHaveCount(0);
+ await menu.locator('[data-options-close]').click();expect(errors).toEqual([]);
 });

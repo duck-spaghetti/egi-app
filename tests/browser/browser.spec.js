@@ -449,16 +449,16 @@ test('open header keeps search and menu left of adjacent Back/X on one line',asy
  }
 });
 
-test('credits collapse after startup and stay accessible through info and menu',async({page})=>{
+test('basemap attribution stays visible and full credits remain accessible in the menu',async({page})=>{
  await page.clock.install();
  await page.route('https://**/*',route=>route.abort());await page.goto('/map?vista=2d&lang=it');
- await expect(page.locator('.leaflet-control-attribution')).toBeVisible();await expect(page.locator('#map-credits')).toBeVisible({timeout:7000});
+ await expect(page.locator('.leaflet-control-attribution')).toBeVisible();await expect(page.locator('#map-credits')).toHaveCount(0);
  // The shell timer is installed before the catalogue finishes loading. Advance its
  // five-second deadline explicitly instead of racing Playwright's five-second timeout.
  await expect(page.locator('#list-count')).not.toHaveText('0');
  await page.clock.runFor(5000);
- await expect(page.locator('.leaflet-control-attribution')).not.toBeVisible();
- await page.locator('#map-credits').click();await expect(page.locator('#sheet-credits')).toHaveClass(/shown/);
+ await expect(page.locator('.leaflet-control-attribution')).toBeVisible();
+ await page.locator('.drawer-menu').click();await page.locator('.credits-menu').click();await expect(page.locator('#sheet-credits')).toHaveClass(/shown/);
  await expect(page.locator('#credits-active')).toContainText('OpenStreetMap');await expect(page.locator('#sheet-credits')).toContainText('CTRN Regione Lazio');await expect(page.locator('#sheet-credits')).toContainText('CC BY 4.0');
  await page.locator('#sheet-credits [data-close]').click();await page.locator('.drawer-menu').click();await page.locator('.credits-menu').click();await expect(page.locator('#sheet-credits')).toHaveClass(/shown/);
 });
@@ -604,28 +604,12 @@ test('scrolling over quick actions expands a narrow service sheet and keeps the 
  await expect(directions).toBeVisible();
 });
 
-test('credits sit beside the city name and mobile position tools share one surface',async({page})=>{
+test('territory and credits live in the general menu without a top-right pill',async({page})=>{
  await page.route('https://**/*',route=>route.abort());await page.goto('/map?vista=2d&lang=it');
- await expect(page.locator('#map-credits')).toBeVisible({timeout:7000});
- for(const width of [390,816,996]){
-  await page.setViewportSize({width,height:741});
-  const city=await page.locator('.map-topbar').evaluate(el=>{
-   const box=n=>{const b=n.getBoundingClientRect();return {x:b.x,y:b.y,width:b.width,height:b.height};};
-   return {frame:box(el),name:box(el.querySelector('#city-label')),info:box(el.querySelector('#map-credits'))};
-  });
-  expect(Math.abs(city.info.y+city.info.height/2-city.name.y-city.name.height/2)).toBeLessThan(1);
-  expect(city.info.x).toBeGreaterThanOrEqual(city.name.x+city.name.width);expect(city.info.y).toBeLessThan(150);
-  const group=await page.locator('.map-side-right').evaluate(el=>({background:window.getComputedStyle(el).backgroundColor,children:[...el.querySelectorAll('.control-icon,.recenter-btn')].map(n=>window.getComputedStyle(n).backgroundColor)}));
-  expect(group.background).not.toBe('rgba(0, 0, 0, 0)');expect(group.children.every(c=>c==='rgba(0, 0, 0, 0)')).toBe(true);
- }
- await page.locator('#map-city-picker summary').click();
- await expect(page.locator('#map-city-options .row').first()).toBeVisible();
- await page.locator('#map-city-picker summary').press('Escape');
- await expect(page.locator('#map-city-picker')).not.toHaveAttribute('open','');
- await page.locator('#map-credits').click();await expect(page.locator('#sheet-credits')).toHaveClass(/shown/);
- await page.locator('#sheet-credits [data-close]').click();
- await page.locator('[data-sheet="settings"]').click();
- await expect(page.getByRole('link',{name:'duck-spaghetti'})).toHaveAttribute('href','https://github.com/duck-spaghetti');
+ await expect(page.locator('#list-count')).not.toHaveText('0');
+ await expect(page.locator('.map-topbar-pill')).toHaveCount(0);
+ await page.locator('.drawer-menu').click();await page.locator('[data-sub="city"]').click();
+ await expect(page.locator('#sub-city')).toHaveClass(/shown/);await expect(page.locator('#city-list')).toContainText('Roma');
 });
 
 test('sheet grips match the service list while navigation stays usable and desktop detail opens at the side',async({page},info)=>{

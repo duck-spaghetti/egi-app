@@ -43,7 +43,7 @@ const assert=require('node:assert/strict');const {environment}=require('./module
  const unavailable=createPresentation({snapshot:()=>({categories:[]}),context:{view:{mode:'2d',available:false}},translate:(k,p,f)=>f||k});assert(unavailable.renderServiceOptions(poi).includes('data-walk-in-app disabled'),'no dead route action without 3D');
  const contacts=[{type:'website',value:'https://example.org'},{type:'email',value:'a@example.org'},{type:'phone',value:'06123'},{type:'phone',value:'06456'}];
  const namedOptions=model.renderServiceOptions({...poi,contacts:contacts.map(c=>({...c,label:'Contatto generico'}))});
- assert.match(namedOptions,/>06123<\/a>/);assert.match(namedOptions,/>a@example.org<\/a>/);assert.match(namedOptions,/>https:\/\/example.org<\/a>/);
+ assert.match(namedOptions,/>06123<\/a>/);assert.match(namedOptions,/>06456<\/a>/);assert.match(namedOptions,/>a@example.org<\/a>/);assert.match(namedOptions,/>https:\/\/example.org<\/a>/);
  const preview=model.renderServiceHeader({...poi,contacts});
  const quick=preview.split('<div class="service-quick-actions">')[1].split('<p class="service-status')[0];
  assert(quick.includes('tel:06123'));assert(!quick.includes('mailto:a@example.org'));assert(!quick.includes('06456'));assert(!quick.includes('https://example.org'));
@@ -81,7 +81,7 @@ const assert=require('node:assert/strict');const {environment}=require('./module
  services.update({pois:[refreshed]});services.refreshHours();assert.equal(cell.hidden,false);
  refreshed.raw.hours_display.canonical_opening.status='unknown';services.refreshHours();assert.equal(cell.hidden,true);assert.equal(badge.hidden,true);
  refreshed.raw.hours_display.canonical_opening.status='closed';services.refreshHours();assert.equal(cell.hidden,false);assert.equal(badge.hidden,false);assert.match(strong.textContent,/Chiuso/);
- refreshed.raw.data_status='egi_live_trial';refreshed.raw.catalogue_details={schedules:[]};services.refreshHours();assert.equal(cell.hidden,false);assert.equal(badge.hidden,false);assert.match(strong.textContent,/Non disponibile/);
+ refreshed.raw.data_status='egi_live_trial';refreshed.raw.catalogue_details={schedules:[]};services.refreshHours();assert.equal(cell.hidden,true);assert.equal(badge.hidden,true);
  scope.dispose();
  console.log('PASS: local calendar day, integrated Google/in-app choice, unavailable route state and shared access facts');
 })().catch(e=>{console.error(e);process.exitCode=1;});

@@ -145,7 +145,6 @@ function bindUi() {
   });
   backdrop.addEventListener("click", dismissSheets, {signal: scope.signal});
 
-  scope.later(()=>document.getElementById('map').classList.add('credits-collapsed'),5000);
   updateViewToggle();
   document.querySelectorAll('[data-reset-browse]').forEach(button=>button.addEventListener('click',()=>{resetFilters();viewToggle.focus({preventScroll:true});},{signal:scope.signal}));
   document.getElementById("reset-filters").addEventListener("click", resetFilters, {signal: scope.signal});
@@ -259,6 +258,7 @@ function renderLanguageList() {
 function renderCityList() {
   const wrap = document.getElementById("city-list");
   wrap.innerHTML = "";
+  if(!state.cityOptions.length){const note=document.createElement('p');note.textContent=state.city;wrap.append(note);}
 
   state.cityOptions.forEach((city) => {
     const row = document.createElement("a");
@@ -294,7 +294,7 @@ function renderSettings() {
     menu.classList.toggle('selected',!!state.filters.favoritesOnly);
     menu.setAttribute('aria-current',state.filters.favoritesOnly ? 'page' : 'false');}
 
-  cityLabel.textContent = state.city;
+  if(cityLabel)cityLabel.textContent = state.city;
   cityValue.textContent = state.city;
   langValue.textContent = state.lang.toUpperCase();
 }

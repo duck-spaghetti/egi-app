@@ -58,22 +58,35 @@ function savedEntry(id){return [...(favoriteControls?.entries()||[]),...[...coll
 function actionService(control){
  const id=control.closest('[data-action-service]')?.dataset.actionService;
  const catalog=[...state.pois,...(state.catalogPois||[])],current=catalog.find(poi=>String(poi.id)===id),entry=savedEntry(id);
- return current||(entry?projectSavedEntry(entry,catalog):null);
+ if(control.closest('.service-options-dialog')&&String(optionsPoi?.id)===id)return optionsPoi;
+ return String(renderedDetailPoi?.id)===id?renderedDetailPoi:current||(entry?projectSavedEntry(entry,catalog):null);
 }
-let optionsDialog=null;
+let optionsDialog=null,optionsPoi=null;
 scope.signal.addEventListener('abort',()=>optionsDialog?.remove(),{once:true});
 /** One native modal serves published cards and retained copies on every action surface. */
-function showServiceOptions(control){
- const poi=actionService(control);if(!poi)return;
+async function showServiceOptions(control){
+ let poi=actionService(control);if(!poi)return;
+ const language=state.lang;
  optionsDialog?.remove();const dialog=document.createElement('dialog');optionsDialog=dialog;
  dialog.className='collection-dialog service-options-dialog';dialog.dataset.actionService=String(poi.id);
  dialog.setAttribute('aria-labelledby','service-options-title');dialog.setAttribute('aria-describedby','service-options-name');
- dialog.innerHTML=`<header><h2 id="service-options-title">${escapeHtml(t('map.card.options',{},'Opzioni della scheda'))}</h2><button type="button" data-options-close aria-label="${escapeHtml(t('common.close',{},'Chiudi'))}">×</button></header><p id="service-options-name">${escapeHtml(serviceTitle(poi))}</p><div class="service-more-options">${model.renderServiceOptions(poi)}</div>`;
- document.body.append(dialog);
+ const markup=()=>`<header><h2 id="service-options-title">${escapeHtml(t('map.card.options',{},'Opzioni della scheda'))}</h2><button type="button" data-options-close aria-label="${escapeHtml(t('common.close',{},'Chiudi'))}">×</button></header><p id="service-options-name">${escapeHtml(serviceTitle(poi))}</p><div class="service-more-options">${model.renderServiceOptions(poi)}${chooseSavedList?`<button type="button" data-add-to-list="${escapeHtml(poi.raw?.parent_item_id||poi.id)}">${escapeHtml(t('lists.add',{},'Aggiungi a una lista'))}</button>`:''}${favoriteControls?.button(poi.raw?.parent_item_id||poi.id,serviceTitle(poi),'options',{quick:true})||''}</div>`;
+ dialog.innerHTML=markup();optionsPoi=poi;
+ document.body.append(dialog);favoriteControls?.sync();
  dialog.querySelector('[data-options-close]').addEventListener('click',()=>dialog.close());
  dialog.addEventListener('close',()=>{if(control.isConnected)control.focus();});
  dialog.addEventListener('click',event=>{if(event.target!==dialog)return;const box=dialog.getBoundingClientRect();if(event.clientX<box.left||event.clientX>box.right||event.clientY<box.top||event.clientY>box.bottom)dialog.close();});
  dialog.showModal();
+ if(poi.raw?.preview_detail_available&&!poi.raw?.catalogue_details){
+  const host=dialog.querySelector('.service-more-options');host.innerHTML='<p role="status">Caricamento delle azioni della scheda…</p>';
+  try{
+   const row=await loader.detail(poi.id,language);scope.check();
+   if(optionsDialog!==dialog||!dialog.open||state.lang!==language)return;
+   poi=normalizePublicService(row);optionsPoi=poi;
+   const template=document.createElement('template');template.innerHTML=markup();
+   host.replaceChildren(...template.content.querySelector('.service-more-options').childNodes);favoriteControls?.sync();
+  }catch{if(dialog.open&&!scope.signal.aborted)host.innerHTML='<p role="alert">Azioni non disponibili. Riapri la scheda per riprovare.</p>';}
+ }
 }
 document.addEventListener('click',event=>{
  const add=event.target.closest('[data-add-to-list]');
@@ -81,6 +94,8 @@ document.addEventListener('click',event=>{
   const id=add.dataset.addToList;
   void chooseSavedList(add,id,state.lang,[...favoriteControls.entries(),...[...collectionEntries.values()].flat()].find(entry=>entry.id===id&&entry.status==='saved'));
  }
+ const share=event.target.closest('.service-options-dialog [data-share-service]');
+ if(share){const poi=actionService(share);if(poi)void shareService(poi,share);}
  const options=event.target.closest('[data-service-options]');if(options)showServiceOptions(options);
  const walk=event.target.closest('.service-options-dialog [data-walk-in-app]');
  if(walk&&!walk.disabled){const poi=actionService(walk);if(poi){optionsDialog.close();emit('walkService',{poi});}}
@@ -371,7 +386,7 @@ function updateOpeningBadges() {
     const status=sourceOpeningStatus(display);
     el.className=`${el.classList.contains("service-status") ? "service-status" : "source-opening"} ${status.kind}`;
     el.querySelector("strong").textContent=el.hasAttribute('data-opening-summary')?model.openingSummary(status):status.label;
-    el.hidden=status.kind==='unknown'&&!(poi.raw?.data_status==='egi_live_trial'&&el.hasAttribute('data-opening-persistent'));
+    el.hidden=status.kind==='unknown';
     const cell=el.closest('[data-opening-cell]');if(cell)cell.hidden=el.hidden;
     el.querySelector("strong").title=status.label;
     el.querySelector("small").textContent=status.note;

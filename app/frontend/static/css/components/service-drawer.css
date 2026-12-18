@@ -94,7 +94,6 @@
 .drawer-search-row > .drawer-navigation { margin-inline-start:0; }
 .drawer-search-row > .drawer-navigation[hidden] { margin-inline-start:-6px; }
 .maplibregl-ctrl-group { background:rgb(251 249 243 / .82)!important; }
-#map.credits-collapsed .maplibregl-ctrl-attrib,#map.credits-collapsed .leaflet-control-attribution { visibility:hidden;pointer-events:none; }
 #sheet-credits:not(.shown) { visibility:hidden; }
 .credits-menu { width:100%;margin:0;border:0;background:transparent;font:inherit;text-align:start;cursor:pointer; }
 #credits-active { overflow-wrap:anywhere; }

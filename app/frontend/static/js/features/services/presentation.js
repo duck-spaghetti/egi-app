@@ -232,7 +232,6 @@ function renderServiceHeader(poi, {notice="",now=new Date()} = {}) {
   const unselectedSite=trial&&raw.site_context?.sites?.length>1&&!raw.selected_binding_id;
   const status=sourceOpeningStatus(unselectedSite?null:raw.hours_display,now);
   const distance=unselectedSite?'':serviceDistance(poi);
-  const distanceLabel=distance||(snapshot().userLoc?(raw.site_context?.sites?.length>1&&!raw.selected_binding_id?'Scegli una sede':'Non disponibile per questa sede'):'Scegli un punto di riferimento');
   const organisers=uniqueLabels([...(raw.organizers||[]).map(item=>item.name),trial?raw.organization_raw:'']);
   return `<header class="service-head">
     <div class="service-identity">${badges}${serviceKind(poi)!==serviceTitle(poi)&&folded(serviceKind(poi))!==folded(cat.label || '')?`<span class="service-kind service-subtitle"><span class="taxonomy-separator" aria-hidden="true">›</span> ${escapeHtml(serviceKind(poi))}</span>`:''}</div>
@@ -243,11 +242,11 @@ function renderServiceHeader(poi, {notice="",now=new Date()} = {}) {
     <div class="service-quick-actions">${renderQuickActions(poi)}</div>
     <div class="service-summary">
       ${poi.place_id?`<div class="service-summary-cell service-transit-summary" role="group" aria-label="${escapeHtml(t('map.card.stops',{},'Fermate vicine'))}" data-summary-transit-service="${escapeHtml(String(poi.id))}" hidden></div>`:''}
-      <div class="service-summary-cell" data-opening-cell${!trial&&status.kind==='unknown'?' hidden':''}><span class="service-summary-label">${raw.summary?.phone_h24?'Accesso in sede':escapeHtml(t('map.card.hours',{},'Orario'))}</span><p class="service-status ${status.kind}" data-opening-summary${trial?' data-opening-persistent':''} data-opening-service="${escapeHtml(poi.id)}"><strong title="${escapeHtml(status.label)}">${escapeHtml(openingSummary(status))}</strong><small hidden></small></p></div>
+      <div class="service-summary-cell" data-opening-cell${status.kind==='unknown'?' hidden':''}><span class="service-summary-label">${raw.summary?.phone_h24?'Accesso in sede':escapeHtml(t('map.card.hours',{},'Orario'))}</span><p class="service-status ${status.kind}" data-opening-summary data-opening-service="${escapeHtml(poi.id)}"><strong title="${escapeHtml(status.label)}">${escapeHtml(openingSummary(status))}</strong><small hidden></small></p></div>
       ${raw.summary?.phone_h24?`<div class="service-summary-cell"><span class="service-summary-label">Telefono</span><strong>H24</strong></div>`:''}
       ${raw.summary?.physical_note?`<div class="service-summary-cell"><span class="service-summary-label">Accesso in sede</span><strong>${escapeHtml(raw.summary.physical_note)}</strong></div>`:''}
-      ${trial||distance?`<div class="service-summary-cell"><span class="service-summary-label">${escapeHtml(t('map.card.distance',{},'Distanza'))}</span><span class="service-distance">${escapeHtml(trial?distanceLabel:distance)}</span></div>`:''}
-      ${trial||organisers.length?`<div class="service-summary-cell service-organizers"><span class="service-summary-label">${trial||raw.data_status==='egi_canonical_provisional'?'Ente':escapeHtml(t('map.card.organizer',{},'Organizzatore'))}</span><span>${organisers.length?organisers.map(escapeHtml).join(', '):'Non indicato'}</span></div>`:''}
+      ${distance?`<div class="service-summary-cell"><span class="service-summary-label">${escapeHtml(t('map.card.distance',{},'Distanza'))}</span><span class="service-distance">${escapeHtml(distance)}</span></div>`:''}
+      ${organisers.length?`<div class="service-summary-cell service-organizers"><span class="service-summary-label">${trial||raw.data_status==='egi_canonical_provisional'?'Ente':escapeHtml(t('map.card.organizer',{},'Organizzatore'))}</span><span>${organisers.length?organisers.map(escapeHtml).join(', '):'Non indicato'}</span></div>`:''}
     </div>
     ${notice}
   </header>`;
@@ -374,10 +373,15 @@ function renderSourcesSection(poi) {
   </details>`;
 }
 
-/** One usable contact per kind, with service contacts ahead of place fallbacks. */
-function preferredContacts(poi) {
+/** All actionable effective contacts; shortcut surfaces can retain one per kind. */
+function availableContacts(poi) {
  if(poi.raw?.data_status==='unreviewed_operator_export')return [];
- const actions=contactActions([...(poi.contacts || []),...(poi.place_contacts || [])].filter(c=>c?.is_active!==false));
+ return contactActions([...(poi.contacts || []),...(poi.place_contacts || [])].filter(c=>c?.is_active!==false));
+}
+
+/** One preferred contact per kind keeps compact shortcut surfaces focused. */
+function preferredContacts(poi) {
+ const actions=availableContacts(poi);
  return ['phone','email','website'].map(kind=>actions.find(a=>a.kind===kind)).filter(Boolean);
 }
 
@@ -387,7 +391,7 @@ function actionLabel(kind) {
 
 /** Render the same contact target wherever its action is offered. */
 function actionLink(action,{value=false}={}) {
- return `<a class="service-bar-btn ${action.kind}" href="${escapeHtml(action.href)}"${action.external?' target="_blank" rel="noopener noreferrer"':''}><span class="contact-action-icon">${contactActionIcon(action)}</span>${escapeHtml(value?contactValue(action):actionLabel(action.kind))}</a>`;
+ return `<a class="service-bar-btn ${action.kind}" href="${escapeHtml(action.href)}"${action.external?' target="_blank" rel="noopener noreferrer"':''}><span class="contact-action-icon">${contactActionIcon(action)}</span>${escapeHtml(value?contactValue(action):actionLabel(action.kind))}${value&&action.note?`<small>${escapeHtml(action.note)}</small>`:''}</a>`;
 }
 
 /** Keep Google and in-app directions available from either action surface. */
@@ -417,9 +421,10 @@ function contactValue(action){
 
 /** Detail and row dialogs share their actions, rendered only when opened. */
 function renderServiceOptions(poi){
- const contacts=preferredContacts(poi);
- return ` ${renderDirections(poi)}${contacts.map(action=>actionLink(action,{value:true})).join('')}
- <button type="button" disabled>${escapeHtml(t('map.card.claim',{},'Gestisci questo servizio'))}<small>${escapeHtml(t('map.card.coming',{},'In arrivo'))}</small></button><button type="button" disabled>${escapeHtml(t('map.card.photo',{},'Aggiungi foto'))}<small>${escapeHtml(t('map.card.coming',{},'In arrivo'))}</small></button>`;
+ const contacts=availableContacts(poi),report=reportErrorAction(poi);
+ return ` ${renderDirections(poi)}${contacts.map(action=>actionLink(action,{value:true})).join('')}${report?actionLink(report):''}
+ <button type="button" data-share-service>${escapeHtml(t('map.card.share',{},'Condividi la scheda'))}</button>
+ <button type="button" disabled>${escapeHtml(t('map.card.claim',{},'Reclama gestione del servizio'))}<small>${escapeHtml(t('map.card.coming',{},'In arrivo'))}</small></button><button type="button" disabled>${escapeHtml(t('map.card.photo',{},'Aggiungi foto'))}<small>${escapeHtml(t('map.card.coming',{},'In arrivo'))}</small></button>`;
 }
 
 /** Render only B's explicit local action; canonical/source IDs grant no destination. */
@@ -439,9 +444,8 @@ function communityAction(poi, key='open_community', kind='open-community') {
 
 /** Keep authorized local handoff and public reporting distinct at the card's end. */
 function renderServiceEnd(poi) {
-  const community = communityAction(poi), report = reportErrorAction(poi);
-  const links = (community ? actionLink(community, {value: true}) : '') + (report ? actionLink(report, {value: context.localCatalogue?.mode === 'trial'}) : '');
-  return links ? `<section class="service-end-actions">${links}</section>` : '';
+  const report = reportErrorAction(poi);
+  return `<section class="service-end-actions"><button type="button" class="service-bar-btn claim-service" disabled>${escapeHtml(t('map.card.claim',{},'Reclama gestione del servizio'))}<small>${escapeHtml(t('map.card.coming',{},'In arrivo'))}</small></button>${report?actionLink(report,{value:context.localCatalogue?.mode==='trial'}):''}</section>`;
 }
 
 /** Close, anchors, the header's data flag, and the compact header while scrolling. */
@@ -482,7 +486,8 @@ function contactActions(contacts) {
   contacts.forEach((contact) => {
     const action = contactAction(contact);
     if (!action) return;
-    const key = `${action.kind}:${action.href}`;
+    action.note ||= contact.source_note || contact.purpose || '';
+    const key = JSON.stringify([action.kind,action.href,action.note||'']);
     if (seen.has(key)) return;
     seen.add(key);
     actions.push(action);

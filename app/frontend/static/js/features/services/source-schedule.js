@@ -36,7 +36,7 @@ export function effectiveSiteDisplay(facts,options={}){
  const display=zones.length>1?{opening_note:'Fusi orari discordanti: da verificare'}:
   sourceScheduleDisplay(schedules,{...options,timezone:zones[0]||options.timezone||'Europe/Rome'});
  const contacts=(Array.isArray(facts.contacts)?facts.contacts:[]).map(row=>({...row,
-  type:row.channel==='website'?'web':row.channel||row.type,label:row.display||row.label||row.value}));
+  type:row.channel||row.type,label:row.display||row.label||row.value}));
  return {contacts,hours_display:display};
 }
 

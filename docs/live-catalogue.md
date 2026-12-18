@@ -325,3 +325,14 @@ passed: its retained-preview contract preflight requires explicit
 manifest baseline. The new Rome browser suite does not replace that contract
 check. The manifest, acceptance criteria and separate Rome dev server were
 preserved. Full cross-repository acceptance therefore remains outstanding.
+
+
+## Map refinements A01 — EGI-276
+
+The full card-options menu retains all usable effective contacts and their declared
+purposes; compact shortcuts still choose one preferred channel. Sharing and saved
+list/bookmark actions reuse their existing controllers. Missing opening/provider/
+distance summaries are hidden, including periodic clock updates; detailed sections
+retain their missing-data explanations. The Community detail shortcut is replaced
+by an inactive claim-management placeholder. Territory and full credits remain in
+the general menu; native basemap attribution remains visible on the Map.

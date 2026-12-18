@@ -18,17 +18,10 @@ const {environment} = require('./module_fixture.cjs');
   const local = model({localCatalogue: {enabled: true, mode: 'trial'}});
   const row = {...poi, raw: {actions: [action]}};
   const markup = local.renderServiceEnd(row);
-  assert(markup.includes('href="/community/preparazioni/p-actual?item=i-actual&amp;catalogue=trial%2Fp-actual"'));
-  assert.match(markup, /Apri in Community &lt;scheda&gt;/);
-  assert.doesNotMatch(markup, /contribuisci|same-public-and-private-id/);
-  assert.doesNotMatch(model({}).renderServiceEnd(row), /open-community/);
-  assert.equal(local.renderServiceEnd(poi), '', 'no destination inferred from an ID');
-  for (const invalid of [{...action, available: false}, {...action, label: ''},
-    {...action, href: 'javascript:alert(1)'}, {...action, href: '//external.invalid/community'},
-    {...action, href: '/community/../../outside'}, {...action, href: '/contribuisci'}]) {
-    assert.equal(local.renderServiceEnd({...poi, raw: {actions: [invalid]}}), '');
-  }
-  assert.equal(local.renderServiceEnd({...poi, raw: {actions: [action, {...action, href: '/community/other'}]}}), '', 'ambiguous item destinations are not selected');
+  assert.doesNotMatch(markup,/open-community|Apri in Community|href=/);
+  assert.match(markup,/claim-service" disabled/);
+  assert.match(markup,/Reclama gestione del servizio/);
+  assert.doesNotMatch(local.renderServiceEnd(poi),/href=/,'no report destination inferred from an ID');
   const reportHref='/community/preparazioni/p-actual/segnalazioni/nuova?item=i-actual&version=v-viewed&catalogue=trial%2Fp-actual';
   const reportAction={key:'report_error',available:true,label:'Segnala un errore',href:reportHref};
   const trial={...poi,raw:{data_status:'egi_live_trial',actions:[action,reportAction]}};
