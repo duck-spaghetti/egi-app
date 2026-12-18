@@ -189,6 +189,17 @@ class MapProjectionHTTPTests(unittest.TestCase):
             refusal=client.post('/api/community/contesti/transizione',json=payload,
                 headers={**headers,'x-egi-catalogue-snapshot':json.dumps(stale)})
             self.assertEqual(refusal.status_code,409,refusal.text)
+            taxonomy=client.get('/api/community/catalogo/tassonomia',headers=headers)
+            self.assertEqual(taxonomy.status_code,200)
+            categories=taxonomy.json()['vocabulary']['categories']
+            category=next(row.get('key') or row.get('code') for row in categories if row.get('key') or row.get('code'))
+            active={'target_context_key':'trial/'+PID,'state':{'filters':{'cats':[category]},'view':'3d','language':'it'}}
+            valid=client.post('/api/community/contesti/transizione',json=active,headers=headers)
+            outdated=client.post('/api/community/contesti/transizione',json=active,
+                headers={**headers,'x-egi-catalogue-snapshot':json.dumps(stale)})
+            self.assertEqual((valid.status_code,outdated.status_code),(200,409),
+                'Read-only same-context active filter must succeed; stale source must conflict')
+            self.assertEqual(valid.json()['state']['filters']['cats'],[category])
         finally:
             with psycopg.connect(DSN) as db:
                 db.execute('DELETE FROM editorial.local_operator')

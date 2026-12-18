@@ -106,13 +106,14 @@ def create_catalogue_router(sessions, default_preparation, transitions=None, *, 
             # Only the explicit B121 mount has its authorized cheap comparator.
             # Older mounts retain their existing reader/schema requirements.
             light = getattr(request.app.state, 'map_projections', None) is not None and not transition_requires_vocabulary(data['state'])
-            vocabulary = {} if light else reader.vocabulary(mode,db.execute('SELECT editorial.catalogue_taxonomy(%s,%s,%s)', (mode,pid,Jsonb(current))).fetchone()[0]['vocabulary'])
+            # The public taxonomy reader validates a same-context source snapshot
+            # under its existing SECURITY DEFINER boundary, including read-only actors.
+            vocabulary_expected = source_expected if source_key==target else current
+            vocabulary = {} if light else reader.vocabulary(mode,db.execute('SELECT editorial.catalogue_taxonomy(%s,%s,%s)', (mode,pid,Jsonb(vocabulary_expected))).fetchone()[0]['vocabulary'])
             source_vocabulary=None
             if source_key==target:
                 if light:
                     db.execute('SELECT editorial.catalogue_map_check(%s,%s,%s)',(mode,pid,Jsonb(source_expected)))
-                else:
-                    db.execute('SELECT editorial.check_catalogue_snapshot(%s,%s)',(Jsonb(source_expected),Jsonb(current)))
                 source_vocabulary=vocabulary
             elif source_key is not None:
                 reader.snapshot(db,source_key)
