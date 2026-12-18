@@ -8,8 +8,12 @@ This directory contains the implemented read-only Helpinet/transport preview,
 using the user-selected FastAPI/Jinja2/Uvicorn subset. Read [README.md](README.md)
 for environment, startup, test commands, runtime files and data limits.
 
-Before task execution, read the approved specification and the Linear issue; earlier
-efforts are indexed by the workspace [tracker guide](../docs/agents/issue-tracker.md),
+Before task execution, read the approved specification and mapped GitHub issue in
+[Project EGI](https://github.com/users/duck-spaghetti/projects/2). Follow the local
+[tracker guide](docs/agents/issue-tracker.md), including in isolated Map worktrees.
+The explicit 2026-12-18 tracker decision supersedes older operational Linear
+references: make no further Linear writes and use the off-Linear history archive.
+Earlier efforts are indexed by that tracker guide,
 and post-handoff work is in [the P0–P5 plan](../.scratch/post-handoff/plan.md).
 Development happens on `dev` of origin `duck-spaghetti/egi-app` (public), following the
 workspace development cycle; `main` receives only authorized promotions.
