@@ -30,8 +30,8 @@ from AGENTS. CLAUDE points to the same entrypoint. Glossaries define terms and A
 retain consequential trade-offs; create detail only when there is content to own.
 
 The app maintains the common baseline and [project ADR collection](../adr/project/README.md).
-Database contracts are destined for its own docs/contracts during its approved
-milestone. Preserve local ADR collections and project ADR numbers separately.
+Database contracts live in the owning repository's docs/contracts at its adopted
+documentation revision. Preserve local ADR collections and project ADR numbers separately.
 
 Maintain affected facts, usage and links in the same scoped change. Read actual
 configuration instead of duplicating simple version/command lookups unnecessarily.

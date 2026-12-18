@@ -61,7 +61,7 @@ Documentation or local verification never authorizes a paid dispatch.
 
 Library bindings, source observations, item versions, location bindings, recovery,
 private reports and actual publications are separate concepts. Read their owning
-[Community guides](documentation-transition.md#community) rather than treating
+[Community guides](community/README.md) rather than treating
 acceptance of one stage as authority for the next. Public-map reads, editorial
 writes and explicitly mounted local capabilities remain distinct boundaries.
 

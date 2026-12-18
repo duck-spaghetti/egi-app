@@ -1,5 +1,7 @@
 # EGI
 
+**In sviluppo** · [Guida ai rilasci](docs/releasing.md)
+
 EGI helps people find local services and helps editors turn source information into
 reviewed service cards. It combines a service map with a separate Community workflow
 for preparing, checking and publishing information.
@@ -42,7 +44,7 @@ future source-to-EGI/HSDS direction.
 - [Architecture and component boundaries](docs/architecture.md)
 - [Vocabulary](GLOSSARY.md), [adopted taxonomy](docs/taxonomy.md) and [project decisions](docs/adr/project/README.md)
 - [Contributor conventions](docs/contributing.md)
-- [Setup and guide navigation during the documentation transition](docs/documentation-transition.md)
+- [Feature, development and operations guides](docs/README.md)
 - [Instructions for agents](AGENTS.md)
 
 ## Current limits

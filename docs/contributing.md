@@ -1,8 +1,7 @@
 # Contributor conventions
 
-These conventions apply to people and agents. Setup and runtime procedures remain
-in the [retained setup guide](archive/app-readme-17998ff.md#setup-and-start) while the
-later development-guide ticket consolidates them.
+These conventions apply to people and agents. Setup, runtime selection and verification procedures are in the
+[development guide](development/README.md).
 
 ## Design principles
 

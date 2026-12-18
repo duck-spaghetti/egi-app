@@ -15,13 +15,18 @@ The shared entrypoint is [AGENTS](../../AGENTS.md). Its conditional guides are
 [documentation ownership](documentation.md). [Context](context.md) specializes
 application navigation. Human technical standards are [contributor conventions](../contributing.md).
 
-| Repository | Adoption at this milestone |
+| Repository | Accepted local documentation adoption before final M5 review |
 | --- | --- |
-| App | EGI-DOCS-1, on the documentation task branch; not merged or remotely delivered. |
-| Database | Pending DOC-04; its existing local/parent instructions remain effective. |
-| Importer | Pending DOC-09; its existing local/parent instructions remain effective. |
-| Sources | Pending DOC-12; its adopted EGI-GOV-1 instructions remain effective. |
-| Reviewer | Pending DOC-13; maintenance/transition instructions remain to establish. |
+| App | EGI-DOCS-1 introduced at `da2986a17c308f50e9431880e7c38b74d8982ca2`; final guides on the same task branch. |
+| Database | EGI-DOCS-1, local `1183323002e627e1a23c3569bb04d7400c832f8a`. |
+| Importer | EGI-DOCS-1, local `e7508bbd5632050a75aa4013487484cb81c5c2d7`. |
+| Sources | EGI-DOCS-1 preserving EGI-GOV-1 protections, local `330ca506089c52d759de2cab332aa1333e07e1bb`. |
+| Reviewer | EGI-DOCS-1 maintenance/transition specialization, local `b5e58c5036c6e1e26f2371be8b13158512fb18ae`. |
+
+These are accepted local task-branch revisions, not merged or published commits.
+Primary checkouts and other assignments keep their selected local instructions.
+Common workflow/collaboration/tracker copies are unchanged from the M1 source;
+this navigation update does not silently synchronize new policy into other copies.
 
 ## Updating the baseline
 

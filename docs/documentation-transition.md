@@ -1,69 +1,44 @@
-# Documentation guide and transition
+# Documentation status and retained authority
 
-Milestone 1 of the documentation reorganization establishes the human entrypoints,
-common agent baseline and general domain references. It does not complete the later
-component/feature guide migrations. Original workspace records remain retained;
-other repositories adopt the baseline in their own milestones.
+The approved documentation reorganization now has human feature/development indexes
+and clone-local agent instructions. [Documentation](README.md) is the human entry;
+[baseline adoption](agents/baseline.md) identifies independently adopted component copies.
+This is the local documentation candidate, not a claim of remote delivery.
 
-## Start developing
+## Current references
 
-Read [contributor conventions](contributing.md). Until DOC-18 consolidates the
-development guide, use the [retained setup instructions](archive/app-readme-17998ff.md#setup-and-start)
-and [verification instructions](archive/app-readme-17998ff.md#verify) with their
-selected runtime prerequisites. The archive is preserved from the app base; its
-old milestone status and commit policy are historical. The current agent
-[workflow](agents/workflow.md) states the effective commit/delivery rules.
+[Map](map/README.md), [Community](community/README.md), [rendering](rendering/README.md),
+[saved information](saved/README.md) and [development/operations](development/README.md)
+own maintained descriptions and detailed contracts. Old top-level paths are small
+navigation pointers with preserved fragment anchors. The [archive](archive/README.md)
+keeps superseded plans, proposals, source records and essential dated evidence.
+Human and agent audiences use the same technical material; they do not own duplicate contracts.
 
-## Map and saved information
+Dated amendments retained in technical references identify their original scopes;
+read the current index summaries and later applicable amendments together. Old
+pass counts, pending milestone labels, live server claims and one-assignment grants
+are historical. Actual selected source/configuration and assignment evidence decide
+current behavior, readiness and execution authority. Documentation checks do not
+prove runtime, model quality, source rights or a universal performance budget.
 
-- [Search and bottom sheet](map-bottom-sheet.md), [discovery behavior](discovery-ux.md)
-- [Live catalogue](live-catalogue.md), [private map projections](map-projections.md)
-- [Saved collections](local-collections-verification.md), [offline favorites](offline-favorites-verification.md)
-- [Rendering](r2-rendering.md), [markers](map-style-markers.md),
-  [buildings](rounded-buildings.md), [streets](daytime-map-style.md), [bridges](flat-bridges.md)
+## Pauses, private prerequisites and resume
 
-These guides still mix maintained contracts and dated evidence. DOC-14, DOC-16 and
-DOC-17 extract current descriptions before archiving originals. Device/performance
-limits remain visible in their records; roadmap approval is not installation.
+M2b remains paused. Its owning assignment records are workspace
+`.scratch/proposals/cabina-di-regia-r01/README.md` and `decisioni.md`, with the
+18 December `handoff-dev-20261218.md`. D08's final performance series is deferred;
+accepted correctness measurements are not a completed series. Sant'Egidio source
+processing remains paused in the Sources owner's retained-delivery/context guides.
 
-## Community
+Private originals, dumps, receipts, benchmark inputs and normalization/deduplication
+prototypes remain in their protected workspace locations. These are classified
+external assignment/evidence prerequisites, not missing clone-local instructions.
+The workspace index retains their locations and state without copying them into
+this public repository. Source→Standard→Canonical→HSDS decisions and taxonomy
+adoption do not install new runtime schemas/mappings or apply prototype merges.
 
-- [Navigation and ownership](interface-community.md)
-- [Preparation library](preparation-library.md), [site bindings](preparation-sites.md),
-  [history and recovery](preparation-history.md), [private reports](private-item-reports.md)
-- [Preparation editor](community/preparation-editor.md), [HTTP contract](community/preparation-http.md)
-- [Interpretation editor](community/interpretation-editor.md), [worker](community/interpretation-worker.md)
-- [Plans](community/workbench-plans.md), [proposals](community/workbench-proposals.md),
-  [groups](community/workbench-groups.md), [interpretations](community/workbench-interpretations.md)
-- [Submission and review](community/submission-review.md), [retained acquisitions](community/native-catalogue.md)
-- [Geocoder](community/geocoder.md), [address catalogue](community/address-catalogue.md)
-
-DOC-15 consolidates this navigation and the maintained content, preserving the
-separate contracts and capabilities. Reviewer historical interfaces are not the
-owner of the current Community interpreter.
-
-## Verification and operations
-
-- [Browser/offline/PDF](browser-verification.md), [Integration](integration-verification.md)
-- [Workbench checks](community/workbench-checks.md)
-- [Owned resources](resource-lifecycle.md), [read-only inventory](environment-inventory.md),
-  [preview lifecycle](preview-lifecycle.md)
-- [Application identity](application-version.md), [release rehearsal](releasing.md)
-
-These procedures require their declared environments. This documentation milestone
-runs document/link/diff verification only and starts no runtime or product suite.
-
-## Retained authority and history
-
-The project ADR collection preserves numbers and amendments. Workspace governance,
-MVP and recent integration records remain retained outside the app clone while
-live content is reconciled. The private milestone inventory records document
-origins, dispositions, reference dependencies and source revisions. It contains
-local/private locators and is not copied into this public repository.
-
-M2b remains paused. Its owning retained record is workspace
-`.scratch/proposals/cabina-di-regia-r01/README.md`, with decisions in
-`.scratch/proposals/cabina-di-regia-r01/decisioni.md`; these are classified external
-assignment records, not clone-local operating instructions. Other paused efforts
-retain their own explicit continuation conditions. DOC-19 completes the workspace
-index only after the component migrations; reading this guide resumes none of them.
+To resume: identify the approved assignment, first unfinished task, mode/delivery
+scope and selected checkout/revision; read its latest decisions/evidence and pauses;
+preserve existing work and establish missing prerequisites before dependent action.
+Use [workflow](agents/workflow.md) and [collaboration](agents/planning-and-collaboration.md).
+No old handoff, archive, CI configuration or documentation acceptance grants new
+source processing, model spend, database writes, publication or deployment.
