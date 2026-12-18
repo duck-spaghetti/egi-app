@@ -320,7 +320,8 @@
         "prestations": "Prestazioni",
         "conditions": "Accesso e destinatari",
         "costs": "Costi",
-        "organizations": "Ente"
+        "organizations": "Ente",
+        "categories": "Categoria"
       },
       "characters": "Caratteri {start}–{end}",
       "introduction": "I riferimenti accanto ai campi aprono le fonti disponibili per questa versione."

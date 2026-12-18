@@ -1,10 +1,14 @@
 """Verify the Map field-reference HTTP boundary on an explicitly owned SQL fixture."""
 import json
 import os
+import time
+import statistics
+from pathlib import Path
 import unittest
 import psycopg
-from test_map_projection_http_native import MapProjectionHTTPTests, PID
+import test_map_projection_http_native as projection
 
+PID = projection.PID
 ITEM = '99100000-0000-0000-0000-000000000020'
 DSN = os.getenv('EGI_MAP_FIELD_EVIDENCE_TEST_DSN')
 
@@ -16,7 +20,7 @@ def exercise_field_evidence(test, connections):
         test.assertTrue(name.startswith('egi_lane_b_preview'))
         test.assertIsNone(tcp)
         before = db.execute('SELECT (SELECT count(*) FROM governance.entity_revisions),(SELECT count(*) FROM governance.publications),(SELECT count(*) FROM editorial.private_item_reports)').fetchone()
-    owner = MapProjectionHTTPTests('test_build_reuse_blocks_two_tabs_and_no_editorial_writes')
+    owner = projection.MapProjectionHTTPTests('test_build_reuse_blocks_two_tabs_and_no_editorial_writes')
     try:
         app, sessions, client = owner.application('10000000-0000-0000-0000-000000000001', connections)
         bootstrap = client.get('/bootstrap').json()
@@ -46,6 +50,19 @@ def exercise_field_evidence(test, connections):
         test.assertEqual(invalid.status_code, 422)
         unknown = client.get(path, params={'version': version, 'binding': binding, 'reference': '0'*64}, headers=headers)
         test.assertEqual(unknown.status_code, 404)
+        if os.getenv('EGI_MAP_EVIDENCE_PERFORMANCE') == '1':
+            samples={name:[] for name in ('detail','detail_and_compact','fragment')}
+            for _ in range(25):
+                for name in samples:
+                    start=time.perf_counter()
+                    if name in ('detail','detail_and_compact'):
+                        test.assertEqual(client.get('/api/community/catalogo/'+ITEM,headers=headers).status_code,200)
+                    if name=='detail_and_compact':test.assertEqual(client.get(path,params={'version':version,'binding':binding},headers=headers).status_code,200)
+                    if name=='fragment':test.assertEqual(client.get(path,params={'version':version,'binding':binding,'reference':reference['id']},headers=headers).status_code,200)
+                    samples[name].append((time.perf_counter()-start)*1000)
+            result={name:{'median_ms':round(statistics.median(values),3),'p95_ms':round(sorted(values)[23],3)} for name,values in samples.items()}
+            result.update(samples=25,environment='Apple M4; owned PostgreSQL18 Unix socket; Python3.13 TestClient; sequential requests; no browser/GPU/phone claim',baseline='Unchanged detail read alone represents prior workflow; detail+compact adds the new authorized reference read on identical card content.')
+            Path('/private/tmp/egi-map-c06-reference-performance.json').write_text(json.dumps(result,indent=2))
         client.cookies.clear()
         test.assertEqual(client.get(path, params={'version': version}, headers=headers).status_code, 401)
         with connections() as db:

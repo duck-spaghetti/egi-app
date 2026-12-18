@@ -186,7 +186,8 @@
         "prestations": "Prestacions",
         "conditions": "Accés i destinataris",
         "costs": "Costos",
-        "organizations": "Entitat"
+        "organizations": "Entitat",
+        "categories": "Categoria"
       },
       "characters": "Caràcters {start}–{end}",
       "introduction": "Les referències al costat dels camps obren les fonts disponibles per a aquesta versió."

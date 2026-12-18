@@ -2,7 +2,7 @@ import {escapeHtml} from '../../format.js';
 /** Number actual source identities once per card, independently of field order. */
 export function sourceNumbers(references){return new Map([...new Set(references.map(ref=>String(ref.source_id)))].sort().map((source,index)=>[source,index+1]));}
 const aliases={cost:'costs',classifications:'prestations'};
-const fieldLabels={name:'Nome',description:'Descrizione',contacts:'Contatti',schedules:'Orari',prestations:'Prestazioni',conditions:'Accesso e destinatari',costs:'Costi',organizations:'Ente'};
+const fieldLabels={name:'Nome',description:'Descrizione',contacts:'Contatti',schedules:'Orari',prestations:'Prestazioni',conditions:'Accesso e destinatari',costs:'Costi',organizations:'Ente',categories:'Categoria'};
 /** Own compact field references and one cancellable quotation popup for the exact selected card. */
 export function createFieldEvidence({loader,scope,translate:t}){
  let generation=0,controller=null,dialog=null;

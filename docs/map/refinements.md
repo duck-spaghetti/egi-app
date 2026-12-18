@@ -297,3 +297,65 @@ existing UI languages have popup translations. Browser cases pass cancellation w
 sending, dirty-close refusal, two-field review, identical uncertain retry, truthful
 receipt and a stale target retaining the visible proposal/card. Whole-set native
 browser composition and final checks/review follow in C06.
+
+## Milestone C integrated acceptance and review (C06)
+
+The owned native composition runs the production Map shell, B101 sessions, field
+reader, report writer, queue and moderation handlers against disposable PostgreSQL18.
+Its browser journey opens the selected binding's retained source quotation, reviews
+corrections to description/provider, submits once, observes one queue row, then records
+accepted/rejected outcomes independently. The report stays open. Native before/after
+checks prove unchanged canonical revisions, publications and private work versions.
+The server/cluster are released after the check; no retained Rome report or migration
+is created.
+
+Two independent review axes found source-archive resolution crossing the item boundary,
+popup disposal skipping cleanup, reports reading another card's retained DOM, published
+field-code omissions and common citations surviving site aliases/overrides. Corrections
+resolve explicit source identities only within the item's retained sources, normalize
+actual writer codes before applying overrides and check published component visibility.
+Report values are rendered from their own selected card; close/dispose share cancellation
+and unload cleanup. Focused native/browser regressions cover these cases.
+
+On Apple M4 / PostgreSQL18 Unix socket / Python3.13 TestClient, 25 alternating samples
+on the identical card measured ordinary detail median/p95 12.723/14.353 ms, versus
+27.044/31.945 ms for detail plus the added compact reference read. The unchanged
+ordinary detail path represents the prior workflow; the added authorization/read has
+an observable cost. Lazy single-fragment reads were 14.006/16.320 ms. In real Chromium
+with loopback HTTP and that native provider, 15 report-popup openings measured
+62.328/69.613 ms median/p95 including click/poll overhead. There was no equivalent
+popup in the base, so that last measurement is not a speedup claim. These small-fixture
+desktop measurements establish neither physical-phone acceptance nor GPU/paint timing.
+
+Reporting currently uses authorized working preparations. Public/read-only/older
+compositions show unavailability rather than invent anonymous authority or fall back
+to another writer. C never invokes the independent reviewer agent. Historical configured
+Integration remains blocked by its missing pinned sibling checkout; these dedicated
+native integrated checks are separate evidence and do not make that profile green.
+
+A further Spec review correction keeps classification citations on their actual
+public taxonomy axis: offer supports prestations, audience/access supports conditions,
+and need supports category. Explicit conditions overrides suppress audience/access
+citations; different classification decisions retain distinct reference IDs even if
+they share one source assertion. Native checks exercise the actual audience assignment,
+selected-site conditions `[]`, and lazy resolution of every returned reference.
+
+
+Final verification also exposed a PDF fixture race: the initial lists page could
+refresh some random-ID seeded copies before interception was installed, turning them
+into legitimate unavailable entries. The failing trace records early 404s; the PDF
+prints those unavailable cards rather than dropping attributions. Interception now
+starts before navigation/seeding and exempts only the exact seed service. The test
+still requires eight source attributions. No product printing behavior was changed.
+The report popup uses wrapping type choices and vertically stacked actions at narrow
+widths; Arabic 320 px / 200% text passes the no-overflow check and visual inspection.
+
+Final configured checks on the reviewed C state: app Complete 318 passed, database
+Complete 5 passed, app Quick 315 passed. The earlier failed executions are retained
+in the local execution record; the final PDF stage passes with the fixture ordering
+corrected. The broad task Map run passed 36/37; its unchanged location-tolerance case
+passed on a focused rerun, as did the later popup/disposal/narrow-layout regressions.
+Historical Integration is still blocked at preflight by its absent pinned sibling;
+the owned native end-to-end checks remain separately identified evidence. Both final
+review axes have no remaining actionable findings. Acceptance and any delivery beyond
+local commits remain with the user.

@@ -663,7 +663,7 @@ test('service preview prioritizes contacts and footer separates lists from quick
  await menu.locator('.service-directions > summary').click();
  await expect(menu.locator('.website')).toHaveAttribute('href','https://example.org');
  await expect(menu.locator('.phone')).toHaveText(['06123456','06999999']);await expect(menu.locator('.email')).toContainText('help@example.org');await expect(menu.locator('.website')).toContainText('https://example.org');
- await expect(panel.locator('.service-end-actions .report-error')).toHaveAttribute('href',/issue=error/);
+ await expect(panel.locator('.service-end-actions .report-error')).toHaveAttribute('aria-haspopup','dialog');
  await expect(menu.getByRole('button',{name:'Reclama gestione del servizio In arrivo'})).toBeDisabled();
  await expect(panel.locator('.service-summary-label')).toHaveText(['Orario']);
  await expect(menu.getByRole('button',{name:'Aggiungi foto In arrivo'})).toBeDisabled();

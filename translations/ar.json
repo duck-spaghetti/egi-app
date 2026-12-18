@@ -317,7 +317,8 @@
         "prestations": "الخدمات المقدمة",
         "conditions": "الوصول والمستفيدون",
         "costs": "التكاليف",
-        "organizations": "الجهة المقدمة"
+        "organizations": "الجهة المقدمة",
+        "categories": "الفئة"
       },
       "characters": "الأحرف {start}–{end}",
       "introduction": "تفتح المراجع بجوار الحقول المصادر المتاحة لهذا الإصدار."

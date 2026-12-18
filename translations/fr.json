@@ -317,7 +317,8 @@
         "prestations": "Prestations",
         "conditions": "Accès et destinataires",
         "costs": "Coûts",
-        "organizations": "Organisme"
+        "organizations": "Organisme",
+        "categories": "Catégorie"
       },
       "characters": "Caractères {start}–{end}",
       "introduction": "Les références à côté des champs ouvrent les sources disponibles pour cette version."

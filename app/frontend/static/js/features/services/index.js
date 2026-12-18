@@ -96,7 +96,7 @@ async function showServiceOptions(control){
  }
 }
 document.addEventListener('click',event=>{
- const report=event.target.closest('[data-map-report]');if(report){event.preventDefault();const poi=actionService(report)||renderedDetailPoi;if(poi){optionsDialog?.close();reports.open(poi,report,document.getElementById('sheet-detail'));}return;}
+ const report=event.target.closest('[data-map-report]');if(report){event.preventDefault();const poi=actionService(report)||renderedDetailPoi;if(poi){optionsDialog?.close();const card=document.createElement('div');card.innerHTML=[renderServiceHeader(poi),renderInfoSection(poi),renderHoursSection(poi),renderContactsSection(poi)].join('');reports.open(poi,report,card);}return;}
  if(event.target.closest('[data-map-menu]')){optionsDialog?.close();emit('openSheet',{id:'sheet-settings'});return;}
  const add=event.target.closest('[data-add-to-list]');
  if(add&&chooseSavedList){

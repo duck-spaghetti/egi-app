@@ -317,7 +317,8 @@
         "prestations": "Services offered",
         "conditions": "Access and recipients",
         "costs": "Costs",
-        "organizations": "Provider"
+        "organizations": "Provider",
+        "categories": "Category"
       },
       "characters": "Characters {start}–{end}",
       "introduction": "References beside fields open the sources available for this version."

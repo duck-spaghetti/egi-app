@@ -21,7 +21,7 @@
 <p data-entry-current>{{ entry.current.outcome_label }}</p>
 {% if can_manage %}
 <form data-report-entry-form data-entry-index="{{ entry.entry_index }}" data-entry-sequence="{{ entry.current.event_seq }}" method="post" action="{{ bootstrap.entry_path }}/{{ entry.entry_index }}/eventi">
-<label>Esito della proposta<select name="outcome" required>{% for code,label in bootstrap.entry_outcomes.items() %}<option value="{{ code }}">{{ label }}</option>{% endfor %}</select></label>
+<label>Esito della proposta<select name="outcome" required><option value="">Scegli un esito</option>{% for code,label in bootstrap.entry_outcomes.items() %}<option value="{{ code }}">{{ label }}</option>{% endfor %}</select></label>
 <label>Motivazione per questo campo<textarea name="reason" required maxlength="1000" rows="3"></textarea></label>
 <button type="submit" disabled>Registra esito del campo</button><button type="button" data-entry-reconnect hidden>Ricollega sessione</button><p data-entry-status role="status" aria-live="polite"></p>
 </form>
