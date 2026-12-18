@@ -1,6 +1,8 @@
 # EGI
 
-**In sviluppo** · [Guida ai rilasci](docs/releasing.md)
+[Italiano](README.it.md) | **English**
+
+**In development** · [Release guide](docs/releasing.md)
 
 EGI helps people find local services and helps editors turn source information into
 reviewed service cards. It combines a service map with a separate Community workflow
