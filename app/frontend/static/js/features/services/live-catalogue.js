@@ -1,3 +1,4 @@
+import {bindingCards,bindingCard} from './binding-cards.js';
 import {loadMapProjection} from './map-projection.js';
 import {sourceScheduleDisplay} from './source-schedule.js';
 import {catalogueRuntime,catalogueSnapshot} from './local-catalogue.js';
@@ -16,6 +17,7 @@ export function createLiveCatalogue({context,http,scope,cleanup=(url,options)=>g
   void cleanup(`/api/community/map-projections/${encodeURIComponent(job)}`,{method:'DELETE',keepalive:true,credentials:'same-origin',headers:{'X-EGI-Local-Catalogue':selected.selected,'X-EGI-Catalogue-Snapshot':JSON.stringify(expected),'X-EGI-Local-Token':selected.local_token,'X-EGI-Map-Lease':lease}}).catch(()=>{});
  };
  abort.signal.addEventListener('abort',cancelProjection,{once:true});
+ const cards=new Map();
  const details=new Map();scope.own?.(()=>{abort.abort();details.clear();});
  async function request(path,options={}){
   const response=await http.request(path,{...options,signal:abort.signal,headers:{'X-EGI-Local-Catalogue':selected.selected,'X-EGI-Catalogue-Snapshot':JSON.stringify(expected),...options.headers}});
@@ -82,7 +84,9 @@ export function createLiveCatalogue({context,http,scope,cleanup=(url,options)=>g
    }
    concepts=vocabulary.vocabulary.concepts||[];access=vocabulary.vocabulary.access||[];
    categories=vocabulary.vocabulary.categories.map((row,index)=>({id:index+1,area_id:null,slug:row.code,label:row.label||row.code,color:row.color||'#555',icon_path:row.icon_path,sort_order:row.sort_order||index+1}));
-   const adapted=rows.map(row=>adapt(row));
+   const adapted=bindingCards(rows.map(row=>adapt(row)));
+   cards.clear();for(const card of adapted)cards.set(String(card.id),card);
+   lastPage={...lastPage,card_coverage:{cards:adapted.length,source_rows:rows.length}};
    cancelProjection();runtime?.state(lastPage);
    const area=context.profile||{},bounds=area.bounds||[12,41,13,43],center=area.center||[12.5,41.9];
    return {categories,rows:adapted,languages:[{id:1,code:language,name:language}],categoryTranslations:[],
@@ -91,11 +95,12 @@ export function createLiveCatalogue({context,http,scope,cleanup=(url,options)=>g
   }catch(error){abort.abort();runtime?.error(error);throw error;}
  }
  async function detail(id,language){
-  const key=JSON.stringify([expected.context_key,expected.catalogue_revision,language,id]);
-  if(details.has(key))return details.get(key);
-  const promise=request(`${base}/${encodeURIComponent(id)}?language=${encodeURIComponent(language)}`).then(value=>adapt(value.item,value.details,value.site_context,value.canonical_display));
-  details.set(key,promise);try{return await promise;}catch(error){details.delete(key);throw error;}
+  const card=cards.get(String(id)),parent=card?.parent_item_id||id;
+  const key=JSON.stringify([expected.context_key,expected.catalogue_revision,language,parent]);
+  if(details.has(key)){const row=await details.get(key);return card?.selected_binding_id?bindingCard(row,card.selected_binding_id):row;}
+  const promise=request(`${base}/${encodeURIComponent(parent)}?language=${encodeURIComponent(language)}`).then(value=>adapt(value.item,value.details,value.site_context,value.canonical_display));
+  details.set(key,promise);try{const row=await promise;return card?.selected_binding_id?bindingCard(row,card.selected_binding_id):row;}catch(error){details.delete(key);throw error;}
  }
  return {load,services:async language=>(await load(language)).rows,detail,
-  state:()=>lastPage,clear:()=>{abort.abort();details.clear();lastPage=null;}};
+  state:()=>lastPage,clear:()=>{abort.abort();details.clear();cards.clear();lastPage=null;}};
 }

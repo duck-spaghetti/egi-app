@@ -214,3 +214,14 @@ unknown legacy row. Explicit `offersSelected` remains strict for `trial` and
 `published` local catalogue DTOs, including singleton choices and same-site
 conjunctions. The compatibility branch does not synthesize offers or change the
 private selection transport.
+
+
+## Map association cards — EGI-268
+
+The Map expands explicit reader binding IDs into separate in-memory result cards.
+The card ID is distinct from parent_item_id, which remains the HTTP/editorial item
+identity; source pagination and snapshot coverage still count logical source rows.
+Each card retains one binding and its point, including null geometry. An existing
+service without bindings stays one remote/unlocated card; no association is inferred.
+Parent details are shared between bindings, with no detail read during expansion.
+card_coverage reports card and source-row totals separately.
