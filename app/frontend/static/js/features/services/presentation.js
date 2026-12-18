@@ -423,7 +423,7 @@ function contactValue(action){
 function renderServiceOptions(poi){
  const contacts=availableContacts(poi),report=reportErrorAction(poi);
  return ` ${renderDirections(poi)}${contacts.map(action=>actionLink(action,{value:true})).join('')}${report?actionLink(report):''}
- <button type="button" data-share-service>${escapeHtml(t('map.card.share',{},'Condividi la scheda'))}</button>
+ <button type="button" data-share-service>${escapeHtml(t('map.card.share',{},'Condividi la scheda'))}</button><button type="button" data-map-menu>${escapeHtml(t('map.engine.menu',{},'Menu della mappa'))}</button>
  <button type="button" disabled>${escapeHtml(t('map.card.claim',{},'Reclama gestione del servizio'))}<small>${escapeHtml(t('map.card.coming',{},'In arrivo'))}</small></button><button type="button" disabled>${escapeHtml(t('map.card.photo',{},'Aggiungi foto'))}<small>${escapeHtml(t('map.card.coming',{},'In arrivo'))}</small></button>`;
 }
 

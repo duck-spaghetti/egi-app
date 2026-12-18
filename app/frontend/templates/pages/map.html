@@ -23,6 +23,7 @@
 <div id="app">
   <div class="stage" id="stage">
     <div id="map"></div>
+    <div id="map-engine-status" class="map-engine-status" role="status" hidden><p data-i18n="map.engine.unavailable">Mappa completa non disponibile. Puoi usare la mappa leggera.</p><button type="button" id="map-engine-recover" data-i18n="map.engine.light">Mappa leggera</button></div>
     <div class="drawer-reset-slot"><button type="button" class="drawer-reset" data-reset-browse data-i18n="map.reset_filters" hidden>Azzera filtri</button></div>
     <section class="service-drawer" id="service-drawer" data-snap="compact" aria-label="Ricerca e lista servizi" data-i18n-aria-label="map.drawer.region">
       <button type="button" class="drawer-handle" id="view-toggle" aria-expanded="false" aria-controls="list-view" aria-label="Apri la lista servizi" data-i18n-aria-label="map.drawer.open">
@@ -168,6 +169,7 @@
   <div class="sheet-head"><h2 id="settings-title" data-i18n="map.menu">Menu</h2></div>
   <div class="sheet-body">
     <div id="settings-main">
+      <button type="button" class="row" id="map-renderer-switch">Mappa leggera</button>
       <div class="settings-section-title">Rubrica</div>
       <div class="settings-list directory-menu">
         <button type="button" class="row" id="open-emergency">

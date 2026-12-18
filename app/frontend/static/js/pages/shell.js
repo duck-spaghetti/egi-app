@@ -330,5 +330,5 @@ function showToast(message) {
   }, 1800);
 }
 
-return {collapseDetail(){const panel=document.getElementById('sheet-detail');if(!panel.classList.contains('detail-expanded'))return false;detailGestures.setExpanded(false);return true;},info:transportSheet.open,expandDetail:()=>detailGestures.setExpanded(true),bind:bindUi,open:openSheet,close:closeSheets,toggle:toggleView,layout:syncFilterLayout,update(){clearServiceQuery.hidden=!serviceQuery.value;renderSettings();},translate:applyShellTranslations,languages:renderLanguageList,cities:renderCityList,toast:showToast};
+return {collapseDetail(){const panel=document.getElementById('sheet-detail');if(!panel.classList.contains('detail-expanded'))return false;detailGestures.setExpanded(false);return true;},info:transportSheet.open,expandDetail:()=>detailGestures.setExpanded(true),bind:bindUi,open:openSheet,close:closeSheets,back:backPanel,toggle:toggleView,layout:syncFilterLayout,update(){clearServiceQuery.hidden=!serviceQuery.value;renderSettings();},translate:applyShellTranslations,languages:renderLanguageList,cities:renderCityList,toast:showToast};
 }

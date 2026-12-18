@@ -395,3 +395,25 @@ detail-section medians stayed near 0.3 ms. This includes the new refinement choi
 excludes real DOM layout, network and GPU, and is not physical-phone acceptance.
 The owned real PostgreSQL-to-HTTP refinement fixture returned four logical rows in
 5,399 UTF-8 bytes with exact populated/empty binding facts and distinct contact purposes.
+
+## Map refinements B01 — EGI-281
+
+The general menu changes between complete MapLibre and lightweight Leaflet inside
+the existing document. Card options also open that same general menu, with a return
+to the underlying exact binding sheet. The shared discovery state, catalogue snapshot,
+query/filters, drawer and card DOM remain owned by the page. A renderer session owns
+one engine, serializes explicit changes, rejects disposed asynchronous loads, and
+releases the departing engine before mounting its replacement.
+
+Camera transfer retains geographic center and useful scale: the 512-pixel GL world
+and 256-pixel Leaflet world differ by one zoom level. Leaflet permits quarter-level
+zoom and upscales its existing maximum native tiles by one level where needed.
+Leaflet is north-up and flat; return to GL restores its previous bearing/pitch.
+Engine-specific map previews/layers are disposed and rebound; animated GL bus and
+walking controllers are recreated. Static service and transport reads stay shared.
+Leaflet's residual container classes/tabindex are explicitly cleaned on disposal.
+
+Direct lightweight entry requests no MapLibre/PMTiles vendor assets. GL startup
+failure leaves the catalogue usable and exposes an explicit lightweight recovery
+button. A failed later GL load retains the current engine; no performance threshold
+forces a mode change. No dependency or basemap provider is added.

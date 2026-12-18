@@ -155,3 +155,32 @@ for(const [width,height,language,zoom]of [[629,662,'it',100],[320,568,'it',200],
  await page.locator('#list-view').evaluate(node=>node.scrollTo({top:node.clientHeight*2}));await expect(page.locator('#list-back-top')).toBeVisible();
  const query=await page.locator('#service-query').inputValue(),count=await page.locator('#list-count').innerText();await page.locator('#list-back-top').click();await expect.poll(()=>page.locator('#list-view').evaluate(node=>node.scrollTop)).toBe(0);await expect(page.locator('#service-query')).toHaveValue(query);await expect(page.locator('#list-count')).toHaveText(count);await expect(page.locator('#list-title')).toBeFocused();expect(errors).toEqual([]);
 });
+
+test('same-page renderer round trips keep the exact binding and useful camera',async({page})=>{
+ const errors=await fixture(page,{extraRefinements:true});
+ await page.addInitScript(()=>{
+  window.__documentIdentity=Math.random();
+  void import('/static/vendor/maplibre-gl-6.19.0/maplibre-gl.mjs').then(engine=>{const original=engine.Map.prototype.on;engine.Map.prototype.on=function(...args){window.__actualGL=this;return original.apply(this,args);};});
+  let leaflet;Object.defineProperty(window,'L',{configurable:true,get:()=>leaflet,set(value){leaflet=value;const initialize=value.Map.prototype.initialize;value.Map.prototype.initialize=function(...args){window.__actualLeaflet=this;return initialize.apply(this,args);};}});
+ });
+ await page.goto(path('3d'));await expect(page.locator('#list-count')).toHaveText('3');await expect(page.locator('#map .maplibregl-canvas')).toHaveCount(1);
+ const identity=await page.evaluate(()=>window.__documentIdentity);await page.locator('#view-toggle').click();await page.locator('#service-query').fill('Alpha');await expect(page.locator('#list-count')).toHaveText('2');await page.locator('#list-categories [data-need="cibo"]').click();await page.locator('#list-offers [data-browse-offer="Q"]').click();await expect(page.locator('#list-count')).toHaveText('1');await page.locator('#poi-list .poi-item').click();await expect(page.locator('#detail-top')).toContainText('Via Y');
+ await expect(page.locator('#sec-orari')).toContainText('11:00–12:00');
+ await page.evaluate(()=>{window.__actualGL.stop();window.__actualGL.jumpTo({center:[12.49,41.9],zoom:17.5,bearing:37,pitch:55});});
+ const menu=async()=>{await page.locator('#detail-bar [data-service-options]').click();await page.locator('.service-options-dialog [data-map-menu]').click();await page.locator('#map-renderer-switch').click();};
+ await menu();await expect(page.locator('#map')).toHaveClass(/leaflet-container/);await expect(page.locator('#map .maplibregl-canvas')).toHaveCount(0);await expect(page.locator('#sheet-detail')).toHaveClass(/shown/);await expect(page.locator('#detail-top')).toContainText('Via Y');await expect(page.locator('#list-count')).toHaveText('1');
+ const light=await page.evaluate(()=>({center:window.__actualLeaflet.getCenter(),zoom:window.__actualLeaflet.getZoom()}));expect(light.center.lat).toBeCloseTo(41.9,5);expect(light.center.lng).toBeCloseTo(12.49,5);expect(light.zoom).toBeCloseTo(18.5,1);
+ await menu();await expect(page.locator('#map .maplibregl-canvas')).toHaveCount(1);expect(await page.locator('#map').getAttribute('class')).not.toContain('leaflet-container');
+ const full=await page.evaluate(()=>({center:window.__actualGL.getCenter(),zoom:window.__actualGL.getZoom(),bearing:window.__actualGL.getBearing(),pitch:window.__actualGL.getPitch(),identity:window.__documentIdentity}));expect(full.identity).toBe(identity);expect(full.center.lat).toBeCloseTo(light.center.lat,5);expect(full.zoom).toBeCloseTo(17.5,1);expect(full.bearing).toBeCloseTo(37,1);expect(full.pitch).toBeCloseTo(55,1);await expect(page.locator('#service-query')).toHaveValue('Alpha');await expect(page.locator('#detail-top')).toContainText('Via Y');
+ await menu();await expect(page.locator('#map')).toHaveClass(/leaflet-container/);await menu();await expect(page.locator('#map .maplibregl-canvas')).toHaveCount(1);expect(await page.evaluate(()=>window.__documentIdentity)).toBe(identity);expect(errors).toEqual([]);
+});
+
+test('direct lightweight entry does not fetch GL libraries',async({page})=>{
+ const assets=[];await fixture(page);page.on('request',request=>assets.push(request.url()));await page.goto(path('2d'));await expect(page.locator('#list-count')).toHaveText('3');await expect(page.locator('#map')).toHaveClass(/leaflet-container/);
+ expect(assets.filter(url=>url.includes('/vendor/maplibre')||url.includes('/vendor/pmtiles'))).toEqual([]);
+});
+
+test('failed complete-map startup exposes a working lightweight recovery',async({page})=>{
+ const errors=await fixture(page);await page.route('**/vendor/maplibre-gl-6.19.0/maplibre-gl.mjs',route=>route.abort());await page.goto(path('3d'));
+ await expect(page.locator('#list-count')).toHaveText('3');await expect(page.locator('#map-engine-status')).toBeVisible();await page.locator('#map-engine-recover').click();await expect(page.locator('#map')).toHaveClass(/leaflet-container/);await expect(page.locator('#map-engine-status')).toBeHidden();await expect(page.locator('#list-count')).toHaveText('3');expect(errors).toEqual([]);
+});

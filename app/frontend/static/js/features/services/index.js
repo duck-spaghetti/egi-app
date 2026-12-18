@@ -92,6 +92,7 @@ async function showServiceOptions(control){
  }
 }
 document.addEventListener('click',event=>{
+ if(event.target.closest('[data-map-menu]')){optionsDialog?.close();emit('openSheet',{id:'sheet-settings'});return;}
  const add=event.target.closest('[data-add-to-list]');
  if(add&&chooseSavedList){
   const id=add.dataset.addToList;

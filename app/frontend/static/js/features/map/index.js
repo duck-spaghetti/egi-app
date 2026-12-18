@@ -15,7 +15,7 @@ function initMap() {
   const cityCenter = [Number(context.latitude), Number(context.longitude)];
 
   runtime.map = L.map("map", {
-    zoomControl: false,
+    zoomControl: false,zoomSnap:.25,
     attributionControl: true,
     maxBounds: runtime.cityBounds,
     maxBoundsViscosity: 1,
@@ -25,7 +25,7 @@ function initMap() {
 
   L.tileLayer(context.tileUrl || "https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
     attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
-    maxZoom: 19,
+    maxNativeZoom:19,maxZoom:20,
     noWrap: true,
   }).addTo(runtime.map);
 
@@ -120,7 +120,7 @@ function focusService(lat,lng){
  runtime.map.setView([lat,lng],Math.max(runtime.map.getZoom(),16),{animate:false});
  runtime.map.panBy(size.x>=960?[-Math.min(220,size.x*.18),0]:[0,size.y*.25],{animate:false});
 }
-function dispose(){fan.dispose();entries.clear();runtime.map?.remove();runtime.map=null;runtime.markersLayer=null;runtime.userMarker=null;}
+function dispose(){fan.dispose();entries.clear();const container=runtime.map?.getContainer?.();runtime.map?.remove();if(container){String(container.className).split(/\s+/).filter(name=>name.startsWith('leaflet-')).forEach(name=>container.classList.remove(name));container.removeAttribute('tabindex');}runtime.map=null;runtime.markersLayer=null;runtime.userMarker=null;}
 
 return {mount:initMap,update,attach,center,focusService,clearSelection(){expandedKey=null;refreshExpansion();},contains:isWithinCityBounds,invalidate:()=>runtime.map?.invalidateSize(),servicesVisible(visible){fan.close();if(visible)runtime.map.addLayer(runtime.markersLayer);else runtime.map.removeLayer(runtime.markersLayer);},dispose};
 }

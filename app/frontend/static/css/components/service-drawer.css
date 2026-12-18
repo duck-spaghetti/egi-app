@@ -206,3 +206,7 @@
 
 /* Credit relocation must not leave enlarged location actions in a clipped body. */
 #sheet-location .location-body {overflow-y:auto}
+
+.map-engine-status {position:absolute;z-index:610;inset:20% 12px auto;max-width:480px;margin:auto;padding:16px;border:1px solid var(--line);border-radius:24px;background:var(--paper);color:var(--ink)}
+.map-engine-status[hidden] {display:none}
+.map-engine-status button {min-height:44px;border-radius:999px;padding:8px 16px;background:var(--ink);color:var(--paper);border:0;cursor:pointer}

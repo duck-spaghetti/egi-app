@@ -19,7 +19,7 @@ import {createTransport} from '../features/transport/index.js';
 import {createCycleways} from '../features/cycleways/index.js';
 import {createShell} from './shell.js';
 import {normalizePace,readPace,writePace} from '../features/walking/pace.js';
-import {saveHandoff,takeHandoff,applyHandoff,switchUrl,handoffState} from '../features/map/view.js';
+import {VIEW_KEY,saveHandoff,takeHandoff,applyHandoff,switchUrl,handoffState} from '../features/map/view.js';
 
 export function createMapPage(context, dependencies={}) {
  const scope=dependencies.scope||new Lifecycle();
@@ -57,10 +57,10 @@ export function createMapPage(context, dependencies={}) {
  const services=factories.services({context,scope,loader,sites,transit,translate:i18n.t,emit});
  const map=factories.map({context,sites,describe:services.describe,emit,leaflet:dependencies.leaflet||globalThis.L,translate:i18n.t});
  const search=factories.search({scope,describe:services.describe,emit,debug,timezone:context.profile?.timezone||'Europe/Rome',translate:i18n.t});
- const origin=factories.origin({context,scope,http,contains:map.contains,translate:i18n.t,emit});
+ const origin=factories.origin({context,scope,http,contains:(...values)=>map.contains(...values),translate:i18n.t,emit});
  const cycle=factories.cycleways();
- const walking=context.view?.mode==='3d'&&factories.walking?factories.walking({context,scope,translate:i18n.t,getWalkingPace,preview}):null;
- const buses=context.view?.mode==='3d'&&context.localLayers!==false&&factories.buses?factories.buses({scope,http,translate:i18n.t,container:document.getElementById("live-buses-controls")}):null;
+ let walking=context.view?.mode==='3d'&&factories.walking?factories.walking({context,scope,translate:i18n.t,getWalkingPace,preview}):null;
+ let buses=context.view?.mode==='3d'&&context.localLayers!==false&&factories.buses?factories.buses({scope,http,translate:i18n.t,container:document.getElementById("live-buses-controls")}):null;
  let mounted=false, loading=null, languageGeneration=0, rendering=false, refreshAgain=false;
  let serviceChooser=null;const serviceHistory=[];
  const openingRequests=new Map();scope.own(()=>openingRequests.clear());
@@ -88,21 +88,27 @@ export function createMapPage(context, dependencies={}) {
   return view;
  }
  function storage(name){try{return globalThis[name]||null;}catch{return null;}}
- /** The 3D/current-map control: switch by reloading, carrying state in this tab only. */
+ /** Explicit renderer intent changes only the engine, never the shared discovery page. */
+ function renderEngineChoice(){
+  const button=document.getElementById('map-renderer-switch');if(!button)return;
+  const complete=context.view?.mode==='3d';
+  button.textContent=i18n.t(complete?'map.engine.light':'map.engine.full',{},complete?'Mappa leggera':'Torna alla mappa completa');
+  button.dataset.engine=complete?'3d':'2d';
+ }
  function bindView(){
-  const button=document.getElementById('view3d-toggle');if(!button)return;
-  const view=context.view||{mode:'2d',available:false,reason:'data'};
-  const other=view.mode==='3d'?'2d':'3d';
-  button.dataset.view=view.mode;button.setAttribute('aria-pressed',String(view.mode==='3d'));
-  const unavailable=other==='3d'&&!view.available;
-  const reason=i18n.t(`map.map3d.unavailable_${view.reason||'data'}`,{},'Vista 3D non disponibile.');
-  button.setAttribute('aria-disabled',String(unavailable));
-  button.title=unavailable?reason:i18n.t(other==='3d'?'map.map3d.open':'map.map3d.close',{},other==='3d'?'Apri la vista 3D':'Torna alla mappa piana');
-  button.addEventListener('click',()=>{
-   if(unavailable)return shell.toast(reason);
-   saveHandoff(browser,other,state,context.localCatalogue?.selected);
-   browser.location.assign(switchUrl(browser.location,{view:other,lang:state.lang,service:state.selectedId,catalogue:context.localCatalogue?.selected,catalogueKeys:catalogueKeys(context)}));
-  },{signal:scope.signal});
+  renderEngineChoice();
+  document.getElementById('map-engine-recover')?.addEventListener('click',()=>void map.switch?.('2d'),{signal:scope.signal});
+  document.getElementById('map-renderer-switch')?.addEventListener('click',()=>{if(shell.back)shell.back();else shell.close();void map.switch?.(context.view?.mode==='3d'?'2d':'3d');},{signal:scope.signal});
+  document.getElementById('view3d-toggle')?.addEventListener('click',()=>void map.switch?.(context.view?.mode==='3d'?'2d':'3d'),{signal:scope.signal});
+ }
+ /** End map-specific previews before releasing their rendering resources. */
+ function detachEngine(){preview.exit();walking?.dispose();walking=null;buses?.dispose();buses=null;transit.dispose();cycle.dispose();}
+ function attachEngine(definition={}){
+  if(context.view?.mode==='3d'){
+   if(definition.walking){walking=definition.walking({context,scope,translate:i18n.t,getWalkingPace,preview});walking.mount(map.attach);}
+   if(context.localLayers!==false&&definition.buses){buses=definition.buses({scope,http,translate:i18n.t,container:document.getElementById('live-buses-controls')});buses.mount(map.attach);}
+  }
+  if(context.localLayers!==false){transit.mount(map.attach,shell.info);cycle.mount(map.attach);}
  }
  /** One directions choice reuses the reference flow and the existing 3D walking owner. */
  function cancelReference(){
@@ -113,8 +119,7 @@ export function createMapPage(context, dependencies={}) {
   if(!Number.isFinite(poi?.latitude)||!Number.isFinite(poi?.longitude))return;
   if(!walking){
    if(!context.view?.available)return;
-   state.pendingWalkId=String(poi.id);saveHandoff(browser,'3d',state,context.localCatalogue?.selected);
-   browser.location.assign(switchUrl(browser.location,{view:'3d',lang:state.lang,service:poi.id,catalogue:context.localCatalogue?.selected,catalogueKeys:catalogueKeys(context)}));return;
+   state.pendingWalkId=String(poi.id);void map.switch?.('3d').then(ok=>{if(ok&&state.pendingWalkId===String(poi.id))walkTo(poi);});return;
   }
   if(!state.userLoc){state.pendingWalkId=String(poi.id);shell.toast(i18n.t('map.walk.reference',{},'Scegli prima un punto di riferimento.'));origin.choose();return;}
   state.pendingWalkId=null;shell.close();if(state.view!=='map')shell.toggle();
@@ -284,6 +289,15 @@ export function createMapPage(context, dependencies={}) {
    case 'toast':shell.toast(payload.message);break;
    case 'invalidateMap':map.invalidate();break;
    case 'center':map.center(payload.lat,payload.lng);break;
+   case 'engineWillChange':detachEngine();break;
+   case 'engineLoading':{const button=document.getElementById('map-renderer-switch');if(button){button.disabled=payload.loading;button.setAttribute('aria-busy',String(payload.loading));}break;}
+   case 'engineFailed':{const recovery=document.getElementById('map-engine-status');if(recovery)recovery.hidden=!context.view?.failed;shell.toast(i18n.t('map.engine.unavailable',{},'Mappa completa non disponibile. Puoi usare la mappa leggera.'));break;}
+   case 'engineChanged':
+    {const recovery=document.getElementById('map-engine-status');if(recovery)recovery.hidden=true;}
+    attachEngine(payload.definition);renderEngineChoice();
+    try{browser.local?.setItem(VIEW_KEY,payload.mode);}catch{/* Optional preference. */}
+    globalThis.history?.replaceState(null,'',switchUrl(browser.location,{view:payload.mode,lang:state.lang,service:state.selectedId,catalogue:context.localCatalogue?.selected,catalogueKeys:catalogueKeys(context)}));
+    refresh();if(payload.failure)shell.toast(i18n.t('map.engine.unavailable',{},'Mappa completa non disponibile. Puoi usare la mappa leggera.'));break;
    case 'cameraChanged':origin.camera?.(payload);break;
    case 'pickedReference':origin.set(payload.lat,payload.lng,payload.label);break;
    case 'previewVisibility':map.servicesVisible(payload.visible);break;
@@ -303,12 +317,13 @@ export function createMapPage(context, dependencies={}) {
   loading=(async()=>{
    try{
     await i18n.setLanguage(state.lang);scope.check();
-    map.mount();mounted=true;scope.own(map.dispose);scope.own(sites.dispose);
+    map.mount();mounted=true;scope.own(()=>map.dispose());scope.own(sites.dispose);
     scope.own(search.dispose||(()=>{}));scope.own(services.dispose);scope.own(origin.dispose);scope.own(transit.dispose);scope.own(cycle.dispose);
     shell.bind();shell.layout();shell.translate();bindView();
-    if(walking){walking.mount(map.attach);scope.own(walking.dispose);}
-    if(buses){buses.mount(map.attach);scope.own(buses.dispose);}
-    if(context.localLayers!==false){transit.mount(map.attach,shell.info);cycle.mount(map.attach);}
+    scope.own(()=>{walking?.dispose();buses?.dispose();});
+    if(walking&&!context.view?.failed){walking.mount(map.attach);}
+    if(buses&&!context.view?.failed){buses.mount(map.attach);}
+    if(context.localLayers!==false&&!context.view?.failed){transit.mount(map.attach,shell.info);cycle.mount(map.attach);}
     if(!context.canonical && debug && context.view?.mode!=='3d'){
      const {DebugSources}=await import('../features/preview/debug.js');scope.check();
      const debugPanel=map.attach(leafletMap=>DebugSources.create(leafletMap,{scope,http,setServicesVisible:visible=>emit('previewVisibility',{visible}),openDetail:id=>select(id)}));
