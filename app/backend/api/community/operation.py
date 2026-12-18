@@ -137,6 +137,7 @@ def install(application, sessions, default_preparation):
         """Recheck session/target and bind workers; unsupported operations fail closed."""
         path = request.url.path
         modern = path.startswith(('/community/preparazioni', '/api/community/preparazioni', '/api/community/contesti', '/api/community/catalogo'))
+        modern = modern or path == '/api/community/map-projections' or path.startswith('/api/community/map-projections/')
         geography = path.startswith(('/community/geografia/', '/api/community/geography/v1'))
         private = path.startswith(('/community', '/api/community/', '/api/queue', '/api/catalogue', '/api/service', '/api/source'))
         if modern or not private:

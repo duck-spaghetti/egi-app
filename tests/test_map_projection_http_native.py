@@ -3,6 +3,7 @@ import json
 import os
 import time
 import unittest
+from types import SimpleNamespace
 from uuid import uuid4
 
 import psycopg
@@ -15,6 +16,7 @@ from app.backend.api.community.catalogue_reads import CatalogueReads
 from app.backend.api.community.catalogue_routes import create_catalogue_router
 from app.backend.api.community.map_projection_routes import mount_map_projections
 from app.backend.api.community.session import LocalSessions
+from app.backend.api.community.operation import install
 
 DSN = os.getenv('EGI_MAP_PROJECTION_TEST_DSN')
 PID = '99000000-0000-0000-0000-000000000001'
@@ -40,9 +42,11 @@ class MapProjectionHTTPTests(unittest.TestCase):
     def application(self, actor, connections):
         """Use a test-only bootstrap to issue the production B101 cookie/token."""
         app = FastAPI()
+        app.state.resources = SimpleNamespace(templates=SimpleNamespace(context_processors=[]))
         sessions = LocalSessions(connections, actor, testing=True)
         app.include_router(create_catalogue_router(sessions, PID))
         mount_map_projections(app, sessions, PID)
+        install(app, sessions, PID)
         self.addCleanup(app.state.map_projections.close)
         @app.get('/bootstrap')
         def bootstrap(request: Request):

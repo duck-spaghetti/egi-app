@@ -81,3 +81,12 @@ Configured Quick passed265checks25.474s on the final checkpoint state, including
 the new cache/lifecycle and loader suites. Independent A095/native/Sqitch and full integrated browser/D08
 are separate evidence. No3s performance claim, Rome change, publication or merge is
 made by this implementation checkpoint.
+
+
+The full local composition also explicitly recognizes only the exact B121 route
+segment in its modern-route dispatch. A10-row frozen-composition repro exposed a503
+before the gateway because the old operation adapter intercepted this new path.
+HTTP regression now includes the real operation.install middleware: four failures
+before the one-line path fix, then4/4passed0.408s with all B101 checks preserved.
+No generic private-route bypass or expanded privilege was added. The original10k
+run and minimal reproduction remain failed evidence, not performance samples.
