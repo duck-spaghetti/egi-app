@@ -3,7 +3,7 @@ import asyncio
 import psycopg
 from ...geocoding import Geocoder, ResolutionRequest
 from ...geocoding.registry import ConnectedRegistry
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import Query, APIRouter, HTTPException, Request
 from fastapi.responses import RedirectResponse
 from urllib.parse import parse_qs
 
@@ -69,19 +69,17 @@ def approve(data: dict):
 
 
 @router.get('/community/geocoding')
-def jobs(request: Request, cerca: str = ''):
-    """Present unresolved addresses with their service and current job identifier."""
+def jobs(request: Request, offset: int = Query(0, ge=0), limit: int = Query(50, ge=1, le=200), cerca: str = ''):
+    """List scoped item destinations without searching providers or adopting a point on GET."""
+    if cerca:
+        raise HTTPException(422)
+    pid = request.state.preparation_id
     with connect() as db:
-        rows = db.execute("""SELECT j.job,j.address,c.summary->>'name' FROM editorial.catalogue_jobs j
-            JOIN editorial.catalogue_cards c USING(source_key) WHERE stage='pending' ORDER BY created_at""").fetchall()
-        result = None
-        for job, address, _ in rows:
-            if str(job) == cerca:
-                country = request.app.state.resources.configuration.policy.fallback.country_code
-                result = registry_position(db, address, country, cerca)
-                break
+        items = db.execute('SELECT editorial.list_preparation_items(%s,%s,%s)', (pid, offset, limit)).fetchone()[0]
+    available = bool(getattr(request.app.state, 'community_geography_available', False)
+        and callable(getattr(request.app.state, 'community_geography_factory', None)))
     return request.app.state.resources.templates.TemplateResponse(request=request,name='community/jobs.html',
-        context={'rows':rows, 'selected_job':cerca, 'result':result})
+        context={'items':items, 'geography_available':available, 'limit':limit})
 
 
 class LocalRegistry(ConnectedRegistry):

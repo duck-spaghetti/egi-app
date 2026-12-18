@@ -4,12 +4,13 @@ import {TransportLayer} from "./layer.js";
 import {escapeHtml} from "../../format.js";
 import {DEFAULT_PACE,walkingMinutes} from "../walking/pace.js";
 /** createTransport owns its behavior; dependencies and snapshots are explicit. */
-export function createTransport({scope,http,sites,emit,getWalkingPace=()=>DEFAULT_PACE,translate=(key,params,fallback)=>fallback,preview}) {
+export function createTransport({scope,http,sites,emit,getWalkingPace=()=>DEFAULT_PACE,translate=(key,params,fallback)=>fallback,preview,placeLookupAvailable=true}) {
 let state={pois:[],transitByPlace:{}};const runtime={transport:null,originRequest:null};const managedFetch=http.request,post=http.post;
 const SUMMARY_MODES=MODES.filter(mode=>mode==='metro'||mode==='rail');
 const TRANSIT_NOTE = "Tempi a piedi stimati in linea d’aria (+30%) alla velocità impostata. Bus, metro e tram: Roma Servizi per la Mobilità; treni: Trenitalia (NeTEx, NAP nazionale); ferrovie senza orari: © OpenStreetMap contributors (ODbL 1.0), servizio odierno non verificato. Le corse soppresse non sono indicate. Accessibilità indicata solo dove la fonte la dichiara.";
 
 async function loadTransitSummaries() {
+  if(!placeLookupAvailable){emit('transit',{availability:'unavailable',places:{}});return;}
   try {
     const response = await managedFetch("/api/preview/transit/places");
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
@@ -53,6 +54,7 @@ function transitBadge(poi) {
 
 function transitSectionShell(poi) {
   if (!transitEligible(poi)) return "";
+  if(!placeLookupAvailable)return '<p class="source-note">Fermate associate alla sede non disponibili per questo catalogo. Puoi usare la mappa dei trasporti o cercare da un punto di riferimento.</p>';
   return `<div class="transit-near" data-transit-place="${escapeHtml(poi.place_id)}"><p class="source-note">Cerco fermate e linee vicine…</p></div>`;
 }
 
@@ -153,6 +155,7 @@ function summaryStops(stops){
 }
 
 async function loadTransitDetail(poi) {
+  if(!placeLookupAvailable)return;
   const summary=[...document.querySelectorAll("[data-summary-transit-service]")].find(node=>node.dataset.summaryTransitService===String(poi.id));
   const node = document.querySelector("[data-transit-place]");
   if (!node){if(summary)summary.closest('.service-transit-summary').hidden=true;return;}

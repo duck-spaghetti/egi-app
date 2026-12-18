@@ -24,12 +24,20 @@ must provide the existing app dependencies. No provider key or live database is 
 
 For targeted diagnosis use `python checks/browser.py`, `checks/offline.py` or
 `checks/pdf.py`. These are the same required Complete stages. Playwright owns a
-synthetic app at fixed loopback origin 4341, refuses an existing listener there,
+synthetic app at loopback origin 4341 by default (`EGI_BROWSER_PORT` selects an
+explicit task-owned port, e.g. 55131 for lane C), refuses an existing listener there,
 and creates a fresh context per test. It does not reuse the desktop browser's
 profile or existing 4328/4335 previews. `checks/fixture_app.py` composes the real app
 factory and substitutes a synthetic canonical reader; Community renders the actual
 templates/modules with an explicit synthetic moderator session and intercepted
 fixture responses. No mock auth/fixture route is mounted by the production entrypoint.
+
+Transport journeys use `localLayersFixture(page)` to ask this isolated fixture's
+page dependency for `local_layers=True` through a test-only request header. The
+copy is per request: both Jinja disabled controls and the client bootstrap reflect
+the same capability. No provider router is mounted and the default fixture stays
+disabled. Replacing only the JavaScript flag in HTML is insufficient and must not
+be used to bypass disabled server controls.
 
 ## Observed boundary
 
@@ -94,3 +102,64 @@ differences for final product review, not a declaration of visual equality.
 
 See [owned preview lifecycle](preview-lifecycle.md) and the separate
 [native print acceptance](native-print-acceptance.md) procedure.
+
+### Preparation shell handoff
+
+The additional C-owned suite is `checks/preparation-shell.playwright.cjs` and
+`tests/browser/preparation-shell.spec.cjs`. Use the existing application Python and
+Playwright module paths through EGI_CHECK_PYTHON / EGI_PLAYWRIGHT_MODULE, as for the
+interface suite. The server owns127.0.0.1:55134 and refuses listener reuse. Its report
+and screenshots live under `.local/egi_lane_c/preparation-shell/`.
+
+The fixture reads pinned B template/static bytes without Git integration and uses
+only synthetic read-only descriptors. It tests library/detail/archive navigation,
+200% text, denied preferences, rejected leaving, failed asynchronous save callbacks
+and the private approved-navigation event. Exact producer revisions and any later
+integrated-emitter evidence belong in the lane execution record. It mounts no
+private database or data mutation route.
+
+The native counterpart uses `checks/preparation-navigation-native.playwright.cjs`
+and `tests/browser/preparation-navigation-native.spec.cjs`. Its owned runner is
+recorded in the workspace lane-C execution directory; do not launch the config
+against an existing database or supply ordinary PostgreSQL defaults. The fixture
+requires the exact C export root, database `egi_lane_c_navigation`, resource socket
+prefix and port55135 before connecting. HTTP is bound only to127.0.0.1:55136.
+
+This test consumes an exact B application export and selected B SQL, uses production
+sessions/editor/writer, and pins C's committed template/CSS/navigation module.
+Success saves a real synthetic draft before navigation. Cancellation sends no
+mutation; the failure case deliberately omits the token, exercising the real403
+boundary without saving the new input. The runner verifies the retained successful
+draft and unchanged published heads after the browser tests. Owned resources use
+the existing selected acquisition/teardown helper; no other resource is adopted.
+Exact revisions and reports are in the lane execution record. This is a targeted
+native integration test, not a claim that the full configured Integration profile,
+Map catalogue contexts or Publication have passed.
+
+### Real Rome Map acceptance
+
+`checks/catalogue-real.playwright.cjs` attaches only to an explicitly identified
+owned loopback preview in the agreed B/C port range. It starts no server or database. Both
+EGI_CATALOGUE_REAL_URL (the /map URL) and EGI_CATALOGUE_REAL_PROOF (SQL evidence JSON)
+are mandatory; there is no synthetic fallback. Without them the suite refuses to
+run. Syntax/lint alone is not evidence that these real tests passed.
+
+The proof records `data_kind:restored_rome`, the verified dump SHA256, trial and
+published context keys, `counts.services_total/services_with_point/services_without_point`,
+`row_ids_sha256` (SHA256 of sorted distinct entry IDs joined with LF), point/no-point
+sample UUIDs, `published_services_total` and the before `published_fingerprint`.
+Populate these from the identified owned SQL target, never from a mocked UI label.
+The full inventory must remain1785 distinct real cards. The owning runner must
+re-read the publication fingerprint after browser tests; attaching the before value
+is not proof that publication stayed unchanged. Record producer revisions and any
+unmounted originals separately in the lane evidence.
+
+The prepared suite checks complete list identity against SQL, scoped point counts,
+point/no-point detail and authorized Community handoff, trial/published return, and
+320px/200% text. It permits only the agreed local origin and the existing OSM tile
+transport; geocoding providers are not called. A single measured ready time is not
+p95 or full D08 acceptance. The real-data suite records screenshots and counts, without authentication traces.
+At preparation time the real B P04/P05 transport and the
+owned1785 target are still prerequisites; report an actual successful run separately.
+
+Transport heading checks hold the synthetic departure response until the initial station heading has been measured, then verify the same geometry after departure rendering. Read the title and public stop-code rectangles in one DOM task: the departure update replaces the code node, so separate bounding-box reads can sample a detached node. Both phases require visible dimensions, code below the title and centring within the unchanged2px tolerance.

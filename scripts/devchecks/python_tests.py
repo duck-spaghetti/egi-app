@@ -6,6 +6,7 @@ import time
 import unittest
 
 from .report import Check
+from .catalogue_cases import GROUPS, case_names, run_groups
 
 
 class Results(unittest.TextTestResult):
@@ -49,6 +50,7 @@ def check(root, profile, *, excluded_files=None, optional_skips=None):
     sys.path.insert(0, str(root))
     suite = unittest.TestSuite()
     omitted = []
+    native_groups = {}
     excluded_files = excluded_files or {}
     optional_skips = optional_skips or {}
     for path in sorted((root / "tests").rglob("test*.py")):
@@ -60,12 +62,23 @@ def check(root, profile, *, excluded_files=None, optional_skips=None):
             omitted.append({"name": str(path.relative_to(root)), "status": "skipped",
                             "reason": "Selected by Integration, not fixture-backed Quick"})
             continue
-        suite.addTests(unittest.TestLoader().discover(str(path.parent), pattern=path.name,
-                                                      top_level_dir=str(root / "tests")))
+        discovered = unittest.TestLoader().discover(str(path.parent), pattern=path.name,
+                                                      top_level_dir=str(root / "tests"))
+        group = next((name for name, modules in GROUPS.items() if path.stem in modules), None)
+        if profile == "integration" and group:
+            native_groups.setdefault(group, []).extend(case_names(discovered))
+        else:
+            suite.addTests(discovered)
     if suite.countTestCases() == 0:
         return Check("python", "blocked", "No Python test cases discovered")
     stream = io.StringIO()
     result = unittest.TextTestRunner(stream=stream, verbosity=2, resultclass=Results).run(suite)
+    if native_groups:
+        try:
+            result.observations.extend(run_groups(root, native_groups))
+        except (ValueError, OSError) as exc:
+            return Check("python", "failed", str(exc), round(time.monotonic()-started, 3),
+                         result.observations + omitted)
     unexpected = [item for item in result.observations if item["status"] == "skipped" and
         optional_skips.get(item['name']) != item.get('reason') and not (
         profile != "integration" and

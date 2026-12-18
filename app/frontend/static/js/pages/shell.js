@@ -32,17 +32,25 @@ const detailGestures=bindSheetGestures({scope,panel:document.getElementById('she
 const transportSheet=createTransportSheet({scope,show:()=>openSheet('sheet-transit'),hide:()=>{if(activeSheet==='sheet-transit')closeSheets();}});
 const locationPanel=document.getElementById('sheet-location');
 const locationGestures=bindSheetGestures({scope,panel:locationPanel,handle:document.getElementById('location-toggle'),body:locationPanel.querySelector('.sheet-body'),header:locationPanel.querySelector('.sheet-head')});
-/** Keep the sheet inside the visible area when a mobile keyboard changes it. */
+/** Keep the reference sheet below the live header and inside the visible keyboard viewport. */
 function fitLocationViewport(){
  const viewport=window.visualViewport;
- locationPanel.classList.toggle('location-short',(viewport?.height||window.innerHeight)<450);
- locationPanel.style.setProperty('--location-height',`${viewport?.height||window.innerHeight}px`);
- locationPanel.style.setProperty('--location-bottom',`${Math.max(0,window.innerHeight-(viewport?.offsetTop||0)-(viewport?.height||window.innerHeight))}px`);
+ const height=viewport?.height||window.innerHeight,top=viewport?.offsetTop||0;
+ const headerBottom=document.querySelector('.map-topbar')?.getBoundingClientRect().bottom||0;
+ const available=Math.max(0,top+height-Math.max(top,headerBottom)-16);
+ locationPanel.classList.toggle('location-short',available<450);
+ locationPanel.style.setProperty('--location-height',`${height}px`);
+ locationPanel.style.setProperty('--location-available-height',`${available}px`);
+ locationPanel.style.setProperty('--location-bottom',`${Math.max(0,window.innerHeight-top-height)}px`);
 }
 window.visualViewport?.addEventListener('resize',fitLocationViewport,{signal:scope.signal});
 window.visualViewport?.addEventListener('scroll',fitLocationViewport,{signal:scope.signal});
 window.addEventListener('resize',fitLocationViewport,{signal:scope.signal});
 fitLocationViewport();
+if(globalThis.ResizeObserver){
+ const header=document.querySelector('.map-topbar');
+ if(header){const observer=new ResizeObserver(fitLocationViewport);observer.observe(header);scope.own(()=>observer.disconnect());}
+}
 
 function bindUi() {
   const pace=document.getElementById('walking-pace');
@@ -100,7 +108,7 @@ function bindUi() {
     state.filters.favoritesOnly=false;
     state.filters.section="directory";
     state.filters.q=""; state.filters.source=""; state.filters.issue=""; state.filters.access=""; state.filters.audience=""; state.filters.meal=""; state.filters.level="";
-    state.filters.openNow=false; state.filters.cats=new Set(); state.filters.offersOff=new Set();
+    state.filters.openNow=false; state.filters.cats=new Set(); state.filters.offersOff=new Set(); state.filters.offersSelected=new Set();
     document.getElementById("section-filter").value="directory";
     document.getElementById("service-query").value="";
     document.getElementById("open-now-filter").checked=false;

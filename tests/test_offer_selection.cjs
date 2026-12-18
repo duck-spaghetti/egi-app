@@ -1,0 +1,37 @@
+/** A singleton positive offer differs from Tutte and remains bound to one site. */
+const assert=require('node:assert/strict');
+const {environment}=require('./module_fixture.cjs');
+(async()=>{
+ const env=environment();const {offerSelection,changeOfferSelection,clearOfferSelection,matchingLiveSites,liveSiteFacetValues}=await env.load('features/services/site-filters.js');
+ const {handoffState,applyHandoff}=await env.load('features/map/view.js');
+ const taxonomy={offers:[{need:'health',code:'health:P'}]};
+ const filters={cats:new Set(['health']),offersOff:new Set(),offersSelected:new Set(),access:'X'};
+ const site=(binding,codes,access)=>({binding_id:binding,display_offers:codes.map(code=>({need:'health',code})),access_tags:access.map(code=>({code})),geometry:null,filter_facts:{}});
+ const split={raw:{mode:'published',needs:['health'],places:[site('A1',['health:P'],[]),site('A2',[],['X'])]}};
+ const peer={raw:{mode:'published',needs:['health'],places:[site('B1',['health:P'],['X'])]}};
+ const state={filters,taxonomy};
+ assert.equal(matchingLiveSites(split,state).length,1,'Tutte plus X admits a site without P');
+ changeOfferSelection(filters,taxonomy,'health','health:P');
+ assert(offerSelection(filters,taxonomy,'health').explicit);
+ assert.equal(matchingLiveSites(split,state).length,0,'P and X on different sites must not combine');
+ assert.equal(matchingLiveSites(peer,state).length,1);
+ assert.deepEqual(Array.from(liveSiteFacetValues(peer,state,'access')),['X']);
+ const transported=handoffState(state);assert.deepEqual(Array.from(transported.filters.offersSelected),['health:P']);
+ const restored={filters:{cats:new Set(),offersOff:new Set(),offersSelected:new Set()}};
+ applyHandoff(restored,JSON.parse(JSON.stringify(transported)));assert(restored.filters.offersSelected.has('health:P'));
+ changeOfferSelection(filters,taxonomy,'health','');
+ assert(!offerSelection(filters,taxonomy,'health').narrowed);
+ assert.equal(matchingLiveSites(split,state).length,1);
+ changeOfferSelection(filters,taxonomy,'health','health:P',{toggle:true});
+ assert(filters.offersOff.has('health:P'),'switching off the only offer represents no offers, not Tutte');
+ assert.equal(matchingLiveSites(peer,state).length,0);
+ changeOfferSelection(filters,taxonomy,'health','health:P',{toggle:true});assert(filters.offersSelected.has('health:P'));
+ clearOfferSelection(filters,taxonomy,'health');assert.equal(filters.offersSelected.size,0);assert.equal(filters.offersOff.size,0);
+ const multiple={offers:[...taxonomy.offers,{need:'health',code:'health:Q'},{need:'food',code:'food:R'}]};
+ changeOfferSelection(filters,multiple,'health','health:P');changeOfferSelection(filters,multiple,'health','health:Q');
+ assert.deepEqual(offerSelection(filters,multiple,'health').codes,['health:P','health:Q']);
+ filters.offersOff.add('health:P');assert(offerSelection(filters,multiple,'health').includes('health:P'),'positive selection wins over a legacy exclusion for the same need');
+ clearOfferSelection(filters,multiple,'health');filters.offersOff.add('health:P');
+ assert(!offerSelection(filters,multiple,'health').includes('health:P'));assert(offerSelection(filters,multiple,'health').includes('health:Q'));
+ console.log('PASS singleton positive offer, same-site conjunction, legacy exclusions, empty toggle, multiple choices and 2D/3D handoff');
+})().catch(error=>{console.error(error);process.exitCode=1;});

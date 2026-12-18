@@ -1,0 +1,24 @@
+/* Local library controls; the shared navigation and catalogue selector remain C-owned. */
+#preparation-library-workspace {min-width:0;overflow-wrap:anywhere}
+#preparation-library-workspace fieldset {min-inline-size:0;margin-block:1rem;padding:1rem}
+#preparation-library-workspace label {display:block;margin-block:.6rem}
+#preparation-library-workspace input:not([type="checkbox"]),
+#preparation-library-workspace select,
+#preparation-library-workspace textarea {box-sizing:border-box;max-width:100%;width:100%}
+#preparation-library-workspace button {max-width:100%;white-space:normal;margin:.25rem}
+#preparation-library-workspace textarea {min-height:5rem}
+#identity-comparison {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr));gap:1rem}
+#identity-comparison article {min-width:0}
+#preparation-library-workspace input[type="checkbox"] {display:inline-block;width:1.15rem;height:1.15rem;min-height:0;margin:0 .5rem 0 0;vertical-align:middle}
+
+#preparation-library-workspace .line {flex-wrap:wrap;align-items:flex-start}
+#preparation-library-workspace .line > span:first-child {flex:1 1 16rem;min-width:0;max-width:100%}
+#preparation-library-workspace .preparation-line-action {flex:0 0 auto;white-space:nowrap}
+
+/* The history wrapper owns layout only; C owns comparison/recovery components. */
+[data-preparation-history] [hidden] {display:none!important}
+.preparation-history-tools {display:flex;flex-wrap:wrap;gap:.75rem;align-items:end}
+.preparation-history-tools label {display:grid;gap:.3rem;max-width:100%;min-width:0}
+[data-preparation-history] select,[data-preparation-history] textarea {box-sizing:border-box;max-width:100%;min-width:0;font:inherit}
+[data-preparation-history] textarea {display:block;width:100%;min-height:8rem;margin-block:.5rem}
+[data-history-lineage] p {overflow-wrap:anywhere}

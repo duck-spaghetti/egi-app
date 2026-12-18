@@ -1,3 +1,4 @@
+import {localFetch as fetch} from '../js/features/community/local-request.js';
 /** Field-by-field coverage and human decisions on explicit shared criteria. */
 import {stable,changesOf} from './structured-fields.js';
 const outcomes={verified:'Verificato nelle fonti',approved_assumption:'Assunzione approvata',problem:'Problema',missing:'Informazione mancante',conflict:'Fonti discordanti',not_applicable:'Non applicabile',not_checked:'Non verificato',not_exposed:'Presente · fuori dalla scheda',stale:'Da ricontrollare'};

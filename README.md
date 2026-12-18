@@ -1,3 +1,9 @@
+## Live local catalogue — M2a
+
+The opt-in local Map reads current preparations and actual published heads through
+coherent bounded pages. [Protocol, transitions and acceptance boundary](docs/live-catalogue.md).
+Publication/readiness/restore remain separate; this does not activate a retained target.
+
 # Map style delivery — 2026-12-01
 
 The user accepted the integrated local preview and authorized commits and local
@@ -28,6 +34,13 @@ See [owned preview lifecycle](docs/preview-lifecycle.md) for the durable
 `python scripts/preview.py status|start|restart|stop` interface, isolation,
 prerequisites and bounded browser recovery. Existing origins 4328/4335 are preserved;
 synthetic milestone preview 4340 and automated checks 4341 are separate.
+
+# Software version and local release rehearsal
+
+Source/editable builds show an explicit development identity; prepared artifacts share
+one version between Python metadata, API and pages. See [application identity](docs/application-version.md)
+and [guarded local release rehearsal](docs/releasing.md). External publication, the
+real baseline tag, data publication and deployment remain separate authorizations.
 
 # Current development checks — EGI-130
 
@@ -1433,3 +1446,56 @@ follows the edited offerings when the previous primary category is removed.
 For Helpinet criteria recovery only, set EGI_HELPINET_SOURCE to the retained
 helpinet-estratto-originale.json outside the static tree. The local workspace
 checks the source hash and returns just the matching columns without caching.
+
+Preparation library integration components and their current mounting/verification
+limits are documented in [preparation-library](docs/preparation-library.md).
+
+[Private error reports](docs/private-item-reports.md) preserve the viewed work
+version in a separate B114 queue. Opening a form never submits; explicit local
+POST, scoped consultation and receipt/retry stay separate from the public flow.
+
+The optional owned version history and selective recovery composition is described
+in [Private preparation history and recovery](docs/preparation-history.md).
+
+
+## Private report management (B119)
+
+`community.local.build(report_management=True)` explicitly mounts the B119
+consumer and its B114 report shell. It does not install or upgrade SQL. With B119
+absent the old B114 form and queue remain independent; management endpoints refuse.
+New reports offer only field keys and site bindings from the exact viewed version.
+The original text, viewed version and submitted classification are immutable.
+
+The private management page adds deliberate classification/priority, self-assignment,
+release, resolution with an existing same-item version, dismissal and reopening.
+Each action requires current edit and moderation capability, an explicit reason,
+report-local sequence CAS and an idempotency key. A report act never creates an item
+version or changes publication. Resolution is a retained reference, not a recovery.
+Reads, original text and event history remain available to authorized readers without
+moderation; no client-supplied actor or permission is accepted.
+
+Internal transport: POST `/api/community/preparazioni/{pid}/segnalazioni/classificate`,
+GET `/api/community/preparazioni/{pid}/segnalazioni/{report}`, and POST
+`/api/community/preparazioni/{pid}/segnalazioni/{report}/eventi`. All mutations reuse
+B101 Origin/token/epoch checks. Forms use POST and stay disabled until JavaScript
+binds; there is no GET submission fallback. An uncertain response freezes the exact
+payload and offers manual retry with the same key; no automatic send occurs.
+
+Verification: `tests/test_report_management_http_native.py` uses the explicitly
+owned native fixture selected by `EGI_REPORT_MANAGEMENT_TEST_DSN`; it is not a
+production connection option. Browser acceptance and whole-set review are separate.
+
+
+The local catalogue loader starts only the vocabulary and first bounded200-row page
+in parallel, with the same verified snapshot. It adapts rows after both are available;
+subsequent page concurrency remains three. A conflict aborts outstanding loads, and
+context cancellation clears pending work. This changes neither response budgets nor
+catalogue selection/error policy. Controlled module tests cover delayed vocabulary,
+409 and cancellation; capacity/browser timings are recorded separately.
+
+
+The explicitly selected local `map_projection=True` option adds the bounded B121
+private Map projection/cache transport. It is not enabled by ordinary `catalogue=True`
+and requires migration121 on an authorized isolated database. See
+[private Map projections](docs/map-projections.md) for session ownership, read leases,
+300s/32MiB limits, full-adoption checks and separate D08 acceptance evidence.

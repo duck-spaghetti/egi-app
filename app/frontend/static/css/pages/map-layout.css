@@ -498,3 +498,19 @@
 .list-who { display:block;font-size: 0.75rem;color:var(--ink-faint);margin-top:4px; }
 
 .list-flag { color:#805d14; }
+
+/* Map identity and software version share the existing secondary font. */
+.map-brand-caption { display:grid;gap:4px;align-content:center;min-width:0;font:700 .75rem/1.2 "IBM Plex Sans",sans-serif; }
+.map-wordmark .map-brand-caption small { padding:0;font:inherit;font-size:.625rem;overflow-wrap:anywhere; }
+@media(max-width:400px) { .map-brand-caption { font-size:.6875rem; }.map-wordmark .map-brand-caption small { font-size:.5625rem; } }
+.map-wordmark { flex:0 1 auto;min-width:0; }
+.map-wordmark .brand-logo { flex:none; }
+.map-wordmark .map-brand-caption small { white-space:normal; }
+
+/* Keep the identity clear of long territory names at enlarged text on narrow screens. */
+@media(max-width:400px) {
+ .preview-banner.map-topbar { flex-wrap:wrap; }
+ .map-wordmark { flex:0 0 auto;max-width:100%; }
+ .map-brand-caption { max-width:calc(100vw - 110px); }
+ .map-topbar-controls { flex:1 1 100%;max-width:100%;margin-inline-start:auto; }
+}

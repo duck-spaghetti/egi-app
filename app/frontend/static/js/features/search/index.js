@@ -1,3 +1,4 @@
+import {offerSelection,matchingLiveSites,liveSiteFacetValues,hasMatchingPoint} from '../services/site-filters.js';
 import {reconcileMarkup,forgetMarkup} from '../../reconcile.js';
 import {escapeHtml,categoryCaption,folded,distanceKm} from "../../format.js";
 /** createSearch owns its behavior; dependencies and snapshots are explicit. */
@@ -13,6 +14,7 @@ function activeFilterLabels(withSource = true) {
   return [
     ...[...f.cats].map(slug => categoryCaption(needLabel[slug] || slug)),
     f.sourcePresence==='multiple'?'Schede composte da più fonti':f.sourcePresence==='address'?'Indirizzi sulla mappa con più fonti':'',
+    f.offersSelected?.size ? `${f.offersSelected.size} prestazioni selezionate` : "",
     f.offersOff.size ? `${f.offersOff.size} ${f.offersOff.size === 1 ? "prestazione esclusa" : "prestazioni escluse"}` : "",
     f.q?.trim() ? `“${f.q.trim()}”` : "",
     f.openNow ? "Aperti ora" : "",
@@ -44,11 +46,11 @@ function renderCatGrid() {
 function renderOfferBrowse(){
  const host=document.getElementById('list-offers');if(!host)return;
  const category=state.filters.cats.size===1?state.categories.find(c=>state.filters.cats.has(c.slug)):null;
- const offers=category?(state.taxonomy.offers||[]).filter(o=>o.need===category.slug&&(facets?.offer.get(o.code)||state.filters.offersOff.has(o.code))):[];
- const all=category&&!(state.taxonomy.offers||[]).some(o=>o.need===category.slug&&state.filters.offersOff.has(o.code));
+ const offers=category?(state.taxonomy.offers||[]).filter(o=>o.need===category.slug&&(facets?.offer.get(o.code)||state.filters.offersOff.has(o.code)||state.filters.offersSelected?.has(o.code))):[];
+ const selected=category?offerSelection(state.filters,state.taxonomy,category.slug):null,all=selected&&!selected.narrowed;
  const button=(code,label,on)=>`<button type="button" id="browse-offer-${escapeHtml(category.slug)}-${escapeHtml(code||'all')}" class="offer-chip" data-browse-offer="${escapeHtml(code)}" data-need="${escapeHtml(category.slug)}" aria-pressed="${on}">${escapeHtml(label)}</button>`;
  host.style.setProperty('--category-color',category?.color||'#555');
- reconcileMarkup(host,offers.length?button('',translate('map.all_subcategories',{},'Tutte'),all)+offers.map(o=>button(o.code,o.label,!all&&!state.filters.offersOff.has(o.code))).join(''):'',{fallback:()=>document.querySelector('#list-categories [aria-pressed="true"]')||document.getElementById('explore-categories')});
+ reconcileMarkup(host,offers.length?button('',translate('map.all_subcategories',{},'Tutte'),all)+offers.map(o=>button(o.code,o.label,!all&&selected.includes(o.code))).join(''):'',{fallback:()=>document.querySelector('#list-categories [aria-pressed="true"]')||document.getElementById('explore-categories')});
  host.hidden=!offers.length;
 }
 
@@ -64,10 +66,10 @@ function renderOfferGroups() {
   const mealCounts = facets?.meal || new Map();
   const levelCounts = facets?.level || new Map();
   const html = state.categories.filter(c => f.cats.has(c.slug)).map(c => {
-    const offers = (state.taxonomy.offers || []).filter(o => o.need === c.slug && counts.get(o.code));
+    const offers = (state.taxonomy.offers || []).filter(o => o.need === c.slug && (counts.get(o.code)||f.offersOff.has(o.code)||f.offersSelected?.has(o.code)));
     const chips = offers.map(o => {
-      const on = !f.offersOff.has(o.code);
-      return `<button type="button" class="offer-chip${on ? " on" : ""}" aria-pressed="${on}" data-offer="${escapeHtml(o.code)}">${escapeHtml(o.label)} <span>${counts.get(o.code)}</span></button>`;
+      const on = offerSelection(f,state.taxonomy,c.slug).includes(o.code);
+      return `<button type="button" class="offer-chip${on ? " on" : ""}" aria-pressed="${on}" data-offer="${escapeHtml(o.code)}">${escapeHtml(o.label)} <span>${counts.get(o.code)||0}</span></button>`;
     }).join("");
     const meals = c.slug === "mangiare" ? (state.taxonomy.meal_times || []).filter(m => mealCounts.get(m.code) || f.meal === m.code) : [];
     const meal = meals.length ? `<label class="offer-meal" data-control="meal">Pasto <select data-meal><option value="">Qualsiasi</option>${meals.map(m => `<option value="${escapeHtml(m.code)}"${f.meal === m.code ? " selected" : ""}>${escapeHtml(m.label)} (${mealCounts.get(m.code) || 0})</option>`).join("")}</select></label>` : "";
@@ -138,8 +140,8 @@ function passesFilters(p, skip = null, now = new Date(), terms = searchTerms()) 
     const ok = facetValues(p, "cats").some(slug => {
       if (!f.cats.has(slug)) return false;
       const mine = offers.filter(o => o.need === slug);
-      const narrowed=(state.taxonomy.offers||[]).some(o=>o.need===slug&&f.offersOff.has(o.code));
-      return skip === "offer" || (!mine.length ? !(p.raw?.data_status==='unreviewed_operator_export'&&narrowed) : mine.some(o => !f.offersOff.has(o.code)));
+      const selected=offerSelection(f,state.taxonomy,slug),narrowed=selected.narrowed;
+      return skip === "offer" || (!mine.length ? !(['trial','published'].includes(p.raw?.mode)&&selected.explicit)&&!(p.raw?.data_status==='unreviewed_operator_export'&&narrowed) : mine.some(o => selected.includes(o.code)));
     });
     if (!ok) return false;
   }
@@ -149,11 +151,13 @@ function passesFilters(p, skip = null, now = new Date(), terms = searchTerms()) 
   if (skip !== "meal" && f.meal && f.cats.has("mangiare") && !facetValues(p, "meal").includes(f.meal)) return false;
   if (skip !== "level" && f.level && f.cats.has("istruzione") && !facetValues(p, "level").includes(f.level)) return false;
   if (terms.length && !terms.every(term => searchableService(p).includes(term))) return false;
+  const matchingSites=matchingLiveSites(p,state,skip);
+  if(matchingSites && !matchingSites.length)return false;
   const section = p.raw?.placement?.section;
   if (f.section === "directory" && section !== "directory") return false;
   if (f.section === "services" && section === "directory") return false;
   if (f.section === "needs_position" && (p.raw?.data_status==='unreviewed_operator_export'
-    ? p.raw.preview_has_own_coordinates : section === "directory" || (p.latitude !== null && p.longitude !== null))) return false;
+    ? p.raw.preview_has_own_coordinates : section === "directory" || hasMatchingPoint(p,state))) return false;
   if (f.openNow && !["open", "closing"].includes(describe(p,now).status.kind)) return false;
   return true;
 }
@@ -167,7 +171,7 @@ function facetCounts(now = new Date()) {
     if (passesFilters(p, null, now, terms)) counts.shown++;
     for (const facet of ["cats", "source", "issue", "offer", "access", "audience", "meal", "level"]) {
       if (!passesFilters(p, facet, now, terms)) continue;
-      for (const v of facetValues(p, facet)) counts[facet].set(v, (counts[facet].get(v) || 0) + 1);
+      for (const v of liveSiteFacetValues(p,state,facet)||facetValues(p, facet)) counts[facet].set(v, (counts[facet].get(v) || 0) + 1);
     }
   }
   return counts;

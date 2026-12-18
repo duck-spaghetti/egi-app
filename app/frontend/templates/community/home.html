@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% from "community/icons.html" import icon %}
 {% block title %}Community · EGI{% endblock %}
-{% block head %}<link rel="stylesheet" href="/static/community/home.css">{% endblock %}
+{% block head %}{% include 'community/context-head.html' %}<link rel="stylesheet" href="/static/community/home.css">{% endblock %}
 {% block data_status %}{% endblock %}
 {% block body %}
 {% set selected = request.query_params.get("servizio") %}
@@ -14,8 +14,8 @@
 <a class="tile" href="{{ href }}"><span class="symbol">{{ icon(symbol) }}</span><strong>{{ label }}</strong><span>{{ text }}</span>{{ icon('arrow') }}</a>
 {% endmacro %}
 {% include 'community/nav.html' %}
-<div class="shell"><main>
-<div class="community" id="home">
+<div class="shell">{% include 'community/context-status.html' %}<main>
+<div class="community" id="home" data-preparation="{{ preparation.preparation_id if preparation is defined else current_preparation_id|default('',true) }}" data-preparation-state="{{ preparation.state if preparation is defined else 'working' }}">
 {% block workspace scoped %}
 <div class="pagehead"><div><div class="eyebrow">Community / Roma</div><h1>Panoramica</h1><p>Catalogo, contributi e attività della community a Roma.</p></div><a class="button primary" href="{{ editor }}singolo">{{ icon('plus') }} Inserisci un servizio</a></div>
 <section class="intro">

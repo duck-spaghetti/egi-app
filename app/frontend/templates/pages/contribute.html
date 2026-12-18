@@ -14,7 +14,12 @@
     <header class="desk-header"><a class="desk-brand" href="/map?lang={{ lang }}">EGI</a></header>
     <main class="desk-main">
       <section class="desk-card narrow">
-      {% if mode == 'unavailable' %}
+      {% if mode == 'community' %}
+        <h1>{{ t('contribute.community.title') }}</h1>
+        <p>{{ t('contribute.community.description') }}</p>
+        <p><a class="button" href="/community">{{ t('contribute.community.open') }}</a></p>
+        <p><a href="/community/inserimento?tipo=singolo">{{ t('contribute.community.new_service') }}</a></p>
+      {% elif mode == 'unavailable' %}
         <h1>{{ t('contribute.intake.title') }}</h1>
         <p>{{ t('contribute.intake.unavailable') }}</p>
       {% elif mode == 'unknown_service' %}

@@ -1,0 +1,67 @@
+{% extends 'community/home.html' %}
+{% block title %}Preparazioni · EGI{% endblock %}
+{% block head %}{{ super() }}<link rel="stylesheet" href="/static/community/preparations.css"><script type="module" src="/static/js/features/community/preparation-identity.js"></script><script type="module" src="/static/js/features/community/preparation-item.js"></script><script type="module" src="/static/js/features/community/preparation-union.js"></script>
+{% if history_context and history_context.available %}<link rel="stylesheet" href="/static/css/components/version-history.css"><script type="module" src="/static/js/features/community/preparation-history.js"></script>{% endif %}
+{% if site_context %}<link rel="stylesheet" href="/static/css/components/site-selector.css"><script type="module" src="/static/js/features/community/preparation-sites.js"></script>{% endif %}
+{% endblock %}
+{% block workspace %}
+<div id="preparation-library-workspace">
+<div class="pagehead"><div><div class="eyebrow">Community</div><h1>{{ preparation.title if preparation else 'Preparazioni' }}</h1></div>{% if preparation %}<a class="button" href="/community/preparazioni">Tutte le preparazioni</a>{% endif %}</div>
+{% if private_reports_destination and private_reports_destination.available %}<p><a class="button" href="{{ private_reports_destination.href }}">Segnalazioni private</a></p>{% endif %}
+{% if not preparation %}
+<p>Scegli una preparazione. Gli archivi restano consultabili in sola lettura.</p>
+<form id="preparation-union" data-offset="{{ library.offset }}" data-limit="{{ limit }}" data-total="{{ library.total }}"><fieldset><legend>Crea una preparazione derivata</legend><p>Scegli almeno due preparazioni di lavoro compatibili. Le origini restano conservate; gli archivi non vengono riaperti.</p><label>Nome della nuova preparazione<input name="title" maxlength="200" required></label>
+{% for entry in library['items'] %}
+{% if entry.state == 'working' and entry.capabilities.merge.available %}<label><input type="checkbox" name="parent" value="{{ entry.preparation_id }}" data-revision="{{ entry.metadata_revision }}" data-title="{{ entry.title }}"> Includi {{ entry.title }}</label>{% endif %}
+<a class="line" href="/community/preparazioni/{{ entry.preparation_id }}"><span><strong>{{ entry.title }}</strong><small>{% if entry.state == 'archived' %}Archivio · sola lettura{% else %}Preparazione di lavoro · {{ entry.counts['items'] }} {{ 'scheda' if entry.counts['items'] == 1 else 'schede' }}{% endif %}</small></span><span class="preparation-line-action">Apri →</span></a>
+{% else %}<p role="status">Nessuna preparazione disponibile per questo operatore.</p>{% endfor %}
+<div id="union-more-parents"></div><button type="button" id="union-more">Altre preparazioni di lavoro</button><button type="submit">Prepara anteprima</button><button type="button" id="union-cancel">Abbandona unione</button></fieldset></form><section id="union-preview" hidden aria-label="Anteprima unione"></section><p id="union-message" role="status"></p>
+{% if library.offset %}<a class="button" href="?offset={{ [0,library.offset-limit]|max }}&amp;limit={{ limit }}">Precedenti</a>{% endif %}
+{% if library.offset + limit < library.total %}<a class="button" href="?offset={{ library.offset+limit }}&amp;limit={{ limit }}">Successive</a>{% endif %}
+{% elif chosen is defined %}
+<h2 id="preparation-item-title">{{ chosen.draft.get('edits',{}).get('name') or chosen.original.name }}</h2>
+<p>{{ 'Versione storica conservata' if historic else 'Versione corrente' }} · <span id="preparation-item-number">{{ chosen.version }}</span></p>
+{% if chosen.get('item_state') == 'retired' %}<p>Ritirata dalla preparazione · storico conservato.</p>{% endif %}
+{% if chosen.get('canonical_conflict') %}<p role="status">Questa scheda condivide il servizio canonico con altre schede attive della preparazione. Il conflitto richiede una decisione esplicita prima della pubblicazione.</p>{% endif %}
+{% if chosen.get('origin') %}<p>Derivata da una versione conservata: <a href="/community/preparazioni/{{ chosen.origin.preparation_id }}?item={{ chosen.origin.item_id }}&amp;version={{ chosen.origin.version_id }}">Consulta l’origine esatta</a>. Le modifiche dei genitori non aggiornano questa scheda.</p>{% endif %}
+{% if not historic and not editable and chosen.source_key and preparation.state == 'working' %}<a class="button" href="/community/catalogo?preparation={{ preparation.preparation_id }}&amp;scheda={{ chosen.source_key|urlencode }}">Apri nell’editor</a>{% endif %}
+{% for action in chosen.actions %}{% if action.available %}<a class="button" href="{{ action.href }}">Posizione della scheda</a>{% endif %}{% endfor %}
+{% if site_context %}<section data-preparation-sites><h3>Sedi della scheda</h3><div data-site-selector></div><div data-site-facts></div><div data-site-actions></div></section><script type="application/json" id="preparation-sites-bootstrap">{{ site_context|tojson }}</script>{% endif %}
+{% if editable %}
+<form id="preparation-item-editor"><fieldset id="preparation-item-fields"><legend>Modifica la scheda nella preparazione</legend><div id="preparation-item-controls"></div><label>Stato della revisione<select name="review"><option>Da esaminare</option><option>In lavorazione</option><option>Da verificare</option><option>Approvata</option><option>Respinta</option></select></label><label>Motivo della modifica<textarea name="reason" maxlength="2000" required></textarea></label></fieldset><button type="submit">Salva nella preparazione</button></form><p id="preparation-item-message" role="status"></p>
+<script type="application/json" id="preparation-item-bootstrap">{{ item_bootstrap|tojson }}</script>
+<p>{% if chosen.source_key %}Il salvataggio usa il writer della preparazione corrente. Il catalogo pubblicato resta invariato.{% else %}Il salvataggio crea una versione privata di questa scheda. L’origine e il catalogo pubblicato restano invariati.{% endif %}</p>
+{% endif %}
+{% set edits = chosen.draft.get('edits',{}) %}
+{% if not editable %}{% for field,label in [('description','Descrizione'),('address','Indirizzo'),('operational_status','Stato del servizio')] %}<p><strong>{{ label }}</strong><br>{{ edits.get(field,chosen.original.get('place',{}).get('address','') if field == 'address' else chosen.original.get(field,'')) }}</p>{% endfor %}{% endif %}
+{% if history_context %}{% if history_context.available %}
+<section data-preparation-history aria-label="Storico e recupero della scheda"><h2>Storico e recupero</h2>
+<p data-history-status role="status">Caricamento dello storico in sola lettura…</p><div data-history-list></div><button type="button" data-history-previous hidden>Versioni precedenti nella lista</button>
+<div class="preparation-history-tools"><label>Prima<select data-history-left></select></label><label>Dopo<select data-history-right></select></label><button type="button" data-history-compare>Confronta le versioni</button></div><div data-history-comparison></div><div data-history-lineage></div><div data-history-loaded></div>
+<button type="button" data-history-start disabled>Prepara un recupero dalle versioni caricate</button><button type="button" data-history-cancel hidden>Torna alla scelta delle versioni</button>
+<label hidden>Motivazione del recupero<textarea data-history-reason maxlength="1000" required></textarea></label><div data-history-recovery></div>
+</section><script type="application/json" id="preparation-history-bootstrap">{{ history_context|tojson }}</script>
+{% else %}<p role="status">Storico avanzato non disponibile in questa composizione.</p>{% endif %}{% endif %}
+<details><summary>Riferimenti della versione</summary><p>Versione <span id="preparation-item-version">{{ chosen.item_version_id }}</span></p>{% if chosen.get('origin') %}<p>Origine {{ chosen.origin.version_id }}</p>{% endif %}</details>
+{% elif archive is defined %}
+<p>Archivio conservato · sola lettura · {{ archive_total }} {{ 'scheda' if archive_total == 1 else 'schede' }}. L'apertura non riavvia questa preparazione.</p>
+{% for row in archive_rows %}{% set values = row.get('values',{}) %}
+<details class="entry-card"><summary>{{ values.get('name') or ('Scheda ' ~ (offset+loop.index)) }}</summary>
+{% for field,label in [('organization','Organizzazione'),('address','Indirizzo'),('description','Descrizione'),('hours','Orari'),('phone','Contatti'),('access','Accesso'),('audience','Destinatari'),('cost','Costi')] %}{% if values.get(field) %}<p><strong>{{ label }}</strong><br>{{ values[field] }}</p>{% endif %}{% endfor %}
+</details>{% else %}<p>Questo archivio non contiene righe nel formato consultabile.</p>{% endfor %}
+{% if offset %}<a class="button" href="?offset={{ [0,offset-limit]|max }}&amp;limit={{ limit }}">Precedenti</a>{% endif %}
+{% if offset+limit < archive_total %}<a class="button" href="?offset={{ offset+limit }}&amp;limit={{ limit }}">Successive</a>{% endif %}
+{% else %}
+<p>Preparazione di lavoro · {{ preparation.counts.active_items }} schede attive · {{ preparation.counts['items'] }} schede conservate.</p>
+{% for row in items['items'] %}<div class="line"><span><a href="?item={{ row.item_id }}"><strong>{{ row.name }}</strong></a><small>{{ 'Ritirata dalla preparazione · storico conservato' if row.item_state == 'retired' else 'Scheda di lavoro' }}</small></span></div>
+{% else %}<p role="status">Questa preparazione non contiene schede.</p>{% endfor %}
+{% if preparation.binding_kind == 'derived' and preparation.capabilities.edit.available %}
+<form id="preparation-identity" data-preparation="{{ preparation.preparation_id }}"><fieldset><legend>Decisione esplicita di identità nella derivata</legend><p>Confronta le schede prima della decisione. La scheda ritirata resta nello storico; nessun valore viene copiato automaticamente e nessun servizio canonico viene unito.</p>
+{% for name,label in [('kept','Scheda da conservare attiva'),('retired','Scheda da ritirare dalla derivata')] %}<label>{{ label }}<select name="{{ name }}" required><option value="">Scegli una scheda…</option>{% for row in items['items'] %}{% if row.item_state == 'active' %}<option value="{{ row.item_id }}" data-version="{{ row.item_version_id }}">Scheda {{ loop.index }} · {{ row.name }} · versione {{ row.version }}</option>{% endif %}{% endfor %}</select></label>{% endfor %}
+<div id="identity-comparison"></div><label>Motivo della decisione<textarea name="reason" maxlength="2000" required></textarea></label></fieldset><button type="submit">Conferma decisione nella derivata</button><button type="button" id="identity-discard">Scarta scelta non confermata</button></form><p id="identity-message" role="status"></p>
+{% endif %}
+{% if items.offset %}<a class="button" href="?offset={{ [0,items.offset-limit]|max }}&amp;limit={{ limit }}">Precedenti</a>{% endif %}
+{% if items.offset+limit < items.total %}<a class="button" href="?offset={{ items.offset+limit }}&amp;limit={{ limit }}">Successive</a>{% endif %}
+{% endif %}
+</div>
+{% endblock %}

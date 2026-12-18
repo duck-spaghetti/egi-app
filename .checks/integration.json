@@ -12,7 +12,13 @@
       "name": "database",
       "environment": "EGI_DATABASE_PROVIDER",
       "path": "../egi_database-rome-anncsu-autocomplete",
-      "revision": "31e60f1d0c266d43b8ebc3245cccc1cca473e627"
+      "revision": "31e60f1d0c266d43b8ebc3245cccc1cca473e627",
+      "devtools": {
+        "name": "database accepted development tools",
+        "environment": "EGI_DATABASE_DEVTOOLS_SOURCE",
+        "path": ".local/providers/database-devtools",
+        "revision": "23b9bff88448b03bb27fad05675da0305108f3a2"
+      }
     },
     {
       "name": "reviewer",
@@ -42,5 +48,11 @@
     "environment": "EGI_IMPORTER_REPO",
     "path": "../egi-importer-rome-anncsu-autocomplete",
     "revision": "50376f9cd9a758901f92673fa91624e25369337c"
+  },
+  "catalogue_schema": {
+    "name": "Integrated catalogue schema",
+    "environment": "EGI_CATALOGUE_SCHEMA",
+    "path": "../egi_database",
+    "revision": "79a1b148425a35e09cced79bf73218d0d99ac633"
   }
 }

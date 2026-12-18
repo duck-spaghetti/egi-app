@@ -20,9 +20,10 @@ PG = Path(os.environ.get("EGI_PG_BIN", "/Library/PostgreSQL/18/bin"))
 class Cluster:
     """Start a cluster on `port`, create `database` and deploy the plan into it."""
 
-    def __init__(self, port: int, database: str):
+    def __init__(self, port: int, database: str, *, repository=None):
         """Initialize, start and deploy; call `close` to stop and remove everything."""
-        if not REPOSITORY:
+        repository = REPOSITORY if repository is None else repository
+        if not repository:
             raise RuntimeError('EGI_DATABASE_REPO must select the disposable schema source')
         self.port, self.database = port, database
         self.resource = OwnedCluster(Path(__file__).resolve().parents[1], PG, port, database)
@@ -35,14 +36,14 @@ class Cluster:
                 if through:
                     command += ['--to', through]
                 subprocess.run([*command, f'db:pg:{database}'],
-                               cwd=REPOSITORY, env=self.environment, check=True, stdout=subprocess.DEVNULL, timeout=180)
+                               cwd=repository, env=self.environment, check=True, stdout=subprocess.DEVNULL, timeout=180)
             else:
-                plan = (Path(REPOSITORY)/"sqitch.plan").read_text().splitlines()
+                plan = (Path(repository)/"sqitch.plan").read_text().splitlines()
                 changes = [line.split()[0] for line in plan if line[:3].isdigit()]
                 if through:
                     changes = changes[:changes.index(through) + 1]
                 for change in changes:
-                    self.file(Path(REPOSITORY)/"deploy"/f"{change}.sql")
+                    self.file(Path(repository)/"deploy"/f"{change}.sql")
         except BaseException as primary:
             receipt = preserve_failure(self.resource.run, self.resource.path, primary)
             primary.add_note('Evidence: ' + receipt)

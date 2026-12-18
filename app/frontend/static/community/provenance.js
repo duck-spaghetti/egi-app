@@ -1,3 +1,4 @@
+import {localFetch as fetch} from '../js/features/community/local-request.js';
 /** Exact-value source links, distinct from old citations and unaccepted interpretations. */
 import {stable,labels,STRUCTURED,display,fieldSelector} from './structured-fields.js';
 const basisNames={reported_fact:'Fatto riportato dalla fonte',interpretation:'Interpretazione dell’agente',editorial_synthesis:'Sintesi editoriale',approved_assumption:'Assunzione approvata'};

@@ -1,3 +1,4 @@
+import {trialOpeningDisplay,siteActionView} from './source-schedule.js';
 import {bindUnitInspection} from './unit-readiness.js';
 import {bindSourceInspection,renderAddressAlternatives,renderAddressComparison,bindAddressComparison} from './source-facts.js';
 import {placeTitle,placeAddress,orderedSiblings} from "../map/sites.js";
@@ -14,7 +15,7 @@ export function createServices({context,scope,loader,sites,transit,translate,emi
 let state={pois:[],categories:[],languages:[],categoryTranslations:[],taxonomy:{course_levels:[]},filters:{cats:new Set(),offersOff:new Set()},lang:context.languageCode||'it',matchedIds:new Set()};
 const model=createPresentation({snapshot:()=>state,context,translate});
 const {normalizePublicService,normalizeArea,normalizeCategory,mergeServiceCategories,applyCategoryLabels,categoryBadge,formatDistance,sourceOpeningStatus,renderServiceHeader,renderServiceAnchors,renderInfoSection,renderServiceEnd,renderHoursSection,renderContactsSection,renderSourcesSection,renderServiceBar,serviceButton,serviceTitle,SERVICE_SECTIONS,escapeHtml,t}=model;
-let descriptions=new Map(),refreshTime=null,chooserItems=null,detailGeneration=0;
+let descriptions=new Map(),refreshTime=null,chooserItems=null,detailGeneration=0,siteSelector=null,renderedDetailPoi=null;
 /** Memoization belongs to one coherent refresh, including its clock/reference/language context. */
 function beginRefresh(snapshot,now=new Date()){if(state.lang!==snapshot.lang||state.selectedId!==snapshot.selectedId)detailGeneration++;state=snapshot;refreshTime=now;descriptions=new Map();}
 function describe(poi,now=refreshTime||new Date()){
@@ -33,7 +34,8 @@ document.addEventListener('keydown',event=>{
 },{signal:scope.signal,capture:true});
 
 const territory=(context.profile?.territory_code || 'roma')+(context.localCatalogue?.selected?`:local-catalogue:${context.localCatalogue.selected}`:'');
-const savedOptions=context.canonical ? {territory,prepare:prepareOffline} : {territory,
+const localTrial=context.localCatalogue?.schema_version===1&&context.localCatalogue?.mode==='trial';
+const savedOptions=localTrial?{territory,catalogueContext:context.localCatalogue.selected,lookupLocal:(id,language)=>loader.detail(id,language)}:context.canonical ? {territory,prepare:prepareOffline} : {territory,
   lookupPreview:id=>(state.catalogPois || state.pois).find(poi=>String(poi.id)===id)?.raw};
 const favorites=typeof context.canonical==='boolean' ? createFavorites(savedOptions) : null;
 const collections=favorites ? createCollections(savedOptions) : null;
@@ -133,6 +135,8 @@ function savedCopyNotice(poi) {
 
 /** Remove all retained detail markup after an authoritative withdrawal. */
 function clearDetail() {
+  renderedDetailPoi=null;
+  siteSelector?.dispose();siteSelector=null;
   detailGeneration++;
   chooserItems=null;
   for(const id of ['detail-top','detail-anchors','detail-content','detail-bar'])document.getElementById(id).replaceChildren();
@@ -160,6 +164,7 @@ async function shareService(poi, button) {
 
 /** Loading/failure belongs to the selected card; neither is represented as a missing source fact. */
 function localDetailStatus(poi,message,retry=false){
+ renderedDetailPoi=null;
  const sheet=document.getElementById('sheet-detail');sheet.classList.add('service-mode');
  document.getElementById('detail-top').innerHTML=renderServiceHeader(poi);
  document.getElementById('detail-anchors').replaceChildren();document.getElementById('detail-bar').replaceChildren();
@@ -168,7 +173,8 @@ function localDetailStatus(poi,message,retry=false){
  emit('openSheet',{id:'sheet-detail'});
 }
 
-async function openDetail(id) {
+async function openDetail(id,bindingId=null) {
+  siteSelector?.dispose();siteSelector=null;
   const generation=++detailGeneration;
   chooserItems=null;
   let poi=[...state.pois,...(state.catalogPois || [])].find(p=>String(p.id)===String(id));
@@ -179,16 +185,37 @@ async function openDetail(id) {
    try{const row=await loader.detail(id,language);scope.check();if(generation!==detailGeneration||state.lang!==language)return;poi=normalizePublicService(row);}
    catch(error){if(!scope.signal.aborted&&generation===detailGeneration)localDetailStatus(poi,'Dettagli di questa versione non disponibili. Ricarica la pagina o riprova: nessuna scheda alternativa è stata scelta.',true);return;}
   }
+  const siteContext=poi.raw?.site_context;
+  const selected=siteContext?.sites.find(site=>site.binding_id===bindingId);
+  if(bindingId && siteContext && !selected)return localDetailStatus(poi,'Sede non disponibile in questa versione. Ricarica il contesto.',true);
+  if(selected){
+   const place=poi.raw.places.find(site=>site.binding_id===bindingId);
+   poi=normalizePublicService({...poi.raw,place,geography:place?.geography,selected_binding_id:bindingId,actions:place?.actions||poi.raw.actions});
+  }
+  poi.raw.hours_display=trialOpeningDisplay(poi.raw,{timezone:context.profile?.timezone||'Europe/Rome'});
+  const actionPoi=siteActionView(poi,selected,{timezone:context.profile?.timezone||'Europe/Rome'});
+  renderedDetailPoi=actionPoi;
   const sheet=document.getElementById("sheet-detail");
   sheet.classList.add("service-mode");
-  document.getElementById("detail-top").innerHTML=renderServiceHeader(poi,{notice:savedCopyNotice(poi)});
+  document.getElementById("detail-top").innerHTML=renderServiceHeader(actionPoi,{notice:savedCopyNotice(poi)});
   document.getElementById("detail-anchors").innerHTML=renderServiceAnchors();
   document.getElementById("detail-content").innerHTML=[
     renderInfoSection(poi), renderHoursSection(poi), renderContactsSection(poi),
     renderArriveSection(poi), renderOtherServices(poi), renderSourcesSection(poi), renderServiceEnd(poi)].join("");
-  document.getElementById("detail-bar").innerHTML=renderServiceBar(poi,{favorite:favoriteControls?.button(poi.id,serviceTitle(poi),'detail') || '',canSave:Boolean(chooseSavedList)});
+  document.getElementById("detail-bar").innerHTML=renderServiceBar(actionPoi,{favorite:favoriteControls?.button(poi.id,serviceTitle(poi),'detail') || '',canSave:Boolean(chooseSavedList)});
   favoriteControls?.sync();
   document.querySelector('[data-share-service]')?.addEventListener('click',event=>void shareService(poi,event.currentTarget),{signal:scope.signal});
+  if(siteContext){
+   if(!document.querySelector('link[data-site-styles]')){const style=document.createElement('link');style.rel='stylesheet';style.href='/static/css/components/site-selector.css';style.dataset.siteStyles='';document.head.append(style);}
+   const [{createSiteSelector},{renderSiteFacts}]=await Promise.all([import('../community/site-selector.js'),import('../community/site-facts.js')]);
+   scope.check();if(generation!==detailGeneration)return;
+   const host=document.createElement('section');host.dataset.preparationSites='';
+   const choice=document.createElement('div'),facts=document.createElement('div');facts.dataset.siteFacts='';host.append(choice,facts);
+   document.getElementById('detail-content').prepend(host);
+   if(selected)facts.innerHTML=renderSiteFacts({common:siteContext.common,site:selected});
+   siteSelector=createSiteSelector({host:choice,onSelect:binding=>{void openDetail(id,binding);}});
+   siteSelector.update({sites:siteContext.sites.map(site=>({...site,id:site.binding_id})),selectedId:bindingId,availability:'ready'});
+  }
   bindServiceButtons();
   bindServiceSheet(poi);
   emit("detailReady",{poi});
@@ -296,7 +323,7 @@ function renderListItem(poi,{position='list',selectAttribute='data-id',showAddre
       <span class="meta">${display.categoryBadge}${distance?`<span class="dist">${escapeHtml(distance)}</span>`:""}${raw.itinerant_source?'<span class="dist">Itinerante</span>':""}</span>
       <span class="service-list-title"><span class="name${inSite?' related-service-title':''}">${escapeHtml(display.title)}</span></span>
       ${kind||!inSite&&siblings>1?`<span class="service-kind">${kind}${!inSite&&siblings>1?` <span class="service-key">${kind?'· ':''}${siblings} ${raw.preview_unit?'unità della fonte qui':'servizi qui'}</span>`:""}</span>`:''}
-      ${showAddress?`<span class="facility-name">${escapeHtml(poi.address || "")}</span>`:''}
+      ${showAddress?`<span class="facility-name">${escapeHtml(poi.address || "")}</span>`:''}${model.renderGeographySummary?.(poi)||''}${model.renderSiteCount?.(poi)||''}
       <span class="service-status ${status.kind}"${status.kind==='unknown'?' hidden':''} data-opening-service="${escapeHtml(poi.id)}"><strong>${escapeHtml(status.label)}</strong><small hidden></small></span>
       ${display.organiser?`<span class="list-organiser">${escapeHtml(display.organiser)}</span>`:''}
       ${raw.preview_members?`<span class="preview-source-badge">${escapeHtml([...new Set(raw.preview_members.map(m=>m.source))].join(' · '))}${raw.preview_unit?' · 1 unità della fonte':raw.preview_members.length>1?' · '+raw.preview_members.length+' schede fonte':''}</span>`:''}
@@ -343,12 +370,13 @@ function updateOpeningBadges() {
   // Filter membership must change at opening/closing boundaries as well as labels.
 
   document.querySelectorAll("[data-opening-service]").forEach(el=>{
-    const poi=state.pois.find(p=>String(p.id)===el.dataset.openingService);
+    const poi=el.closest('#detail-top')&&renderedDetailPoi?renderedDetailPoi:state.pois.find(p=>String(p.id)===el.dataset.openingService);
     if (!poi) return;
-    const status=sourceOpeningStatus(poi.raw?.hours_display);
+    const display=trialOpeningDisplay(poi.raw||{},{timezone:context.profile?.timezone||'Europe/Rome'});
+    const status=sourceOpeningStatus(display);
     el.className=`${el.classList.contains("service-status") ? "service-status" : "source-opening"} ${status.kind}`;
     el.querySelector("strong").textContent=el.hasAttribute('data-opening-summary')?model.openingSummary(status):status.label;
-    el.hidden=status.kind==='unknown';
+    el.hidden=status.kind==='unknown'&&!(poi.raw?.data_status==='egi_live_trial'&&el.hasAttribute('data-opening-persistent'));
     const cell=el.closest('[data-opening-cell]');if(cell)cell.hidden=el.hidden;
     el.querySelector("strong").title=status.label;
     el.querySelector("small").textContent=status.note;

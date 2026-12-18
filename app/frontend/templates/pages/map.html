@@ -12,11 +12,7 @@
 
 {% block data_status %}
 <header class="preview-banner map-topbar{{ ' local-catalogue-topbar' if local_catalogues else '' }}">
-  <span class="map-wordmark"><img src="/static/assets/icons/egi-wordmark.svg" alt="EGI" class="brand-logo" /><small class="map-topbar-pill">v0.2.0</small></span>
-  {% if local_catalogues %}<label class="local-catalogue-control">Catalogo
-    <select id="local-catalogue"><option value="legacy">Precedente</option><option value="provisional">Provvisorio · non approvato</option></select>
-    <small id="local-catalogue-status" role="status"></small>
-  </label>{% endif %}
+  <span class="map-wordmark"><img src="/static/assets/icons/egi-wordmark.svg" alt="EGI" class="brand-logo" /><span class="map-brand-caption"><span>map</span><small>v{{ app_version_label }}</small></span></span>
   <div class="map-topbar-controls map-topbar-pill">
     <details id="map-city-picker">
       <summary><span id="city-label">{{ city.name if city else "Territorio" }}</span><span class="map-city-chevron" aria-hidden="true"></span></summary>
@@ -30,6 +26,8 @@
 {% endblock %}
 
 {% block body %}
+{% if local_catalogues %}<p class="catalogue-map-summary" id="local-catalogue-summary" hidden role="status" aria-live="polite">Catalogo locale · selezione nei Filtri</p>
+<script type="module" src="/static/js/features/community/catalogue-presentation.js"></script>{% endif %}
 <div id="app">
   <div class="stage" id="stage">
     <div id="map"></div>
@@ -107,22 +105,23 @@
 
 {% include 'components/filters_panel.html' %}
 
+{% set layers_disabled = local_layers is defined and not local_layers %}
 <div class="sheet layer-panel" id="sheet-layers"><div class="sheet-nav-row"><span aria-hidden="true"></span><div class="grabber" aria-hidden="true"></div>{% include 'components/sheet_actions.html' %}</div>
   <div class="sheet-head"><h2>Livelli della mappa</h2></div><div class="sheet-body">    <div class="filter-group">
       <h3>Trasporti</h3>
-      <button class="layer-toggle" id="transport-toggle" type="button" aria-pressed="false">
+      <button class="layer-toggle" id="transport-toggle" type="button" aria-pressed="false"{% if layers_disabled %} disabled{% endif %}>
         <span class="dot"></span>
         <span>Tutti i trasporti</span>
       </button>
       <ul id="transport-modes" class="transport-legend transport-modes" aria-label="Legenda trasporti">
-        <li><label class="transport-mode-choice"><input type="checkbox" id="transport-metro" aria-label="Metro"><span data-transport-legend="metro"></span></label></li>
-        <li><label class="transport-mode-choice"><input type="checkbox" id="transport-rail" aria-label="Treni"><span data-transport-legend="rail"></span></label></li>
-        <li><label class="transport-mode-choice"><input type="checkbox" id="transport-tram" aria-label="Tram"><span data-transport-legend="tram"></span></label></li>
-        <li><label class="transport-mode-choice"><input type="checkbox" id="transport-bus" aria-label="Autobus"><span data-transport-legend="bus"></span></label></li>
+        <li><label class="transport-mode-choice"><input type="checkbox" id="transport-metro" aria-label="Metro"{% if layers_disabled %} disabled{% endif %}><span data-transport-legend="metro">Metro</span></label></li>
+        <li><label class="transport-mode-choice"><input type="checkbox" id="transport-rail" aria-label="Treni"{% if layers_disabled %} disabled{% endif %}><span data-transport-legend="rail">Treni</span></label></li>
+        <li><label class="transport-mode-choice"><input type="checkbox" id="transport-tram" aria-label="Tram"{% if layers_disabled %} disabled{% endif %}><span data-transport-legend="tram">Tram</span></label></li>
+        <li><label class="transport-mode-choice"><input type="checkbox" id="transport-bus" aria-label="Autobus"{% if layers_disabled %} disabled{% endif %}><span data-transport-legend="bus">Autobus</span></label></li>
       </ul>
       <div id="live-buses-controls" hidden></div>
-      <p id="transport-status" class="source-note" role="status">Verifica dati trasporti…</p>
-      <button class="layer-toggle" id="cycle-toggle" type="button" aria-pressed="false">
+      <p id="transport-status" class="source-note" role="status">{% if layers_disabled %}Livelli trasporto non disponibili in questa anteprima. I servizi EGI restano consultabili.{% else %}Verifica dati trasporti…{% endif %}</p>
+      <button class="layer-toggle" id="cycle-toggle" type="button" aria-pressed="false"{% if layers_disabled %} disabled{% endif %}>
         <span class="dot"></span>
         <span>Piste ciclabili</span>
       </button>
@@ -132,7 +131,7 @@
         <li><span class="cycle-swatch lane"></span> Corsia ciclabile</li>
         <li><span class="cycle-swatch path"></span> Percorso pedonale e ciclabile</li>
       </ul>
-      <p id="cycle-status" class="source-note" role="status" hidden></p>
+      <p id="cycle-status" class="source-note" role="status"{% if not layers_disabled %} hidden{% endif %}>{% if layers_disabled %}Piste ciclabili non disponibili in questa anteprima.{% endif %}</p>
       <p class="source-note">Piste ciclabili da OpenStreetMap (© OpenStreetMap contributors, ODbL), non verificate da EGI; visibili da zoom 12.</p>
       <p class="source-note">Bus e tram: previsioni in tempo reale dove disponibili. Metro e treni Trenitalia: orari programmati. Ferrovie OSM: senza orari. Le corse soppresse non sono segnalate. Ingrandisci per vedere i percorsi bus e le fermate.
         Fonte: <a href="https://romamobilita.it/sistemi-e-tecnologie/open-data/" target="_blank" rel="noopener">Roma Servizi per la Mobilità</a>; treni: Trenitalia NeTEx dal <a href="https://www.cciss.it/nap/mmtis/public/catalog/Dataset/1077621" target="_blank" rel="noopener">NAP nazionale</a> (orario programmato, sole stazioni, senza tratte approssimate). Metromare e Roma–Viterbo: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors, ODbL 1.0</a>, senza orari; servizio odierno non verificato. Roma–Giardinetti esclusa: nei dati OSM esaminati risulta dismessa.
@@ -182,7 +181,7 @@
       </div>
       <div class="settings-section-title" data-i18n="map.preferences">Preferenze</div>
       <div class="settings-list">
-        {% if request.app.state.community %}<a class="row" id="open-community" href="/community">Community <span aria-hidden="true">→</span></a>{% endif %}        <button type="button" class="row favorites-menu" id="open-favorites">
+        <button type="button" class="row favorites-menu" id="open-favorites">
           <span class="left"><span class="icon"><svg class="bookmark-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/static/assets/icons/ui/bookmark.svg#bookmark"></use></svg></span><span class="text"><span class="name" data-i18n="favorites.title">Preferiti</span><span class="desc" data-i18n="favorites.menuDescription">Liste e preferiti</span></span></span><span class="value" aria-hidden="true">→</span>
         </button>
         <button type="button" class="row favorites-menu" id="favorites-menu-all" hidden data-i18n="favorites.showAll">Tutti i servizi</button>
@@ -225,12 +224,13 @@
 
       <div class="settings-section-title" data-i18n="map.contribute">Contribuire</div>
       <div class="settings-list">
-        <a class="row" href="/contribuisci?city_id={{ city.id if city else '' }}&lang={{ language.code if language else 'it' }}">
+        {% set local_community = request.app.state.community|default(false) %}
+        <a class="row" {% if local_community %}id="open-community" href="/community?city_id={{ city.id if city else 1 }}&amp;lang={{ language.code if language else 'it' }}"{% else %}href="/contribuisci?city_id={{ city.id if city else '' }}&amp;lang={{ language.code if language else 'it' }}"{% endif %}>
           <div class="left">
             <div class="icon"><img src="/static/assets/icons/ui/square-plus.svg" alt="" aria-hidden="true" /></div>
             <div class="text">
-              <div class="name" data-i18n="map.add_place">Aggiungere un luogo</div>
-              <div class="desc" data-i18n="map.report_missing_service">Segnala un servizio mancante</div>
+              <div class="name" data-i18n="{{ 'map.community_entry' if local_community else 'map.add_place' }}">{{ 'EGI Community' if local_community else 'Aggiungere un luogo' }}</div>
+              <div class="desc" data-i18n="{{ 'map.community_description' if local_community else 'map.report_missing_service' }}">{{ 'Preparazioni, contributi e catalogo' if local_community else 'Segnala un servizio mancante' }}</div>
             </div>
           </div>
           <div class="value">→</div>
@@ -261,7 +261,7 @@
           <img src="/static/assets/icons/egi-wordmark.svg" alt="EGI" class="brand-logo" />
         </div>
         <p class="app-credit">made with love by <a href="https://github.com/duck-spaghetti" target="_blank" rel="noopener noreferrer">duck-spaghetti</a></p>
-        <div class="v">v0.2 preview — {{ city.name if city else "Territorio" }}</div>
+        <div class="v">v{{ app_version_label }} — {{ city.name if city else "Territorio" }}</div>
         <div style="margin-top:6px">Open source · AGPL-3.0</div>
       </div>
     </div>

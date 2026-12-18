@@ -22,6 +22,24 @@ function previewCard(value, identifier) {
   return {...snapshotFields(value),id:identifier,...pick(value,['facility_name'])};
 }
 
+/** Retain only display fields of an explicitly authorized local trial version. */
+function catalogueCard(value,identifier,contextKey){
+  if(!value||value.id!==identifier||!UUID.test(identifier)||value.data_status!=='egi_live_trial'||
+    value.context_key!==contextKey||value.mode!=='trial'||value.access_scope!=='local'||
+    value.row_schema_version!==1||!UUID.test(String(value.item_version_id))||typeof value.name!=='string')throw Error('invalid-local-card');
+  const card={...snapshotFields(value),...pick(value,['context_key','mode','access_scope','row_schema_version','item_version_id'])};
+  const details=value.catalogue_details||{},allowed={
+    contacts:['channel','value','display'],prestations:['label','category','code','prestation_id'],
+    conditions:['type','text','scope','scope_ref','combination','scope_uncertain'],
+    costs:['state','amount','currency','scope','scope_ref'],
+    schedules:['scope','text','scope_ref','prestation_refs','calendar_state','intervals','appointment_required','all_day','valid_from','valid_to','review_state']};
+  card.catalogue_details=pick(details,['name','description','operational_status']);
+  for(const [key,keys]of Object.entries(allowed))card.catalogue_details[key]=rows(details[key],keys);
+  for(const schedule of card.catalogue_details.schedules)schedule.intervals=rows(schedule.intervals,['start','end','weekday','overnight']);
+  card.geography=pick(value.geography,['state','valid','precision','method','directions','banner']);
+  return card;
+}
+
 function snapshotFields(value) {
   const card = pick(value, ['id', 'revision_id', 'data_status', 'name', 'service_title',
     'description', 'needs', 'course_levels', 'cost_tag', 'cost_note', 'delivery_mode',
@@ -37,7 +55,7 @@ function snapshotFields(value) {
     'observed_at', 'published_at', 'is_primary']);
   card.linked_sources = rows(value.linked_sources, ['source_name', 'revision_id']);
   for (const key of ['offers', 'audiences', 'access_tags', 'meal_times']) {
-    card[key] = rows(value[key], ['code', 'label', 'basis', 'interpreted']);
+    card[key] = rows(value[key], ['code', 'label', 'need', 'basis', 'interpreted']);
   }
   card.hours_display = {days: (value.hours_display?.days || []).map(day => ({
     ...pick(day, ['day', 'label', 'state']),
@@ -101,10 +119,11 @@ export function createStore(factory = globalThis.indexedDB) {
 /** Own favorites for one territory and mode, with bounded, coalesced public refresh. */
 export function createFavorites({territory, store = createStore(), request = globalThis.fetch,
   prepare = async () => {}, now = () => new Date().toISOString(), token = () => crypto.randomUUID(),
-  lookupPreview} = {}) {
+  lookupPreview,lookupLocal,catalogueContext} = {}) {
   if (typeof territory !== 'string' || !territory) throw Error('invalid-territory');
-  const prefix = JSON.stringify([territory, lookupPreview ? 'preview' : 'canonical']);
-  const validateCard=lookupPreview ? previewCard : publicCard;
+  if(lookupLocal&&(!catalogueContext||typeof lookupLocal!=='function'||lookupPreview))throw Error('invalid-local-context');
+  const prefix=JSON.stringify(lookupLocal?[territory,'local',catalogueContext]:[territory,lookupPreview?'preview':'canonical']);
+  const validateCard=lookupLocal?(card,id)=>catalogueCard(card,id,catalogueContext):lookupPreview?previewCard:publicCard;
   const validId=id=>lookupPreview ? typeof id==='string'&&id.length>0&&id.length<=200 : UUID.test(String(id));
   const keyFor = id => {
     if (!validId(id)) throw Error('invalid-identifier');
@@ -122,6 +141,7 @@ export function createFavorites({territory, store = createStore(), request = glo
     return entries.sort((a, b) => b.savedAt.localeCompare(a.savedAt));
   }
   async function read(id, language) {
+    if(lookupLocal){const card=await lookupLocal(id,language);return card?validateCard(card,id):null;}
     if (lookupPreview) {
       const card=lookupPreview(id);
       return card ? previewCard(card,id) : null;
@@ -158,7 +178,7 @@ export function createFavorites({territory, store = createStore(), request = glo
   }
   function remove(id) { return store.mutate(keyFor(id), () => null); }
   async function refresh() {
-    if (lookupPreview) return {failures:0};
+    if (lookupPreview || lookupLocal) return {failures:0};
     if (refreshing) return refreshing;
     refreshing = (async () => {
       const queue = await list();

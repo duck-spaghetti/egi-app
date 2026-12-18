@@ -1,4 +1,7 @@
-import {catalogueKeys} from '../features/services/local-catalogue.js';
+import {changeOfferSelection,clearOfferSelection} from '../features/services/site-filters.js';
+import {bindMapExits} from '../features/map/exit.js';
+import {hasMatchingPoint} from '../features/services/site-filters.js';
+import {catalogueKeys,catalogueRuntime,isLiveCatalogue} from '../features/services/local-catalogue.js';
 import {createPreviewNavigation} from './preview-navigation.js';
 import {normalizeLang} from "../format.js";
 /** Compose one map page; this Module alone owns shared application state. */
@@ -15,7 +18,7 @@ import {createTransport} from '../features/transport/index.js';
 import {createCycleways} from '../features/cycleways/index.js';
 import {createShell} from './shell.js';
 import {normalizePace,readPace,writePace} from '../features/walking/pace.js';
-import {saveHandoff,takeHandoff,applyHandoff,switchUrl} from '../features/map/view.js';
+import {saveHandoff,takeHandoff,applyHandoff,switchUrl,handoffState} from '../features/map/view.js';
 
 export function createMapPage(context, dependencies={}) {
  const scope=dependencies.scope||new Lifecycle();
@@ -31,7 +34,7 @@ export function createMapPage(context, dependencies={}) {
   transitAvailability: "loading",
   cityOptions: [],
   filters: {
-    cats: new Set(), offersOff: new Set(),
+    cats: new Set(), offersOff: new Set(), offersSelected: new Set(),
     q: "", source: "", sourcePresence: "", issue: "", access: "", audience: "", meal: "", level: "", section: "all", order: "name", openNow: false, favoritesOnly: false, savedCollection: null,
   },
   taxonomy: {needs: [], offers: [], audiences: [], access: [], meal_times: [], paths: [], course_levels: []},
@@ -46,12 +49,10 @@ export function createMapPage(context, dependencies={}) {
  const factories={map:createMap,services:createServices,search:createSearch,origin:createOrigin,transport:createTransport,cycleways:createCycleways,shell:createShell,...dependencies.factories};
  const loader=createLoader({context,http,scope,debug});
  const browser=dependencies.browser||{location:globalThis.location,local:storage('localStorage'),session:storage('sessionStorage')};
- const community=globalThis.document?.getElementById?.('open-community');
- if(community)community.onclick=()=>{community.href=state.selectedId?'/community?servizio='+encodeURIComponent(state.selectedId):'/community';};
  state.walkingPace=readPace(browser.local);
  const getWalkingPace=()=>state.walkingPace;
  const preview=createPreviewNavigation({scope,translate:i18n.t});
- const transit=factories.transport({scope,http,sites,emit,getWalkingPace,translate:i18n.t,preview});
+ const transit=factories.transport({scope,http,sites,emit,getWalkingPace,translate:i18n.t,preview,placeLookupAvailable:!isLiveCatalogue(context)});
  const services=factories.services({context,scope,loader,sites,transit,translate:i18n.t,emit});
  const map=factories.map({context,sites,describe:services.describe,emit,leaflet:dependencies.leaflet||globalThis.L,translate:i18n.t});
  const search=factories.search({scope,describe:services.describe,emit,debug,translate:i18n.t});
@@ -66,6 +67,19 @@ export function createMapPage(context, dependencies={}) {
   renderFilters,resetFilters,
   chooseReferencePoint:origin.choose,geocodeAddress:origin.search,locateUser:origin.locate,recenter:origin.recenter,loadOriginTransit:transit.origin}});
 
+ const catalogue=catalogueRuntime(context);
+ catalogue?.bind({
+  clear(){languageGeneration++;loader.clear?.();walking?.clear();state.pois=[];state.selectedId=null;state.focusSiteKey=null;serviceHistory.length=0;services.clearDetail();shell.close();refresh();},
+  handoff(){const carried=handoffState(state),view=map.attach?.(instance=>{const center=instance.getCenter?.();return center?{center:[center.lng,center.lat],zoom:instance.getZoom()}:{};})||{};return {filters:carried.filters,userLoc:carried.userLoc,...view,view:context.view?.mode||'2d',language:state.lang,city_id:1};},
+ });
+ scope.own(bindMapExits({root:globalThis.document,location:browser.location,
+  confirm:message=>browser.confirm?browser.confirm(message):globalThis.confirm(message),
+  open:()=>browser.open?browser.open('about:blank','_blank'):globalThis.open('about:blank','_blank'),notify:message=>shell.toast(message),
+  prepare:async(href,link)=>{
+   if(catalogue?.communityHref)return catalogue.communityHref(href);
+   if(link.id==='open-community'&&!isLiveCatalogue(context))return new URL(state.selectedId?'/community?servizio='+encodeURIComponent(state.selectedId):'/community',browser.location.href).href;
+   return href;
+  }}));
  function snapshot(){return structuredClone(state);}
  function discoverySnapshot(){
   const view=snapshot();
@@ -115,12 +129,14 @@ export function createMapPage(context, dependencies={}) {
  }
  /** Filters, search text and reference point from the previous view; selected service from the URL. */
  function restore(){
-  const data=takeHandoff(browser.session,context.localCatalogue?.selected);
+  const returned=context.localCatalogue?.transition?.state;
+  const data=returned||takeHandoff(browser.session,context.localCatalogue?.selected);
   if(data){
    applyHandoff(state,data);
    document.getElementById('service-query').value=state.filters.q||'';
    document.getElementById('open-now-filter').checked=Boolean(state.filters.openNow);
    document.getElementById('section-filter').value=state.filters.section||'all';
+   if(returned?.center)map.attach?.(instance=>{if(instance.jumpTo)instance.jumpTo({center:returned.center,zoom:returned.zoom});else instance.setView([returned.center[1],returned.center[0]],returned.zoom);});
   }
   return new URLSearchParams(browser.location?.search||'').get('servizio');
  }
@@ -137,16 +153,17 @@ export function createMapPage(context, dependencies={}) {
    transit.update(view);origin.update(view);services.update(view,list);search.update(view,now);
    map.update(view,state.focusSiteKey?view.pois.filter(row=>sites.key(row)===state.focusSiteKey):list);
    shell.update();
+   const loaded=loader.state?.();if(loaded?.loaded_coverage?.complete)catalogue?.state({...loaded,result_counts:{...loaded.result_counts,services_filtered:list.length,services_with_point:list.filter(row=>hasMatchingPoint(row,state)).length,services_without_point:list.filter(row=>!(hasMatchingPoint(row,state))).length,markers:sites.groups(list).length,active_proposals:list.reduce((total,row)=>total+(row.raw?.active_proposals||0),0),services_with_active_proposals:list.filter(row=>row.raw?.active_proposals>0).length}});
   }while(refreshAgain&&!scope.signal.aborted);}finally{rendering=false;}
  }
  function renderFilters(){shell.languages();shell.cities();}
  function resetFilters(){
-  Object.assign(state.filters,{cats:new Set(),offersOff:new Set(),q:'',sourcePresence:'',issue:'',access:'',audience:'',meal:'',level:'',section:'all',openNow:false,favoritesOnly:false,savedCollection:null});
+  Object.assign(state.filters,{cats:new Set(),offersOff:new Set(),offersSelected:new Set(),q:'',sourcePresence:'',issue:'',access:'',audience:'',meal:'',level:'',section:'all',openNow:false,favoritesOnly:false,savedCollection:null});
   state.savedEntries=null;state.savedListName=null;
   document.getElementById('service-query').value='';document.getElementById('open-now-filter').checked=false;
   document.getElementById('section-filter').value='all';refresh();
  }
- function select(id,remember=true,origin=null){
+ function select(id,remember=true,origin=null,bindingId=null){
   if(scope.signal.aborted)return;
   if(remember){
    const sheet=document.getElementById('sheet-detail');
@@ -159,7 +176,7 @@ export function createMapPage(context, dependencies={}) {
    walking?.clear();
    if(state.pendingWalkId!==String(id))cancelReference();
   }
-  state.selectedId=id;refresh();void services.show(id);
+  state.selectedId=id;refresh();void services.show(id,bindingId);
  }
  async function language(code){
   const generation=++languageGeneration;
@@ -175,7 +192,7 @@ export function createMapPage(context, dependencies={}) {
  }
  /** Share only the current language-generation request; never retain a settled response. */
  function refreshOpening(){
-  if(!context.canonical||scope.signal.aborted)return;
+  if(isLiveCatalogue(context)||!context.canonical||scope.signal.aborted)return;
   const generation=languageGeneration,code=state.lang,key=`${generation}:${code}`;
   if(openingRequests.has(key))return openingRequests.get(key);
   const request=(async()=>{
@@ -211,25 +228,23 @@ export function createMapPage(context, dependencies={}) {
    case 'allServices':shell.close();resetFilters();
     document.getElementById(state.view==='list' ? 'list-title' : 'view-toggle')?.focus();break;
    case 'filter':state.filters[payload.key]=payload.value;refresh();break;
-   case 'clearNeeds':state.filters.cats.clear();state.filters.offersOff.clear();state.filters.meal='';state.filters.level='';refresh();break;
+   case 'clearNeeds':state.filters.cats.clear();state.filters.offersOff.clear();state.filters.offersSelected.clear();state.filters.meal='';state.filters.level='';refresh();break;
    case 'toggleNeed':{
     const slug=payload.slug;
     if(state.filters.cats.has(slug)){
-     state.filters.cats.delete(slug);(state.taxonomy.offers||[]).filter(row=>row.need===slug).forEach(row=>state.filters.offersOff.delete(row.code));
+     state.filters.cats.delete(slug);clearOfferSelection(state.filters,state.taxonomy,slug);
      if(slug==='mangiare')state.filters.meal='';if(slug==='istruzione')state.filters.level='';
     }else state.filters.cats.add(slug);
     refresh();break;}
-   case 'toggleOffer':if(state.filters.offersOff.has(payload.code))state.filters.offersOff.delete(payload.code);else state.filters.offersOff.add(payload.code);refresh();break;
-   case 'chooseOffer':{
-    const offers=(state.taxonomy.offers||[]).filter(o=>o.need===payload.need),off=state.filters.offersOff;
-    if(!state.filters.cats.has(payload.need)||payload.code&&!offers.some(o=>o.code===payload.code))break;
-    const all=offers.every(o=>!off.has(o.code));
-    if(!payload.code)offers.forEach(o=>off.delete(o.code));
-    else if(all)offers.forEach(o=>{if(o.code!==payload.code)off.add(o.code);});
-    else if(off.has(payload.code))off.delete(payload.code);else off.add(payload.code);
-    if(offers.every(o=>off.has(o.code)))offers.forEach(o=>off.delete(o.code));
+   case 'toggleOffer':{
+    const offer=(state.taxonomy.offers||[]).find(row=>row.code===payload.code);
+    if(offer)changeOfferSelection(state.filters,state.taxonomy,offer.need,payload.code,{toggle:true});
     refresh();break;}
-   case 'select':select(payload.id,true,payload.origin);break;
+   case 'chooseOffer':{
+    if(!state.filters.cats.has(payload.need))break;
+    changeOfferSelection(state.filters,state.taxonomy,payload.need,payload.code);
+    refresh();break;}
+   case 'select':{const associations=serviceChooser?.associations?.filter(row=>String(row.item_id)===String(payload.id))||[];select(payload.id,true,payload.origin,associations.length===1?associations[0].binding_id:null);break;}
    case 'choose':serviceHistory.length=0;serviceChooser=payload;if(payload.items.length>1){const p=payload.anchor?{latitude:payload.anchor.lat,longitude:payload.anchor.lng}:payload.items[0];map.focusService?.(p.latitude,p.longitude);}services.choose(payload.items,payload.matched);break;
    case 'backService':{
     const previous=serviceHistory.pop();

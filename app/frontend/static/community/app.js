@@ -1,3 +1,5 @@
+import {registerContextEditor} from '../js/features/community/context-links.js';
+import {localFetch as fetch,reconnectLocalSession} from '../js/features/community/local-request.js';
 import {setupQueues} from './catalogue-queues.js';
 import {setupNewServices} from './new-services.js';
 let queues;
@@ -14,10 +16,12 @@ const escape=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&
 const agent=createAgentQueue({escape,inlineDiff});
 bindSourceControls(document,()=>agent.state().evidence_sources||{},escape);
 const viewsKey='egi-moderation-subsets-v1';
+const publicationAvailable=document.body.dataset.publicationAvailable==='true';
 const statuses={active:'Attivo',temporarily_closed:'Temporaneamente chiuso',inactive:'Inattivo',defunct:'Cessato',unknown:'Non noto'};
 const filterIds=['search','publication','service-status','review','proposals','category','source','problem','sort','queue-origin','review-batch','agent-origin'];
 let catalogue, rows=[], selected=null, original=null, draft=null, page=0, dirty=false, saving=false, pendingEvents=[], evidenceController;
 let views=[];
+registerContextEditor({dirty:()=>dirty || agent.pending(),save:saveDraft});
 const workflow=createReviewWorkflow({escape,agent,visibleIds:()=>visibleRows().map(r=>r.id),draft:()=>draft,isDirty:()=>dirty,refresh:async()=>{await agent.load();queues.refresh();list();if(selected)await open(selected);},message:text=>{$('message').textContent=text;}});
 workflow.init();
 const identity=createIdentityReview({escape,agent,isDirty:()=>dirty,renderCards:renderIdentityCards,refresh:async()=>{await agent.load();queues.refresh();list();if(selected)await open(selected);},message:text=>{$('dup-message').textContent=text;}});
@@ -162,9 +166,9 @@ function badges(){
  const savedCard=agent.saved(selected);
  if(savedCard.geocoding)$('badges').insertAdjacentHTML('beforeend',savedCard.geocoding==='pending'?'<a class="tag proposal" href="/community/geocoding">Geocoding in attesa</a>':'<span class="tag">Posizione verificata</span>');
  const published=savedCard.revision===savedCard.public_revision&&!savedCard.position_ready;
- $('publish').disabled=dirty||published||m.pending||draft.review==='Respinta'||!savedCard.revision;
- $('publish').textContent=published?'Pubblicata':'Approva e pubblica';
- $('publish').title=dirty?'Salva prima la bozza':m.pending?'Decidi prima le proposte aperte':'';
+ $('publish').disabled=!publicationAvailable||dirty||published||m.pending||draft.review==='Respinta'||!savedCard.revision;
+ $('publish').textContent=published?'Pubblicata':publicationAvailable?'Approva e pubblica':'Pubblicazione non disponibile';
+ $('publish').title=!publicationAvailable?'Pubblicazione non disponibile':dirty?'Salva prima la bozza':m.pending?'Decidi prima le proposte aperte':'';
 
 }
 function serviceProblems(){
@@ -546,7 +550,15 @@ async function saveDraft(){
   if(saving)return false;saving=true;$('save').disabled=true;$('save-next').disabled=true;
   const controls=[...document.querySelectorAll('#fields input,#fields textarea,#fields select,#fields button,#decision,#detail-content button,#detail-content input,#service-problems button')];controls.forEach(c=>c.disabled=true);
   try{const receipt=await agent.save(draft);dirty=false;pendingEvents=[];draft.agentVersion=receipt.version;agent.hydrate(selected,draft);badges();queues.refresh(false);list();preview();fields();serviceProblems();history();$('dirty').textContent='Salvata nella coda locale';$('message').textContent='Bozza e decisioni salvate · ricevuta '+receipt.receipt;return true;}
-  catch(error){$('message').textContent=error.message;return false;}
+  catch(error){
+   $('message').textContent=error.message;
+   if(['session_invalid','local_token_required'].includes(error.code)){
+    const reconnect=document.createElement('button');reconnect.type='button';reconnect.textContent='Ricollega sessione';
+    reconnect.onclick=async()=>{reconnect.disabled=true;try{await reconnectLocalSession();$('message').textContent='Sessione ricollegata. Riprova il salvataggio: la bozza resta aperta.';}catch(failure){$('message').textContent=failure.message;}finally{reconnect.disabled=false;}};
+    $('message').append(' ',reconnect);
+   }
+   return false;
+  }
   finally{saving=false;$('save').disabled=false;$('save-next').disabled=false;if(!agent.pending())controls.forEach(c=>{if(c.isConnected)c.disabled=false;});}
  }
 }
@@ -562,7 +574,7 @@ $('save-next').onclick=async()=>{
 };
 $('publish').onclick=async()=>{
  const id=selected, current=agent.saved(id);
- if(dirty||saving||!current.revision)return;
+ if(!publicationAvailable||dirty||saving||!current.revision)return;
  $('publish').disabled=true;
  try{
   const response=await fetch('/api/queue/dependencies?revision='+encodeURIComponent(current.revision));

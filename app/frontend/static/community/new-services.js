@@ -1,3 +1,4 @@
+import {localFetch as fetch} from '../js/features/community/local-request.js';
 /** Review candidate services before adding them to the working catalogue. */
 export function setupNewServices({document,rows,agent,escape,waitForQueue}){
  const button=document.getElementById('open-new-services');

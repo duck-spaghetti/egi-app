@@ -1,5 +1,12 @@
 # Search and service drawer — local preview
 
+The reference-location sheet reserves the measured global header before fitting
+inside the visual viewport. Header wrapping, development-version text, text zoom
+and resize update this boundary through an owned ResizeObserver. A short remaining
+area makes the body scrollable, preserving manual reference actions. Browser
+regressions retain the original suggestion geometry assertions and additionally
+check settled header clearance with short/long identities at100%/200% text.
+
 User decision, 2026-12-02: implement directly without a new specification, using a
 bottom sheet on both desktop and mobile. The initial local implementation grant
 was followed by an explicit request to save the complete accepted state with a

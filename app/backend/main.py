@@ -10,6 +10,7 @@ from starlette.middleware.gzip import GZipMiddleware
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from .config import Configuration, ROOT
 from .dependencies import Resources
+from .release import current_release
 from .diagnostics import safe_response
 from .exceptions import ApplicationError
 from .api.moderation.desk import Refused
@@ -32,6 +33,13 @@ def create_app(configuration=None, overrides=None):
         resources.diagnostics.prune()
         cleanup = asyncio.create_task(resources.diagnostics.cleanup(resources.geocoder.expire_cache))
         mount_selected(application, cfg)
+        projections = getattr(application.state, 'map_projections', None)
+        async def expire_map_projections():
+            """Prune ephemeral read bytes independently of user traffic."""
+            while True:
+                await asyncio.sleep(1)
+                await asyncio.to_thread(projections.expire)
+        projection_cleanup = asyncio.create_task(expire_map_projections()) if projections is not None else None
         try:
             yield
         finally:
@@ -40,9 +48,19 @@ def create_app(configuration=None, overrides=None):
                 await cleanup
             except asyncio.CancelledError:
                 pass
-            resources.close()
+            if projection_cleanup is not None:
+                projection_cleanup.cancel()
+                try:
+                    await projection_cleanup
+                except asyncio.CancelledError:
+                    pass
+            try:
+                if projections is not None:
+                    await asyncio.to_thread(projections.close)
+            finally:
+                resources.close()
 
-    application = FastAPI(title='EGI local directory', version='0.2.0', lifespan=lifespan)
+    application = FastAPI(title='EGI local directory', version=current_release().version, lifespan=lifespan)
     application.add_middleware(TrustedHostMiddleware, allowed_hosts=['127.0.0.1', 'localhost', '[::1]', 'testserver'])
     application.add_middleware(GZipMiddleware, minimum_size=1000, compresslevel=5)
     application.mount('/static', StaticFiles(directory=ROOT / 'app/frontend/static'), name='static')
@@ -88,7 +106,8 @@ def create_app(configuration=None, overrides=None):
         if not (request.url.path.startswith('/map3d/') and response.status_code in (200, 206)
                 and request.url.path != '/map3d/active'):
             response.headers['Cache-Control'] = 'no-store'
-        response.headers['X-EGI-Data-Status'] = ('approved-canonical-local' if request.app.state.resources.configuration.canonical else 'unreviewed-source-preview')
+        if 'X-EGI-Data-Status' not in response.headers:
+            response.headers['X-EGI-Data-Status'] = ('approved-canonical-local' if request.app.state.resources.configuration.canonical else 'unreviewed-source-preview')
         return response
     return application
 

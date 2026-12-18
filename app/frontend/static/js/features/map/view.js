@@ -27,7 +27,7 @@ export function viewMode({search = "", storage = null, context = {}, webgl2 = fa
 /** The page state that crosses a switch: filters, search text, reference point. */
 export function handoffState(state) {
   const f = state.filters;
-  return {filters: {...f, cats: [...f.cats], offersOff: [...f.offersOff]}, savedListName:state.filters.favoritesOnly?state.savedListName||null:null, userLoc: state.userLoc || null,walkTo:state.pendingWalkId||null};
+  return {filters: {...f, cats: [...f.cats], offersOff: [...f.offersOff], offersSelected: [...(f.offersSelected||[])]}, savedListName:state.filters.favoritesOnly?state.savedListName||null:null, userLoc: state.userLoc || null,walkTo:state.pendingWalkId||null};
 }
 
 /** Remember the device choice and keep the handoff for the next page in this tab. */
@@ -53,7 +53,7 @@ export function applyHandoff(state, data) {
   const f = data.filters || {};
   for (const [key, value] of Object.entries(f)) {
     if (!(key in state.filters)) continue;
-    state.filters[key] = key === "cats" || key === "offersOff" ? new Set(Array.isArray(value) ? value : []) : value;
+    state.filters[key] = key === "cats" || key === "offersOff" || key === "offersSelected" ? new Set(Array.isArray(value) ? value : []) : value;
   }
   if(typeof data.savedListName==='string'&&data.savedListName.length<=80)state.savedListName=data.savedListName;
   if(typeof data.walkTo==="string"&&data.walkTo.length<100)state.pendingWalkId=data.walkTo;

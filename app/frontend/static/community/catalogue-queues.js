@@ -1,3 +1,4 @@
+import {localFetch as fetch} from '../js/features/community/local-request.js';
 import {columns,egiColumns,essential,locked,values,stringValue,changes} from './contract-grid.js';
 /** Read-only catalogue context. Grouping by label is navigation, never identity resolution. */
 export function contextGroups(rows,current){

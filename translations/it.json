@@ -245,7 +245,9 @@
     "category_browse": "Categorie dei servizi",
     "all_subcategories": "Tutte",
     "subcategory_browse": "Tipi di servizio",
-    "reset_filters": "Azzera filtri"
+    "reset_filters": "Azzera filtri",
+    "community_entry": "EGI Community",
+    "community_description": "Preparazioni, contributi e catalogo"
   },
   "contribute": {
     "title": "Nuovo servizio",
@@ -399,6 +401,12 @@
         "consent_required": "Per lasciare un contatto serve il consenso.",
         "invalid": "Non siamo riusciti a ricevere il contributo. Controlla i campi e riprova."
       }
+    },
+    "community": {
+      "title": "EGI Community",
+      "description": "Nello spazio locale puoi preparare una proposta e seguire il lavoro sul catalogo. Le segnalazioni su un servizio restano disponibili dalla sua scheda pubblica.",
+      "open": "Apri EGI Community",
+      "new_service": "Proponi un nuovo servizio"
     }
   },
   "favorites": {
