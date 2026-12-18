@@ -1,0 +1,64 @@
+"""Verify the Map field-reference HTTP boundary on an explicitly owned SQL fixture."""
+import json
+import os
+import unittest
+import psycopg
+from test_map_projection_http_native import MapProjectionHTTPTests, PID
+
+ITEM = '99100000-0000-0000-0000-000000000020'
+DSN = os.getenv('EGI_MAP_FIELD_EVIDENCE_TEST_DSN')
+
+
+def exercise_field_evidence(test, connections):
+    """Use production B101 and catalogue routes, rejecting non-owned or TCP targets."""
+    with connections() as db:
+        name, tcp = db.execute('SELECT current_database(),inet_server_addr()').fetchone()
+        test.assertTrue(name.startswith('egi_lane_b_preview'))
+        test.assertIsNone(tcp)
+        before = db.execute('SELECT (SELECT count(*) FROM governance.entity_revisions),(SELECT count(*) FROM governance.publications),(SELECT count(*) FROM editorial.private_item_reports)').fetchone()
+    owner = MapProjectionHTTPTests('test_build_reuse_blocks_two_tabs_and_no_editorial_writes')
+    try:
+        app, sessions, client = owner.application('10000000-0000-0000-0000-000000000001', connections)
+        bootstrap = client.get('/bootstrap').json()
+        headers = {'x-egi-local-catalogue': 'trial/'+PID, 'x-egi-catalogue-snapshot': json.dumps(bootstrap['snapshot'])}
+        detail = client.get('/api/community/catalogo/'+ITEM, headers=headers)
+        test.assertEqual(detail.status_code, 200, detail.text)
+        version = detail.json()['item']['item_version_id']
+        binding = detail.json()['item']['places'][0]['binding_id']
+        path = '/api/community/catalogo/'+ITEM+'/fonti'
+        compact = client.get(path, params={'version': version, 'binding': binding}, headers=headers)
+        test.assertEqual(compact.status_code, 200, compact.text)
+        test.assertEqual(compact.headers['cache-control'], 'no-store')
+        refs = compact.json()['references']
+        test.assertEqual({row['field'] for row in refs}, {'description'})
+        test.assertEqual({row['kind'] for row in refs}, {'assertion', 'interpretation', 'alternative'})
+        test.assertTrue(all('quote' not in row for row in refs))
+        reference = next(row for row in refs if row['kind'] == 'assertion')
+        fragment = client.get(path, params={'version': version, 'binding': binding, 'reference': reference['id']}, headers=headers)
+        test.assertEqual(fragment.status_code, 200, fragment.text)
+        test.assertEqual(fragment.json()['reference']['quote'], 'Literal source fragment')
+        test.assertNotIn('private_note', fragment.text)
+        stale = client.get(path, params={'version': 'ffffffff-ffff-ffff-ffff-ffffffffffff', 'binding': binding}, headers=headers)
+        test.assertEqual(stale.status_code, 409)
+        foreign = client.get(path, params={'version': version, 'binding': 'ffffffff-ffff-ffff-ffff-ffffffffffff'}, headers=headers)
+        test.assertEqual(foreign.status_code, 404)
+        invalid = client.get(path, params={'version': version, 'reference': 'invalid'}, headers=headers)
+        test.assertEqual(invalid.status_code, 422)
+        unknown = client.get(path, params={'version': version, 'binding': binding, 'reference': '0'*64}, headers=headers)
+        test.assertEqual(unknown.status_code, 404)
+        client.cookies.clear()
+        test.assertEqual(client.get(path, params={'version': version}, headers=headers).status_code, 401)
+        with connections() as db:
+            after = db.execute('SELECT (SELECT count(*) FROM governance.entity_revisions),(SELECT count(*) FROM governance.publications),(SELECT count(*) FROM editorial.private_item_reports)').fetchone()
+        test.assertEqual(before, after)
+    finally:
+        owner.doCleanups()
+
+
+@unittest.skipUnless(DSN, 'requires an explicitly owned field-evidence SQL fixture')
+class MapFieldEvidenceHTTPTests(unittest.TestCase):
+    """Keep standalone invocation subject to the same owned-target guard."""
+
+    def test_exact_card_sources_and_nonmutating_reads(self):
+        """Exercise real SQL through production cookie, version and bounded read transport."""
+        exercise_field_evidence(self, lambda: psycopg.connect(DSN))

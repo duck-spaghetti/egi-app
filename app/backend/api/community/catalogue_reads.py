@@ -189,6 +189,27 @@ class CatalogueReads:
                                      for interval in schedule.get('intervals') or []]
         return result
 
+    def evidence(self, key, expected, entry, viewed, binding=None, reference=None, language='it'):
+        """Return compact exact-card source associations or one separately authorized fragment."""
+        try:
+            item, version = UUID(str(entry)), UUID(str(viewed))
+            selected_binding = UUID(str(binding)) if binding is not None else None
+        except (ValueError, TypeError, AttributeError):
+            raise LibraryFailure(422, 'invalid_request') from None
+        if not isinstance(expected, dict) or (reference is not None and (not isinstance(reference, str) or len(reference) != 64)):
+            raise LibraryFailure(422, 'invalid_request')
+
+        def select(db):
+            """Keep installation, current ACL and viewed snapshot checks in the same RR."""
+            current = self.snapshot(db, key)
+            if not db.execute("SELECT to_regprocedure('editorial.catalogue_field_evidence(text,uuid,uuid,uuid,uuid,jsonb,text,text)') IS NOT NULL").fetchone()[0]:
+                raise LibraryFailure(503, 'field_evidence_unavailable')
+            mode, pid = self.resolve(key)
+            value = db.execute('SELECT editorial.catalogue_field_evidence(%s,%s,%s,%s,%s,%s,%s,%s)',
+                (mode, pid, item, version, selected_binding, Jsonb(expected), language, reference)).fetchone()[0]
+            return Library.bounded({**current, **value})
+        return self.run(select)
+
     def read(self, kind, key, expected, *, filters=None, offset=0, limit=50, language='it', entry=None):
         """Read one page/secondary result with an exact expected snapshot in this RR."""
         if kind not in ('page', 'detail', 'taxonomy', 'facets') or not isinstance(expected, dict) or (filters is not None and not isinstance(filters, dict)):

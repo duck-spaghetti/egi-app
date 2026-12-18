@@ -1,0 +1,70 @@
+import {escapeHtml} from '../../format.js';
+/** Number actual source identities once per card, independently of field order. */
+export function sourceNumbers(references){return new Map([...new Set(references.map(ref=>String(ref.source_id)))].sort().map((source,index)=>[source,index+1]));}
+const aliases={cost:'costs',classifications:'prestations'};
+const fieldLabels={name:'Nome',description:'Descrizione',contacts:'Contatti',schedules:'Orari',prestations:'Prestazioni',conditions:'Accesso e destinatari',costs:'Costi',organizations:'Ente'};
+/** Own compact field references and one cancellable quotation popup for the exact selected card. */
+export function createFieldEvidence({loader,scope,translate:t}){
+ let generation=0,controller=null,dialog=null;
+ function clear(){generation++;controller?.abort();controller=null;dialog?.remove();dialog=null;}
+ scope.own(clear);
+ const label=field=>t('map.evidence.fields.'+field,{},fieldLabels[field]||field);
+ function unavailable(error){return t(error?.code==='catalogue_changed'?'map.evidence.stale':'map.evidence.unavailable',{},error?.code==='catalogue_changed'?'La versione è cambiata. Ricarica il contesto per consultare le fonti.':'Fonte non disponibile per questa versione o per i permessi attuali.');}
+ function originalLink(value){try{const url=new URL(value);return ['http:','https:'].includes(url.protocol)&&!url.username&&!url.password?url.href:null;}catch{return null;}}
+ /** Opening a reference reads one retained passage, never a full capture or a sibling's evidence. */
+ function open(button,refs,numbers,poi,language,current){
+  if(!current())return;dialog?.remove();const own=document.createElement('dialog');dialog=own;own.className='collection-dialog r2-evidence-dialog map-evidence-dialog';own.setAttribute('aria-labelledby','map-evidence-title');
+  const number=numbers.get(String(refs[0].source_id)),field=aliases[refs[0].field]||refs[0].field;
+  own.innerHTML=`<header><h2 id="map-evidence-title">${escapeHtml(t('map.evidence.title',{},'Fonte'))} <bdi>[${number}]</bdi></h2><button type="button" data-evidence-close aria-label="${escapeHtml(t('common.close',{},'Chiudi'))}">×</button></header>
+   <p class="evidence-field-name">${escapeHtml(label(field))}</p><p class="source-card-context">${escapeHtml(poi.title||poi.raw?.name||'')} · ${escapeHtml(poi.address||poi.raw?.place?.address||'')}</p>
+   ${refs.length>1?`<label>${escapeHtml(t('map.evidence.passage',{},'Passaggio della fonte'))}<select data-evidence-passage>${refs.map((ref,index)=>`<option value="${index}">${index+1} · ${escapeHtml(t('map.evidence.kind.'+ref.kind,{},ref.kind))}</option>`).join('')}</select></label>`:''}<article data-evidence-body role="status"></article>`;
+  document.body.append(own);const body=own.querySelector('[data-evidence-body]');let passageGeneration=0,read=null;
+  async function passage(index){
+   const selected=refs[index],request=++passageGeneration;read?.abort();read=new AbortController();
+   body.setAttribute('role','status');body.textContent=t('map.evidence.loading',{},'Caricamento della citazione…');
+   try{
+    const value=await loader.evidence(poi.id,language,selected.id,AbortSignal.any([controller.signal,read.signal]));
+    if(!current()||dialog!==own||request!==passageGeneration||!own.open)return;
+    const ref=value.reference;
+    if(!ref||ref.id!==selected.id||String(ref.source_id)!==String(selected.source_id)||ref.field_key!==selected.field_key)throw Error('Evidence identity mismatch');
+    const href=originalLink(ref.source_url),position=ref.locator,locator=typeof position==='string'?position:position?.page||position?.label||(Number.isInteger(position?.start)&&Number.isInteger(position?.end)?t('map.evidence.characters',{start:position.start,end:position.end},`Caratteri ${position.start}–${position.end}`):'');
+    body.innerHTML=`<h3>${escapeHtml(ref.source_name||'')}</h3><p>${escapeHtml(ref.date||t('map.evidence.no_date',{},'Data non indicata'))}${locator?' · '+escapeHtml(locator):''}</p>
+     <p>${escapeHtml(t('map.evidence.kind.'+ref.kind,{},ref.kind))}${ref.relation&&ref.relation!=='supporting'?' · '+escapeHtml(t('map.evidence.relation.'+ref.relation,{},ref.relation)):''}</p>
+     ${ref.availability==='available'&&ref.quote?`<blockquote class="source-excerpt">${escapeHtml(ref.quote)}</blockquote>`:`<p role="alert">${escapeHtml(t('map.evidence.fragment_unavailable',{},'Il riferimento è conservato, ma il passaggio non è disponibile.'))}</p>`}
+     ${href?`<a href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer">${escapeHtml(t('map.evidence.original',{},'Apri la fonte originale'))}</a>`:''}`;
+   }catch(error){if(!current()||dialog!==own||request!==passageGeneration||read.signal.aborted)return;body.textContent=unavailable(error);body.setAttribute('role','alert');}
+  }
+  own.querySelector('[data-evidence-close]').onclick=()=>own.close();
+  own.querySelector('[data-evidence-passage]')?.addEventListener('change',event=>void passage(Number(event.target.value)),{signal:controller.signal});
+  own.addEventListener('close',()=>{passageGeneration++;read?.abort();own.remove();if(dialog===own)dialog=null;if(current()&&button.isConnected)button.focus();},{once:true});
+  own.showModal();own.querySelector('[data-evidence-close]').focus();void passage(0);
+ }
+ /** Metadata is local to this detail; failures cannot clear the catalogue or retarget another card. */
+ async function load(poi,root,language,isCurrent=()=>true){
+  clear();if(!loader.evidence)return;
+  const request=++generation;controller=new AbortController();const current=()=>request===generation&&!controller?.signal.aborted&&!scope.signal.aborted&&isCurrent();
+  try{
+   const value=await loader.evidence(poi.id,language,null,controller.signal);if(!current())return;
+   const raw=poi.raw||poi;
+   if(value.item_version_id!==(raw.item_version_id||raw.service_revision_id)||(value.binding_id||null)!==(raw.selected_binding_id||null))throw Error('Evidence target mismatch');
+   const refs=value.references;if(!Array.isArray(refs)||refs.length>300||refs.some(ref=>!ref||!/^[0-9a-f]{64}$/.test(ref.id)||typeof ref.source_id!=='string'||!ref.source_id||typeof ref.field_key!=='string'||typeof ref.field!=='string'))throw Error('Invalid field references');
+   const numbers=sourceNumbers(refs),groups=new Map();
+   for(const ref of refs){
+    const field=aliases[ref.field]||ref.field;if(!fieldLabels[field])continue;
+    const hosts=[...root.querySelectorAll('[data-map-field]')].filter(node=>node.dataset.mapField===field&&Number.isInteger(ref.occurrence)&&node.dataset.mapOccurrences?.split(',').includes(String(ref.occurrence)));
+    let host=hosts[0]||root.querySelector(`[data-map-field-group="${field}"]`);
+    if(!host&&field==='name')host=root.querySelector('.service-title');
+    if(!host&&field==='organizations')host=root.querySelector('.service-organizers');
+    if(!host){const sources=root.querySelector('#sec-fonti');if(!sources)continue;host=document.createElement('p');host.dataset.mapFieldGroup=field;host.textContent=label(field);sources.append(host);}
+    const key=JSON.stringify([field,ref.occurrence??null,ref.source_id]);let group=groups.get(key);
+    if(!group){group={host,refs:[]};groups.set(key,group);}group.refs.push(ref);
+   }
+   for(const group of groups.values()){
+    const button=document.createElement('button');button.type='button';button.className='r2-evidence map-field-reference';button.textContent=`[${numbers.get(String(group.refs[0].source_id))}]`;
+    button.setAttribute('aria-label',`${t('map.evidence.title',{},'Fonte')} ${button.textContent} · ${label(aliases[group.refs[0].field]||group.refs[0].field)}`);
+    button.addEventListener('click',()=>open(button,group.refs,numbers,poi,language,current),{signal:controller.signal});const sup=document.createElement('sup');sup.className='r2-reference';sup.append(button);group.host.append(' ',sup);
+   }
+  }catch(error){if(!current())return;const sources=root.querySelector('#sec-fonti');if(sources){const note=document.createElement('p');note.setAttribute('role','status');note.textContent=unavailable(error);sources.append(note);}}
+ }
+ return {load,clear};
+}

@@ -4,7 +4,7 @@ import {escapeHtml} from '../../format.js';
 const days=['Lun','Mar','Mer','Gio','Ven','Sab','Dom'];
 const unique=values=>[...new Map(values.map(value=>[value.id,value])).values()];
 const evidence=(key,values=[])=>values.length?`<sup class="r2-reference"><button type="button" class="r2-evidence" data-r2-evidence="${escapeHtml(key)}" aria-label="Mostra ${unique(values).length} ${unique(values).length===1?'osservazione originale':'osservazioni originali'}">[${unique(values).length}]</button></sup>`:'';
-const section=(id,title,content)=>`<section class="detail-section service-section" id="sec-${escapeHtml(id)}"><h3>${title}</h3>${content}</section>`;
+const section=(id,title,content)=>`<section class="detail-section service-section" id="sec-${escapeHtml(id)}"><h3 data-map-field-group="${id==='orari'?'schedules':id==='contatti'?'contacts':''}">${title}</h3>${content}</section>`;
 const clock=v=>`${v.start}–${v.end}${v.overnight?' (+1 giorno)':''}`;
 
 /** Replace known trial-only scope prefixes with a native keyboard-operable warning. */
@@ -35,20 +35,20 @@ export function r2Info(raw, {sectionId='info'}={}){
    return ['Pasti pronti','Generi alimentari','Consulenza e assistenza legale'].includes(p.label)&&details.length
      ? p.label+' · '+details.join(', ') : p.label;
  };
- const prestationBody=[...grouped.values()].map(p=>`<${prestationTag} class="r2-prestation">${trial?trialScopeText(caption(p),p.scope==='unknown'):escapeHtml(caption(p))} ${evidence('prestation:'+p.indexes.join(','),p.evidence)}</${prestationTag}>`).join('')+extra.map(a=>`<${prestationTag} class="r2-prestation">${trial?trialScopeText(a.label,a.scope==='unknown'):escapeHtml(a.label)} ${evidence('activity:'+a.index,a.evidence)}</${prestationTag}>`).join('');
- const prestations=prestationBody?`<h4>Prestazioni</h4><div class="r2-prestations">${prestationBody}</div>`:'';
+ const prestationBody=[...grouped.values()].map(p=>`<${prestationTag} class="r2-prestation" data-map-field="prestations" data-map-occurrences="${p.indexes.join(',')}">${trial?trialScopeText(caption(p),p.scope==='unknown'):escapeHtml(caption(p))} ${evidence('prestation:'+p.indexes.join(','),p.evidence)}</${prestationTag}>`).join('')+extra.map(a=>`<${prestationTag} class="r2-prestation">${trial?trialScopeText(a.label,a.scope==='unknown'):escapeHtml(a.label)} ${evidence('activity:'+a.index,a.evidence)}</${prestationTag}>`).join('');
+ const prestations=prestationBody?`<h4 data-map-field-group="prestations">Prestazioni</h4><div class="r2-prestations">${prestationBody}</div>`:'';
  const descriptions=[...(d.description?[{text:d.description,key:'description',evidence:d.description_evidence}]:[]),...activities.filter(a=>a.role==='course'&&a.label!==d.description).map(a=>({text:a.label,key:'activity:'+a.index,evidence:a.evidence}))];
- const prose=descriptions.length?`<h4>Descrizione</h4>${descriptions.map(item=>`<${copyTag} class="source-hours-text">${trial?trialScopeText(item.text):escapeHtml(item.text)} ${evidence(item.key,item.evidence)}</${copyTag}>`).join('')}`:'';
+ const prose=descriptions.length?`<h4 data-map-field-group="description">Descrizione</h4>${descriptions.map(item=>`<${copyTag} class="source-hours-text">${trial?trialScopeText(item.text):escapeHtml(item.text)} ${evidence(item.key,item.evidence)}</${copyTag}>`).join('')}`:'';
  const conditions=(d.conditions||[]).map((c,i)=>({...c,index:i}));
- const conditionList=values=>values.length?`<ul class="r2-facts">${values.map(c=>`<li>${trial?trialScopeText(c.text,c.scope==='unknown'):(c.scope==='unknown'&&['booking','referral'].includes(c.type)?'Ambito da chiarire · ':'')+escapeHtml(c.text||'')} ${evidence('condition:'+c.index,c.evidence)}</li>`).join('')}</ul>`:'';
+ const conditionList=values=>values.length?`<ul class="r2-facts">${values.map(c=>`<li data-map-field="conditions" data-map-occurrences="${c.index}">${trial?trialScopeText(c.text,c.scope==='unknown'):(c.scope==='unknown'&&['booking','referral'].includes(c.type)?'Ambito da chiarire · ':'')+escapeHtml(c.text||'')} ${evidence('condition:'+c.index,c.evidence)}</li>`).join('')}</ul>`:'';
  const access=conditionList(conditions.filter(c=>c.type!=='audience'));
  const audience=conditionList(conditions.filter(c=>c.type==='audience'));
  const costValues={free:'Gratuito',paid:'A pagamento',contribution:'Con contributo',variable:'Variabile',unknown:'Da verificare'};
  const costText=c=>{const label=costValues[c.state],text=String(c.text||'').trim();return c.state==='unknown'&&text?text:label&&text&&label.toLocaleLowerCase()!==text.toLocaleLowerCase()?`${label} · ${text}`:label||text||'Da verificare';};
  const costs=(d.costs||[]).map((c,i)=>trial
-  ? `<div class="trial-card-copy">${trialScopeText(costText(c),c.scope==='unknown'||/^(?:Ambito|Applicabilità) da chiarire/i.test(c.text||''))} ${evidence('cost:'+i,c.evidence)}</div>`
+  ? `<div class="trial-card-copy" data-map-field="costs" data-map-occurrences="${i}">${trialScopeText(costText(c),c.scope==='unknown'||/^(?:Ambito|Applicabilità) da chiarire/i.test(c.text||''))} ${evidence('cost:'+i,c.evidence)}</div>`
   : `<p><strong>Costi:</strong> ${c.scope==='unknown'&&c.text?.startsWith('Ambito da chiarire')?'Applicabilità da chiarire · ':''}${escapeHtml(costValues[c.state]||c.text||'Da verificare')} ${evidence('cost:'+i,c.evidence)}</p>`).join('');
- const admission=trial?(access?`<h4>Indicazioni di accesso</h4>${access}`:'')+(costs?`<h4>Costi</h4>${costs}`:''):access||costs?`<h4>Indicazioni di accesso</h4>${access}${costs}`:'';
+ const admission=trial?(access?`<h4 data-map-field-group="conditions">Indicazioni di accesso</h4>${access}`:'')+(costs?`<h4 data-map-field-group="costs">Costi</h4>${costs}`:''):access||costs?`<h4 data-map-field-group="conditions">Indicazioni di accesso</h4>${access}${costs}`:'';
  const variants=(d.variants||[]).filter(v=>v.field==='/service/description').map((v,i)=>`<details class="r2-variants"><summary>Altre descrizioni conservate dalle fonti</summary>${v.values.filter(text=>text!==d.description).map(text=>`<p>${escapeHtml(text)}</p>`).join('')}${evidence('variant:'+d.variants.indexOf(v),v.evidence)}</details>`).join('');
  const sites=(d.directory_sites||[]).length?`<h4>Sedi indicate dalla fonte</h4><ul class="r2-facts">${d.directory_sites.map((site,i)=>`<li>${escapeHtml(site.address||'Indirizzo non indicato')} ${evidence('site:'+i,site.evidence)}${site.contacts.length?`<ul>${site.contacts.map(c=>`<li>${escapeHtml(c.display||c.literal||c.value)}</li>`).join('')}</ul>`:''}</li>`).join('')}</ul><p>Le sedi conservano i recapiti locali; non attestano da sole servizi attivi.</p>`:'';
  return section(sectionId,'Informazioni',prestations+prose+variants+sites+admission+(audience?`<h4>Destinatari</h4>${audience}`:'')||'<p>La fonte non fornisce altre informazioni.</p>');
@@ -82,7 +82,7 @@ export function r2Hours(raw, {sectionId='orari'}={}){
  const warning=schedules.some(s=>s.review_state)?'<h4>Orari discordanti</h4><p>Sono presenti indicazioni diverse. Verifica gli orari con il servizio.</p>':'';
  const variants=(d.variants||[]).filter(v=>v.field==='/schedules').map(v=>`<details class="r2-variants"><summary>Altri orari conservati dalle fonti</summary>${v.values.map(slots=>`<p>${escapeHtml(Array.isArray(slots)?[...new Set(slots.map(slot=>slot.text||''))].join('; '):typeof slots==='string'?slots:JSON.stringify(slots))}</p>`).join('')}${evidence('variant:'+d.variants.indexOf(v),v.evidence)}</details>`).join('');
  const preference=d.source_preference?`<p>Orari di riferimento: ${escapeHtml(d.source_preference.source)}.</p>`:'';
- return section(sectionId,'Orari',preference+variants+warning+(groups.size?[...groups.values()].map(g=>`<div class="r2-hours-row">${g.title?`<h4>${escapeHtml(g.title)}</h4>`:''}<p>${g.days.length?`<strong>${[...new Set(g.days)].sort().map(n=>days[n-1]).join(' · ')}</strong> `:''}${escapeHtml(g.text)} ${evidence('schedule:'+g.keys.join(','),g.evidence)}</p></div>`).join(''):unassigned?'<p>Orari presenti nella fonte, da attribuire a questo servizio.</p>':'<p>Orari non indicati.</p>'));
+ return section(sectionId,'Orari',preference+variants+warning+(groups.size?[...groups.values()].map(g=>`<div class="r2-hours-row" data-map-field="schedules" data-map-occurrences="${g.keys.join(',')}">${g.title?`<h4>${escapeHtml(g.title)}</h4>`:''}<p>${g.days.length?`<strong>${[...new Set(g.days)].sort().map(n=>days[n-1]).join(' · ')}</strong> `:''}${escapeHtml(g.text)} ${evidence('schedule:'+g.keys.join(','),g.evidence)}</p></div>`).join(''):unassigned?'<p>Orari presenti nella fonte, da attribuire a questo servizio.</p>':'<p>Orari non indicati.</p>'));
 }
 
 // A service may list both its own page and its provider's home page.
@@ -117,7 +117,7 @@ export function r2Contacts(raw,renderContact, {sectionId='contatti'}={}){
  return section(sectionId,'Contatti',groups.size?`<div class="r2-contacts">${[...groups.values()].map(c=>{
   const value=c.display||c.literal||c.value,href=c.channel==='phone'&&/^\+?[0-9]{6,15}$/.test(c.value)?'tel:'+c.value:c.channel==='email'&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c.value)?'mailto:'+c.value:c.channel==='website'&&/^https?:\/\//i.test(c.value)?c.value:null;
   const contact={type:c.channel,value,label:value,source_note:[...new Set(c.purposes)].join(' · '),dial:c.channel==='phone'&&href?c.value:null};
-  return `<div class="r2-contact-row">${href&&renderContact?renderContact(contact, websiteLabel(c, raw.r2_detail.contacts)):`<p>${escapeHtml(value)}<small>${labels[c.channel]||'Contatto'}</small></p>`}${evidence('contact:'+c.keys.join(','),c.evidence)}</div>`;
+  return `<div class="r2-contact-row" data-map-field="contacts" data-map-occurrences="${c.keys.join(',')}">${href&&renderContact?renderContact(contact, websiteLabel(c, raw.r2_detail.contacts)):`<p>${escapeHtml(value)}<small>${labels[c.channel]||'Contatto'}</small></p>`}${evidence('contact:'+c.keys.join(','),c.evidence)}</div>`;
  }).join('')}</div>`:'<p>Contatti non indicati.</p>');
 }
 

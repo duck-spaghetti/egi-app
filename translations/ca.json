@@ -3,14 +3,55 @@
     "title": "Zoom del text"
   },
   "map": {
-    "group": {"one": "{count} fitxa en aquest grup", "many": "{count} fitxes en aquest grup", "selected": "Conté la fitxa seleccionada", "frame": "Enquadra el grup"},
-    "controls": {"title": "Controls del mapa", "zoom_in": "Apropa", "zoom_out": "Allunya", "north": "Orienta al nord", "bearing": "Orientació {bearing}°"},
-    "engine": {"menu": "Menú del mapa","light": "Mapa lleuger", "full": "Torna al mapa complet", "unavailable": "Mapa complet no disponible. Pots utilitzar el mapa lleuger."},
-    "browse": {"hide": "Amaga els filtres", "show": "Mostra els filtres", "top": "Torna a dalt", "all": "Totes les categories"},
-    "refine": {"active": "Filtres addicionals actius","title": "Afina la cerca", "audiences": "Persones destinatàries", "costs": "Costos", "access": "Condicions d’accés", "levels": "Nivells dels cursos", "meals": "Tipus d’àpat", "free": "Gratuït", "paid": "De pagament", "contribution": "Amb aportació", "variable": "Variable", "unknown": "Inclou els valors no indicats", "remove": "Treu el filtre", "opening": "Obertura", "now": "Obert ara", "at": "Data i hora locals del servei", "reset": "Restableix els filtres addicionals", "active": "Filtres addicionals actius"},
+    "group": {
+      "one": "{count} fitxa en aquest grup",
+      "many": "{count} fitxes en aquest grup",
+      "selected": "Conté la fitxa seleccionada",
+      "frame": "Enquadra el grup"
+    },
+    "controls": {
+      "title": "Controls del mapa",
+      "zoom_in": "Apropa",
+      "zoom_out": "Allunya",
+      "north": "Orienta al nord",
+      "bearing": "Orientació {bearing}°"
+    },
+    "engine": {
+      "menu": "Menú del mapa",
+      "light": "Mapa lleuger",
+      "full": "Torna al mapa complet",
+      "unavailable": "Mapa complet no disponible. Pots utilitzar el mapa lleuger."
+    },
+    "browse": {
+      "hide": "Amaga els filtres",
+      "show": "Mostra els filtres",
+      "top": "Torna a dalt",
+      "all": "Totes les categories"
+    },
+    "refine": {
+      "active": "Filtres addicionals actius",
+      "title": "Afina la cerca",
+      "audiences": "Persones destinatàries",
+      "costs": "Costos",
+      "access": "Condicions d’accés",
+      "levels": "Nivells dels cursos",
+      "meals": "Tipus d’àpat",
+      "free": "Gratuït",
+      "paid": "De pagament",
+      "contribution": "Amb aportació",
+      "variable": "Variable",
+      "unknown": "Inclou els valors no indicats",
+      "remove": "Treu el filtre",
+      "opening": "Obertura",
+      "now": "Obert ara",
+      "at": "Data i hora locals del servei",
+      "reset": "Restableix els filtres addicionals"
+    },
     "filter_count": "{label}: {count} serveis",
     "location_choices": "Tria la fitxa de la ubicació que vols.",
-    "preview": {"exit": "Torna al mapa"},
+    "preview": {
+      "exit": "Torna al mapa"
+    },
     "walk": {
       "pace": "Velocitat de caminada",
       "pace_description": "S’utilitza per calcular els temps de trajecte a peu"
@@ -118,7 +159,38 @@
     "category_browse": "Categories de serveis",
     "all_subcategories": "Totes",
     "subcategory_browse": "Tipus de servei",
-    "reset_filters": "Neteja els filtres"
+    "reset_filters": "Neteja els filtres",
+    "evidence": {
+      "title": "Font",
+      "passage": "Passatge de la font",
+      "loading": "S’està carregant la citació…",
+      "no_date": "Data no indicada",
+      "original": "Obre la font original",
+      "fragment_unavailable": "La referència es conserva, però aquest passatge no està disponible.",
+      "unavailable": "Font no disponible per a aquesta versió o amb els permisos actuals.",
+      "stale": "La versió ha canviat. Torna a carregar el context per consultar-ne les fonts.",
+      "kind": {
+        "assertion": "Afirmació de la font",
+        "interpretation": "Interpretació",
+        "alternative": "Alternativa"
+      },
+      "relation": {
+        "context": "Context",
+        "contradicting": "Evidència contradictòria"
+      },
+      "fields": {
+        "name": "Nom",
+        "description": "Descripció",
+        "contacts": "Contactes",
+        "schedules": "Horaris",
+        "prestations": "Prestacions",
+        "conditions": "Accés i destinataris",
+        "costs": "Costos",
+        "organizations": "Entitat"
+      },
+      "characters": "Caràcters {start}–{end}",
+      "introduction": "Les referències al costat dels camps obren les fonts disponibles per a aquesta versió."
+    }
   },
   "favorites": {
     "menuDescription": "Llistes i preferits",

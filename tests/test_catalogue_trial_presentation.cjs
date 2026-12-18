@@ -26,7 +26,7 @@ const {environment} = require('./module_fixture.cjs');
   const invalid = {...poi, raw: {...raw, catalogue_details: {...details, schedules: 'invalid'}}};
   assert.match(model.renderInfoSection(invalid), /Dettagli strutturati di questa versione non disponibili/);
   assert.equal(model.renderHoursSection(invalid), '');
-  assert.match(information, /<h4>Costi<\/h4><div class="trial-card-copy">Gratuito/);
+  assert.match(information, /<h4[^>]*>Costi<\/h4><div class="trial-card-copy"[^>]*>Gratuito/);
   assert.doesNotMatch(information, /<strong>Costi:/);
   const scopedText = 'Ambito da chiarire · Ambito da chiarire (scheda condivisa): Centro di ascolto <originale>';
   const scoped = {...poi, raw:{...raw, catalogue_details:{...details, conditions:[
@@ -34,7 +34,7 @@ const {environment} = require('./module_fixture.cjs');
     {type:'referral',text:'Testo con Ambito da chiarire: nel mezzo'}]}}};
   const scopedBefore=JSON.stringify(scoped);
   const scopedMarkup=model.renderInfoSection(scoped);
-  assert.match(scopedMarkup, /<li>Centro di ascolto &lt;originale&gt; <details/);
+  assert.match(scopedMarkup, /<li[^>]*>Centro di ascolto &lt;originale&gt; <details/);
   assert.match(scopedMarkup, /aria-label="Ambito da chiarire"/);
   assert.match(scopedMarkup, /Testo con Ambito da chiarire: nel mezzo/);
   assert.equal((scopedMarkup.match(/class="trial-scope-warning"/g)||[]).length,2);

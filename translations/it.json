@@ -29,11 +29,50 @@
     "open_map": "Apri la mappa"
   },
   "map": {
-    "group": {"one": "{count} scheda nel gruppo", "many": "{count} schede nel gruppo", "selected": "Contiene la scheda selezionata", "frame": "Inquadra il gruppo"},
-    "controls": {"title": "Controlli della mappa", "zoom_in": "Avvicina", "zoom_out": "Allontana", "north": "Orienta a nord", "bearing": "Orientamento {bearing}°"},
-    "engine": {"menu": "Menu della mappa","light": "Mappa leggera", "full": "Torna alla mappa completa", "unavailable": "Mappa completa non disponibile. Puoi usare la mappa leggera."},
-    "browse": {"hide": "Nascondi filtri", "show": "Mostra filtri", "top": "Torna su", "all": "Tutte le categorie"},
-    "refine": {"active": "Filtri aggiuntivi attivi","title": "Affina la ricerca", "audiences": "Destinatari", "costs": "Costi", "access": "Modalità di accesso", "levels": "Livelli dei corsi", "meals": "Tipo di pasto", "free": "Gratuito", "paid": "A pagamento", "contribution": "Con contributo", "variable": "Variabile", "unknown": "Includi anche i non indicati", "remove": "Rimuovi filtro", "opening": "Apertura", "now": "Aperto ora", "at": "Data e ora locali del servizio", "reset": "Azzera filtri aggiuntivi", "active": "Filtri aggiuntivi attivi"},
+    "group": {
+      "one": "{count} scheda nel gruppo",
+      "many": "{count} schede nel gruppo",
+      "selected": "Contiene la scheda selezionata",
+      "frame": "Inquadra il gruppo"
+    },
+    "controls": {
+      "title": "Controlli della mappa",
+      "zoom_in": "Avvicina",
+      "zoom_out": "Allontana",
+      "north": "Orienta a nord",
+      "bearing": "Orientamento {bearing}°"
+    },
+    "engine": {
+      "menu": "Menu della mappa",
+      "light": "Mappa leggera",
+      "full": "Torna alla mappa completa",
+      "unavailable": "Mappa completa non disponibile. Puoi usare la mappa leggera."
+    },
+    "browse": {
+      "hide": "Nascondi filtri",
+      "show": "Mostra filtri",
+      "top": "Torna su",
+      "all": "Tutte le categorie"
+    },
+    "refine": {
+      "active": "Filtri aggiuntivi attivi",
+      "title": "Affina la ricerca",
+      "audiences": "Destinatari",
+      "costs": "Costi",
+      "access": "Modalità di accesso",
+      "levels": "Livelli dei corsi",
+      "meals": "Tipo di pasto",
+      "free": "Gratuito",
+      "paid": "A pagamento",
+      "contribution": "Con contributo",
+      "variable": "Variabile",
+      "unknown": "Includi anche i non indicati",
+      "remove": "Rimuovi filtro",
+      "opening": "Apertura",
+      "now": "Aperto ora",
+      "at": "Data e ora locali del servizio",
+      "reset": "Azzera filtri aggiuntivi"
+    },
     "filter_count": "{label}: {count} servizi",
     "location_choices": "Scegli la scheda nella sede desiderata.",
     "remote_services": "Servizi a distanza",
@@ -254,7 +293,38 @@
     "subcategory_browse": "Tipi di servizio",
     "reset_filters": "Azzera filtri",
     "community_entry": "EGI Community",
-    "community_description": "Preparazioni, contributi e catalogo"
+    "community_description": "Preparazioni, contributi e catalogo",
+    "evidence": {
+      "title": "Fonte",
+      "passage": "Passaggio della fonte",
+      "loading": "Caricamento della citazione…",
+      "no_date": "Data non indicata",
+      "original": "Apri la fonte originale",
+      "fragment_unavailable": "Il riferimento è conservato, ma il passaggio non è disponibile.",
+      "unavailable": "Fonte non disponibile per questa versione o per i permessi attuali.",
+      "stale": "La versione è cambiata. Ricarica il contesto per consultare le fonti.",
+      "kind": {
+        "assertion": "Asserzione della fonte",
+        "interpretation": "Interpretazione",
+        "alternative": "Alternativa"
+      },
+      "relation": {
+        "context": "Contesto",
+        "contradicting": "Evidenza discordante"
+      },
+      "fields": {
+        "name": "Nome",
+        "description": "Descrizione",
+        "contacts": "Contatti",
+        "schedules": "Orari",
+        "prestations": "Prestazioni",
+        "conditions": "Accesso e destinatari",
+        "costs": "Costi",
+        "organizations": "Ente"
+      },
+      "characters": "Caratteri {start}–{end}",
+      "introduction": "I riferimenti accanto ai campi aprono le fonti disponibili per questa versione."
+    }
   },
   "contribute": {
     "title": "Nuovo servizio",

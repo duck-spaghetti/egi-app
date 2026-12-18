@@ -2,7 +2,7 @@
 
 Owner: App Map. This guide describes the approved EGI-276–291 continuation on
 `ms/egi-map`; implementation/acceptance state remains on the owning Linear tickets.
-Milestone A is locally verified and in human review. B is locally verified and in human review; C is pending.
+Milestone A is locally verified and in human review. B is locally verified and in human review; C is in progress.
 No remote Git delivery or retained-target migration is authorized by this guide.
 
 The preceding approved association-card scope remains in [local catalogue](../live-catalogue.md).
@@ -213,3 +213,41 @@ failed; the subsequent Python result is separate evidence.
 The historical Integration manifest remains blocked by its missing pinned sibling,
 as recorded for A; the owned Map task suite and native A provider checks are separate
 evidence. Human acceptance and physical-phone checks remain open on the tickets.
+
+## Map refinements C02 — EGI-287
+
+The Map reads compact field associations for the exact viewed item/version/binding
+through `/api/community/catalogo/{item}/fonti`, using the existing authenticated RR
+catalogue snapshot. The database owns this contract in `docs/contracts/map-field-evidence.md`
+(migration 123); the app does not reconstruct source associations from display text.
+
+Each source identity receives one card-local number, reused beside the fields it
+supports. Row-specific references attach to their actual retained occurrences;
+collection-level references attach to their heading. A source-field summary remains
+available when no inline anchor exists. An explicit site override cannot inherit a
+common citation. Source numbers are not observation counts or catalogue row numbers.
+
+Opening a number loads one bounded quotation. Multiple retained passages for that
+field/source are selectable within the same popup. It identifies the source, date,
+readable page/character locator, original HTTP(S) link and assertion, interpretation
+or alternative kind. Unavailable fragments, stale snapshots and revoked permissions
+are explicit. No local artifact paths, raw assertion dossier or fabricated copy link
+is exposed. The selected card remains behind the popup; Escape/close returns focus.
+
+Evidence reads have local failure handling: they do not clear the catalogue or choose
+another card. Selection/language changes and disposal abort old reads and remove the
+popup. The source protocol is optional on older compositions: absence yields an
+unavailable-source note, with no dummy reference. The retained Rome schema is not
+migrated by this work. Its running preview cannot establish the new provider contract.
+
+Actual owned PostgreSQL → B101 → HTTP checks pass for exact quoted content, private
+and published separation, stale/foreign/invalid targets, unknown reference, missing
+cookie and unchanged revision/publication/report counts. Browser fixtures pass shared
+source numbers across fields, lazy fragments, alternatives, 403/409 handling, focus
+return and late old-card responses. Italian 629 px and Arabic 320 px / 200% text
+views were visually inspected; the narrow title/close layout was corrected.
+
+Quick passed 311 checks and failed two old test scopes missing the real Lifecycle
+interface. Both fixtures were corrected and their focused reruns passed, alongside
+service detail, trial presentation, live catalogue and lint checks. The original
+Quick result is retained; whole-milestone Complete/review remains C06 work.

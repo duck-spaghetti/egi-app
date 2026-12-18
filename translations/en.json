@@ -29,11 +29,50 @@
     "open_map": "Open the map"
   },
   "map": {
-    "group": {"one": "{count} card in this group", "many": "{count} cards in this group", "selected": "Contains the selected card", "frame": "Frame this group"},
-    "controls": {"title": "Map controls", "zoom_in": "Zoom in", "zoom_out": "Zoom out", "north": "Orient north", "bearing": "Bearing {bearing}°"},
-    "engine": {"menu": "Map menu","light": "Lightweight map", "full": "Return to complete map", "unavailable": "Complete map unavailable. You can use the lightweight map."},
-    "browse": {"hide": "Hide filters", "show": "Show filters", "top": "Back to top", "all": "All categories"},
-    "refine": {"active": "Active extra filters","title": "Refine search", "audiences": "Who it is for", "costs": "Cost", "access": "Access requirements", "levels": "Course levels", "meals": "Meal type", "free": "Free", "paid": "Paid", "contribution": "Contribution", "variable": "Variable", "unknown": "Include unspecified values", "remove": "Remove filter", "opening": "Opening hours", "now": "Open now", "at": "Service local date and time", "reset": "Reset extra filters", "active": "Extra filters active"},
+    "group": {
+      "one": "{count} card in this group",
+      "many": "{count} cards in this group",
+      "selected": "Contains the selected card",
+      "frame": "Frame this group"
+    },
+    "controls": {
+      "title": "Map controls",
+      "zoom_in": "Zoom in",
+      "zoom_out": "Zoom out",
+      "north": "Orient north",
+      "bearing": "Bearing {bearing}°"
+    },
+    "engine": {
+      "menu": "Map menu",
+      "light": "Lightweight map",
+      "full": "Return to complete map",
+      "unavailable": "Complete map unavailable. You can use the lightweight map."
+    },
+    "browse": {
+      "hide": "Hide filters",
+      "show": "Show filters",
+      "top": "Back to top",
+      "all": "All categories"
+    },
+    "refine": {
+      "active": "Extra filters active",
+      "title": "Refine search",
+      "audiences": "Who it is for",
+      "costs": "Cost",
+      "access": "Access requirements",
+      "levels": "Course levels",
+      "meals": "Meal type",
+      "free": "Free",
+      "paid": "Paid",
+      "contribution": "Contribution",
+      "variable": "Variable",
+      "unknown": "Include unspecified values",
+      "remove": "Remove filter",
+      "opening": "Opening hours",
+      "now": "Open now",
+      "at": "Service local date and time",
+      "reset": "Reset extra filters"
+    },
     "filter_count": "{label}: {count} services",
     "location_choices": "Choose the card at the location you want.",
     "remote_services": "Remote services",
@@ -251,7 +290,38 @@
     "category_browse": "Service categories",
     "all_subcategories": "All",
     "subcategory_browse": "Service types",
-    "reset_filters": "Clear filters"
+    "reset_filters": "Clear filters",
+    "evidence": {
+      "title": "Source",
+      "passage": "Source passage",
+      "loading": "Loading quotation…",
+      "no_date": "Date not provided",
+      "original": "Open original source",
+      "fragment_unavailable": "The reference is retained, but this passage is unavailable.",
+      "unavailable": "Source unavailable for this version or your current permissions.",
+      "stale": "The version has changed. Reload the context to inspect its sources.",
+      "kind": {
+        "assertion": "Source assertion",
+        "interpretation": "Interpretation",
+        "alternative": "Alternative"
+      },
+      "relation": {
+        "context": "Context",
+        "contradicting": "Contradicting evidence"
+      },
+      "fields": {
+        "name": "Name",
+        "description": "Description",
+        "contacts": "Contacts",
+        "schedules": "Hours",
+        "prestations": "Services offered",
+        "conditions": "Access and recipients",
+        "costs": "Costs",
+        "organizations": "Provider"
+      },
+      "characters": "Characters {start}–{end}",
+      "introduction": "References beside fields open the sources available for this version."
+    }
   },
   "contribute": {
     "title": "New service",

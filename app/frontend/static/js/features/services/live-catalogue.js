@@ -3,7 +3,7 @@ import {loadMapProjection} from './map-projection.js';
 import {sourceScheduleDisplay} from './source-schedule.js';
 import {catalogueRuntime,catalogueSnapshot} from './local-catalogue.js';
 
-/** Adapt context.v1 compact pages; original evidence is never fetched by this loader. */
+/** Adapt context.v1 compact pages; bounded field references/fragments are separate from bulk catalogue reads. */
 export function createLiveCatalogue({context,http,scope,cleanup=(url,options)=>globalThis.fetch(url,options)}){
  const runtime=catalogueRuntime(context),selected=context.localCatalogue;
  const descriptor=runtime?.selected||selected;
@@ -19,11 +19,11 @@ export function createLiveCatalogue({context,http,scope,cleanup=(url,options)=>g
  abort.signal.addEventListener('abort',cancelProjection,{once:true});
  const cards=new Map();
  const details=new Map();scope.own?.(()=>{abort.abort();details.clear();});
- async function request(path,options={}){
-  const response=await http.request(path,{...options,signal:abort.signal,headers:{'X-EGI-Local-Catalogue':selected.selected,'X-EGI-Catalogue-Snapshot':JSON.stringify(expected),...options.headers}});
+ async function request(path,options={},isolated=false){
+  const response=await http.request(path,{...options,signal:options.signal||abort.signal,headers:{'X-EGI-Local-Catalogue':selected.selected,'X-EGI-Catalogue-Snapshot':JSON.stringify(expected),...options.headers}});
   const value=await response.json();scope.check();
-  if(!response.ok){runtime?.error(value);throw Object.assign(Error(value.error||'context_unavailable'),value,{code:value.error||'context_unavailable'});}
-  if(value.context_key!==expected.context_key||value.catalogue_revision!==expected.catalogue_revision||value.row_schema_version!==1){const error={code:'catalogue_changed',actions:[{key:'reload_context',available:true}]};runtime?.error(error);throw Object.assign(Error(error.code),error);}
+  if(!response.ok){if(!isolated)runtime?.error(value);throw Object.assign(Error(value.error||'context_unavailable'),value,{code:value.error||'context_unavailable'});}
+  if(value.context_key!==expected.context_key||value.catalogue_revision!==expected.catalogue_revision||value.row_schema_version!==1){const error={code:'catalogue_changed',actions:[{key:'reload_context',available:true}]};if(!isolated)runtime?.error(error);throw Object.assign(Error(error.code),error);}
   return value;
  }
  function adapt(row,detail={},siteContext=null,canonicalDisplay=null){
@@ -103,6 +103,14 @@ export function createLiveCatalogue({context,http,scope,cleanup=(url,options)=>g
   const promise=request(`${base}/${encodeURIComponent(parent)}?language=${encodeURIComponent(language)}`).then(value=>adapt(value.item,value.details,value.site_context,value.canonical_display));
   details.set(key,promise);try{const row=await promise;return card?.selected_binding_id?bindingCard(row,card.selected_binding_id):row;}catch(error){details.delete(key);throw error;}
  }
- return {load,services:async language=>(await load(language)).rows,detail,
+ /** Evidence failures stay local to their popup and never clear the readable card. */
+ async function evidence(id,language,reference=null,signal=null){
+  const card=cards.get(String(id));if(!card)throw Object.assign(Error('context_not_found'),{code:'context_not_found'});
+  const params=new URLSearchParams({version:card.item_version_id||card.service_revision_id,language});
+  if(card.selected_binding_id)params.set('binding',card.selected_binding_id);
+  if(reference)params.set('reference',reference);
+  return request(`${base}/${encodeURIComponent(card.parent_item_id||card.id)}/fonti?${params}`,{signal:signal?AbortSignal.any([signal,abort.signal]):abort.signal},true);
+ }
+ return {load,evidence,services:async language=>(await load(language)).rows,detail,
   state:()=>lastPage,clear:()=>{abort.abort();details.clear();cards.clear();lastPage=null;}};
 }

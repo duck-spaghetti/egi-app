@@ -1,5 +1,6 @@
 """Mount only reviewed local catalogue read routes with existing B101 identity."""
 import json
+from uuid import UUID
 from urllib.parse import urlencode
 
 from psycopg.types.json import Jsonb
@@ -148,6 +149,13 @@ def create_catalogue_router(sessions, default_preparation, transitions=None, *, 
         """Read filter facets with the same revision and failure semantics as rows."""
         return response(provider(request).read('facets', selection(request), object_header(request, SNAPSHOT, 16384),
             filters=object_header(request, FILTERS, 4096, True), language=language))
+
+    @router.get('/api/community/catalogo/{entry}/fonti')
+    def evidence(request: Request, entry: UUID, version: UUID, binding: UUID | None = None,
+                 reference: str | None = Query(None, pattern='^[0-9a-f]{64}$'), language: str = 'it'):
+        """Read exact field references without exposing full retained inputs or changing the card."""
+        return response(provider(request).evidence(selection(request), object_header(request, SNAPSHOT, 16384),
+            entry, version, binding, reference, language))
 
     @router.get('/api/community/catalogo/{entry}')
     def detail(request: Request, entry: str, language: str = 'it'):

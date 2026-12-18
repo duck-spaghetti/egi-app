@@ -262,3 +262,38 @@ test('B whole journey retains a crowded binding through controls, location and e
  }
  await page.locator('#sheet-detail [data-close-service]').click();await expect(page.locator('#map-bearing-compass')).toBeVisible();expect(await page.evaluate(()=>window.__journeyIdentity)).toBe(identity);expect(await page.evaluate(()=>window.__fixRequests)).toBe(1);expect(errors).toEqual([]);
 });
+
+for(const [width,language] of [[629,'it'],[320,'ar']])test('field references share source numbers and lazily resolve their own passage '+width+' '+language,async({page},info)=>{
+ const errors=await fixture(page);await page.setViewportSize({width,height:662});if(width===320)await page.addInitScript(()=>window.localStorage.setItem('egi-text-zoom','200'));
+ const source='https://example.invalid/original',ref=(key,field,occurrence=null)=>({id:key.repeat(64),field_key:'common/'+field,field,occurrence,source_id:source,source_name:'Fonte del servizio',source_url:source,date:'2026-12-18',kind:'assertion',relation:'supporting',availability:'available'});
+ const refs=[ref('a','description'),ref('b','contacts',0),{...ref('c','description'),kind:'alternative'},{...ref('d','prestations',0),source_id:'https://example.invalid/other',source_name:'Altra fonte'}];let compact=0,fragments=0,deny=false;
+ await page.route('**/api/community/catalogo/*/fonti?**',async route=>{
+  const url=new URL(route.request().url()),reference=url.searchParams.get('reference');expect(url.searchParams.get('binding')).toBe(id(12));expect(url.searchParams.get('version')).toBe(id(51));
+  if(reference){fragments++;if(deny)return route.fulfill({status:403,json:{error:'permission_denied'}});const selected=refs.find(ref=>ref.id===reference);return route.fulfill({json:{...snapshot,item_version_id:id(51),binding_id:id(12),reference:{...selected,quote:selected.field==='contacts'?'Telefono +390600002':selected.kind==='alternative'?'Una formulazione alternativa conservata':'Passaggio originale della descrizione',locator:'pagina 4'}}});}
+  compact++;return route.fulfill({json:{...snapshot,item_version_id:id(51),binding_id:id(12),references:refs}});
+ });
+ await page.goto(path().replace('lang=it','lang='+language));await page.locator('#view-toggle').click();await page.locator('#poi-list .poi-item').filter({hasText:'Via Y'}).click();await expect(page.locator('#detail-top')).toContainText('Via Y');
+ const description=page.locator('[data-map-field-group="description"] .map-field-reference');await expect(description).toHaveText('[1]');await expect(page.locator('[data-map-field="contacts"] .map-field-reference')).toHaveText('[1]');await expect(page.locator('[data-map-field="prestations"] .map-field-reference')).toHaveText('[2]');expect(compact).toBe(1);expect(fragments).toBe(0);
+ await description.focus();await page.keyboard.press('Enter');const dialog=page.locator('.map-evidence-dialog[open]');await expect(dialog).toContainText('Passaggio originale della descrizione');await expect(dialog).toContainText('pagina 4');await expect(dialog.locator('a')).toHaveAttribute('href',source);expect(fragments).toBe(1);
+ await dialog.locator('[data-evidence-passage]').selectOption('1');await expect(dialog).toContainText('Una formulazione alternativa conservata');expect(fragments).toBe(2);
+ const box=await dialog.boundingBox();expect(box.x).toBeGreaterThanOrEqual(0);expect(box.x+box.width).toBeLessThanOrEqual(width);expect(await dialog.evaluate(node=>node.scrollWidth<=node.clientWidth)).toBe(true);await page.screenshot({path:info.outputPath('field-source-popup.png')});
+ await page.keyboard.press('Escape');await expect(description).toBeFocused();await expect(page.locator('#detail-top')).toContainText('Via Y');
+ deny=true;await page.locator('[data-map-field="contacts"] .map-field-reference').click();await expect(dialog.locator('[role="alert"]')).toBeVisible();await page.keyboard.press('Escape');await expect(page.locator('#detail-top')).toContainText('Via Y');await expect(page.locator('#list-count')).toHaveText('3');expect(errors).toEqual([]);
+});
+
+test('stale field evidence never clears or silently retargets the card',async({page})=>{
+ const errors=await fixture(page);await page.route('**/api/community/catalogo/*/fonti?**',route=>route.fulfill({status:409,json:{error:'catalogue_changed'}}));
+ await page.goto(path());await page.locator('#view-toggle').click();await page.locator('#poi-list .poi-item').filter({hasText:'Via Y'}).click();await expect(page.locator('#detail-top')).toContainText('Via Y');await expect(page.locator('#sec-fonti [role="status"]')).toContainText('versione è cambiata');await expect(page.locator('.map-field-reference')).toHaveCount(0);await expect(page.locator('#list-count')).toHaveText('3');await expect(page.locator('#sec-orari')).toContainText('11:00–12:00');expect(errors).toEqual([]);
+});
+
+test('late source metadata cannot decorate a different selected card',async({page})=>{
+ const errors=await fixture(page);let release,started=0;const gate=new Promise(resolve=>{release=resolve;});
+ await page.route('**/api/community/catalogo/*/fonti?**',async route=>{
+  const url=new URL(route.request().url()),first=url.pathname.includes(id(1));if(first){started++;await gate;}
+  const ref={id:(first?'a':'b').repeat(64),field_key:'common/description',field:'description',occurrence:null,source_id:'https://example.invalid/'+(first?'A':'B'),source_name:first?'Fonte A':'Fonte B',kind:'assertion',relation:'supporting',availability:'available'};
+  try{await route.fulfill({json:{...snapshot,item_version_id:first?id(51):id(52),binding_id:first?id(12):id(13),...(url.searchParams.has('reference')?{reference:{...ref,quote:'Citazione soltanto della scheda B'}}:{references:[ref]})}});}catch{/* The page deliberately aborts the old card's read. */}
+ });
+ await page.goto(path());await page.locator('#view-toggle').click();await page.locator('#poi-list .poi-item').filter({hasText:'Via Y'}).click();await expect.poll(()=>started).toBe(1);
+ await page.locator('#sheet-detail [data-close-service]').click();await page.locator('#service-query').fill('Service B');await page.locator('#poi-list .poi-item').click();await expect(page.locator('#detail-top h2')).toHaveText('Service B');await expect(page.locator('.map-field-reference')).toHaveCount(1);
+ release();await page.locator('.map-field-reference').click();await expect(page.locator('.map-evidence-dialog')).toContainText('Fonte B');await expect(page.locator('.map-evidence-dialog')).toContainText('Citazione soltanto della scheda B');await page.keyboard.press('Escape');await expect(page.locator('#detail-top h2')).toHaveText('Service B');expect(errors).toEqual([]);
+});

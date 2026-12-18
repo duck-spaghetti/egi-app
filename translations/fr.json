@@ -29,11 +29,50 @@
     "open_map": "Ouvrir la carte"
   },
   "map": {
-    "group": {"one": "{count} fiche dans ce groupe", "many": "{count} fiches dans ce groupe", "selected": "Contient la fiche sélectionnée", "frame": "Cadrer ce groupe"},
-    "controls": {"title": "Contrôles de la carte", "zoom_in": "Zoom avant", "zoom_out": "Zoom arrière", "north": "Orienter vers le nord", "bearing": "Orientation {bearing}°"},
-    "engine": {"menu": "Menu de la carte","light": "Carte légère", "full": "Revenir à la carte complète", "unavailable": "Carte complète indisponible. Vous pouvez utiliser la carte légère."},
-    "browse": {"hide": "Masquer les filtres", "show": "Afficher les filtres", "top": "Retour en haut", "all": "Toutes les catégories"},
-    "refine": {"active": "Filtres supplémentaires actifs","title": "Affiner la recherche", "audiences": "Publics concernés", "costs": "Coûts", "access": "Conditions d’accès", "levels": "Niveaux des cours", "meals": "Type de repas", "free": "Gratuit", "paid": "Payant", "contribution": "Participation", "variable": "Variable", "unknown": "Inclure les valeurs non indiquées", "remove": "Retirer le filtre", "opening": "Ouverture", "now": "Ouvert maintenant", "at": "Date et heure locales du service", "reset": "Réinitialiser les filtres supplémentaires", "active": "Filtres supplémentaires actifs"},
+    "group": {
+      "one": "{count} fiche dans ce groupe",
+      "many": "{count} fiches dans ce groupe",
+      "selected": "Contient la fiche sélectionnée",
+      "frame": "Cadrer ce groupe"
+    },
+    "controls": {
+      "title": "Contrôles de la carte",
+      "zoom_in": "Zoom avant",
+      "zoom_out": "Zoom arrière",
+      "north": "Orienter vers le nord",
+      "bearing": "Orientation {bearing}°"
+    },
+    "engine": {
+      "menu": "Menu de la carte",
+      "light": "Carte légère",
+      "full": "Revenir à la carte complète",
+      "unavailable": "Carte complète indisponible. Vous pouvez utiliser la carte légère."
+    },
+    "browse": {
+      "hide": "Masquer les filtres",
+      "show": "Afficher les filtres",
+      "top": "Retour en haut",
+      "all": "Toutes les catégories"
+    },
+    "refine": {
+      "active": "Filtres supplémentaires actifs",
+      "title": "Affiner la recherche",
+      "audiences": "Publics concernés",
+      "costs": "Coûts",
+      "access": "Conditions d’accès",
+      "levels": "Niveaux des cours",
+      "meals": "Type de repas",
+      "free": "Gratuit",
+      "paid": "Payant",
+      "contribution": "Participation",
+      "variable": "Variable",
+      "unknown": "Inclure les valeurs non indiquées",
+      "remove": "Retirer le filtre",
+      "opening": "Ouverture",
+      "now": "Ouvert maintenant",
+      "at": "Date et heure locales du service",
+      "reset": "Réinitialiser les filtres supplémentaires"
+    },
     "filter_count": "{label} : {count} services",
     "location_choices": "Choisissez la fiche du lieu souhaité.",
     "remote_services": "Services à distance",
@@ -251,7 +290,38 @@
     "category_browse": "Catégories de services",
     "all_subcategories": "Toutes",
     "subcategory_browse": "Types de service",
-    "reset_filters": "Réinitialiser les filtres"
+    "reset_filters": "Réinitialiser les filtres",
+    "evidence": {
+      "title": "Source",
+      "passage": "Passage de la source",
+      "loading": "Chargement de la citation…",
+      "no_date": "Date non indiquée",
+      "original": "Ouvrir la source originale",
+      "fragment_unavailable": "La référence est conservée, mais ce passage est indisponible.",
+      "unavailable": "Source indisponible pour cette version ou vos autorisations actuelles.",
+      "stale": "La version a changé. Rechargez le contexte pour consulter ses sources.",
+      "kind": {
+        "assertion": "Assertion de la source",
+        "interpretation": "Interprétation",
+        "alternative": "Alternative"
+      },
+      "relation": {
+        "context": "Contexte",
+        "contradicting": "Élément contradictoire"
+      },
+      "fields": {
+        "name": "Nom",
+        "description": "Description",
+        "contacts": "Contacts",
+        "schedules": "Horaires",
+        "prestations": "Prestations",
+        "conditions": "Accès et destinataires",
+        "costs": "Coûts",
+        "organizations": "Organisme"
+      },
+      "characters": "Caractères {start}–{end}",
+      "introduction": "Les références à côté des champs ouvrent les sources disponibles pour cette version."
+    }
   },
   "contribute": {
     "title": "Nouveau service",

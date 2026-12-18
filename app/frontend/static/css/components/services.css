@@ -906,3 +906,16 @@ table.hours-table th[aria-current="date"] { font-weight:700; }
 .trial-scope-warning>summary::-webkit-details-marker{display:none}
 .trial-scope-warning>summary>span{display:inline-grid;place-items:center;width:16px;height:16px;border-radius:50%;background:#a3540a;color:#fff;font:700 12px/1 'IBM Plex Sans',sans-serif}
 .trial-scope-popup{position:fixed;inset-inline:16px;bottom:24px;z-index:2000;width:fit-content;max-width:calc(100% - 32px);margin-inline:auto;padding:10px 14px;border:1px solid #a3540a;border-radius:8px;background:#fff7e9;color:#563a16;font:600 .875rem/1.4 'IBM Plex Sans',sans-serif;box-shadow:0 3px 14px #0003;overflow-wrap:anywhere}
+
+/* Field references retain a useful pointer target without becoming card actions. */
+.map-field-reference {display:inline-flex;align-items:center;justify-content:center;min-width:36px;min-height:44px;padding:2px 6px;border:0;border-radius:10px;background:transparent;color:var(--ink);font:600 .85rem/1.2 "IBM Plex Sans",system-ui,sans-serif;cursor:pointer}
+.map-field-reference:hover {background:var(--paper-alt,#eee9df)}
+.map-field-reference:focus-visible {outline:2px solid #0570b5;outline-offset:2px}
+.map-evidence-dialog {width:min(640px,calc(100vw - 32px))}
+.map-evidence-dialog>header {display:flex;align-items:start;gap:12px;position:sticky;top:-24px;background:var(--paper);padding-block:8px;z-index:1}
+.map-evidence-dialog h2 {flex:1;margin:0;min-width:0;font-size:1.125rem;overflow-wrap:normal}
+.map-evidence-dialog [data-evidence-close] {flex:none;box-sizing:border-box;min-width:44px;min-height:44px;max-width:44px;max-height:44px;width:44px;height:44px;padding:0;border:0;border-radius:50%;font-size:28px;line-height:1}
+.map-evidence-dialog .source-card-context {font-size:.875rem;margin:12px 0 20px}
+.map-evidence-dialog [data-evidence-body] {margin-block-start:18px;color:var(--ink);font:inherit}
+.map-evidence-dialog .source-excerpt {margin:16px 0;padding-inline-start:16px;border-inline-start:3px solid var(--ink);white-space:pre-wrap;overflow-wrap:anywhere}
+.map-evidence-dialog .evidence-field-name {font-weight:600;margin:8px 0}

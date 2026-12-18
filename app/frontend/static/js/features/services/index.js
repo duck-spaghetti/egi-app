@@ -1,3 +1,4 @@
+import {createFieldEvidence} from './field-evidence.js';
 import {cardReference} from './binding-cards.js';
 import {trialOpeningDisplay,siteActionView} from './source-schedule.js';
 import {bindUnitInspection} from './unit-readiness.js';
@@ -16,9 +17,10 @@ export function createServices({context,scope,loader,sites,transit,translate,emi
 let state={pois:[],categories:[],languages:[],categoryTranslations:[],taxonomy:{course_levels:[]},filters:{cats:new Set(),offersOff:new Set()},lang:context.languageCode||'it',matchedIds:new Set()};
 const model=createPresentation({snapshot:()=>state,context,translate});
 const {normalizePublicService,normalizeArea,normalizeCategory,mergeServiceCategories,applyCategoryLabels,categoryBadge,formatDistance,sourceOpeningStatus,renderServiceHeader,renderServiceAnchors,renderInfoSection,renderServiceEnd,renderHoursSection,renderContactsSection,renderSourcesSection,renderServiceBar,serviceButton,serviceTitle,SERVICE_SECTIONS,escapeHtml,t}=model;
+const fieldEvidence=createFieldEvidence({loader,scope,translate});
 let descriptions=new Map(),refreshTime=null,chooserItems=null,detailGeneration=0,renderedDetailPoi=null;
 /** Memoization belongs to one coherent refresh, including its clock/reference/language context. */
-function beginRefresh(snapshot,now=new Date()){if(state.lang!==snapshot.lang||state.selectedId!==snapshot.selectedId)detailGeneration++;state=snapshot;refreshTime=now;descriptions=new Map();}
+function beginRefresh(snapshot,now=new Date()){if(state.lang!==snapshot.lang||state.selectedId!==snapshot.selectedId){detailGeneration++;fieldEvidence.clear();}state=snapshot;refreshTime=now;descriptions=new Map();}
 function describe(poi,now=refreshTime||new Date()){
  if(!refreshTime||now.getTime()!==refreshTime.getTime())return model.describe(poi,now);
  // Shallow normalized views share their source snapshot; saved copies own distinct raw cards.
@@ -158,6 +160,7 @@ function savedCopyNotice(poi) {
 
 /** Remove all retained detail markup after an authoritative withdrawal. */
 function clearDetail() {
+  fieldEvidence.clear();
   renderedDetailPoi=null;
   detailGeneration++;
   chooserItems=null;
@@ -198,6 +201,7 @@ function localDetailStatus(poi,message,retry=false){
 }
 
 async function openDetail(id,bindingId=null) {
+  fieldEvidence.clear();
   const generation=++detailGeneration;
   chooserItems=null;
   let poi=[...state.pois,...(state.catalogPois || [])].find(p=>String(p.id)===String(id));
@@ -231,6 +235,7 @@ async function openDetail(id,bindingId=null) {
   document.querySelector('[data-share-service]')?.addEventListener('click',event=>void shareService(poi,event.currentTarget),{signal:scope.signal});
   bindServiceButtons();
   bindServiceSheet(poi);
+  void fieldEvidence.load(poi,sheet,state.lang,()=>generation===detailGeneration);
   emit("detailReady",{poi});
   document.querySelector("#sheet-detail .sheet-body").scrollTop=0;
   emit("openSheet",{id:"sheet-detail"});
@@ -300,6 +305,7 @@ function placeTransit(items){
  return '';
 }
 function openServiceChooser(items, matched = new Set(items.map(p=>p.id)),{frameGroup=false}={}) {
+  fieldEvidence.clear();
   detailGeneration++;
   if (items.length === 1) return emit("select",{id:items[0].id});
   document.getElementById("sheet-detail").classList.remove("service-mode");
@@ -415,7 +421,7 @@ async function load(language, targetTranslate=translate) {
 }
 const listHost=document.getElementById('poi-list');listHost.addEventListener('click',event=>{if(event.target.closest('[data-favorites-empty-all]')){emit('allServices');return;}if(event.target.closest('[data-favorite-id]'))return;const row=event.target.closest('.poi-item[data-id]');if(row&&listHost.contains(row))emit('select',{id:row.dataset.id,origin:'list'});},{signal:scope.signal});
 function update(snapshot,list) {state=snapshot;const shared=document.querySelector('.place-transit-summary');if(chooserItems&&shared)reconcileMarkup(shared,placeTransit(chooserItems));if(list){document.getElementById('list-count').textContent=String(list.length);if(state.view==='list')renderList(list);else if(listHost.childNodes.length){listHost.replaceChildren();forgetMarkup(listHost);}}}
-function dispose(){detailGeneration++;descriptions.clear();refreshTime=null;state={pois:[]};listHost.replaceChildren();forgetMarkup(listHost);document.getElementById('detail-body').onscroll=null;}
+function dispose(){fieldEvidence.clear();detailGeneration++;descriptions.clear();refreshTime=null;state={pois:[]};listHost.replaceChildren();forgetMarkup(listHost);document.getElementById('detail-body').onscroll=null;}
 
 return {openSaved:()=>savedPanel?.open(),load,update,beginRefresh,show:openDetail,choose:openServiceChooser,refreshHours:updateOpeningBadges,describe,savedServices,reloadFavorites,clearDetail,dispose};
 }

@@ -10,8 +10,8 @@ const assert=require('node:assert/strict');const {environment}=require('./module
  const scoped={...poi,notes:'Common source description',raw:{...poi.raw,site_context:{common:{},sites:[]},selected_binding_id:'school'}};
  const scopedBefore=JSON.stringify(scoped);
  assert.match(model.renderInfoSection(scoped),/<h3>Informazioni<\/h3>/);
- assert.match(model.renderHoursSection(scoped),/<h3>Orari dichiarati<\/h3>/);
- assert.match(model.renderContactsSection(scoped),/<h3>Contatti<\/h3>/);
+ assert.match(model.renderHoursSection(scoped),/<h3[^>]*>Orari dichiarati<\/h3>/);
+ assert.match(model.renderContactsSection(scoped),/<h3[^>]*>Contatti<\/h3>/);
  assert.match(model.renderInfoSection(scoped),/Common source description/);
  assert.doesNotMatch(model.renderInfoSection(poi),/comuni del servizio/);
  assert.equal(JSON.stringify(scoped),scopedBefore,'scope labels do not change common or selected facts');

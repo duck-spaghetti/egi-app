@@ -342,7 +342,7 @@ function renderContactsSection(poi) {
   if(poi.raw?.preview_members)return renderSourceContacts(poi.raw,contact=>renderContacts([contact]));
   const contacts=[...(poi.contacts || []),...(poi.place_contacts || [])].filter(c=>c?.is_active!==false);
   if(poi.raw?.data_status==='unreviewed_operator_export')return `<section class="detail-section service-section" id="sec-contatti"><h3>Contatti delle fonti</h3>${contacts.length?contacts.map(c=>`<h4>${escapeHtml(c.source_note||'Contatto della fonte')}</h4>${contactActions([c]).length?renderContacts([c]):`<p class="source-contact-literal">${escapeHtml(c.value)}<small>Contatto testuale o composto: da verificare, nessun numero composto automaticamente.</small></p>`}`).join(''):'<p>Contatti non indicati.</p>'}</section>`;
-  return `<section class="detail-section service-section" id="sec-contatti"><h3>${escapeHtml(commonSectionTitle(poi, 'Contatti', 'Contatti comuni del servizio'))}</h3>
+  return `<section class="detail-section service-section" id="sec-contatti"><h3 data-map-field-group="contacts">${escapeHtml(commonSectionTitle(poi, 'Contatti', 'Contatti comuni del servizio'))}</h3>
     ${contactActions(contacts).length ? renderContacts(contacts) : "<p>La fonte non indica contatti.</p>"}
   </section>`;
 }
@@ -350,7 +350,7 @@ function renderContactsSection(poi) {
 function renderSourcesSection(poi) {
   if (poi.raw?.data_status === 'egi_live_trial') {
     const names = uniqueLabels((poi.raw.sources || []).map(source => source.source_name || source.name).filter(name => typeof name === 'string'));
-    return `<section class="detail-section service-section" id="sec-fonti"><h3>Fonti</h3>${names.length ? `<ul>${names.map(name => `<li>${escapeHtml(name)}</li>`).join('')}</ul>` : ''}<p>Provenienza e originali sono conservati nella scheda Community.</p></section>`;
+    return `<section class="detail-section service-section" id="sec-fonti"><h3>Fonti</h3>${names.length ? `<ul>${names.map(name => `<li>${escapeHtml(name)}</li>`).join('')}</ul>` : ''}<p>${escapeHtml(t('map.evidence.introduction',{},'I riferimenti accanto ai campi aprono le fonti disponibili per questa versione.'))}</p></section>`;
   }
   if(poi.raw?.data_status==='egi_canonical_provisional')return r2Sources(poi.raw);
   if (poi.raw?.data_status === "approved_canonical_local") return renderCanonicalSources(poi);
@@ -476,7 +476,7 @@ function renderContacts(contacts, websiteLabel) {
 function renderCost(poi) {
   const label = costLabel(poi.cost_tag);
   const note = poi.cost_note ? `<span style="display:block;color:var(--ink-soft);margin-top:4px">${escapeHtml(poi.cost_note)}</span>` : "";
-  return `<p style="margin:0;font-size:.875rem">${escapeHtml(label)}${note}</p>`;
+  return `<p data-map-field-group="costs" style="margin:0;font-size:.875rem">${escapeHtml(label)}${note}</p>`;
 }
 
 function contactActions(contacts) {
@@ -742,9 +742,9 @@ function renderCanonicalInfo(poi) {
   const raw=poi.raw;
   const conditions=(raw.conditions || []).filter(row=>row.text);
   return `<section class="detail-section service-section" id="sec-info"><h3>${escapeHtml(commonSectionTitle(poi, 'Informazioni', 'Informazioni comuni del servizio'))}</h3>
-    ${poi.notes ? `<p>${escapeHtml(poi.notes)}</p>` : "<p>Descrizione non disponibile.</p>"}
-    ${conditions.length ? `<h4>Accesso e indicazioni</h4><ul>${conditions.map(row=>`<li>${escapeHtml(row.text)}${row.source_name ? ` <small>(${escapeHtml(row.source_name)})</small>` : ""}${row.state==="unknown" ? " · da verificare" : ""}</li>`).join("")}</ul>` : ""}
-    ${(raw.offers || []).length ? `<h4>Prestazioni</h4>${chipList(raw.offers.map(row=>row.label))}` : ""}
+    ${poi.notes ? `<p data-map-field-group="description">${escapeHtml(poi.notes)}</p>` : "<p>Descrizione non disponibile.</p>"}
+    ${conditions.length ? `<h4 data-map-field-group="conditions">Accesso e indicazioni</h4><ul>${conditions.map(row=>`<li>${escapeHtml(row.text)}${row.source_name ? ` <small>(${escapeHtml(row.source_name)})</small>` : ""}${row.state==="unknown" ? " · da verificare" : ""}</li>`).join("")}</ul>` : ""}
+    ${(raw.offers || []).length ? `<h4 data-map-field-group="prestations">Prestazioni</h4>${chipList(raw.offers.map(row=>row.label))}` : ""}
     ${(raw.course_levels || []).length ? `<h4>Livelli dichiarati</h4>${chipList(raw.course_levels)}` : ""}
     ${renderCost(poi)}</section>`;
 }
@@ -994,7 +994,7 @@ function renderCanonicalHours(poi, now) {
     return `<tr><th scope="row" data-calendar-day="${escapeHtml(day.day)}"${day.day===localDayKey(now)?' aria-current="date"':''}>${escapeHtml(day.label)}</th><td>${label}</td></tr>`;
   }).join("");
   const hours=dailyHours(display,`<table class="hours-table"><tbody>${rows}</tbody></table>`,now);
-  return `<section class="detail-section service-section" id="sec-orari"><h3>${escapeHtml(commonSectionTitle(poi, 'Orari dichiarati', 'Orari comuni del servizio'))}</h3>${hours}</section>`;
+  return `<section class="detail-section service-section" id="sec-orari"><h3 data-map-field-group="schedules">${escapeHtml(commonSectionTitle(poi, 'Orari dichiarati', 'Orari comuni del servizio'))}</h3>${hours}</section>`;
 }
 
 function resolveCategory(poi) {
