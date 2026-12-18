@@ -12,9 +12,9 @@ export function createCameraControls({scope,map,translate:t}){
   const header=document.querySelector('.map-topbar')?.getBoundingClientRect(),stage=document.getElementById('stage').getBoundingClientRect();
   host.style.top=Math.max(8,(header?.bottom||stage.top)-stage.top+12)+'px';
   const shown=buttons.filter(button=>!button.hidden);
-  // Two close tiers keep the 44px target boxes disjoint inside the quarter fan.
-  const positions=shown.length>2?[[56,0],[104,28],[56,76],[0,104]]:[[56,0],[0,56]];
-  shown.forEach((button,index)=>{button.style.left=positions[index][0]+'px';button.style.top=positions[index][1]+'px';});
+  // A regular arc around the launcher keeps equal radius and disjoint 44px targets.
+  const radius=shown.length>2?124:60;
+  shown.forEach((button,index)=>{const angle=index*Math.PI/2/Math.max(1,shown.length-1);button.style.left=Math.round(2+radius*Math.cos(angle))+'px';button.style.top=Math.round(2+radius*Math.sin(angle))+'px';});
  }
  function labelsForLanguage(){
   const label=t('map.controls.title',{},'Controlli della mappa');toggle.setAttribute('aria-label',label);toggle.title=label;
@@ -26,6 +26,7 @@ export function createCameraControls({scope,map,translate:t}){
   const complete=Boolean(current?.getBearing),bearing=complete?((current.getBearing()%360)+360)%360:0,away=Math.min(bearing,360-bearing)>.5;
   compass.hidden=!away;compass.setAttribute('aria-label',t('map.controls.north',{},'Orienta a nord')+' · '+t('map.controls.bearing',{bearing:Math.round(bearing)},`Orientamento ${Math.round(bearing)}°`));
   compass.querySelector('svg').style.transform=`rotate(${-bearing}deg)`;
+  const heading=compass.querySelector('.compass-heading');if(heading)heading.textContent=['N','NE','E','SE','S','SW','W','NW'][Math.round(bearing/45)%8];
   for(const button of buttons)button.hidden=!complete&&['rotate_left','rotate_right'].includes(button.dataset.mapCommand);
   const tilted=(current?.getPitch?.()||0)>1;perspective.hidden=!complete;perspective.textContent=tilted?'2D':'3D';perspective.setAttribute('aria-pressed',String(tilted));
   const label=t(tilted?'map.controls.view2d':'map.controls.view3d',{},tilted?'Passa alla vista 2D':'Passa alla vista 3D');perspective.setAttribute('aria-label',label);perspective.title=label;

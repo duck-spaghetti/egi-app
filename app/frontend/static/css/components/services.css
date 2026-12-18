@@ -911,14 +911,12 @@ table.hours-table th[aria-current="date"] { font-weight:700; }
 .map-field-reference {display:inline-flex;align-items:center;justify-content:center;min-width:36px;min-height:44px;padding:2px 6px;border:0;border-radius:10px;background:transparent;color:var(--ink);font:600 .85rem/1.2 "IBM Plex Sans",system-ui,sans-serif;cursor:pointer}
 .map-field-reference:hover {background:var(--paper-alt,#eee9df)}
 .map-field-reference:focus-visible {outline:2px solid #0570b5;outline-offset:2px}
-.map-evidence-dialog {width:min(640px,calc(100vw - 32px))}
-.map-evidence-dialog>header {display:flex;align-items:start;gap:12px;position:sticky;top:-24px;background:var(--paper);padding-block:8px;z-index:1}
-.map-evidence-dialog h2 {flex:1;margin:0;min-width:0;font-size:1.125rem;overflow-wrap:normal}
+.map-evidence-dialog.r2-evidence-dialog {width:min(640px,calc(100vw - 32px));padding:20px}
+.map-evidence-dialog.r2-evidence-dialog>header {display:flex;align-items:start;gap:12px;position:sticky;top:-24px;background:var(--paper);padding-block:8px;z-index:1}
+.map-evidence-dialog.r2-evidence-dialog h2 {flex:1;margin:0;min-width:0;font:600 1rem/1.3 "IBM Plex Sans",sans-serif;overflow-wrap:anywhere}
 .map-evidence-dialog [data-evidence-close] {flex:none;box-sizing:border-box;min-width:44px;min-height:44px;max-width:44px;max-height:44px;width:44px;height:44px;padding:0;border:0;border-radius:50%;font-size:28px;line-height:1}
-.map-evidence-dialog .source-card-context {font-size:.875rem;margin:12px 0 20px}
 .map-evidence-dialog [data-evidence-body] {margin-block-start:18px;color:var(--ink);font:inherit}
-.map-evidence-dialog .source-excerpt {margin:16px 0;padding-inline-start:16px;border-inline-start:3px solid var(--ink);white-space:pre-wrap;overflow-wrap:anywhere}
-.map-evidence-dialog .evidence-field-name {font-weight:600;margin:8px 0}
+.map-evidence-dialog .source-excerpt {margin:16px 0;padding:16px;border:0;border-radius:12px;background:var(--paper);box-shadow:inset 3px 0 var(--accent);white-space:pre-wrap;overflow-wrap:anywhere}
 
 /* The proposal retains its exact card context above editable field values. */
 .map-report-dialog{max-height:85dvh;overflow:auto;max-width:42rem;overflow-wrap:anywhere;}
@@ -943,3 +941,12 @@ table.hours-table th[aria-current="date"] { font-weight:700; }
 
 .service-end-actions .claim-service:disabled {background:#ecebe6;color:#77766f;border-color:#e1dfd7;box-shadow:none;opacity:1;cursor:default}
 .service-end-actions .claim-service:disabled small {color:inherit}
+
+/* Contact actions and their independent source buttons share one visual enclosure. */
+.r2-contact-row.has-field-reference {display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:16px;padding-inline-end:12px;margin-block:8px}
+.r2-contact-row.has-field-reference .contact-list {flex:1;min-width:0;margin:0;border:0;border-radius:0;background:transparent}
+.r2-contact-row.has-field-reference .contact-row {border:0;box-shadow:none;background:transparent;margin:0}
+.r2-contact-row.has-field-reference .r2-reference {flex:none;margin:0}
+.source-badges {display:flex;flex-wrap:wrap;gap:8px}
+.source-badge {display:inline-flex;align-items:center;max-width:100%;padding:8px 12px;border:0;border-radius:12px;background:var(--line);color:var(--ink);font:inherit;white-space:normal;overflow-wrap:anywhere}
+button.source-badge {cursor:pointer}

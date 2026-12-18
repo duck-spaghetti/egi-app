@@ -3,7 +3,9 @@ import {createAddressCatalogue} from './catalogue.js';
 /** createOrigin owns its behavior; dependencies and snapshots are explicit. */
 export function createOrigin({context,scope,http,contains,translate,emit,distanceFromCenter=()=>null}) {
 let state={};const runtime={addressRequest:null};const locStatus=document.getElementById("loc-status");const t=translate;const isWithinCityBounds=contains;const managedFetch=http.request;const toast=message=>emit("toast",{message});
-let detected=null, locating=false, generation=0, centered=false;
+let detected=null, locating=false, generation=0, centered=false, restored=false;
+const deviceKey='egi.map.device-location.'+(context.cityId||context.cityName);
+try{const fix=JSON.parse(globalThis.sessionStorage?.getItem(deviceKey)||'null');if(Number.isFinite(fix?.lat)&&Number.isFinite(fix?.lng)&&isWithinCityBounds(fix.lat,fix.lng))detected={lat:fix.lat,lng:fix.lng,label:t('map.detected_position')};}catch{/* Optional tab storage never grants device access. */}
 const navigation=document.getElementById('recenter-map');
 const geoButton=document.getElementById('geo-btn');
 const catalogue=(context.canonical||context.localCatalogue?.addressCatalogue)?createAddressCatalogue({scope,http,translate,select:setUserLocation,onSelectIntent:cancelDevice}):null;
@@ -52,6 +54,7 @@ function locateUser() {
     if(!isWithinCityBounds(lat,lng)){locationError('map.geo.outside');return;}
     locating=false;geoButton.disabled=false;geoButton.removeAttribute('aria-busy');
     detected={lat,lng,label:t('map.detected_position')};
+    try{globalThis.sessionStorage?.setItem(deviceKey,JSON.stringify({lat,lng}));}catch{/* Device position still works without storage. */}
     emit('deviceLocation',{...detected});
     if(!state.userLoc)setUserLocation(lat,lng,detected.label);else emit('center',{lat,lng});
     navigationState();
@@ -129,7 +132,7 @@ function chooseReferencePoint() {
 }
 
 function update(snapshot){
-  state=snapshot;navigationState();
+  state=snapshot;if(!restored){restored=true;if(detected&&!state.deviceLoc)emit('deviceLocation',{...detected});}navigationState();
   if(state.userLoc){
     showReference(state.userLoc);
   }

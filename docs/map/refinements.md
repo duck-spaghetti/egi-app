@@ -112,8 +112,8 @@ forces a mode change. No dependency or basemap provider is added.
 ## Map refinements B02 — EGI-282
 
 A map/settings pill below the brand opens a compact lower-right fan containing
-zoom in/out and rotate left/right. Its two close tiers keep 44px target boxes
-disjoint within 148px. The graphical compass/north button and binary 2D/3D button
+zoom in/out and rotate left/right. Its four commands follow one regular quarter-circle arc around the launcher,
+with 44px target boxes disjoint within 170px. The graphical compass/north button and binary 2D/3D button
 form a separate left-hand stack directly above Filters. The shared camera owner
 binds/unbinds the current engine; the 2D/3D button changes MapLibre pitch, never
 renderer. Leaflet exposes zoom only; its renderer switch remains in the menu.
@@ -379,3 +379,24 @@ reset above Filters, tightens the fan, reserves numeric clusters for overlapping
 site markers, removes group framing and spaces the disabled management action.
 Camera values remain independent; MapLibre stays mounted during perspective changes.
 The management placeholder has an opaque pale-gray disabled treatment.
+
+## Compass and evidence presentation follow-up
+
+The compass has a graduated dial, a red north indicator and a fixed central
+cardinal/intercardinal heading. Only the dial rotates; it remains a north-reset
+action and hides at north. Camera commands use equal angular spacing and radius.
+
+A successful device fix is retained in sessionStorage for this tab and territory,
+restored as a blue GPS marker after reload, and remains independent of a manually
+selected reference. Restoring a fix requests no new device access. The navigation
+button returns to that last fix and fills only while the camera is within the
+existing 16 CSS pixel centering tolerance. Addresses are never inferred to be GPS.
+
+Source badges share the field references' stable source-number map. Badges without
+field evidence remain unnumbered. Contact links and their source buttons are
+separate interactive targets inside one visual enclosure. The evidence dialog
+shows the original source name/number, highlighted retained quotation and original
+link. Multiple retained passages keep a compact selector; technical locators,
+dates, assertion-kind labels and repeated card/field context are omitted. Missing
+retained passages and stale/forbidden reads remain explicit; quotations are not
+inferred from display text.

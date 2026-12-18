@@ -350,7 +350,7 @@ function renderContactsSection(poi) {
 function renderSourcesSection(poi) {
   if (poi.raw?.data_status === 'egi_live_trial') {
     const names = uniqueLabels((poi.raw.sources || []).map(source => source.source_name || source.name).filter(name => typeof name === 'string'));
-    return `<section class="detail-section service-section" id="sec-fonti"><h3>Fonti</h3>${names.length ? `<ul>${names.map(name => `<li>${escapeHtml(name)}</li>`).join('')}</ul>` : ''}<p>${escapeHtml(t('map.evidence.introduction',{},'I riferimenti accanto ai campi aprono le fonti disponibili per questa versione.'))}</p></section>`;
+    return `<section class="detail-section service-section" id="sec-fonti"><h3>Fonti</h3><div class="source-badges" data-map-source-list>${names.map(name => `<span class="source-badge">${escapeHtml(name)}</span>`).join('')}</div><p>${escapeHtml(t('map.evidence.introduction',{},'I riferimenti accanto ai campi aprono le fonti disponibili per questa versione.'))}</p></section>`;
   }
   if(poi.raw?.data_status==='egi_canonical_provisional')return r2Sources(poi.raw);
   if (poi.raw?.data_status === "approved_canonical_local") return renderCanonicalSources(poi);

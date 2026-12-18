@@ -14,10 +14,9 @@ export function createFieldEvidence({loader,scope,translate:t}){
  /** Opening a reference reads one retained passage, never a full capture or a sibling's evidence. */
  function open(button,refs,numbers,poi,language,current){
   if(!current())return;dialog?.remove();const own=document.createElement('dialog');dialog=own;own.className='collection-dialog r2-evidence-dialog map-evidence-dialog';own.setAttribute('aria-labelledby','map-evidence-title');
-  const number=numbers.get(String(refs[0].source_id)),field=aliases[refs[0].field]||refs[0].field;
-  own.innerHTML=`<header><h2 id="map-evidence-title">${escapeHtml(t('map.evidence.title',{},'Fonte'))} <bdi>[${number}]</bdi></h2><button type="button" data-evidence-close aria-label="${escapeHtml(t('common.close',{},'Chiudi'))}">×</button></header>
-   <p class="evidence-field-name">${escapeHtml(label(field))}</p><p class="source-card-context">${escapeHtml(poi.title||poi.raw?.name||'')} · ${escapeHtml(poi.address||poi.raw?.place?.address||'')}</p>
-   ${refs.length>1?`<label>${escapeHtml(t('map.evidence.passage',{},'Passaggio della fonte'))}<select data-evidence-passage>${refs.map((ref,index)=>`<option value="${index}">${index+1} · ${escapeHtml(t('map.evidence.kind.'+ref.kind,{},ref.kind))}</option>`).join('')}</select></label>`:''}<article data-evidence-body role="status"></article>`;
+  const number=numbers.get(String(refs[0].source_id));
+  own.innerHTML=`<header><h2 id="map-evidence-title">${escapeHtml(refs[0].source_name||t('map.evidence.title',{},'Fonte'))} <bdi>[${number}]</bdi></h2><button type="button" data-evidence-close aria-label="${escapeHtml(t('common.close',{},'Chiudi'))}">×</button></header>
+   ${refs.length>1?`<label>${escapeHtml(t('map.evidence.passage',{},'Passaggio della fonte'))}<select data-evidence-passage>${refs.map((ref,index)=>`<option value="${index}">${index+1}</option>`).join('')}</select></label>`:''}<article data-evidence-body role="status"></article>`;
   document.body.append(own);const body=own.querySelector('[data-evidence-body]');let passageGeneration=0,read=null;
   async function passage(index){
    const selected=refs[index],request=++passageGeneration;read?.abort();read=new AbortController();
@@ -27,9 +26,8 @@ export function createFieldEvidence({loader,scope,translate:t}){
     if(!current()||dialog!==own||request!==passageGeneration||!own.open)return;
     const ref=value.reference;
     if(!ref||ref.id!==selected.id||String(ref.source_id)!==String(selected.source_id)||ref.field_key!==selected.field_key)throw Error('Evidence identity mismatch');
-    const href=originalLink(ref.source_url),position=ref.locator,locator=typeof position==='string'?position:position?.page||position?.label||(Number.isInteger(position?.start)&&Number.isInteger(position?.end)?t('map.evidence.characters',{start:position.start,end:position.end},`Caratteri ${position.start}–${position.end}`):'');
-    body.innerHTML=`<h3>${escapeHtml(ref.source_name||'')}</h3><p>${escapeHtml(ref.date||t('map.evidence.no_date',{},'Data non indicata'))}${locator?' · '+escapeHtml(locator):''}</p>
-     <p>${escapeHtml(t('map.evidence.kind.'+ref.kind,{},ref.kind))}${ref.relation&&ref.relation!=='supporting'?' · '+escapeHtml(t('map.evidence.relation.'+ref.relation,{},ref.relation)):''}</p>
+    const href=originalLink(ref.source_url);
+    body.innerHTML=`
      ${ref.availability==='available'&&ref.quote?`<blockquote class="source-excerpt">${escapeHtml(ref.quote)}</blockquote>`:`<p role="alert">${escapeHtml(t('map.evidence.fragment_unavailable',{},'Il riferimento è conservato, ma il passaggio non è disponibile.'))}</p>`}
      ${href?`<a href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer">${escapeHtml(t('map.evidence.original',{},'Apri la fonte originale'))}</a>`:''}`;
    }catch(error){if(!current()||dialog!==own||request!==passageGeneration||read.signal.aborted)return;body.textContent=unavailable(error);body.setAttribute('role','alert');}
@@ -59,10 +57,17 @@ export function createFieldEvidence({loader,scope,translate:t}){
     const key=JSON.stringify([field,ref.occurrence??null,ref.source_id]);let group=groups.get(key);
     if(!group){group={host,refs:[]};groups.set(key,group);}group.refs.push(ref);
    }
+   const sourceList=root.querySelector('[data-map-source-list]');
+   if(sourceList){
+    const sources=new Map();for(const ref of refs){if(!sources.has(ref.source_id))sources.set(ref.source_id,[]);sources.get(ref.source_id).push(ref);}
+    sourceList.replaceChildren();
+    for(const [id,number] of numbers){const passages=sources.get(id),button=document.createElement('button');button.type='button';button.className='source-badge';button.textContent=`${passages[0].source_name||id} [${number}]`;button.addEventListener('click',()=>open(button,passages,numbers,poi,language,current),{signal:controller.signal});sourceList.append(button);}
+    const known=new Set(refs.map(ref=>ref.source_name));for(const source of raw.sources||[]){const name=source.source_name||source.name;if(name&&!known.has(name)){const badge=document.createElement('span');badge.className='source-badge';badge.textContent=name;sourceList.append(badge);known.add(name);}}
+   }
    for(const group of groups.values()){
     const button=document.createElement('button');button.type='button';button.className='r2-evidence map-field-reference';button.textContent=`[${numbers.get(String(group.refs[0].source_id))}]`;
     button.setAttribute('aria-label',`${t('map.evidence.title',{},'Fonte')} ${button.textContent} · ${label(aliases[group.refs[0].field]||group.refs[0].field)}`);
-    button.addEventListener('click',()=>open(button,group.refs,numbers,poi,language,current),{signal:controller.signal});const sup=document.createElement('sup');sup.className='r2-reference';sup.append(button);group.host.append(' ',sup);
+    button.addEventListener('click',()=>open(button,group.refs,numbers,poi,language,current),{signal:controller.signal});if(group.host.classList.contains('r2-contact-row'))group.host.classList.add('has-field-reference');const sup=document.createElement('sup');sup.className='r2-reference';sup.append(button);group.host.append(' ',sup);
    }
   }catch(error){if(!current())return;const sources=root.querySelector('#sec-fonti');if(sources){const note=document.createElement('p');note.setAttribute('role','status');note.textContent=unavailable(error);sources.append(note);}}
  }
