@@ -16,3 +16,9 @@
 [data-private-reports-preparation] select:focus-visible,
 [data-private-reports-preparation] button:focus-visible,
 [data-private-reports-preparation] a:focus-visible { outline: 3px solid #087c92; outline-offset: 3px; }
+[data-private-reports-preparation] .contextual-entry {border-block-start:1px solid #c8d2cf;padding-block:1.2rem;margin-block:1rem}
+[data-private-reports-preparation] .contextual-entry dt {font-weight:700;margin-block-start:.8rem}
+[data-private-reports-preparation] .contextual-entry dd {margin-inline:0;margin-block:.3rem .8rem}
+[data-private-reports-preparation] .report-literal {white-space:pre-wrap;overflow-wrap:anywhere}
+[data-private-reports-preparation] .contextual-entry pre {white-space:pre-wrap;overflow-wrap:anywhere;max-height:18rem;overflow:auto}
+[data-private-reports-preparation] .contextual-entry [data-entry-history] article {padding-block:.6rem;border-block-end:1px solid #d6dfdb}

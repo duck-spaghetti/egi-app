@@ -1,10 +1,12 @@
 /** Register only explicit private report events; the service writer is never called. */
 import {localFetch,bindPreparationNavigation,reconnectLocalSession} from './local-request.js';
 import {bindReportFields} from './report-fields.js';
+import {bindReportEntries} from './report-entries.js';
 
 export function bindReportManagement(root=document){
  const node=root.getElementById('report-management-bootstrap');if(!node)return null;
  const target=JSON.parse(node.textContent),form=root.getElementById('report-management-form');
+ const entries=bindReportEntries(root,target);
  if(!form){bindPreparationNavigation({root,preparation:target.preparation_id});return null;}
  const fields=bindReportFields(form,target.targets),status=root.getElementById('report-management-status'),button=form.querySelector('[type="submit"]'),reconnect=root.getElementById('report-management-reconnect');
  const resolution=form.elements.resolution_version_id,action=form.elements.action;
@@ -12,11 +14,11 @@ export function bindReportManagement(root=document){
  function sync(){resolution.required=action.value==='resolve';resolution.closest('label').hidden=action.value!=='resolve';root.getElementById('report-resolution-more').hidden=action.value!=='resolve';}
  action.addEventListener('change',sync);sync();
  form.addEventListener('input',()=>{dirty=true;});
- globalThis.addEventListener?.('beforeunload',event=>{if(dirty||busy||pending){event.preventDefault();event.returnValue='';}});
+ globalThis.addEventListener?.('beforeunload',event=>{if(dirty||busy||pending||entries.dirty()||entries.busy()||entries.pending()){event.preventDefault();event.returnValue='';}});
  bindPreparationNavigation({root,preparation:target.preparation_id,beforeLeave:async()=>{
-  if(busy)return false;
-  if((dirty||pending)&&!globalThis.confirm(pending?'L’esito potrebbe essere già registrato. Vuoi lasciare la pagina?':'Vuoi scartare l’azione privata non inviata?'))return false;
-  dirty=false;return true;
+  if(busy||entries.busy())return false;
+  if((dirty||pending||entries.dirty()||entries.pending())&&!globalThis.confirm((pending||entries.pending())?'L’esito potrebbe essere già registrato. Vuoi lasciare la pagina?':'Vuoi scartare l’azione privata non inviata?'))return false;
+  dirty=false;entries.discard();return true;
  }});
  reconnect?.addEventListener('click',async()=>{try{await reconnectLocalSession();status.textContent='Sessione ricollegata. Nessuna azione è stata inviata automaticamente.';reconnect.hidden=true;}catch{status.textContent='Sessione non disponibile. La bozza resta aperta.';}});
  root.getElementById('report-resolution-more')?.addEventListener('click',async()=>{

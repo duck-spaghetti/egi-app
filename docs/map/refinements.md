@@ -251,3 +251,26 @@ Quick passed 311 checks and failed two old test scopes missing the real Lifecycl
 interface. Both fixtures were corrected and their focused reruns passed, alongside
 service detail, trial presentation, live catalogue and lint checks. The original
 Quick result is retained; whole-milestone Complete/review remains C06 work.
+
+## Contextual moderation transport (C04)
+
+Migration 124 is optional and is never installed by the app. `/segnalazioni/campi-mappa`
+reads exact current item/version/binding targets; `/segnalazioni/contestuali` submits
+one bounded intent to the existing private queue. Missing provider returns 503 rather
+than splitting a report through the legacy single-field writer. B101, Origin/token
+and the existing read/edit/moderate capabilities remain authoritative.
+
+The queue and management page read both original 114/119 reports and grouped reports.
+Each grouped entry shows its retained displayed value, proposal, optional safe source
+link/text and sanitized server snapshot. Its independent outcome is an append-only
+moderation act; accepting a proposal does not apply or publish it or close its report.
+Entry histories load five initial acts, with bounded pagination. The grouped detail
+has a 4 MiB application byte cap for 32 entries and bounded recent/overall history;
+legacy responses keep their original bound.
+
+Entry decisions retain the same frozen request/key after uncertain failures, and
+check receipt identity before confirming success. Conflicting state requires reload.
+No automatic resubmission or reviewer invocation occurs. Actual owned PostgreSQL →
+B101 → HTTP checks pass submission/retry, exact targets, independent outcomes,
+escaping, one queue row, legacy compatibility, stale CAS, revoked session and unchanged
+revision/publication counts. A browser check passes frozen retry and sibling isolation.

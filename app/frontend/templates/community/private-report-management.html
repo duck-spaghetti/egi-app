@@ -4,7 +4,33 @@
 {% block workspace %}
 <div data-private-reports-preparation data-preparation="{{ preparation_id }}">
 <div class="pagehead"><div><div class="eyebrow">{{ title }}</div><h1>Segnalazione privata</h1></div></div>
-<article><h2>Invio originale</h2><p data-report-original>{{ report.message }}</p><p>{{ report.submitted_at }}</p>{% if report.submitted_classification %}<p>Classificazione all’invio: {{ report.submitted_classification.display_label }}{% if report.submitted_classification.site_address %} · {{ report.submitted_classification.site_address }}{% endif %} · {{ report.submitted_classification.kind_label }} · Priorità {{ report.submitted_classification.priority_label }}</p>{% endif %}<p><a href="/community/preparazioni/{{ preparation_id }}?item={{ report.item_id }}&amp;version={{ report.viewed_version_id }}">Consulta la versione effettivamente segnalata</a></p></article>
+<article><h2>Invio originale</h2><p data-report-original>{% if report.contextual %}{{ report.contextual.kind_label }} · {{ report.contextual.entries|length }} campi{% else %}{{ report.message }}{% endif %}</p><p>{{ report.submitted_at }}</p>{% if report.submitted_classification %}<p>Classificazione all’invio: {{ report.submitted_classification.display_label }}{% if report.submitted_classification.site_address %} · {{ report.submitted_classification.site_address }}{% endif %} · {{ report.submitted_classification.kind_label }} · Priorità {{ report.submitted_classification.priority_label }}</p>{% endif %}<p><a href="/community/preparazioni/{{ preparation_id }}?item={{ report.item_id }}&amp;version={{ report.viewed_version_id }}{% if report.contextual and report.contextual.binding_id %}&amp;binding={{ report.contextual.binding_id }}{% endif %}">Consulta la versione effettivamente segnalata</a></p></article>
+{% if report.contextual %}
+<section class="contextual-report" data-contextual-report>
+<h2>{{ report.contextual.kind_label }}</h2><p>Un invio con {{ report.contextual.entries|length }} {{ 'campo' if report.contextual.entries|length==1 else 'campi' }}. Ogni esito riguarda soltanto la proposta e non applica correzioni alla scheda.</p>
+{% if report.contextual.site %}<p>Sede segnalata: {{ report.contextual.site.label or report.contextual.site.address }}{% if report.contextual.site.address and report.contextual.site.address!=report.contextual.site.label %} · {{ report.contextual.site.address }}{% endif %}</p>{% else %}<p>Scheda senza sede dichiarata.</p>{% endif %}
+{% for entry in report.contextual.entries %}
+<article class="contextual-entry" data-report-entry="{{ entry.entry_index }}">
+<h3>{{ entry.field_label }}</h3><p>{{ 'Informazione specifica della sede' if entry.scope=='site' else 'Informazione comune del servizio' if entry.scope=='common' else 'Informazione della scheda' }}</p>
+<dl><dt>Valore mostrato all’invio</dt><dd class="report-literal">{{ entry.displayed_value or 'Non indicato' }}</dd>
+{% if entry.explanation %}<dt>Problema segnalato</dt><dd class="report-literal">{{ entry.explanation }}</dd>{% endif %}
+{% if entry.correction %}<dt>Correzione proposta</dt><dd class="report-literal">{{ entry.correction }}</dd>{% endif %}
+{% if entry.source_url %}<dt>Fonte suggerita</dt><dd>{% if entry.source_href %}<a href="{{ entry.source_href }}" target="_blank" rel="noopener noreferrer">{{ entry.source_url }}</a>{% else %}{{ entry.source_url }}{% endif %}</dd>{% endif %}
+{% if entry.source_text %}<dt>Testo a sostegno</dt><dd class="report-literal">{{ entry.source_text }}</dd>{% endif %}</dl>
+<details><summary>Valore strutturato conservato per il campo</summary><pre>{{ entry.snapshot_value|tojson(indent=2) }}</pre></details>
+<p data-entry-current>{{ entry.current.outcome_label }}</p>
+{% if can_manage %}
+<form data-report-entry-form data-entry-index="{{ entry.entry_index }}" data-entry-sequence="{{ entry.current.event_seq }}" method="post" action="{{ bootstrap.entry_path }}/{{ entry.entry_index }}/eventi">
+<label>Esito della proposta<select name="outcome" required>{% for code,label in bootstrap.entry_outcomes.items() %}<option value="{{ code }}">{{ label }}</option>{% endfor %}</select></label>
+<label>Motivazione per questo campo<textarea name="reason" required maxlength="1000" rows="3"></textarea></label>
+<button type="submit" disabled>Registra esito del campo</button><button type="button" data-entry-reconnect hidden>Ricollega sessione</button><p data-entry-status role="status" aria-live="polite"></p>
+</form>
+{% endif %}
+<details><summary>Storico del campo ({{ entry.total_entry_events }})</summary><div data-entry-history>{% for event in entry.history %}<article data-entry-event="{{ event.event_id }}"><strong>{{ event.outcome_label }}</strong><p>{{ event.created_at }}</p><p class="report-literal">{{ event.reason }}</p><details><summary>Attribuzione dell’atto</summary><p>{{ event.actor_id }} · {{ event.event_id }}</p></details></article>{% else %}<p>Nessun esito registrato per questo campo.</p>{% endfor %}</div>
+{% if entry.total_entry_events>entry.history|length %}<button type="button" data-entry-history-more data-entry-index="{{ entry.entry_index }}" data-entry-offset="{{ entry.history|length }}">Altri esiti di questo campo</button>{% endif %}<p data-entry-history-status role="status"></p></details>
+</article>
+{% endfor %}</section>
+{% endif %}
 <section><h2>Stato attuale</h2><p data-report-state>{{ report.current.state_label }}</p>{% if report.current.classification %}<p>{{ report.current.classification.display_label }}{% if report.current.classification.site_address %} · {{ report.current.classification.site_address }}{% endif %} · {{ report.current.classification.kind_label }} · Priorità {{ report.current.classification.priority_label }}</p>{% else %}<p>La segnalazione precedente è ancora da classificare.</p>{% endif %}{% if report.current.resolution_version_id %}<p><a href="/community/preparazioni/{{ preparation_id }}?item={{ report.item_id }}&amp;version={{ report.current.resolution_version_id }}">Consulta la versione risolutiva registrata</a></p>{% endif %}</section>
 {% if can_manage %}
 <section><h2>Registra una decisione sulla segnalazione</h2><p>Questa azione aggiorna soltanto lo storico privato della segnalazione. Non modifica né pubblica la scheda.</p>
