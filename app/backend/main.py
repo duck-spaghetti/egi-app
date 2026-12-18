@@ -32,6 +32,13 @@ def create_app(configuration=None, overrides=None):
         resources.diagnostics.prune()
         cleanup = asyncio.create_task(resources.diagnostics.cleanup(resources.geocoder.expire_cache))
         mount_selected(application, cfg)
+        projections = getattr(application.state, 'map_projections', None)
+        async def expire_map_projections():
+            """Prune ephemeral read bytes independently of user traffic."""
+            while True:
+                await asyncio.sleep(1)
+                await asyncio.to_thread(projections.expire)
+        projection_cleanup = asyncio.create_task(expire_map_projections()) if projections is not None else None
         try:
             yield
         finally:
@@ -40,7 +47,17 @@ def create_app(configuration=None, overrides=None):
                 await cleanup
             except asyncio.CancelledError:
                 pass
-            resources.close()
+            if projection_cleanup is not None:
+                projection_cleanup.cancel()
+                try:
+                    await projection_cleanup
+                except asyncio.CancelledError:
+                    pass
+            try:
+                if projections is not None:
+                    await asyncio.to_thread(projections.close)
+            finally:
+                resources.close()
 
     application = FastAPI(title='EGI local directory', version='0.2.0', lifespan=lifespan)
     application.add_middleware(TrustedHostMiddleware, allowed_hosts=['127.0.0.1', 'localhost', '[::1]', 'testserver'])

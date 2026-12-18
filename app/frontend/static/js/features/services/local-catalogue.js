@@ -35,8 +35,9 @@ async function selectLiveCatalogue(context,root,location){
   },
   failed:()=>failed,
   bind(value){hooks=value||{};},
+  progress(value){if(!failed)display.progress?.(value);},
   state(value){if(failed)return;display.state({...value,actions:actions(value.actions),removed_filters:envelope.transition?.removed_filters||[]});},
-  error(error){if(failed)return;failed=true;hooks.clear?.();display.error(error.code||'context_unavailable',actions(error.actions||[{key:'reload_context',available:true}]));},
+  error(error){if(failed)return;failed=true;hooks.clear?.();display.error(error.code||error.error||'context_unavailable',actions(error.actions||[]));},
   dispose(){display.dispose();},
  };
  const display=createCataloguePresentation({root,onSelect:target=>{void transition(target);},onAction:action=>{if(action.code==='reload_context'){if(url.searchParams.has('transition')){url.searchParams.delete('transition');location.assign(url.href);}else location.reload();}}});

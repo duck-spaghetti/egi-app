@@ -119,7 +119,7 @@ def public_card(sid, original, draft, location, lon, lat, web, categories=()):
     return result
 
 
-def build(*, testing=False, configuration=None, geography=None, catalogue=False, sites=False, history=False, report_management=False):
+def build(*, testing=False, configuration=None, geography=None, catalogue=False, sites=False, history=False, report_management=False, map_projection=False):
     """Install the community only in this explicit loopback composition."""
     policy = configuration.policy if configuration is not None else profile()
     actor = os.environ.get('EGI_LOCAL_OPERATOR_ACTOR')
@@ -201,6 +201,11 @@ def build(*, testing=False, configuration=None, geography=None, catalogue=False,
     if catalogue:
         from .catalogue_mount import mount_catalogue
         mount_catalogue(app, sessions, default)
+    if map_projection:
+        if not catalogue:
+            raise ValueError('Map projection requires the explicit catalogue composition')
+        from .map_projection_routes import mount_map_projections
+        mount_map_projections(app, sessions, default)
     if geography is not None:
         factory = geography(app, sessions)
         if not callable(factory) or not any(getattr(route, 'path', '') == '/community/geografia/{preparation_id}/{item_id}' for route in app.routes):

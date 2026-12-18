@@ -1485,3 +1485,10 @@ subsequent page concurrency remains three. A conflict aborts outstanding loads, 
 context cancellation clears pending work. This changes neither response budgets nor
 catalogue selection/error policy. Controlled module tests cover delayed vocabulary,
 409 and cancellation; capacity/browser timings are recorded separately.
+
+
+The explicitly selected local `map_projection=True` option adds the bounded B121
+private Map projection/cache transport. It is not enabled by ordinary `catalogue=True`
+and requires migration121 on an authorized isolated database. See
+[private Map projections](docs/map-projections.md) for session ownership, read leases,
+300s/32MiB limits, full-adoption checks and separate D08 acceptance evidence.

@@ -1,14 +1,22 @@
+import {loadMapProjection} from './map-projection.js';
 import {sourceScheduleDisplay} from './source-schedule.js';
 import {catalogueRuntime,catalogueSnapshot} from './local-catalogue.js';
 
 /** Adapt context.v1 compact pages; original evidence is never fetched by this loader. */
-export function createLiveCatalogue({context,http,scope}){
+export function createLiveCatalogue({context,http,scope,cleanup=(url,options)=>globalThis.fetch(url,options)}){
  const runtime=catalogueRuntime(context),selected=context.localCatalogue;
  const descriptor=runtime?.selected||selected;
  const expected=catalogueSnapshot(descriptor);
  const base='/api/community/catalogo';
  let categories=[],concepts=[],access=[],lastPage=null;const abort=new AbortController();
- const details=new Map();scope.own?.(()=>details.clear());
+ let projectionJob=null,projectionLease=null;
+ const cancelProjection=()=>{
+  if(!projectionJob||!projectionLease)return;
+  const job=projectionJob,lease=projectionLease;projectionLease=null;
+  void cleanup(`/api/community/map-projections/${encodeURIComponent(job)}`,{method:'DELETE',keepalive:true,credentials:'same-origin',headers:{'X-EGI-Local-Catalogue':selected.selected,'X-EGI-Catalogue-Snapshot':JSON.stringify(expected),'X-EGI-Local-Token':selected.local_token,'X-EGI-Map-Lease':lease}}).catch(()=>{});
+ };
+ abort.signal.addEventListener('abort',cancelProjection,{once:true});
+ const details=new Map();scope.own?.(()=>{abort.abort();details.clear();});
  async function request(path,options={}){
   const response=await http.request(path,{...options,signal:abort.signal,headers:{'X-EGI-Local-Catalogue':selected.selected,'X-EGI-Catalogue-Snapshot':JSON.stringify(expected),...options.headers}});
   const value=await response.json();scope.check();
@@ -50,12 +58,15 @@ export function createLiveCatalogue({context,http,scope}){
  }
  async function load(language){
   try{
-   const [vocabulary,first]=await Promise.all([
+   let vocabulary,rows;
+   if(selected.map_projection?.schema_version===1){
+    const projection=await loadMapProjection({request,language,token:selected.local_token,progress:value=>runtime?.progress?.(value),check:()=>scope.check(),signal:abort.signal,onJob:(id,lease)=>{projectionJob=id;projectionLease=lease;}});
+    vocabulary={vocabulary:projection.vocabulary};rows=projection.rows;lastPage=projection.page;
+   }else{
+   const [vocabularyValue,first]=await Promise.all([
     request(`${base}/tassonomia?language=${encodeURIComponent(language)}`),
     request(`${base}?limit=200&language=${encodeURIComponent(language)}`)
    ]);
-   concepts=vocabulary.vocabulary.concepts||[];access=vocabulary.vocabulary.access||[];
-   categories=vocabulary.vocabulary.categories.map((row,index)=>({id:index+1,area_id:null,slug:row.code,label:row.label||row.code,color:row.color||'#555',icon_path:row.icon_path,sort_order:row.sort_order||index+1}));
    const pages=[first],offsets=[];
    for(let offset=first.coverage.next_offset;offset!==null&&offset<first.coverage.total;offset+=200)offsets.push(offset);
    // Every transport response stays bounded; concurrency is bounded too. Only
@@ -64,12 +75,17 @@ export function createLiveCatalogue({context,http,scope}){
     const group=await Promise.all(offsets.slice(index,index+3).map(offset=>request(`${base}?offset=${offset}&limit=200&language=${encodeURIComponent(language)}`)));
     pages.push(...group);scope.check();
    }
-   const rows=pages.flatMap(page=>page.items),ids=new Set(rows.map(row=>String(row.id)));
+   rows=pages.flatMap(page=>page.items);const ids=new Set(rows.map(row=>String(row.id)));
    if(ids.size!==rows.length||rows.length!==first.coverage.total)throw Object.assign(Error('catalogue_changed'),{code:'catalogue_changed'});
    lastPage={...first,loaded_coverage:{pages:pages.map(page=>page.coverage),loaded_rows:rows.length,total:first.coverage.total,complete:rows.length===first.coverage.total}};
-   runtime?.state(lastPage);
+   vocabulary=vocabularyValue;
+   }
+   concepts=vocabulary.vocabulary.concepts||[];access=vocabulary.vocabulary.access||[];
+   categories=vocabulary.vocabulary.categories.map((row,index)=>({id:index+1,area_id:null,slug:row.code,label:row.label||row.code,color:row.color||'#555',icon_path:row.icon_path,sort_order:row.sort_order||index+1}));
+   const adapted=rows.map(row=>adapt(row));
+   cancelProjection();runtime?.state(lastPage);
    const area=context.profile||{},bounds=area.bounds||[12,41,13,43],center=area.center||[12.5,41.9];
-   return {categories,rows:rows.map(row=>adapt(row)),languages:[{id:1,code:language,name:language}],categoryTranslations:[],
+   return {categories,rows:adapted,languages:[{id:1,code:language,name:language}],categoryTranslations:[],
     areas:[{id:context.cityId||1,slug:area.territory_code||'roma',name:area.name||context.cityName||'Roma',country_code:'IT',default_center:{type:'Point',coordinates:center},geometry_bbox:{type:'Polygon',coordinates:[[[bounds[0],bounds[1]],[bounds[2],bounds[1]],[bounds[2],bounds[3]],[bounds[0],bounds[3]],[bounds[0],bounds[1]]]]}}],
     taxonomy:{needs:categories,offers:concepts.map(row=>({code:row.key||row.code,label:row.label,need:row.category})),audiences:vocabulary.vocabulary.audiences||[],access:vocabulary.vocabulary.access||[],meal_times:vocabulary.vocabulary.meal_times||[],paths:[],course_levels:vocabulary.vocabulary.course_levels||[]}};
   }catch(error){abort.abort();runtime?.error(error);throw error;}

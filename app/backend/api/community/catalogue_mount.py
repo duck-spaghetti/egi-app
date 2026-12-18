@@ -96,6 +96,8 @@ def mount_catalogue(application, sessions, default_preparation):
                 status = 409
                 envelope['transition_error'] = {'code':error.code,'actions':[{'key':'reload_context','label':'Ricalcola il contesto','available':True}]}
         envelope.update(enabled=True,selected_context_key=key,local_token=request.state.local_csrf)
+        if getattr(request.app.state, 'map_projections', None) is not None:
+            envelope['map_projection'] = {'schema_version': 1, 'endpoint': '/api/community/map-projections'}
         resources = request.app.state.resources
         from ...config import resolved
         page = resources.pages_for(resources.source).map(PageSelection(city_id=city_id,lang=lang), territory=resolved(policy=resources.configuration.policy))
