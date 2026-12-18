@@ -12,7 +12,13 @@
       "name": "database",
       "environment": "EGI_DATABASE_PROVIDER",
       "path": "../egi_database-rome-anncsu-autocomplete",
-      "revision": "31e60f1d0c266d43b8ebc3245cccc1cca473e627"
+      "revision": "31e60f1d0c266d43b8ebc3245cccc1cca473e627",
+      "devtools": {
+        "name": "database accepted development tools",
+        "environment": "EGI_DATABASE_DEVTOOLS_SOURCE",
+        "path": ".local/providers/database-devtools",
+        "revision": "23b9bff88448b03bb27fad05675da0305108f3a2"
+      }
     },
     {
       "name": "reviewer",

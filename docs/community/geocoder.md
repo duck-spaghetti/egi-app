@@ -556,3 +556,9 @@ the reported successful test IDs against complete unittest discovery, including
 multiplicity. Missing credentials for a local fixture, a failed child process,
 or a mismatch in test IDs cannot count as a successful run. No running preview
 or production database is a test input.
+
+The historical database provider checks its own development tools byte for
+byte. Use the clean app revision specified by `providers.database.devtools`
+in the integration manifest, under `.local/providers/database-devtools` or
+at `EGI_DATABASE_DEVTOOLS_SOURCE`. This checkout is separate from the current
+app test runner and from the Reviewer's tools.

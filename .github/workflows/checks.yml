@@ -32,6 +32,7 @@ jobs:
           import json, os
           policy = json.load(open('.checks/integration.json'))
           pins = {entry['name']: entry['revision'] for entry in policy['providers']}
+          pins['database_devtools'] = next(entry['devtools']['revision'] for entry in policy['providers'] if entry['name'] == 'database')
           pins['catalogue'] = policy['catalogue_schema']['revision']
           pins.update(schema=policy['native_schema']['revision'], importer=policy['importer_fixture']['revision'])
           reviewer = next(entry for entry in policy['providers'] if entry['name'] == 'reviewer')
@@ -73,6 +74,13 @@ jobs:
           repository: duck-spaghetti/egi-reviewer
           ref: ${{ steps.inputs.outputs.reviewer }}
           path: .local/providers/reviewer
+          persist-credentials: false
+      - name: Check out the database provider's pinned development tools
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: duck-spaghetti/egi-app
+          ref: ${{ steps.inputs.outputs.database_devtools }}
+          path: .local/providers/database-devtools
           persist-credentials: false
       - name: Check out the accepted Reviewer development tools
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
