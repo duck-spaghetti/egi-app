@@ -4,9 +4,9 @@ const root=path.resolve(__dirname,'..'),base=process.argv[2];
 if(!base)throw Error('Provide an unchanged base checkout/export');
 const descriptor={schema_version:1,row_schema_version:1,context_key:'trial/performance',catalogue_revision:'one',mode:'trial',access_scope:'local'};
 const offer={code:'P',label:'Food',category:'food'};
-const facts={prestations:[offer],schedules:[{scope:'service',intervals:[{weekday:1,start:'09:00',end:'12:00'}]}],conditions:[],costs:[],contacts:[{channel:'phone',value:'+3906123'}]};
-function fixture(total,multiple){return Array.from({length:total},(_,i)=>({...descriptor,id:'item-'+i,item_id:'item-'+i,name:'Service '+i,categories:['food'],site_count:multiple?2:i<1688?1:0,
- places:Array.from({length:multiple?2:i<1688?1:0},(_,j)=>({id:'site-'+i+'-'+j,binding_id:'binding-'+i+'-'+j,address:'Via '+i,geometry:i%4?{type:'Point',coordinates:[12.5,41.9]}:null,filter_facts:{prestations:[offer],access:[]}})),
+const facts={prestations:[offer],schedules:[{scope:'service',intervals:[{weekday:1,start:'09:00',end:'12:00'}]}],conditions:[{type:'audience',text:'Adulti',scope:'service'}],costs:[{state:'free',scope:'service'}],contacts:[{channel:'phone',value:'+3906123'}]};
+function fixture(total,multiple){return Array.from({length:total},(_,i)=>({...descriptor,id:'item-'+i,item_id:'item-'+i,name:'Service '+i,refinement:facts,categories:['food'],site_count:multiple?2:i<1688?1:0,
+ places:Array.from({length:multiple?2:i<1688?1:0},(_,j)=>({id:'site-'+i+'-'+j,binding_id:'binding-'+i+'-'+j,address:'Via '+i,geometry:i%4?{type:'Point',coordinates:[12.5,41.9]}:null,refinement:facts,filter_facts:{prestations:[offer],access:[]}})),
  display_fields:{delivery_mode:'in_person',primary_category_code:'food',offers:[{code:'P',label:'Food',need:'food'}]}}));}
 const percentile=(values,p)=>[...values].sort((a,b)=>a-b)[Math.min(values.length-1,Math.ceil(values.length*p)-1)];
 async function measure(directory,rows){

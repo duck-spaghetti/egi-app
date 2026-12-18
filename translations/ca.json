@@ -3,6 +3,8 @@
     "title": "Zoom del text"
   },
   "map": {
+    "browse": {"hide": "Amaga els filtres", "show": "Mostra els filtres", "top": "Torna a dalt", "all": "Totes les categories"},
+    "refine": {"active": "Filtres addicionals actius","title": "Afina la cerca", "audiences": "Persones destinatàries", "costs": "Costos", "access": "Condicions d’accés", "levels": "Nivells dels cursos", "meals": "Tipus d’àpat", "free": "Gratuït", "paid": "De pagament", "contribution": "Amb aportació", "variable": "Variable", "unknown": "Inclou els valors no indicats", "remove": "Treu el filtre", "opening": "Obertura", "now": "Obert ara", "at": "Data i hora locals del servei", "reset": "Restableix els filtres addicionals", "active": "Filtres addicionals actius"},
     "filter_count": "{label}: {count} serveis",
     "location_choices": "Tria la fitxa de la ubicació que vols.",
     "preview": {"exit": "Torna al mapa"},

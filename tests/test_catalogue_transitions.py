@@ -14,6 +14,18 @@ from app.backend.api.community.library import LibraryFailure
 class CatalogueTransitionTests(unittest.TestCase):
     """Verify behavior at the session-bound metadata and context boundaries."""
 
+    def test_extra_filters_keep_same_context_and_explain_context_change(self):
+        """Never transfer literal recipient meanings silently into another catalogue."""
+        state = {'filters': {'refinement': {'audiences': ['literal:Adulti'], 'costs': ['free'], 'unknown': {'costs': True}, 'at': '2026-12-21T10:00'}}}
+        same = normalize_transition(state, {}, 'trial', same_context=True)
+        self.assertEqual(same['state'], state)
+        other = normalize_transition(state, {}, 'published')
+        self.assertEqual(other['state']['filters']['refinement'], {})
+        self.assertEqual(other['removed_filters'][0]['reason_code'], 'target_context_changed')
+        for invalid in [[], {'costs': 'free'}, {'unknown': {'costs': 1}}, {'at': '2026-02-31T10:00'}, {'actor': 'client'}]:
+            with self.assertRaises(Exception):
+                normalize_transition({'filters': {'refinement': invalid}}, {}, 'trial')
+
     def test_malformed_preparation_cannot_override_a_valid_catalogue(self):
         """Malformed legacy context remains a fixed422, never a fallback or SQL error."""
         pid='10000000-0000-0000-0000-000000000001'

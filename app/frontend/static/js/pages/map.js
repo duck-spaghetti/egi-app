@@ -36,7 +36,7 @@ export function createMapPage(context, dependencies={}) {
   cityOptions: [],
   filters: {
     cats: new Set(), offersOff: new Set(), offersSelected: new Set(),
-    q: "", source: "", sourcePresence: "", issue: "", access: "", audience: "", meal: "", level: "", section: "all", order: "name", openNow: false, favoritesOnly: false, savedCollection: null,
+    refinement:{},q: "", source: "", sourcePresence: "", issue: "", access: "", audience: "", meal: "", level: "", section: "all", order: "name", openNow: false, favoritesOnly: false, savedCollection: null,
   },
   taxonomy: {needs: [], offers: [], audiences: [], access: [], meal_times: [], paths: [], course_levels: []},
   view: "map",
@@ -56,7 +56,7 @@ export function createMapPage(context, dependencies={}) {
  const transit=factories.transport({scope,http,sites,emit,getWalkingPace,translate:i18n.t,preview,placeLookupAvailable:!isLiveCatalogue(context)});
  const services=factories.services({context,scope,loader,sites,transit,translate:i18n.t,emit});
  const map=factories.map({context,sites,describe:services.describe,emit,leaflet:dependencies.leaflet||globalThis.L,translate:i18n.t});
- const search=factories.search({scope,describe:services.describe,emit,debug,translate:i18n.t});
+ const search=factories.search({scope,describe:services.describe,emit,debug,timezone:context.profile?.timezone||'Europe/Rome',translate:i18n.t});
  const origin=factories.origin({context,scope,http,contains:map.contains,translate:i18n.t,emit});
  const cycle=factories.cycleways();
  const walking=context.view?.mode==='3d'&&factories.walking?factories.walking({context,scope,translate:i18n.t,getWalkingPace,preview}):null;
@@ -161,7 +161,7 @@ export function createMapPage(context, dependencies={}) {
  }
  function renderFilters(){shell.languages();shell.cities();}
  function resetFilters(){
-  Object.assign(state.filters,{cats:new Set(),offersOff:new Set(),offersSelected:new Set(),q:'',sourcePresence:'',issue:'',access:'',audience:'',meal:'',level:'',section:'all',openNow:false,favoritesOnly:false,savedCollection:null});
+  Object.assign(state.filters,{cats:new Set(),offersOff:new Set(),offersSelected:new Set(),refinement:{},q:'',sourcePresence:'',issue:'',access:'',audience:'',meal:'',level:'',section:'all',openNow:false,favoritesOnly:false,savedCollection:null});
   state.savedEntries=null;state.savedListName=null;
   document.getElementById('service-query').value='';document.getElementById('open-now-filter').checked=false;
   document.getElementById('section-filter').value='all';refresh();
@@ -237,7 +237,7 @@ export function createMapPage(context, dependencies={}) {
     if(payload.selectId)select(payload.selectId,true,'saved');break;
    case 'allServices':shell.close();resetFilters();
     document.getElementById(state.view==='list' ? 'list-title' : 'view-toggle')?.focus();break;
-   case 'filter':state.filters[payload.key]=payload.value;refresh();break;
+   case 'filter':state.filters[payload.key]=payload.value;if(payload.key==='refinement'){state.filters.openNow=false;document.getElementById('open-now-filter').checked=false;}refresh();break;
    case 'clearNeeds':state.filters.cats.clear();state.filters.offersOff.clear();state.filters.offersSelected.clear();state.filters.meal='';state.filters.level='';refresh();break;
    case 'toggleNeed':{
     const slug=payload.slug;

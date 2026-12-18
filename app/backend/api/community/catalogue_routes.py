@@ -122,7 +122,7 @@ def create_catalogue_router(sessions, default_preparation, transitions=None, *, 
                     db.execute('SELECT editorial.catalogue_map_check(%s,%s,%s)',(source_mode,source_pid,Jsonb(source_expected)))
                 else:
                     source_vocabulary=reader.vocabulary(source_mode,db.execute('SELECT editorial.catalogue_taxonomy(%s,%s,%s)',(source_mode,source_pid,Jsonb(source_expected))).fetchone()[0]['vocabulary'])
-            return {**normalize_transition(data['state'], vocabulary, mode, source_vocabulary), 'vocabulary_revision':current['vocabulary_revision']}
+            return {**normalize_transition(data['state'], vocabulary, mode, source_vocabulary, same_context=source_key==target), 'vocabulary_revision':current['vocabulary_revision']}
         payload = await run_in_threadpool(reader.run, prepare)
         scope = await run_in_threadpool(sessions.quota_scope, request)
         receipt = transitions.put(scope, target, payload)

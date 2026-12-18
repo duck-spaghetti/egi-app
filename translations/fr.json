@@ -29,6 +29,8 @@
     "open_map": "Ouvrir la carte"
   },
   "map": {
+    "browse": {"hide": "Masquer les filtres", "show": "Afficher les filtres", "top": "Retour en haut", "all": "Toutes les catégories"},
+    "refine": {"active": "Filtres supplémentaires actifs","title": "Affiner la recherche", "audiences": "Publics concernés", "costs": "Coûts", "access": "Conditions d’accès", "levels": "Niveaux des cours", "meals": "Type de repas", "free": "Gratuit", "paid": "Payant", "contribution": "Participation", "variable": "Variable", "unknown": "Inclure les valeurs non indiquées", "remove": "Retirer le filtre", "opening": "Ouverture", "now": "Ouvert maintenant", "at": "Date et heure locales du service", "reset": "Réinitialiser les filtres supplémentaires", "active": "Filtres supplémentaires actifs"},
     "filter_count": "{label} : {count} services",
     "location_choices": "Choisissez la fiche du lieu souhaité.",
     "remote_services": "Services à distance",

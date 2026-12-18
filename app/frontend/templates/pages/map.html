@@ -43,13 +43,19 @@
         <button type="button" id="saved-list-back" class="favorites-show-all" hidden data-i18n="lists.back">Torna alle liste</button>
         <h2 class="sr-only" id="list-title" tabindex="-1" data-i18n="map.nearby_places">Luoghi vicini</h2>
         <button type="button" id="favorites-show-all" class="favorites-show-all" hidden data-i18n="favorites.showAll">Tutti i servizi</button>
-        <div class="sub"><span id="list-count">0</span> <span data-i18n="map.results_count_label">risultati</span></div>
+        <div class="browse-heading"><div class="sub"><span id="list-count">0</span> <span data-i18n="map.results_count_label">risultati</span></div><button type="button" id="browse-collapse" aria-expanded="true" aria-controls="list-categories list-offers refinement-disclosure" data-i18n="map.browse.hide">Nascondi filtri</button></div>
+        <div id="browse-current" class="browse-current"></div>
         <div id="list-categories" class="list-categories" role="group" aria-label="Categorie dei servizi" data-i18n-aria-label="map.category_browse"></div>
         <div id="list-offers" class="list-offers" role="group" aria-label="Tipi di servizio" data-i18n-aria-label="map.subcategory_browse" hidden></div>
+        <section id="refinement-search" class="refinement-search" hidden>
+          <details id="refinement-disclosure"><summary><span id="refinement-label">Affina la ricerca</span><span id="refinement-count"></span></summary><div id="refinement-controls"></div></details>
+          <div id="refinement-active" class="refinement-active" aria-label="Filtri aggiuntivi attivi" data-i18n-aria-label="map.refine.active"></div>
+        </section>
       </div>
       <div class="list-content"><div id="poi-list"></div></div>
     </div>
 
+      <button type="button" id="list-back-top" class="list-back-top" hidden data-i18n="map.browse.top">Torna su</button>
     </section>
 
     <div class="map-side-tools map-side-left" aria-label="Vista e filtri">

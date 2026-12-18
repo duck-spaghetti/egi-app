@@ -346,3 +346,52 @@ This replaces the earlier full-width vertical-row presentation. Child labels inh
 the button contrast; selected taxonomy colors choose black/white text by luminance.
 Category count badges stay inside their pills, and Beni essenziali reuses the
 vestiti/coperte icon without changing taxonomy data.
+
+## Map refinements A04–A05 — EGI-279 / EGI-280
+
+“Affina la ricerca” follows the prestation choices and starts closed. Typed
+recipient, cost, operating-hours and available category-specific choices use OR
+within one group and AND across groups on one binding card. Unknowns enter an
+active constraint only through that group's explicit option; known nonmatches do
+not become unknown. Source narrative is never classified by the browser.
+
+The optional `refinement` object is supplied by the private Map stream (migration
+122), with exact binding overrides, including empty arrays. An older projection
+without those facts offers no unsupported extra choices. Canonical published weekly
+and calendar facts are distinct from source intervals and contact hours. Chosen
+dates/times use service-local civil time, not the browser timezone; ambiguous or
+incomplete schedules remain unknown. Reset extra filters preserves text/category.
+
+Same-catalogue transition receipts validate and retain bounded refinement values.
+A different catalogue explicitly removes these context-specific extras and reports
+the removal rather than treating equal recipient labels as equal concepts.
+
+The category/filter header can be hidden independently of the search input.
+Compact category/prestation chips and active extra chips stay removable; the count
+and reopen action stay visible. A floating back-to-top button appears after one
+list viewport and scrolls that container, respecting reduced motion and retaining
+filters/selection. It returns keyboard focus to the list heading. Header height is
+bounded to preserve result space on short screens.
+
+Verification combines the real migration-122 PostgreSQL reader, B101 cookie/CSRF,
+Map projection job and ordinary HTTP identity comparison, with actual Map browser
+composition for same-binding negative matches, reset/collapse/chips, full contacts,
+responsive/RTL/enlarged layouts and long-list scrolling. No native migration or
+report is sent to the retained Rome clone. Desktop checks do not establish
+physical-phone performance or touch acceptance.
+
+The A review corrections retain separate contact labels/purposes/owners/scopes even
+when destinations and provenance coincide, reject non-dialable prose, and apply the
+same effective-site action projection to lazy options as to the open card. Canonical
+refinement preserves operational closures, schedule eligibility/completeness and
+unknown outcomes for conflicting schedules, calendar effects or advisory/uninterpreted
+calendar changes. These outcomes have dedicated adversarial regressions.
+
+A CPU-only comparison on Apple M4 / Node 26.13.1 (30 samples, same typed fixtures,
+base b551782) measured search/facet/list-markup refresh median/p95 34.75/37.11 ms
+before and 40.20/41.32 ms after for 1,785 cards; 39.51/40.80 → 46.35/49.07 ms for
+2,000 binding cards. Adaptation medians were 6.00 → 5.90 ms and 6.54 → 6.71 ms;
+detail-section medians stayed near 0.3 ms. This includes the new refinement choices,
+excludes real DOM layout, network and GPU, and is not physical-phone acceptance.
+The owned real PostgreSQL-to-HTTP refinement fixture returned four logical rows in
+5,399 UTF-8 bytes with exact populated/empty binding facts and distinct contact purposes.

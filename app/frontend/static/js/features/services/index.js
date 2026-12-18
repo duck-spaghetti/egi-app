@@ -82,7 +82,10 @@ async function showServiceOptions(control){
   try{
    const row=await loader.detail(poi.id,language);scope.check();
    if(optionsDialog!==dialog||!dialog.open||state.lang!==language)return;
-   poi=normalizePublicService(row);optionsPoi=poi;
+   poi=normalizePublicService(row);
+   const binding=poi.raw?.selected_binding_id,site=poi.raw?.site_context?.sites.find(site=>site.binding_id===binding);
+   if(binding&&poi.raw?.site_context&&!site)throw Error('Selected binding unavailable');
+   poi=siteActionView(poi,site,{timezone:context.profile?.timezone||'Europe/Rome'});optionsPoi=poi;
    const template=document.createElement('template');template.innerHTML=markup();
    host.replaceChildren(...template.content.querySelector('.service-more-options').childNodes);favoriteControls?.sync();
   }catch{if(dialog.open&&!scope.signal.aborted)host.innerHTML='<p role="alert">Azioni non disponibili. Riapri la scheda per riprovare.</p>';}

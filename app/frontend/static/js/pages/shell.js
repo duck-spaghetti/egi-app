@@ -1,3 +1,4 @@
+import {bindListBrowse} from './list-browse.js';
 import {bindSheetGestures} from './sheet-gestures.js';
 import {createTransportSheet} from './transport-sheet.js';
 import {createServiceDrawer} from './service-drawer.js';
@@ -20,6 +21,7 @@ const locStatus=document.getElementById("loc-status");
 const suggestions=document.getElementById("suggestions");
 const toast=document.getElementById("toast");
 const t=i18n.t;
+const browse=bindListBrowse({scope,translate:t});
 const {refresh,renderFilters,resetFilters,chooseReferencePoint,geocodeAddress,locateUser}=actions;
 const drawer=createServiceDrawer({scope,translate:t,onChange(open){
   state.view=open?'list':'map';
@@ -108,7 +110,7 @@ function bindUi() {
     state.filters.favoritesOnly=false;
     state.filters.section="directory";
     state.filters.q=""; state.filters.source=""; state.filters.issue=""; state.filters.access=""; state.filters.audience=""; state.filters.meal=""; state.filters.level="";
-    state.filters.openNow=false; state.filters.cats=new Set(); state.filters.offersOff=new Set(); state.filters.offersSelected=new Set();
+    state.filters.refinement={};state.filters.openNow=false; state.filters.cats=new Set(); state.filters.offersOff=new Set(); state.filters.offersSelected=new Set();
     document.getElementById("section-filter").value="directory";
     document.getElementById("service-query").value="";
     document.getElementById("open-now-filter").checked=false;
@@ -302,7 +304,7 @@ function renderSettings() {
 function applyShellTranslations() {
   i18n.translatePage();
   document.title = `EGI — ${state.city}`;
-  drawer.translate();
+  drawer.translate();browse.translate();
   viewToggleLabel.textContent = state.view === "list" ? t("map.map_view") : t("map.list");
 
   if (!state.userLoc) {

@@ -29,6 +29,8 @@
     "open_map": "Apri la mappa"
   },
   "map": {
+    "browse": {"hide": "Nascondi filtri", "show": "Mostra filtri", "top": "Torna su", "all": "Tutte le categorie"},
+    "refine": {"active": "Filtri aggiuntivi attivi","title": "Affina la ricerca", "audiences": "Destinatari", "costs": "Costi", "access": "Modalità di accesso", "levels": "Livelli dei corsi", "meals": "Tipo di pasto", "free": "Gratuito", "paid": "A pagamento", "contribution": "Con contributo", "variable": "Variabile", "unknown": "Includi anche i non indicati", "remove": "Rimuovi filtro", "opening": "Apertura", "now": "Aperto ora", "at": "Data e ora locali del servizio", "reset": "Azzera filtri aggiuntivi", "active": "Filtri aggiuntivi attivi"},
     "filter_count": "{label}: {count} servizi",
     "location_choices": "Scegli la scheda nella sede desiderata.",
     "remote_services": "Servizi a distanza",

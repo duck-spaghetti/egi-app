@@ -174,11 +174,11 @@ class CatalogueReads:
     def display_details(value):
         """Keep Map display components separate from the retained evidence dossier."""
         result = {key:value[key] for key in ('name','description','address','operational_status') if key in value}
-        allowed = {'contacts': {'channel','value','display'},
+        allowed = {'contacts': {'channel','value','display','owner','purpose','scope_ref'},
                    'prestations': {'label','category','code','prestation_id'},
                    'conditions': {'type','text','scope','scope_ref','combination','scope_uncertain'},
                    'costs': {'state','amount','currency','scope','scope_ref','text'},
-                   'schedules': {'scope','text','scope_ref','prestation_refs','calendar_state','intervals','appointment_required','all_day','valid_from','valid_to','review_state'}}
+                   'schedules': {'timezone','scope','text','scope_ref','prestation_refs','calendar_state','intervals','appointment_required','all_day','valid_from','valid_to','review_state'}}
         for key, keys in allowed.items():
             rows = value.get(key, [])
             if not isinstance(rows, list) or any(not isinstance(row, dict) for row in rows):

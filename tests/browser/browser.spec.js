@@ -667,9 +667,9 @@ test('service preview prioritizes contacts and footer separates lists from quick
  const popup=await page.locator('.service-options-dialog').boundingBox();expect(popup.y).toBeGreaterThanOrEqual(0);expect(popup.y+popup.height).toBeLessThanOrEqual(page.viewportSize().height);
  await menu.locator('.service-directions > summary').click();
  await expect(menu.locator('.website')).toHaveAttribute('href','https://example.org');
- await expect(menu.locator('.phone')).toContainText('06123456');await expect(menu.locator('.email')).toContainText('help@example.org');await expect(menu.locator('.website')).toContainText('https://example.org');
+ await expect(menu.locator('.phone')).toHaveText(['06123456','06999999']);await expect(menu.locator('.email')).toContainText('help@example.org');await expect(menu.locator('.website')).toContainText('https://example.org');
  await expect(panel.locator('.service-end-actions .report-error')).toHaveAttribute('href',/issue=error/);
- await expect(menu.getByRole('button',{name:'Gestisci questo servizio In arrivo'})).toBeDisabled();
+ await expect(menu.getByRole('button',{name:'Reclama gestione del servizio In arrivo'})).toBeDisabled();
  await expect(panel.locator('.service-summary-label')).toHaveText(['Orario']);
  await expect(menu.getByRole('button',{name:'Aggiungi foto In arrivo'})).toBeDisabled();
  await page.screenshot({path:info.outputPath('service-options-mobile.png')});
@@ -1166,9 +1166,9 @@ for(const [width,language] of [[320,'ar'],[675,'it'],[1024,'en']]){
   expect((await page.locator('.list-header').boundingBox()).height).toBeLessThan(110);
   expect(await bar.evaluate(el=>el.scrollWidth>el.clientWidth)).toBe(true);
   const selected=bar.locator('[data-need="salute"]');await selected.press('Enter');await expect(selected).toBeFocused();await expect(selected).toHaveAttribute('aria-pressed','true');await expect(explore).toHaveAttribute('aria-pressed','false');await expect(page.locator('#list-count')).toHaveText('1');
-  const excluded=bar.locator('[data-need="dormire"]');await expect(excluded).toHaveCSS('background-color','rgb(255, 255, 255)');await expect(excluded).toHaveCSS('color','rgb(36, 89, 135)');await expect(excluded).toHaveCSS('border-top-color','rgb(36, 89, 135)');
+  const excluded=bar.locator('[data-need="dormire"]');await expect(excluded).toHaveCSS('background-color','rgb(255, 255, 255)');await expect(excluded).toHaveCSS('color','rgb(26, 26, 26)');await expect(excluded).toHaveCSS('border-top-color','rgb(36, 89, 135)');
   await expect(selected).toHaveCSS('background-color','rgb(181, 25, 71)');await expect(selected).toHaveCSS('color','rgb(255, 255, 255)');
-  expect(await excluded.locator('.category-badge').evaluate(el=>window.getComputedStyle(el,'::before').backgroundColor)).toBe('rgb(36, 89, 135)');
+  expect(await excluded.locator('.category-badge').evaluate(el=>window.getComputedStyle(el,'::before').backgroundColor)).toBe('rgb(26, 26, 26)');
   await bar.locator('[data-need="mangiare"]').press('Space');await expect(page.locator('#list-count')).toHaveText('2');
   await expect(page.locator('#cat-grid [data-need="salute"]')).toHaveAttribute('aria-pressed','true');await expect(page.locator('#cat-grid [data-need="mangiare"]')).toHaveAttribute('aria-pressed','true');
   await tags.last().press('Enter');await expect(page.locator('#list-count')).toHaveText('3');expect(Math.abs(await bar.evaluate(el=>el.scrollLeft))).toBeGreaterThan(0);

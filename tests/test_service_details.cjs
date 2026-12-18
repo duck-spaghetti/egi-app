@@ -43,7 +43,10 @@ const assert=require('node:assert/strict');const {environment}=require('./module
  const unavailable=createPresentation({snapshot:()=>({categories:[]}),context:{view:{mode:'2d',available:false}},translate:(k,p,f)=>f||k});assert(unavailable.renderServiceOptions(poi).includes('data-walk-in-app disabled'),'no dead route action without 3D');
  const contacts=[{type:'website',value:'https://example.org'},{type:'email',value:'a@example.org'},{type:'phone',value:'06123'},{type:'phone',value:'06456'}];
  const namedOptions=model.renderServiceOptions({...poi,contacts:contacts.map(c=>({...c,label:'Contatto generico'}))});
- assert.match(namedOptions,/>06123<\/a>/);assert.match(namedOptions,/>06456<\/a>/);assert.match(namedOptions,/>a@example.org<\/a>/);assert.match(namedOptions,/>https:\/\/example.org<\/a>/);
+ assert.match(namedOptions,/>06123(?:<small>|<\/a>)/);assert.match(namedOptions,/>06456(?:<small>|<\/a>)/);assert.match(namedOptions,/>a@example.org(?:<small>|<\/a>)/);assert.match(namedOptions,/>https:\/\/example.org(?:<small>|<\/a>)/);
+ const purposes=model.renderServiceOptions({...poi,contacts:[{type:'phone',value:'06123',label:'Segreteria',purpose:'Informazioni',source_note:'Fonte'},{type:'phone',value:'06123',label:'Prenotazioni',purpose:'Prenotazioni',source_note:'Fonte'}]});
+ assert.equal((purposes.match(/href="tel:06123"/g)||[]).length,2);assert(purposes.includes('Segreteria')&&purposes.includes('Prenotazioni')&&purposes.includes('Informazioni'));
+ const unsafe=model.renderServiceOptions({...poi,contacts:[{type:'phone',value:'telefonare in sede'},{type:'phone',value:'06123 oppure 06456'},{type:'phone',value:'06 12345678 - 06 87654321'}]});assert(!unsafe.includes('href="tel:'));
  const preview=model.renderServiceHeader({...poi,contacts});
  const quick=preview.split('<div class="service-quick-actions">')[1].split('<p class="service-status')[0];
  assert(quick.includes('tel:06123'));assert(!quick.includes('mailto:a@example.org'));assert(!quick.includes('06456'));assert(!quick.includes('https://example.org'));

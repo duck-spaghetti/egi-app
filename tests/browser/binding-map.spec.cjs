@@ -9,7 +9,7 @@ const facts=(code,phone,start)=>({prestations:[offer(code)],contacts:[{channel:'
 const place=(binding,site,address,code)=>({binding_id:id(binding),id:id(site),site_id:id(site),site_namespace:'canonical',address,geometry:{type:'Point',coordinates:site===21?[12.49,41.9]:[12.51,41.91]},filter_facts:{prestations:[offer(code)],access:[]},actions:[{key:'open_community',available:true,label:'Apri in Community',href:'/community/preparazioni/'+prep+'?item='+id(1)+'&binding='+id(binding)}]});
 const rows=[{...snapshot,id:id(1),item_id:id(1),item_version_id:id(51),name:'Service A',categories:['cibo'],site_count:2,places:[place(11,21,'Via X','P'),place(12,22,'Via Y','Q')],display_fields:{delivery_mode:'in_person',primary_category_code:'cibo'},actions:[{key:'report_error',available:true,label:'Segnala un errore',href:'/community/preparazioni/'+prep+'/segnalazioni/nuova?item='+id(1)+'&version='+id(51)}]},
  {...snapshot,id:id(2),item_id:id(2),item_version_id:id(52),name:'Service B',categories:['cibo'],site_count:1,places:[place(13,21,'Via X','P')],display_fields:{delivery_mode:'in_person',primary_category_code:'cibo'}}];
-async function fixture(page,{extraContacts=false}={}){
+async function fixture(page,{extraContacts=false,extraRefinements=false}={}){
  const errors=[];page.on('pageerror',error=>errors.push(error.message));
  await page.route('https://**/*',route=>route.abort());
  await page.route(/\/map\?/,async route=>{
@@ -25,7 +25,8 @@ async function fixture(page,{extraContacts=false}={}){
   if(parent){const sites=parent.places.map((p,i)=>({...p,inherited_keys:[],effective:facts(p.filter_facts.prestations[0].code,'+39060000'+(i+1),i?'11:00':'09:00')}));
    if(extraContacts)sites[0].effective.contacts.push({channel:'phone',value:'+3906123456'},{channel:'email',value:'office@example.org'},{channel:'website',value:'https://example.org'});
    return route.fulfill({json:{...snapshot,item:parent,details:{description:'Parent description',prestations:[offer('P')],contacts:[],schedules:[],conditions:[],costs:[]},site_context:{common:{},sites}}});}
-  return route.fulfill({json:{...snapshot,items:rows,result_counts:{services_total:2},coverage:{total:2,offset:0,limit:200,next_offset:null,complete:true}}});
+  const projected=extraRefinements?rows.map(row=>({...row,name:row.id===id(1)?'Alpha':'Beta',refinement:{conditions:[],costs:[],schedules:[]},places:row.places.map((place,index)=>({...place,refinement:row.id===id(1)?{conditions:[{type:'audience',text:index?'Minori':'Adulti',scope:'service'}],costs:[{state:index?'paid':'free',scope:'service'}],schedules:index?[]:[{scope:'service',intervals:[{weekday:1,start:'09:00',end:'12:00'}]}]}:{conditions:[],costs:[],schedules:[]}}))})):rows;
+  return route.fulfill({json:{...snapshot,items:projected,result_counts:{services_total:2},coverage:{total:2,offset:0,limit:200,next_offset:null,complete:true}}});
  });
  await page.addInitScript(()=>Object.defineProperty(navigator,'share',{value:async data=>{window.lastSharedUrl=data.url;}}));
  return errors;
@@ -81,6 +82,9 @@ test('real Rome inventory and Antelao/SERD detail remain coherent',async({page},
  const unlocated=rows.filter(row=>!row.places?.some(place=>place.binding_id));
  expect(rows).toHaveLength(1785);expect(bindings.size).toBe(1688);expect(unlocated).toHaveLength(97);expect(bindings.size+unlocated.length).toBe(1785);
  await page.locator('#view-toggle').click();await expect(page.locator('#poi-list .poi-item')).toHaveCount(1785);
+ await page.locator('#view-toggle').press('End');await page.locator('#browse-collapse').click();
+ await page.locator('#list-view').evaluate(node=>node.scrollTo({top:node.clientHeight*2}));await expect(page.locator('#list-back-top')).toBeVisible();await page.locator('#list-back-top').click();await expect.poll(()=>page.locator('#list-view').evaluate(node=>node.scrollTop)).toBe(0);
+ await expect(page.locator('#list-count')).toHaveText('1785');
  await page.locator('#service-query').fill('Antelao');await expect(page.locator('#list-count')).toHaveText('1');await page.locator('#poi-list .poi-item').click();
  await expect(page.locator('#sec-orari')).toContainText('18:00–19:30');await expect(page.locator('#detail-top')).toContainText('A.A. Alcolisti Anonimi APS');
  await expect(page.locator('#sheet-detail .service-site-selector')).toHaveCount(0);await expect(page.locator('#sec-info')).toHaveCount(1);
@@ -121,4 +125,33 @@ test('full binding options retain all contacts and omit the Community shortcut',
  await expect(menu.getByRole('button',{name:'Reclama gestione del servizio In arrivo'})).toBeDisabled();
  await expect(page.locator('.open-community')).toHaveCount(0);
  await menu.locator('[data-options-close]').click();expect(errors).toEqual([]);
+});
+
+
+test('refine search preserves category/query and handles unknowns on the same binding',async({page})=>{
+ const errors=await fixture(page,{extraRefinements:true});await page.goto(path());await expect(page.locator('#list-count')).toHaveText('3');await page.locator('#view-toggle').click();await page.locator('#view-toggle').press('End');await page.locator('#list-categories [data-need="cibo"]').click();
+ const refine=page.locator('#refinement-disclosure');await expect(refine).not.toHaveAttribute('open','');await refine.locator('summary').click();
+ const cost=refine.getByRole('group',{name:'Costi',exact:true}),audience=refine.getByRole('group',{name:'Destinatari',exact:true});
+ await cost.locator('input[value="paid"]').check();await expect(page.locator('#list-count')).toHaveText('1');
+ await audience.locator('input[value="literal:Adulti"]').check();await expect(page.locator('#list-count')).toHaveText('0');
+ await cost.getByLabel('Includi anche i non indicati').check();await audience.getByLabel('Includi anche i non indicati').check();await expect(page.locator('#list-count')).toHaveText('1');await expect(page.locator('#poi-list')).toContainText('Beta');
+ await refine.locator('[data-extra-reset]').click();await expect(page.locator('#list-count')).toHaveText('3');await expect(page.locator('#list-categories [data-need="cibo"]')).toHaveAttribute('aria-pressed','true');
+ await page.locator('#service-query').fill('Alpha');await expect(page.locator('#list-count')).toHaveText('2');
+ await refine.locator('[data-extra-at]').fill('2026-12-21T10:00');await refine.locator('[data-extra-at]').press('Tab');await expect(page.locator('#list-count')).toHaveText('1');await expect(page.locator('#poi-list')).toContainText('Via X');
+ await refine.locator('summary').click();await expect(page.locator('#refinement-active [data-extra-remove="opening"]')).toBeVisible();await page.locator('#refinement-active [data-extra-remove="opening"]').click();await expect(page.locator('#list-count')).toHaveText('2');await expect(page.locator('#service-query')).toHaveValue('Alpha');expect(errors).toEqual([]);
+});
+
+for(const [width,height,language,zoom]of [[629,662,'it',100],[320,568,'it',200],[390,844,'ar',100]])test('collapsed browse and list back-to-top '+width+' '+language,async({page},info)=>{
+ const errors=await fixture(page,{extraRefinements:true});await page.setViewportSize({width,height});await page.emulateMedia({reducedMotion:'reduce'});
+ if(zoom===200)await page.addInitScript(()=>window.localStorage.setItem('egi-text-zoom','200'));
+ await page.goto(path().replace('lang=it','lang='+language));await expect(page.locator('#list-count')).toHaveText('3');await page.locator('#view-toggle').click();await page.locator('#view-toggle').press('End');await page.locator('#list-categories [data-need="cibo"]').click();
+ await page.locator('#refinement-disclosure summary').click();await page.locator('[data-extra-axis="costs"][value="free"]').check();await expect(page.locator('#list-count')).toHaveText('1');
+ await page.locator('#browse-collapse').click();await expect(page.locator('#browse-collapse')).toHaveAttribute('aria-expanded','false');await expect(page.locator('#list-categories')).toBeHidden();await expect(page.locator('#refinement-active [data-extra-remove="costs"]')).toBeVisible();await expect(page.locator('#browse-current [data-compact-need="cibo"]')).toBeVisible();
+ await page.locator('#refinement-active [data-extra-remove="costs"]').click();await expect(page.locator('#list-count')).toHaveText('3');
+ await page.locator('#browse-current [data-compact-need="cibo"]').click();await expect(page.locator('#list-count')).toHaveText('3');
+ await page.screenshot({path:info.outputPath('collapsed.png')});
+ // Synthetic long content checks geometry without changing model state or retained data.
+ await page.locator('#poi-list').evaluate(node=>{const originals=[...node.children];for(let i=0;i<80;i++)for(const child of originals)node.appendChild(child.cloneNode(true));});
+ await page.locator('#list-view').evaluate(node=>node.scrollTo({top:node.clientHeight*2}));await expect(page.locator('#list-back-top')).toBeVisible();
+ const query=await page.locator('#service-query').inputValue(),count=await page.locator('#list-count').innerText();await page.locator('#list-back-top').click();await expect.poll(()=>page.locator('#list-view').evaluate(node=>node.scrollTop)).toBe(0);await expect(page.locator('#service-query')).toHaveValue(query);await expect(page.locator('#list-count')).toHaveText(count);await expect(page.locator('#list-title')).toBeFocused();expect(errors).toEqual([]);
 });

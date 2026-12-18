@@ -486,8 +486,9 @@ function contactActions(contacts) {
   contacts.forEach((contact) => {
     const action = contactAction(contact);
     if (!action) return;
-    action.note ||= contact.source_note || contact.purpose || '';
-    const key = JSON.stringify([action.kind,action.href,action.note||'']);
+    const label=contact.display||contact.label;
+    action.note=[...new Set([label&&label!==contact.value?label:null,contact.purpose,contact.owner,contact.scope_label||contact.scope_ref,contact.source_note].filter(value=>typeof value==='string'&&value.trim()))].join(' · ');
+    const key = JSON.stringify([action.kind,action.href,action.label,action.note,contact.scope,contact.scope_ref,contact.owner]);
     if (seen.has(key)) return;
     seen.add(key);
     actions.push(action);
@@ -639,10 +640,14 @@ function contactHref(contact) {
   if (!value) return null;
   if (["phone","fax","whatsapp"].includes(type) && value.includes("/")) return null;
   // Helpinet v0.3 gives a dialable number (`dial`); null means the value is not a number.
-  if ((type === "phone" || type === "fax") && "dial" in contact) return contact.dial ? `tel:${contact.dial}` : null;
-  if (type === "phone" || type === "fax") return `tel:${value.replace(/[^\d+]/g, "")}`;
+  if (['phone','fax','whatsapp'].includes(type)){
+    const number='dial' in contact?contact.dial:value;
+    if(typeof number!=='string'||!/^\+?[\d ().-]+$/.test(number)||number.replace(/\D/g,'').length<3||number.replace(/\D/g,'').length>15||/\s[-–]\s/.test(number))return null;
+    const dial=number.replace(/[^\d+]/g,'');
+    return type==='whatsapp'?`https://wa.me/${dial.replace(/\D/g,'')}`:`tel:${dial}`;
+  }
   if (type === "email") return `mailto:${value}`;
-  if (type === "whatsapp") return `https://wa.me/${value.replace(/\D/g, "")}`;
+
   if (type === "website" || type === "social" || type === "telegram") {
     return normalizeExternalHref(value);
   }

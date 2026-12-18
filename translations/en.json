@@ -29,6 +29,8 @@
     "open_map": "Open the map"
   },
   "map": {
+    "browse": {"hide": "Hide filters", "show": "Show filters", "top": "Back to top", "all": "All categories"},
+    "refine": {"active": "Active extra filters","title": "Refine search", "audiences": "Who it is for", "costs": "Cost", "access": "Access requirements", "levels": "Course levels", "meals": "Meal type", "free": "Free", "paid": "Paid", "contribution": "Contribution", "variable": "Variable", "unknown": "Include unspecified values", "remove": "Remove filter", "opening": "Opening hours", "now": "Open now", "at": "Service local date and time", "reset": "Reset extra filters", "active": "Extra filters active"},
     "filter_count": "{label}: {count} services",
     "location_choices": "Choose the card at the location you want.",
     "remote_services": "Remote services",
