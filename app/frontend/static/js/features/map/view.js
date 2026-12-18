@@ -1,12 +1,7 @@
 import {cardReference} from '../services/binding-cards.js';
-/** Choose between the current map and the optional 3D mode, and carry state across the switch.
- *
- * The mode is chosen when the page starts: `?vista=3d` (or `2d`) in the URL, else the
- * choice remembered on this device (localStorage), else the current map. The 3D mode is
- * available only with WebGL2 and an active 3D data set. Switching reloads the page; the
- * URL carries at most the view, the language and the selected service, while filters,
- * search text and the reference point cross the reload in sessionStorage (this tab only,
- * read once). Search text and position never enter the URL (ADR 0007).
+/** Select the initial complete/lightweight renderer from explicit legacy view keys or device choice.
+ * Regular engine changes keep the same page state. Handoff helpers remain for deliberate
+ * catalogue/version navigation, with private search/reference values in this tab only.
  */
 export const VIEW_KEY = "egi.map.view";
 export const HANDOFF_KEY = "egi.map.handoff";

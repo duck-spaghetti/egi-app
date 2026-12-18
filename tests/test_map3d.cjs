@@ -30,6 +30,11 @@ const live=c=>c.markers.filter(m=>!m.removed&&m.options.element.children?.[0]);
  const sites={groups:list=>{const g=new Map();list.forEach(p=>{if(!g.has(key(p)))g.set(key(p),[]);g.get(key(p)).push(p);});return [...g.values()];},
   siblings:poi=>pois.filter(p=>key(p)===key(poi))};
  let status='open';const describe=p=>({category:p.cat,status:{kind:status,label:status}});
+ // Constructor success followed by a startup error still exposes explicit recovery.
+ const failedContext={...context,view:{mode:'3d'}},failure=fakeMapLibre(),failureEvents=[];
+ const failing=createMap3d({context:failedContext,sites,describe:()=>({}),emit:name=>failureEvents.push(name),maplibre:failure.lib});
+ failing.mount();failure.created.maps[0].fire('error',{sourceId:'basemap'});assert(failedContext.view.failed);assert.deepEqual(failureEvents,['engineFailed']);
+ failing.dispose();failure.created.maps[0].fire('error',{});assert.equal(failureEvents.length,1,'disposed engine never announces later failures');
  // Same sites and counts as the current module for the same list.
  const leafletMarkers=[];const L={latLngBounds:()=>({contains:()=>true}),latLng:()=>({}),divIcon:o=>o,
   map:()=>({setView(){return this;},attributionControl:{setPrefix(){}},getZoom:()=>16,latLngToContainerPoint:([lat,lng])=>({x:lng*100000,y:-lat*100000}),getBoundsZoom:()=>10,setMinZoom(){},on(){},setMaxBounds(){},panInsideBounds(){},hasLayer:()=>true,addLayer(){},remove(){}}),

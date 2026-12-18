@@ -104,7 +104,7 @@ export function createMapPage(context, dependencies={}) {
   document.getElementById('map-renderer-switch')?.addEventListener('click',()=>{if(shell.back)shell.back();else shell.close();void map.switch?.(context.view?.mode==='3d'?'2d':'3d');},{signal:scope.signal});
  }
  /** End map-specific previews before releasing their rendering resources. */
- function detachEngine(){cameraControls.detach();preview.exit();walking?.dispose();walking=null;buses?.dispose();buses=null;transit.dispose();cycle.dispose();}
+ function detachEngine(){cameraControls.detach();preview.exit();walking?.dispose();walking=null;buses?.dispose();buses=null;transit.dispose();cycle.dispose();preview.detach();}
  function attachEngine(definition={}){
   if(context.view?.mode==='3d'){
    if(definition.walking){walking=definition.walking({context,scope,translate:i18n.t,getWalkingPace,preview});walking.mount(map.attach);}

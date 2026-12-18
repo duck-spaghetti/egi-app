@@ -2,7 +2,7 @@
 
 Owner: App Map. This guide describes the approved EGI-276–291 continuation on
 `ms/egi-map`; implementation/acceptance state remains on the owning Linear tickets.
-Milestone A is locally verified and in human review. B is in progress; C is pending.
+Milestone A is locally verified and in human review. B is locally verified and in human review; C is pending.
 No remote Git delivery or retained-target migration is authorized by this guide.
 
 The preceding approved association-card scope remains in [local catalogue](../live-catalogue.md).
@@ -16,7 +16,7 @@ rendering owns engine/marker interaction, and database owns persistent SQL contr
 The task branch preserves its product commits without integrating that documentation
 branch automatically. The provider refinement contract is owned by
 `duck-spaghetti/egi-db`, `docs/contracts/map-refinement-facts.md`; its local code
-checkpoint is76b694c. This consumer guide does not redefine SQL permissions.
+checkpoint is 76b694c. This consumer guide does not redefine SQL permissions.
 
 ## Map refinements A01 — EGI-276
 
@@ -123,7 +123,7 @@ north. It uses no orientation sensor. Keyboard Escape closes the fan and returns
 focus to its launcher. Existing reduced-motion preference controls camera animation.
 
 Real MapLibre browser tests verify independent camera values, no duplicated controls,
-focus and non-overlapping in-viewport targets at629px,320px with200%text and390px RTL.
+focus and non-overlapping in-viewport targets at 629 px, 320 px with 200% text and 390 px RTL.
 The narrow enlarged layout was visually inspected. Existing renderer round-trip,
 startup recovery and direct-lightweight resource checks also pass with these controls.
 
@@ -136,22 +136,22 @@ the reference only if none is chosen. Explicit new acquisitions still cancel on 
 newer reference intent; denied/outside/disposed callbacks cannot invent a location.
 
 Filled/outline state is computed from projection into the actual map viewport:
-within16CSSpixels of center is filled, farther away is outline. Camera movement,
+within 16 CSS pixels of center is filled, farther away is outline. Camera movement,
 zoom, bearing and pitch are observed; no degree-based distance proxy is used.
 Device position remains ephemeral shared page state across renderer switches.
 A blue device dot and an outlined reference dot distinguish separate points; an
 identical initial device/reference point has one dot. No tracking/history is added.
 
 Real Leaflet/MapLibre tests use synthetic positions only. They verify pending,
-manual-reference preservation,10px/30px camera offsets, recenter without another
-fix and renderer round trips. Focused module tests cover inclusive16px, denied and
+manual-reference preservation, 10 px / 30 px camera offsets, recenter without another
+fix and renderer round trips. Focused module tests cover inclusive 16 px, denied and
 coarse fallback, bounds, stale callbacks, cancellation and marker distinctions.
 
 ## Map refinements B04 — EGI-284
 
 Both engines use deterministic screen-footprint grouping at every zoom, including
-coincident points at their maximum zoom. The shared60CSSpixel separation includes
-the maximum48px count symbol and selection/focus clearance. Site/card identities
+coincident points at their maximum zoom. The shared 60 CSS pixel separation includes
+the maximum 48 px count symbol and selection/focus clearance. Site/card identities
 and authoritative coordinates stay intact; only a group's display anchor averages
 its members. Input order does not alter membership, and camera/resize changes
 reconcile stable surviving nodes using the current projection.
@@ -165,9 +165,51 @@ its containing group. No cluster cutoff, native spiderfy, radial pin fan, raised
 selected head or displacement connector remains. The unused Leaflet markercluster
 runtime imports were removed; no package/dependency was added.
 
-Tests exercise reversed input order, rotation,2,000coincident cards, exact binding
+Tests exercise reversed input order, rotation,2,000 coincident cards, exact binding
 choices and source-coordinate invariance. Real Leaflet/MapLibre browser cases cover
 coincident and close different sites at maximum zoom, three-card counts, selection
 highlight, optional framing and exact binding in shared links. The selected desktop
 MapLibre view was visually inspected. These are display/interaction checks, not a
 new geographic identity or phone-performance acceptance.
+
+
+## Map refinements B05 — EGI-285
+
+The integrated synthetic browser journey rotates/flattens the Map, acquires one
+controlled device fix, filters a crowded three-card group, chooses the exact Via Y
+binding, then changes engine four times. It retains document identity, the selected
+binding's hours, query/category/count, device dot and restored GL bearing. Separate
+cases cover direct lightweight assets, startup recovery, narrow/enlarged/RTL fan
+geometry and all coincident/nearby cards at maximum zoom. GL source initialization
+errors and context loss expose explicit lightweight recovery, with disposed guards.
+
+A comparison against B's base 8d967b2 on Apple M4 / Node 26.13.1 uses unchanged production
+renderer modules with strict mock DOM,100 camera move-end events and identical points.
+At 600 mostly offscreen points, marker count stays 3 and median/p95 CPU is 0.032/0.256 ms
+before versus 0.045/0.218 ms after. At 2,000 dense viewport points, counts change 2,000 → 20
+and CPU 14.07/27.25 → 7.08/8.82 ms. Neither run reformats service descriptions on pan.
+These are CPU/layout-seam measurements, excluding real DOM/GPU/network/phone behavior.
+
+Actual desktop Chromium on two isolated loopback synthetic shells, identical 3 cards,
+retained map assets and reduced motion measured 8 alternating engine changes and 10
+card-options opens. Median light→complete:561 → 392 ms; complete→light:519 → 1,728 ms;
+options popup 31.85 → 31.61 ms (p95 38.79 → 45.34 ms). The lightweight transition is slower
+in this probe; no overall performance improvement or phone acceptance is claimed.
+The DOM-ready metric includes click/polling overhead, not first painted GPU frame;
+small samples and concurrent verification limit its generality. No new threshold
+or automatic switch policy is introduced. Temporary comparison servers are stopped.
+
+A first comparison launcher incorrectly reused local-session initialization and
+invalidated the owned Map HTTP session. It was stopped, 55130 was restarted with its
+existing composition, and the final comparison used no database/session provider.
+No report, source/catalogue record or schema was changed on the retained clone.
+
+Whole-milestone independent Standards and Spec reviews of the captured B state
+found no remaining actionable issues after asynchronous GL recovery was corrected.
+Configured Complete passed all JavaScript/lint/browser 83 / offline 2 / PDF 2 checks;
+its Python fixture had one startup failure. A separate unchanged-input Python rerun
+passed 641 tests (157 explicit optional skips). The original Complete result remains
+failed; the subsequent Python result is separate evidence.
+The historical Integration manifest remains blocked by its missing pinned sibling,
+as recorded for A; the owned Map task suite and native A provider checks are separate
+evidence. Human acceptance and physical-phone checks remain open on the tickets.

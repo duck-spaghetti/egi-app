@@ -40,5 +40,5 @@ export function createPreviewNavigation({scope,translate:t}){
  window.addEventListener('resize',layout,{signal:scope.signal});
  if(globalThis.MutationObserver){const observer=new MutationObserver(layout);observer.observe(document.body,{subtree:true,attributes:true,attributeFilter:['class','data-snap']});scope.own(()=>observer.disconnect());}
  scope.own(()=>{exit();disposed=true;host.remove();});
- return {mount,begin,finish,exit,layout};
+ return {mount,begin,finish,exit,layout,detach(){exit();map=null;camera=null;host.hidden=true;}};
 }

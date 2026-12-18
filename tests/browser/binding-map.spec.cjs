@@ -237,3 +237,28 @@ for(const view of ['2d','3d'])for(const density of [true,'nearby'])test('maximum
  // The selected card's group remains reachable and offers framing without changing data.
  await group.click();await expect(page.locator('#sheet-detail .place-service-list [data-service-id]')).toHaveCount(3);await page.locator('[data-frame-group]').click();await expect(page.locator('#list-count')).toHaveText('3');await expect(page.locator('#sheet-detail .place-service-list [data-service-id]')).toHaveCount(3);expect(errors).toEqual([]);
 });
+
+
+test('asynchronous GL startup failure exposes same-page lightweight recovery',async({page})=>{
+ const errors=await fixture(page);await page.route('**/basemap.pmtiles',route=>route.abort());await page.goto(path('3d'));
+ await expect(page.locator('#list-count')).toHaveText('3');await expect(page.locator('#map-engine-status')).toBeVisible({timeout:15000});
+ await page.locator('#map-engine-recover').click();await expect(page.locator('#map')).toHaveClass(/leaflet-container/);await expect(page.locator('#map .maplibregl-canvas')).toHaveCount(0);await expect(page.locator('#list-count')).toHaveText('3');expect(errors).toEqual([]);
+});
+
+test('B whole journey retains a crowded binding through controls, location and engine changes',async({page})=>{
+ const errors=await fixture(page,{denseMarkers:'nearby',extraRefinements:true});await page.emulateMedia({reducedMotion:'reduce'});
+ await page.addInitScript(()=>{
+  window.__journeyIdentity=Math.random();window.__fixRequests=0;
+  Object.defineProperty(navigator,'geolocation',{value:{getCurrentPosition(success){window.__fixRequests++;success({coords:{latitude:41.9,longitude:12.49}});}}});
+ });
+ await page.goto(path('3d'));await expect(page.locator('#list-count')).toHaveText('3');const identity=await page.evaluate(()=>window.__journeyIdentity);
+ await page.locator('#map-controls-toggle').click();await page.locator('[data-map-command="rotate_right"]').click();await page.locator('[data-map-command="tilt"]').click();await expect(page.locator('#map-bearing-compass')).toBeVisible();await page.keyboard.press('Escape');
+ await page.locator('#recenter-map').click();await expect(page.locator('#recenter-map')).toHaveAttribute('data-centered','true');
+ await page.locator('#view-toggle').click();await page.locator('#service-query').fill('Alpha');await expect(page.locator('#list-count')).toHaveText('2');await page.locator('#list-categories [data-need="cibo"]').click();await page.locator('#view-toggle').press('Home');
+ const group=page.locator('#map .map-card-cluster');await expect(group).toHaveText('3');await group.click();await page.locator('.place-service-list [data-service-id]').filter({hasText:'Via Y'}).click();await expect(page.locator('#sec-orari')).toContainText('11:00–12:00');
+ for(const mode of ['2d','3d','2d','3d']){
+  await page.locator('#detail-bar [data-service-options]').click();await page.locator('.service-options-dialog [data-map-menu]').click();await page.locator('#map-renderer-switch').click();await expect(page.locator('#map-renderer-switch')).toHaveAttribute('data-engine',mode);
+  await expect(page.locator('#detail-top')).toContainText('Via Y');await expect(page.locator('#sec-orari')).toContainText('11:00–12:00');await expect(page.locator('#list-count')).toHaveText('2');await expect(page.locator('#service-query')).toHaveValue('Alpha');await expect(page.locator('#map .map-card-cluster')).toHaveAttribute('data-selected','true');await expect(page.locator('#map .user-dot')).toHaveCount(1);
+ }
+ await page.locator('#sheet-detail [data-close-service]').click();await expect(page.locator('#map-bearing-compass')).toBeVisible();expect(await page.evaluate(()=>window.__journeyIdentity)).toBe(identity);expect(await page.evaluate(()=>window.__fixRequests)).toBe(1);expect(errors).toEqual([]);
+});

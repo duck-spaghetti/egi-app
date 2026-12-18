@@ -14,7 +14,7 @@ import {egiStyle,liftBridgeLabels,BASEMAP_BOUNDS} from "./style.js";
  * servicesVisible and dispose behave as in features/map/index.js. Services are upright,
  * keyboard-focusable HTML markers from the shared pin markup and site grouping; at
  * overlapping maximum-size symbol footprints form one compact card chooser at any zoom.
- * Initial pitch 45°; rotation by buttons, compass reset and keyboard; explicit tilt control;
+ * Initial pitch 55°; rotation by buttons, compass reset and keyboard; explicit tilt control;
  * reduced motion respected. maplibre is the vendored module, pmtiles the reader
  * (both injected, so tests can pass fakes).
  */
@@ -60,6 +60,13 @@ export function createMap3d({context,sites,describe,emit,maplibre,pmtiles,transl
    pixelRatio:Math.min(devicePixelRatio,2),canvasContextAttributes:{antialias:devicePixelRatio<2},
    maxTileCacheSize:120,renderWorldCopies:false,maxBounds:runtime.bounds,minZoom:10,maxZoom:19,
   });
+  // Startup/resource failures are asynchronous in GL; recovery remains an explicit choice.
+  let loaded=false,failed=false;
+  const fail=()=>{if(disposed||failed)return;failed=true;if(context.view)context.view.failed=true;emit('engineFailed',{mode:'3d'});};
+  const startupError=event=>{if(!loaded&&(!event.sourceId||event.sourceId==='basemap'))fail();};
+  map.on('error',startupError);
+  const canvas=map.getCanvas?.();canvas?.addEventListener?.('webglcontextlost',fail);
+  runtime.cleanups.push(()=>{map.off('error',startupError);canvas?.removeEventListener?.('webglcontextlost',fail);});
   runtime.cleanups.push(constrainCoverage(map,runtime.bounds));
   map.on("click",event=>{
    if(event.originalEvent?.target?.closest?.(".place-marker,.map-card-cluster"))return;
@@ -77,6 +84,7 @@ export function createMap3d({context,sites,describe,emit,maplibre,pmtiles,transl
   watchBudget(map);
   map.on("load",()=>{
    if(disposed)return;
+   loaded=true;
    if(map.getStyle)runtime.cleanups.push(liftBridgeLabels(map));
    if(context.map3d.roadDetails)runtime.cleanups.push(attachStreetNames(map));
    if((context.map3d.flatBridgeMesh||context.map3d.bridgeMesh)&&maplibre.MercatorCoordinate)bridgeScene=createBridgeScene({map,maplibre,base,
@@ -84,7 +92,7 @@ export function createMap3d({context,sites,describe,emit,maplibre,pmtiles,transl
    render();
   });
   // The drawing itself is decorative: services, controls and attributions are separate HTML.
-  const canvas=map.getCanvas?.();canvas?.setAttribute("aria-hidden","true");canvas?.removeAttribute?.("role");
+  canvas?.setAttribute("aria-hidden","true");canvas?.removeAttribute?.("role");
  }
 
  /** Measure fps while the map moves; after BUDGET_SAMPLES moves, report once if below budget. */
