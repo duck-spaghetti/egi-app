@@ -111,6 +111,16 @@ export function createLiveCatalogue({context,http,scope,cleanup=(url,options)=>g
   if(reference)params.set('reference',reference);
   return request(`${base}/${encodeURIComponent(card.parent_item_id||card.id)}/fonti?${params}`,{signal:signal?AbortSignal.any([signal,abort.signal]):abort.signal},true);
  }
- return {load,evidence,services:async language=>(await load(language)).rows,detail,
+ /** Reporting uses the same B101 identity, with local errors and no catalogue clearing. */
+ async function reportRequest(path,options={},signal=null){
+  const response=await http.request(path,{...options,signal:signal?AbortSignal.any([signal,abort.signal]):abort.signal,headers:{'Content-Type':'application/json','X-EGI-Local-Token':selected.local_token,...options.headers}});
+  const value=await response.json();scope.check();
+  if(!response.ok)throw Object.assign(Error(value.error||'report_unavailable'),{code:value.error,status:response.status});
+  return value;
+ }
+ function reportPath(){if(selected.mode!=='trial'||!selected.preparation_id)throw Error('report_unavailable');return `/api/community/preparazioni/${encodeURIComponent(selected.preparation_id)}/segnalazioni`;}
+ async function reportTargets(raw,signal){const params=new URLSearchParams({item:raw.parent_item_id||raw.id,version:raw.item_version_id||raw.service_revision_id});if(raw.selected_binding_id)params.set('binding',raw.selected_binding_id);return reportRequest(reportPath()+'/campi-mappa?'+params,{},signal);}
+ async function submitReport(body){return reportRequest(reportPath()+'/contestuali',{method:'POST',body:JSON.stringify(body)});}
+ return {load,evidence,reportTargets,submitReport,services:async language=>(await load(language)).rows,detail,
   state:()=>lastPage,clear:()=>{abort.abort();details.clear();cards.clear();lastPage=null;}};
 }

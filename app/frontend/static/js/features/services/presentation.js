@@ -391,6 +391,7 @@ function actionLabel(kind) {
 
 /** Render the same contact target wherever its action is offered. */
 function actionLink(action,{value=false}={}) {
+ if(action.kind==='report-error')return `<button type="button" class="service-bar-btn report-error" data-map-report aria-haspopup="dialog"><span class="contact-action-icon">${contactActionIcon(action)}</span>${escapeHtml(action.label||actionLabel(action.kind))}</button>`;
  return `<a class="service-bar-btn ${action.kind}" href="${escapeHtml(action.href)}"${action.external?' target="_blank" rel="noopener noreferrer"':''}><span class="contact-action-icon">${contactActionIcon(action)}</span>${escapeHtml(value?contactValue(action):actionLabel(action.kind))}${value&&action.note?`<small>${escapeHtml(action.note)}</small>`:''}</a>`;
 }
 

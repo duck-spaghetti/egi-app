@@ -919,3 +919,15 @@ table.hours-table th[aria-current="date"] { font-weight:700; }
 .map-evidence-dialog [data-evidence-body] {margin-block-start:18px;color:var(--ink);font:inherit}
 .map-evidence-dialog .source-excerpt {margin:16px 0;padding-inline-start:16px;border-inline-start:3px solid var(--ink);white-space:pre-wrap;overflow-wrap:anywhere}
 .map-evidence-dialog .evidence-field-name {font-weight:600;margin:8px 0}
+
+/* The proposal retains its exact card context above editable field values. */
+.map-report-dialog{max-height:85dvh;overflow:auto;max-width:42rem;overflow-wrap:anywhere;}
+.map-report-dialog header{display:flex;align-items:start;gap:1rem;position:sticky;top:0;background:var(--paper,#fffdf7);z-index:1;}
+.map-report-dialog header h2{flex:1;min-width:0;}
+.map-report-dialog label{display:block;margin-block:.6rem;}
+.map-report-dialog input:not([type=checkbox]),.map-report-dialog textarea,.map-report-dialog select{display:block;width:100%;max-width:100%;box-sizing:border-box;font:inherit;color:var(--ink,#191919);background:var(--paper,#fffdf7);}
+.map-report-dialog [data-report-field]{border-block-end:1px solid var(--line,#ddd);padding-block:.65rem;}
+.map-report-dialog .report-field-choice{display:flex;gap:.6rem;align-items:start;}
+.map-report-dialog .report-field-choice input{flex:0 0 auto;}
+.map-report-dialog .report-shown-value{white-space:pre-wrap;background:var(--paper-alt,#efebe2);padding:.6rem;}
+.map-report-dialog article p{white-space:pre-wrap;}

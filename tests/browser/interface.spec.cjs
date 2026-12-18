@@ -408,7 +408,7 @@ test('trial reporting displays only the private server descriptor without submit
       {key:'report_error',available:true,label:'Segnala un errore',href:'/community/preparazioni/p/segnalazioni/nuova?item=i&version=v-viewed&catalogue=trial%2Fp'}]}});document.body.append(region);
   });
   const proof=page.locator('#trial-error-proof');await expect(proof.locator('a.open-community')).toBeVisible();
-  await expect(proof.getByRole('link',{name:'Segnala un errore',exact:true})).toHaveAttribute('href','/community/preparazioni/p/segnalazioni/nuova?item=i&version=v-viewed&catalogue=trial%2Fp');
+  await expect(proof.getByRole('button',{name:'Segnala un errore',exact:true})).toHaveAttribute('aria-haspopup','dialog');
   await expect(proof.locator('a[href*="/contribuisci"]')).toHaveCount(0);expect(mutations).toEqual([]);
 });
 

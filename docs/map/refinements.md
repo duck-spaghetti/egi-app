@@ -274,3 +274,26 @@ No automatic resubmission or reviewer invocation occurs. Actual owned PostgreSQL
 B101 → HTTP checks pass submission/retry, exact targets, independent outcomes,
 escaping, one queue row, legacy compatibility, stale CAS, revoked session and unchanged
 revision/publication counts. A browser check passes frozen retry and sibling isolation.
+
+## In-map proposal popup (C05)
+
+The report action opens a native modal over the exact readable card. It lists
+server-offered present/missing fields, labels common/site/card scope, and retains
+visible field text independently from the server's sanitized structured snapshot.
+Users select up to 32 entries with a problem explanation and/or correction, optionally
+source URL/text, then review the entire proposal before explicit submission.
+
+Opening, editing, reviewing and cancelling never submit. Dirty close asks before
+loss; uncertain submission retains the exact payload and request key, disables editing
+and offers manual retry. A confirmed receipt must match preparation/item/viewed
+version/binding and entry count. Stale/foreign targets retain the proposal but stop
+new submission. Context changes invalidate the old draft without moving it to a new
+card. Missing provider/permission is explicit; no anonymous or alternate writer is
+inferred for public/read-only compositions. Existing legacy direct forms remain
+compatible. No report is sent to the reviewer agent.
+
+The action is a button so the Map's outbound-link guard cannot intercept it. Five
+existing UI languages have popup translations. Browser cases pass cancellation without
+sending, dirty-close refusal, two-field review, identical uncertain retry, truthful
+receipt and a stale target retaining the visible proposal/card. Whole-set native
+browser composition and final checks/review follow in C06.

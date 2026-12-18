@@ -47,7 +47,7 @@ for(const view of ['2d','3d'])test('three association cards, exact sheet, counte
  await expect(page.locator('#sheet-detail .service-site-selector')).toHaveCount(0);
  await expect(page.locator('#sheet-detail .service-site-attribution')).toHaveCount(0);
  await expect(page.locator('#sec-info')).toHaveCount(1);
- await expect(page.getByRole('link',{name:'Segnala un errore',exact:true})).toHaveAttribute('href',new RegExp('version='+id(51)));
+ await expect(page.getByRole('button',{name:'Segnala un errore',exact:true})).toHaveAttribute('aria-haspopup','dialog');
  await page.getByRole('button',{name:'Condividi la scheda',exact:true}).click();
  const shared=await page.evaluate(()=>window.lastSharedUrl);expect(new URL(shared).searchParams.get('binding')).toBe(id(12));expect(new URL(shared).searchParams.get('servizio')).toBe(id(1));
  await page.goto(shared);await expect(page.locator('#detail-top')).toContainText('Via Y');
@@ -89,7 +89,7 @@ test('real Rome inventory and Antelao/SERD detail remain coherent',async({page},
  await page.locator('#service-query').fill('Antelao');await expect(page.locator('#list-count')).toHaveText('1');await page.locator('#poi-list .poi-item').click();
  await expect(page.locator('#sec-orari')).toContainText('18:00–19:30');await expect(page.locator('#detail-top')).toContainText('A.A. Alcolisti Anonimi APS');
  await expect(page.locator('#sheet-detail .service-site-selector')).toHaveCount(0);await expect(page.locator('#sec-info')).toHaveCount(1);
- await expect(page.getByRole('link',{name:'Segnala un errore',exact:true})).toBeVisible();await page.screenshot({path:info.outputPath('antelao.png')});
+ await expect(page.getByRole('button',{name:'Segnala un errore',exact:true})).toBeVisible();await page.screenshot({path:info.outputPath('antelao.png')});
  await page.locator('#sheet-detail [data-close]').click();await page.locator('#service-query').fill('Riari');await expect(page.locator('#list-count')).toHaveText('1');await page.locator('#poi-list .poi-item').click();
  await expect(page.locator('#detail-top .service-organizers')).toHaveCount(0);await expect(page.locator('#sec-orari')).toContainText('Orari non indicati');await expect(page.locator('#sheet-detail .service-site-selector')).toHaveCount(0);
  await page.screenshot({path:info.outputPath('serd.png')});expect(errors).toEqual([]);
@@ -307,4 +307,26 @@ test('entry moderation retries one immutable decision and keeps sibling outcomes
  await first.locator('textarea').fill('Prima decisione');await first.locator('[type="submit"]').click();await expect(first.locator('[data-entry-status]')).toContainText('non confermato');await expect(first.locator('textarea')).toBeDisabled();
  await first.locator('[type="submit"]').click();await expect(first.locator('[data-entry-current]')).toHaveText('Proposta accolta');expect(calls[0]).toEqual(calls[1]);await expect(second.locator('[data-entry-current]')).toHaveText('Da valutare');
  await second.locator('select').selectOption('rejected');await second.locator('textarea').fill('Seconda decisione');await second.locator('[type="submit"]').click();await expect(second.locator('[data-entry-current]')).toHaveText('Proposta non accolta');expect(calls).toHaveLength(3);
+});
+
+async function reportFixture(page,{stale=false}={}){
+ const errors=await fixture(page);const sent=[];
+ const fields={'common/description':{label:'Descrizione',scope:'common',present:true,value:'Parent description'},'card/provider':{label:'Ente',scope:'card',present:false,value:null},['site/'+id(12)+'/schedules']:{label:'Orari della sede',scope:'site',present:true,value:[]}};
+ await page.route('**/segnalazioni/campi-mappa?**',route=>{const url=new URL(route.request().url());expect(url.searchParams.get('item')).toBe(id(1));expect(url.searchParams.get('version')).toBe(id(51));expect(url.searchParams.get('binding')).toBe(id(12));return route.fulfill({json:{preparation_id:prep,item_id:id(1),item_version_id:id(51),binding_id:id(12),can_submit:true,fields,kinds:{card_error:'Errore nella scheda',technical:'Problema tecnico della mappa'}}});});
+ await page.route('**/segnalazioni/contestuali',route=>{const body=route.request().postDataJSON();sent.push(body);if(stale)return route.fulfill({status:409,json:{error:'report_viewed_version_changed'}});if(sent.length===1)return route.fulfill({status:503,json:{error:'uncertain'}});return route.fulfill({json:{report_id:id(90),receipt:id(90),preparation_id:prep,item_id:id(1),viewed_version_id:id(51),binding_id:id(12),entry_count:body.payload.entries.length}});});
+ return {errors,sent};
+}
+
+test('Map report popup preserves multiple fields, cancellation and immutable uncertain retry',async({page},info)=>{
+ const {errors,sent}=await reportFixture(page);await page.setViewportSize({width:629,height:662});await page.goto(path());await page.locator('#view-toggle').click();await page.locator('#poi-list .poi-item').filter({hasText:'Via Y'}).click();await page.locator('#detail-content [data-map-report]').click();
+ const dialog=page.locator('.map-report-dialog[open]');await expect(dialog).toContainText('Via Y');await expect(dialog.locator('[data-map-report-form]')).toBeVisible();expect(sent).toHaveLength(0);
+ await page.keyboard.press('Escape');await expect(dialog).toHaveCount(0);expect(sent).toHaveLength(0);await page.locator('#detail-content [data-map-report]').click();
+ await dialog.locator('[data-report-select][value="common/description"]').check();await dialog.locator('[data-report-field="common/description"] [data-entry-explanation]').fill('La descrizione va verificata');await dialog.locator('[data-report-select][value="card/provider"]').check();await dialog.locator('[data-report-field="card/provider"] [data-entry-correction]').fill('Ente proposto');
+ page.once('dialog',prompt=>prompt.dismiss());await page.keyboard.press('Escape');await expect(dialog).toBeVisible();
+ await dialog.locator('[type="submit"]').click();await expect(dialog.locator('[data-report-send]')).toBeVisible();expect(sent).toHaveLength(0);await page.screenshot({path:info.outputPath('report-review.png')});
+ await dialog.locator('[data-report-send]').click();await expect(dialog.locator('[data-report-status]')).toContainText('non confermato');await expect(dialog.locator('[data-report-edit]')).toBeHidden();await dialog.locator('[data-report-send]').click();await expect(dialog.locator('[data-report-status]')).toContainText('ricevuta nella coda');expect(sent).toHaveLength(2);expect(sent[0]).toEqual(sent[1]);expect(sent[0].payload.entries.map(x=>x.field_key)).toEqual(['common/description','card/provider']);expect(sent[0].payload.entries[0].displayed_value).toBe('Parent description');await page.keyboard.press('Escape');await expect(page.locator('#detail-top')).toContainText('Via Y');await expect(page.locator('#list-count')).toHaveText('3');expect(errors).toEqual([]);
+});
+
+test('stale report submission retains its proposal without choosing another target',async({page})=>{
+ const {errors,sent}=await reportFixture(page,{stale:true});await page.goto(path());await page.locator('#view-toggle').click();await page.locator('#poi-list .poi-item').filter({hasText:'Via Y'}).click();await page.locator('#detail-content [data-map-report]').click();const dialog=page.locator('.map-report-dialog[open]');await dialog.locator('[data-report-select][value="card/provider"]').check();await dialog.locator('[data-entry-correction]').filter({visible:true}).fill('Ente corretto');await dialog.locator('[type="submit"]').click();await dialog.locator('[data-report-send]').click();await expect(dialog.locator('[data-report-status]')).toContainText('contesto');await expect(dialog).toContainText('Ente corretto');await expect(dialog.locator('[data-report-send]')).toBeDisabled();expect(sent).toHaveLength(1);expect(errors).toEqual([]);
 });
