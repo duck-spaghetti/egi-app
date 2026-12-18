@@ -543,3 +543,16 @@ checks the prior GET403, protected POST success, missing/wrong Origin and token,
 revocation, archived-item proof access, complete impact digest and unchanged
 geographic/public state after repeated previews. Synthetic session hashes are
 renewed through B's bootstrap between scenarios; revoked hashes are not reused.
+
+### Native catalogue checks in Integration
+
+The historical Community schema and the ANNCSU adapter use separate, pinned
+checkouts. Set `EGI_ANNCSU_DATABASE_REPO` to the clean geographic checkout named
+in the CI workflow. `EGI_CATALOGUE_SCHEMA` selects the full Git checkout pinned by
+`catalogue_schema` in `.checks/integration.json`. Its ancestors provide the
+exact provider revisions used by the geographic and library fixture tests.
+The fixture groups run serially against disposable databases. Integration compares
+the reported successful test IDs against complete unittest discovery, including
+multiplicity. Missing credentials for a local fixture, a failed child process,
+or a mismatch in test IDs cannot count as a successful run. No running preview
+or production database is a test input.

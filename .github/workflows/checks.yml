@@ -32,6 +32,7 @@ jobs:
           import json, os
           policy = json.load(open('.checks/integration.json'))
           pins = {entry['name']: entry['revision'] for entry in policy['providers']}
+          pins['catalogue'] = policy['catalogue_schema']['revision']
           pins.update(schema=policy['native_schema']['revision'], importer=policy['importer_fixture']['revision'])
           reviewer = next(entry for entry in policy['providers'] if entry['name'] == 'reviewer')
           pins['reviewer_devtools'] = reviewer['devtools']['revision']
@@ -50,6 +51,14 @@ jobs:
           repository: duck-spaghetti/egi-db
           ref: ${{ steps.inputs.outputs.schema }}
           path: .local/providers/schema
+          persist-credentials: false
+      - name: Check out integrated catalogue and geographic fixture revisions
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: duck-spaghetti/egi-db
+          ref: ${{ steps.inputs.outputs.catalogue }}
+          path: .local/providers/catalogue
+          fetch-depth: 0
           persist-credentials: false
       - name: Check out the geographic schema required by the ANNCSU adapter test
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -113,6 +122,7 @@ jobs:
           npm ci
           npx playwright install --with-deps chromium
           echo "EGI_DATABASE_PROVIDER=$GITHUB_WORKSPACE/.local/providers/database" >> "$GITHUB_ENV"
+          echo "EGI_CATALOGUE_SCHEMA=$GITHUB_WORKSPACE/.local/providers/catalogue" >> "$GITHUB_ENV"
           echo "EGI_ANNCSU_DATABASE_REPO=$GITHUB_WORKSPACE/.local/providers/anncsu-schema" >> "$GITHUB_ENV"
           echo "EGI_DATABASE_SCHEMA=$GITHUB_WORKSPACE/.local/providers/schema" >> "$GITHUB_ENV"
           echo "EGI_IMPORTER_REPO=$GITHUB_WORKSPACE/.local/providers/importer" >> "$GITHUB_ENV"

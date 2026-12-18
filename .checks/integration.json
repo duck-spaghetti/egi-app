@@ -42,5 +42,11 @@
     "environment": "EGI_IMPORTER_REPO",
     "path": "../egi-importer-rome-anncsu-autocomplete",
     "revision": "50376f9cd9a758901f92673fa91624e25369337c"
+  },
+  "catalogue_schema": {
+    "name": "Integrated catalogue schema",
+    "environment": "EGI_CATALOGUE_SCHEMA",
+    "path": "../egi_database",
+    "revision": "79a1b148425a35e09cced79bf73218d0d99ac633"
   }
 }
