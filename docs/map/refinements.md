@@ -1,0 +1,148 @@
+# Map refinements — binding cards, discovery and rendering
+
+Owner: App Map. This guide describes the approved EGI-276–291 continuation on
+`ms/egi-map`; implementation/acceptance state remains on the owning Linear tickets.
+Milestone A is locally verified and in human review. B is in progress; C is pending.
+No remote Git delivery or retained-target migration is authorized by this guide.
+
+The preceding approved association-card scope remains in [local catalogue](../live-catalogue.md).
+Each explicit service-at-location has its own card and count, with an explicit
+no-binding card exception. Map selection and shared links retain the exact binding;
+common/specific facts and explicit empty overrides remain distinct.
+
+Documentation navigation follows the accepted EGI-DOCS-1 reorganization at app
+`e849f8c3d3ab3f1ec0cc67c4dfd7522fc6947d83`: Map owns discovery/cards/lifecycle,
+rendering owns engine/marker interaction, and database owns persistent SQL contracts.
+The task branch preserves its product commits without integrating that documentation
+branch automatically. The provider refinement contract is owned by
+`duck-spaghetti/egi-db`, `docs/contracts/map-refinement-facts.md`; its local code
+checkpoint is76b694c. This consumer guide does not redefine SQL permissions.
+
+## Map refinements A01 — EGI-276
+
+The full card-options menu retains all usable effective contacts and their declared
+purposes; compact shortcuts still choose one preferred channel. Sharing and saved
+list/bookmark actions reuse their existing controllers. Missing opening/provider/
+distance summaries are hidden, including periodic clock updates; detailed sections
+retain their missing-data explanations. The Community detail shortcut is replaced
+by an inactive claim-management placeholder. Territory and full credits remain in
+the general menu; native basemap attribution remains visible on the Map.
+
+
+## Map refinements A02 — EGI-277
+
+Prestation choices are compact wrapping pills with visible label - count text.
+Tutte stays first, followed by contextual count descending and localized label ties.
+This replaces the earlier full-width vertical-row presentation. Child labels inherit
+the button contrast; selected taxonomy colors choose black/white text by luminance.
+Category count badges stay inside their pills, and Beni essenziali reuses the
+vestiti/coperte icon without changing taxonomy data.
+
+## Map refinements A04–A05 — EGI-279 / EGI-280
+
+“Affina la ricerca” follows the prestation choices and starts closed. Typed
+recipient, cost, operating-hours and available category-specific choices use OR
+within one group and AND across groups on one binding card. Unknowns enter an
+active constraint only through that group's explicit option; known nonmatches do
+not become unknown. Source narrative is never classified by the browser.
+
+The optional `refinement` object is supplied by the private Map stream (migration
+122), with exact binding overrides, including empty arrays. An older projection
+without those facts offers no unsupported extra choices. Canonical published weekly
+and calendar facts are distinct from source intervals and contact hours. Chosen
+dates/times use service-local civil time, not the browser timezone; ambiguous or
+incomplete schedules remain unknown. Reset extra filters preserves text/category.
+
+Same-catalogue transition receipts validate and retain bounded refinement values.
+A different catalogue explicitly removes these context-specific extras and reports
+the removal rather than treating equal recipient labels as equal concepts.
+
+The category/filter header can be hidden independently of the search input.
+Compact category/prestation chips and active extra chips stay removable; the count
+and reopen action stay visible. A floating back-to-top button appears after one
+list viewport and scrolls that container, respecting reduced motion and retaining
+filters/selection. It returns keyboard focus to the list heading. Header height is
+bounded to preserve result space on short screens.
+
+Verification combines the real migration-122 PostgreSQL reader, B101 cookie/CSRF,
+Map projection job and ordinary HTTP identity comparison, with actual Map browser
+composition for same-binding negative matches, reset/collapse/chips, full contacts,
+responsive/RTL/enlarged layouts and long-list scrolling. No native migration or
+report is sent to the retained Rome clone. Desktop checks do not establish
+physical-phone performance or touch acceptance.
+
+The A review corrections retain separate contact labels/purposes/owners/scopes even
+when destinations and provenance coincide, reject non-dialable prose, and apply the
+same effective-site action projection to lazy options as to the open card. Canonical
+refinement preserves operational closures, schedule eligibility/completeness and
+unknown outcomes for conflicting schedules, calendar effects or advisory/uninterpreted
+calendar changes. These outcomes have dedicated adversarial regressions.
+
+A CPU-only comparison on Apple M4 / Node 26.13.1 (30 samples, same typed fixtures,
+base b551782) measured search/facet/list-markup refresh median/p95 34.75/37.11 ms
+before and 40.20/41.32 ms after for 1,785 cards; 39.51/40.80 → 46.35/49.07 ms for
+2,000 binding cards. Adaptation medians were 6.00 → 5.90 ms and 6.54 → 6.71 ms;
+detail-section medians stayed near 0.3 ms. This includes the new refinement choices,
+excludes real DOM layout, network and GPU, and is not physical-phone acceptance.
+The owned real PostgreSQL-to-HTTP refinement fixture returned four logical rows in
+5,399 UTF-8 bytes with exact populated/empty binding facts and distinct contact purposes.
+
+## Map refinements B01 — EGI-281
+
+The general menu changes between complete MapLibre and lightweight Leaflet inside
+the existing document. Card options also open that same general menu, with a return
+to the underlying exact binding sheet. The shared discovery state, catalogue snapshot,
+query/filters, drawer and card DOM remain owned by the page. A renderer session owns
+one engine, serializes explicit changes, rejects disposed asynchronous loads, and
+releases the departing engine before mounting its replacement.
+
+Camera transfer retains geographic center and useful scale: the 512-pixel GL world
+and 256-pixel Leaflet world differ by one zoom level. Leaflet permits quarter-level
+zoom and upscales its existing maximum native tiles by one level where needed.
+Leaflet is north-up and flat; return to GL restores its previous bearing/pitch.
+Engine-specific map previews/layers are disposed and rebound; animated GL bus and
+walking controllers are recreated. Static service and transport reads stay shared.
+Leaflet's residual container classes/tabindex are explicitly cleaned on disposal.
+
+Direct lightweight entry requests no MapLibre/PMTiles vendor assets. GL startup
+failure leaves the catalogue usable and exposes an explicit lightweight recovery
+button. A failed later GL load retains the current engine; no performance threshold
+forces a mode change. No dependency or basemap provider is added.
+
+## Map refinements B02 — EGI-282
+
+One pill-style launcher below the brand opens camera commands in a lower-right
+quarter circle. Commands are zoom in/out, rotate left/right, north and binary tilt.
+The shared camera owner binds/unbinds the current engine; native GL camera controls
+and the separate renderer/2D–3D shortcut are removed. Leaflet exposes zoom only.
+
+North changes bearing only. Tilt changes pitch only between zero and the fixed
+55-degree ON view; opening another card preserves the chosen perspective. A bearing
+compass appears away from north, including with the fan closed, and disappears at
+north. It uses no orientation sensor. Keyboard Escape closes the fan and returns
+focus to its launcher. Existing reduced-motion preference controls camera animation.
+
+Real MapLibre browser tests verify independent camera values, no duplicated controls,
+focus and non-overlapping in-viewport targets at629px,320px with200%text and390px RTL.
+The narrow enlarged layout was visually inspected. Existing renderer round-trip,
+startup recovery and direct-lightweight resource checks also pass with these controls.
+
+## Map refinements B03 — EGI-283
+
+The location button acquires one device fix when none is known, with pending and
+failure states. Later clicks recenter on that fix without acquiring again, closing
+the card or replacing a manually chosen distance reference. A first fix supplies
+the reference only if none is chosen. Explicit new acquisitions still cancel on a
+newer reference intent; denied/outside/disposed callbacks cannot invent a location.
+
+Filled/outline state is computed from projection into the actual map viewport:
+within16CSSpixels of center is filled, farther away is outline. Camera movement,
+zoom, bearing and pitch are observed; no degree-based distance proxy is used.
+Device position remains ephemeral shared page state across renderer switches.
+A blue device dot and an outlined reference dot distinguish separate points; an
+identical initial device/reference point has one dot. No tracking/history is added.
+
+Real Leaflet/MapLibre tests use synthetic positions only. They verify pending,
+manual-reference preservation,10px/30px camera offsets, recenter without another
+fix and renderer round trips. Focused module tests cover inclusive16px, denied and
+coarse fallback, bounds, stale callbacks, cancellation and marker distinctions.
