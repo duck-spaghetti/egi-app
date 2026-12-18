@@ -9,7 +9,9 @@ const facts=(code,phone,start)=>({prestations:[offer(code)],contacts:[{channel:'
 const place=(binding,site,address,code)=>({binding_id:id(binding),id:id(site),site_id:id(site),site_namespace:'canonical',address,geometry:{type:'Point',coordinates:site===21?[12.49,41.9]:[12.51,41.91]},filter_facts:{prestations:[offer(code)],access:[]},actions:[{key:'open_community',available:true,label:'Apri in Community',href:'/community/preparazioni/'+prep+'?item='+id(1)+'&binding='+id(binding)}]});
 const rows=[{...snapshot,id:id(1),item_id:id(1),item_version_id:id(51),name:'Service A',categories:['cibo'],site_count:2,places:[place(11,21,'Via X','P'),place(12,22,'Via Y','Q')],display_fields:{delivery_mode:'in_person',primary_category_code:'cibo'},actions:[{key:'report_error',available:true,label:'Segnala un errore',href:'/community/preparazioni/'+prep+'/segnalazioni/nuova?item='+id(1)+'&version='+id(51)}]},
  {...snapshot,id:id(2),item_id:id(2),item_version_id:id(52),name:'Service B',categories:['cibo'],site_count:1,places:[place(13,21,'Via X','P')],display_fields:{delivery_mode:'in_person',primary_category_code:'cibo'}}];
-async function fixture(page,{extraContacts=false,extraRefinements=false}={}){
+async function fixture(page,{extraContacts=false,extraRefinements=false,denseMarkers=false}={}){
+ const projected=extraRefinements?rows.map(row=>({...row,name:row.id===id(1)?'Alpha':'Beta',refinement:{conditions:[],costs:[],schedules:[]},places:row.places.map((place,index)=>({...place,refinement:row.id===id(1)?{conditions:[{type:'audience',text:index?'Minori':'Adulti',scope:'service'}],costs:[{state:index?'paid':'free',scope:'service'}],schedules:index?[]:[{scope:'service',intervals:[{weekday:1,start:'09:00',end:'12:00'}]}]}:{conditions:[],costs:[],schedules:[]}}))})):rows;
+ const dataRows=projected.map(row=>({...row,places:row.places.map(place=>denseMarkers?{...place,geometry:{type:'Point',coordinates:[12.49+(denseMarkers==='nearby'&&place.site_id===id(22)?.00002:0),41.9]}}:place)}));
  const errors=[];page.on('pageerror',error=>errors.push(error.message));
  await page.route('https://**/*',route=>route.abort());
  await page.route(/\/map\?/,async route=>{
@@ -20,13 +22,12 @@ async function fixture(page,{extraContacts=false,extraRefinements=false}={}){
   await route.fulfill({response,body:html});
  });
  await page.route('**/api/community/catalogo**',async route=>{
-  const url=new URL(route.request().url()),parent=rows.find(row=>url.pathname.endsWith('/'+row.id));
+  const url=new URL(route.request().url()),parent=dataRows.find(row=>url.pathname.endsWith('/'+row.id));
   if(url.pathname.endsWith('/tassonomia'))return route.fulfill({json:{...snapshot,vocabulary:{categories:[{code:'cibo',label:'Cibo',color:'#c60'}],concepts:[{key:'P',code:'P',category:'cibo',label:'Pasti pronti'},{key:'Q',code:'Q',category:'cibo',label:'Generi alimentari'}]}}});
   if(parent){const sites=parent.places.map((p,i)=>({...p,inherited_keys:[],effective:facts(p.filter_facts.prestations[0].code,'+39060000'+(i+1),i?'11:00':'09:00')}));
    if(extraContacts)sites[0].effective.contacts.push({channel:'phone',value:'+3906123456'},{channel:'email',value:'office@example.org'},{channel:'website',value:'https://example.org'});
    return route.fulfill({json:{...snapshot,item:parent,details:{description:'Parent description',prestations:[offer('P')],contacts:[],schedules:[],conditions:[],costs:[]},site_context:{common:{},sites}}});}
-  const projected=extraRefinements?rows.map(row=>({...row,name:row.id===id(1)?'Alpha':'Beta',refinement:{conditions:[],costs:[],schedules:[]},places:row.places.map((place,index)=>({...place,refinement:row.id===id(1)?{conditions:[{type:'audience',text:index?'Minori':'Adulti',scope:'service'}],costs:[{state:index?'paid':'free',scope:'service'}],schedules:index?[]:[{scope:'service',intervals:[{weekday:1,start:'09:00',end:'12:00'}]}]}:{conditions:[],costs:[],schedules:[]}}))})):rows;
-  return route.fulfill({json:{...snapshot,items:projected,result_counts:{services_total:2},coverage:{total:2,offset:0,limit:200,next_offset:null,complete:true}}});
+  return route.fulfill({json:{...snapshot,items:dataRows,result_counts:{services_total:2},coverage:{total:2,offset:0,limit:200,next_offset:null,complete:true}}});
  });
  await page.addInitScript(()=>Object.defineProperty(navigator,'share',{value:async data=>{window.lastSharedUrl=data.url;}}));
  return errors;
@@ -216,4 +217,23 @@ for(const view of ['2d','3d'])test('device acquisition and pixel recenter preser
  await page.evaluate(complete=>{const map=complete?window.__actualGL:window.__actualLeaflet;map.panBy([20,0],complete?{duration:0}:{animate:false});},view==='3d');await expect(page.locator('#recenter-map')).toHaveAttribute('data-centered','false');
  await page.locator('#recenter-map').click();await expect(page.locator('#recenter-map')).toHaveAttribute('data-centered','true');expect(await page.evaluate(()=>window.__fixRequests)).toBe(1);await expect(page.locator('#reference-status')).toHaveText(reference);await expect(page.locator('#service-query')).toHaveValue('Alpha');await expect(page.locator('#list-count')).toHaveText('2');
  await page.locator('.drawer-menu').click();await page.locator('#map-renderer-switch').click();await expect(page.locator('#map-renderer-switch')).toHaveAttribute('data-engine',view==='3d'?'2d':'3d');await expect(page.locator('#recenter-map')).toHaveAttribute('data-centered','true');await expect(page.locator('#reference-status')).toHaveText(reference);expect(await page.evaluate(()=>window.__fixRequests)).toBe(1);expect(errors).toEqual([]);
+});
+
+for(const view of ['2d','3d'])for(const density of [true,'nearby'])test('maximum-zoom groups expose all exact cards '+view+' '+density,async({page},info)=>{
+ const errors=await fixture(page,{denseMarkers:density});await page.emulateMedia({reducedMotion:'reduce'});
+ await page.addInitScript(complete=>{
+  if(complete)void import('/static/vendor/maplibre-gl-6.19.0/maplibre-gl.mjs').then(engine=>{const original=engine.Map.prototype.on;engine.Map.prototype.on=function(...args){window.__actualGL=this;return original.apply(this,args);};});
+  let leaflet;Object.defineProperty(window,'L',{configurable:true,get:()=>leaflet,set(value){leaflet=value;const initialize=value.Map.prototype.initialize;value.Map.prototype.initialize=function(...args){window.__actualLeaflet=this;return initialize.apply(this,args);};}});
+ },view==='3d');
+ await page.goto(path(view));await expect(page.locator('#list-count')).toHaveText('3');
+ await page.evaluate(complete=>{if(complete)window.__actualGL.jumpTo({center:[12.49,41.9],zoom:19,bearing:37,pitch:55});else window.__actualLeaflet.setView([41.9,12.49],20,{animate:false});},view==='3d');
+ const group=page.locator('#map .map-card-cluster');await expect(group).toHaveCount(1);await expect(group).toHaveText('3');await expect(group).toHaveAccessibleName('3 schede nel gruppo');await expect(page.locator('.place-fan,.place-stem,.place-ground')).toHaveCount(0);
+ const before=await page.evaluate(complete=>{const map=complete?window.__actualGL:window.__actualLeaflet;return {center:map.getCenter(),zoom:map.getZoom()};},view==='3d');
+ await group.focus();await page.keyboard.press('Enter');await expect(page.locator('#sheet-detail .place-service-list [data-service-id]')).toHaveCount(3);await expect(page.locator('#detail-content')).toContainText('Via X');await expect(page.locator('#detail-content')).toContainText('Via Y');await expect(page.locator('[data-frame-group]')).toBeVisible();
+ const after=await page.evaluate(complete=>{const map=complete?window.__actualGL:window.__actualLeaflet;return {center:map.getCenter(),zoom:map.getZoom()};},view==='3d');expect(after).toEqual(before);
+ await page.locator('#sheet-detail .place-service-list [data-service-id]').filter({hasText:'Via Y'}).click();await expect(page.locator('#detail-top')).toContainText('Via Y');await expect(page.locator('#sec-orari')).toContainText('11:00–12:00');await expect(group).toHaveAttribute('data-selected','true');await expect(group).toHaveText('3');
+ await page.getByRole('button',{name:'Condividi la scheda',exact:true}).click();expect(new URL(await page.evaluate(()=>window.lastSharedUrl)).searchParams.get('binding')).toBe(id(12));
+ await page.evaluate(complete=>{if(complete)window.__actualGL.jumpTo({bearing:-73,pitch:0});else window.__actualLeaflet.setZoom(19,{animate:false});},view==='3d');await expect(group).toHaveCount(1);await expect(group).toHaveAttribute('data-selected','true');await expect(page.locator('#list-count')).toHaveText('3');await page.screenshot({path:info.outputPath('dense-selected.png')});
+ // The selected card's group remains reachable and offers framing without changing data.
+ await group.click();await expect(page.locator('#sheet-detail .place-service-list [data-service-id]')).toHaveCount(3);await page.locator('[data-frame-group]').click();await expect(page.locator('#list-count')).toHaveText('3');await expect(page.locator('#sheet-detail .place-service-list [data-service-id]')).toHaveCount(3);expect(errors).toEqual([]);
 });

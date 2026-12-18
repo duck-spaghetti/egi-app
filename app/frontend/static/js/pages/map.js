@@ -262,11 +262,15 @@ export function createMapPage(context, dependencies={}) {
     changeOfferSelection(state.filters,state.taxonomy,payload.need,payload.code);
     refresh();break;}
    case 'select':{const associations=serviceChooser?.associations?.filter(row=>String(row.item_id)===String(payload.id))||[];select(payload.id,true,payload.origin,associations.length===1?associations[0].binding_id:null);break;}
-   case 'choose':serviceHistory.length=0;if(payload.origin)serviceHistory.push({origin:payload.origin});state.selectedId=null;serviceChooser=payload;if(payload.items.length>1){const p=payload.anchor?{latitude:payload.anchor.lat,longitude:payload.anchor.lng}:payload.items[0];map.focusService?.(p.latitude,p.longitude);}services.choose(payload.items,payload.matched);break;
+   case 'choose':serviceHistory.length=0;if(payload.origin)serviceHistory.push({origin:payload.origin});state.selectedId=null;serviceChooser=payload;if(payload.items.length>1&&!payload.grouped){const p=payload.anchor?{latitude:payload.anchor.lat,longitude:payload.anchor.lng}:payload.items[0];map.focusService?.(p.latitude,p.longitude);}services.choose(payload.items,payload.matched,{frameGroup:Boolean(payload.frameGroup)});break;
+   case 'frameGroup':{
+    const points=serviceChooser?.points;if(!points?.length)break;
+    const west=Math.min(...points.map(p=>p.lng)),east=Math.max(...points.map(p=>p.lng)),south=Math.min(...points.map(p=>p.lat)),north=Math.max(...points.map(p=>p.lat));
+    map.attach(instance=>{if(instance?.getBearing)instance.fitBounds([[west,south],[east,north]],{padding:80,maxZoom:19,bearing:instance.getBearing(),pitch:instance.getPitch(),duration:globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches?0:400});else instance?.fitBounds?.([[south,west],[north,east]],{padding:[80,80],maxZoom:19,animate:false});});break;}
    case 'backService':{
     const previous=serviceHistory.pop();
     if(previous?.id)select(previous.id,false);
-    else if(previous?.chooser){state.selectedId=null;refresh();serviceChooser=previous.chooser;services.choose(serviceChooser.items,serviceChooser.matched);}
+    else if(previous?.chooser){state.selectedId=null;refresh();serviceChooser=previous.chooser;services.choose(serviceChooser.items,serviceChooser.matched,{frameGroup:Boolean(serviceChooser.frameGroup)});}
     else if(previous?.origin){state.selectedId=null;map.clearSelection?.();shell.close();refresh();if(previous.origin==='saved')void services.openSaved?.();}
     else if(!shell.collapseDetail?.()){state.selectedId=null;map.clearSelection?.();shell.close();refresh();}
     break;}

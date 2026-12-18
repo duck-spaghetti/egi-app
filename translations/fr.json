@@ -29,6 +29,7 @@
     "open_map": "Ouvrir la carte"
   },
   "map": {
+    "group": {"one": "{count} fiche dans ce groupe", "many": "{count} fiches dans ce groupe", "selected": "Contient la fiche sélectionnée", "frame": "Cadrer ce groupe"},
     "controls": {"title": "Contrôles de la carte", "zoom_in": "Zoom avant", "zoom_out": "Zoom arrière", "north": "Orienter vers le nord", "bearing": "Orientation {bearing}°"},
     "engine": {"menu": "Menu de la carte","light": "Carte légère", "full": "Revenir à la carte complète", "unavailable": "Carte complète indisponible. Vous pouvez utiliser la carte légère."},
     "browse": {"hide": "Masquer les filtres", "show": "Afficher les filtres", "top": "Retour en haut", "all": "Toutes les catégories"},

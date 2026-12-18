@@ -1,20 +1,17 @@
 /** Shared grounded pin selection and screen-space name placement for both map engines. */
-export const PLACE_NAME_ZOOM=16, PLACE_CLUSTER_ZOOM=15, PLACE_EXPANDED_DIAMETER=66;
+export const PLACE_NAME_ZOOM=16;
 
-/** A single button selects a place; its raised head leaves the exact source foot untouched. */
-export function createPlaceMarker({onExpand,onChoose,fan}) {
+/** A grounded button opens its existing card; selection highlights without displacement. */
+export function createPlaceMarker({onExpand,onChoose}) {
  const el=document.createElement('div');el.className='place-marker';
- const stem=document.createElement('span');stem.className='place-stem';stem.hidden=true;stem.setAttribute('aria-hidden','true');
- const ground=document.createElement('span');ground.className='place-ground';ground.hidden=true;ground.setAttribute('aria-hidden','true');
  const dot=document.createElement('button');dot.type='button';dot.className='place-target';
  const name=document.createElement('span');name.className='place-name';name.setAttribute('aria-hidden','true');
- el.append(stem,ground,dot,name);
+ el.append(dot,name);
  let site=null,metrics=null,nameKey='';
  const choose=()=>{onExpand();onChoose(site.choose());};
- fan?.bind(dot,{site:()=>site,choose});
- dot.addEventListener('click',event=>{event?.stopPropagation?.();if(!fan?.open(dot))choose();});
+ dot.addEventListener('click',event=>{event?.stopPropagation?.();choose();});
  el.addEventListener('keydown',event=>{if(event.key==='Escape'){event.stopPropagation?.();onExpand(false);dot.focus();}});
- return {el,dot,name,stem,ground,
+ return {el,dot,name,
   update(value){
    site=value;
    const ink=!(site.serviceCount>1)&&site.categories?.length===1?(site.categories[0].color||'#555'):'#17252c';
@@ -33,8 +30,7 @@ export function createPlaceMarker({onExpand,onChoose,fan}) {
    name.hidden=true;name.style.visibility='';return metrics;
   },
   expanded(value){
-   el.dataset.expanded=String(value);dot.setAttribute('aria-expanded',String(value));
-   stem.hidden=ground.hidden=!value;
+   el.dataset.selected=String(value);dot.setAttribute('aria-expanded',String(value));dot.setAttribute('aria-controls','sheet-detail');
   },
  };
 }

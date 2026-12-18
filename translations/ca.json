@@ -3,6 +3,7 @@
     "title": "Zoom del text"
   },
   "map": {
+    "group": {"one": "{count} fitxa en aquest grup", "many": "{count} fitxes en aquest grup", "selected": "Conté la fitxa seleccionada", "frame": "Enquadra el grup"},
     "controls": {"title": "Controls del mapa", "zoom_in": "Apropa", "zoom_out": "Allunya", "north": "Orienta al nord", "bearing": "Orientació {bearing}°"},
     "engine": {"menu": "Menú del mapa","light": "Mapa lleuger", "full": "Torna al mapa complet", "unavailable": "Mapa complet no disponible. Pots utilitzar el mapa lleuger."},
     "browse": {"hide": "Amaga els filtres", "show": "Mostra els filtres", "top": "Torna a dalt", "all": "Totes les categories"},

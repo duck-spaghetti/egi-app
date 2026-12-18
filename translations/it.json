@@ -29,6 +29,7 @@
     "open_map": "Apri la mappa"
   },
   "map": {
+    "group": {"one": "{count} scheda nel gruppo", "many": "{count} schede nel gruppo", "selected": "Contiene la scheda selezionata", "frame": "Inquadra il gruppo"},
     "controls": {"title": "Controlli della mappa", "zoom_in": "Avvicina", "zoom_out": "Allontana", "north": "Orienta a nord", "bearing": "Orientamento {bearing}°"},
     "engine": {"menu": "Menu della mappa","light": "Mappa leggera", "full": "Torna alla mappa completa", "unavailable": "Mappa completa non disponibile. Puoi usare la mappa leggera."},
     "browse": {"hide": "Nascondi filtri", "show": "Mostra filtri", "top": "Torna su", "all": "Tutte le categorie"},

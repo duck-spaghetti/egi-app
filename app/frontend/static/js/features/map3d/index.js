@@ -1,27 +1,25 @@
 import {TILT,ROTATE_STEP} from '../map/camera.js';
 export {TILT,ROTATE_STEP};
-import {isPrivateCatalogue} from '../services/local-catalogue.js';
-import {createPlaceFan} from "../map/place-fan.js";
 import {constrainCoverage} from './coverage.js';
 import {attachStreetNames} from './street-names.js';
 import {createBridgeScene} from './bridge-scene.js';
 import {createTransportScene} from '../transport-scene/index.js';
-import {placeGroupCount,siteMarkers,positionMarkers} from "../map/pins.js";
-import {clusterSites,clusterAppearance,CLUSTER_DISTANCE} from "./sites.js";
-import {createPlaceMarker,layoutPlaceNames,PLACE_CLUSTER_ZOOM} from "../map/place-markers.js";
+import {siteMarkers,positionMarkers} from "../map/pins.js";
+import {clusterSites,groupCardCount,groupChoice,updateGroupButton,CLUSTER_DISTANCE} from "../map/grouping.js";
+import {createPlaceMarker,layoutPlaceNames} from "../map/place-markers.js";
 import {egiStyle,liftBridgeLabels,BASEMAP_BOUNDS} from "./style.js";
 /** createMap3d: the 3D mode's map module, on MapLibre GL JS, with the current map's interface.
  *
  * mount, update(snapshot, list), attach(factory), center, contains, invalidate,
  * servicesVisible and dispose behave as in features/map/index.js. Services are upright,
  * keyboard-focusable HTML markers from the shared pin markup and site grouping; at
- * zoom < CLUSTER_MAX_ZOOM sites closer than CLUSTER_PX on screen form one cluster button.
+ * overlapping maximum-size symbol footprints form one compact card chooser at any zoom.
  * Initial pitch 45°; rotation by buttons, compass reset and keyboard; explicit tilt control;
  * reduced motion respected. maplibre is the vendored module, pmtiles the reader
  * (both injected, so tests can pass fakes).
  */
 const PROTOCOLS = new WeakSet(); // MapLibre instances with the pmtiles protocol registered
-export const CLUSTER_PX = CLUSTER_DISTANCE, CLUSTER_MAX_ZOOM = PLACE_CLUSTER_ZOOM;
+export const CLUSTER_PX = CLUSTER_DISTANCE;
 // Budget (spec, Performance): at least 30 fps while moving, JS memory under 150 MB.
 export const MIN_FPS = 30, MAX_HEAP_MB = 150, BUDGET_SAMPLES = 3;
 
@@ -39,8 +37,7 @@ export function createMap3d({context,sites,describe,emit,maplibre,pmtiles,transl
   clock=()=>globalThis.performance?.now?.()??Date.now(),heap=()=>globalThis.performance?.memory?.usedJSHeapSize??null}) {
  let expandedKey=null,previousSelected=null;
  let state={},entries=[],visible=true,disposed=false,namesDirty=false,transportScene=null,bridgeScene=null;
- const runtime={map:null,markers:new Map(),positions:[],bounds:null,cleanups:[]};
- const fan=createPlaceFan({enabled:()=>!state.choosingReference&&runtime.map?.getZoom()>=PLACE_CLUSTER_ZOOM,translate});
+ const runtime={map:null,markers:new Map(),positions:[],positionKey:null,bounds:null,cleanups:[]};
  const t=(key,fallback)=>translate(key,{},fallback);
  // Camera coverage is the intersection of the chosen territory and retained tiles.
  const bounds=()=>[[Math.max(Number(context.boundsWest),BASEMAP_BOUNDS[0][0]),Math.max(Number(context.boundsSouth),BASEMAP_BOUNDS[0][1])],
@@ -65,14 +62,12 @@ export function createMap3d({context,sites,describe,emit,maplibre,pmtiles,transl
   });
   runtime.cleanups.push(constrainCoverage(map,runtime.bounds));
   map.on("click",event=>{
-   if(event.originalEvent?.target?.closest?.(".place-marker"))return;
+   if(event.originalEvent?.target?.closest?.(".place-marker,.map-card-cluster"))return;
    expandedKey=null;render();emit("dismissPlace");
    if(!state.choosingReference)return;
    event.egiReferencePicked=true;
    emit("pickedReference",{lat:event.lngLat.lat,lng:event.lngLat.lng,label:"Punto scelto sulla mappa"});
   });
-  map.on("move",()=>fan.close());
-  map.on("resize",()=>fan.close());
   map.on("moveend",render);
   const cameraChanged=()=>{const point=map.getCenter();emit('cameraChanged',{lat:point.lat,lng:point.lng});};map.on('move',cameraChanged);map.on('moveend',cameraChanged);
   map.on("move",queueNameLayout);
@@ -111,13 +106,6 @@ export function createMap3d({context,sites,describe,emit,maplibre,pmtiles,transl
   runtime.cleanups.push(()=>{done=true;cancelFrame?.(id);});
  }
 
- /** Keep a selected site reachable while grouping other nearby sites. */
- function cluster(entries) {
-  const selected=entries.filter(site=>site.key===expandedKey||site.serviceIds.includes(String(state.selectedId)));
-  const rest=entries.filter(site=>!selected.includes(site));
-  return [...selected.map(site=>({site,members:[site]})),...clusterSites(rest,p=>runtime.map.project(p),runtime.map.getZoom(),CLUSTER_MAX_ZOOM)];
- }
-
  function wrap(el){const box=document.createElement("div");box.className="map3d-marker";box.append(el);return box;}
 
  /** Cancel the pending gesture write before settled layout or teardown takes ownership. */
@@ -125,9 +113,8 @@ export function createMap3d({context,sites,describe,emit,maplibre,pmtiles,transl
 
  /** Coalesce camera updates after MapLibre has positioned its source-anchored markers. */
  function queueNameLayout(){if(!disposed&&visible)namesDirty=true;}
- function flushNameLayout(){if(namesDirty){namesDirty=false;layoutNames();}}
+ function flushNameLayout(){if(namesDirty){namesDirty=false;render();}}
  function layoutNames(){
- fan.reconcile(state.selectedId);
   if(!runtime.map)return;
   const box=runtime.map.getContainer?.();
   const names=[];
@@ -147,29 +134,27 @@ export function createMap3d({context,sites,describe,emit,maplibre,pmtiles,transl
    const onscreen=width===Infinity?entries:entries.filter(site=>{
     const p=map.project([site.lng,site.lat]);return p.x>=-120&&p.x<=width+120&&p.y>=-120&&p.y<=height+120;
    });
-   for(const {site,members} of cluster(onscreen)){
-    const count=members.length,lngLat=count>1?[members.reduce((a,m)=>a+m.lng,0)/count,members.reduce((a,m)=>a+m.lat,0)/count]:[site.lng,site.lat];
-    const key=count===1?site.key:`cluster:${members.map(s=>s.key).sort().join('|')}`;
+   for(const {site,members,lngLat} of clusterSites(onscreen,p=>runtime.map.project(p))){
+    const count=groupCardCount(members),clustered=members.length>1||count>1;
+    const key=!clustered?site.key:`cluster:${members.map(s=>s.key).sort().join('|')}`;
     let entry=runtime.markers.get(key);
     if(!entry){
      entry={data:null};let el;
-     if(count>1){
-      el=document.createElement('button');el.type='button';el.className='map3d-cluster';
-      el.addEventListener('click',event=>{event?.stopPropagation?.();move({center:entry.data.lngLat,zoom:Math.min(map.getZoom()+2,CLUSTER_MAX_ZOOM)});});
+     if(clustered){
+      el=document.createElement('button');el.type='button';el.className='map-card-cluster';
+      el.addEventListener('click',event=>{event?.stopPropagation?.();emit('choose',groupChoice(entry.data.members));});
      }else{
-      entry.view=createPlaceMarker({fan,onExpand:value=>{expandedKey=value===false?null:entry.data.site.key;render();if(value===false)emit('dismissPlace');},onChoose:payload=>emit('choose',payload)});
+      entry.view=createPlaceMarker({onExpand:value=>{expandedKey=value===false?null:entry.data.site.key;render();if(value===false)emit('dismissPlace');},onChoose:payload=>emit('choose',payload)});
       el=entry.view.el;
      }
      entry.el=el;
      entry.marker=new maplibre.Marker({element:wrap(el),anchor:'center',pitchAlignment:'viewport',rotationAlignment:'viewport'}).setLngLat(lngLat).addTo(map);
     }
     if(entry.data&&(entry.data.lngLat[0]!==lngLat[0]||entry.data.lngLat[1]!==lngLat[1]))entry.marker.setLngLat(lngLat);
-    entry.data={site,lngLat};
-    if(count>1){
-     const groups=placeGroupCount(members);entry.el.textContent=String(groups);const appearance=clusterAppearance(groups);
-     entry.el.style.width=`${appearance.size}px`;entry.el.style.height=`${appearance.size}px`;
-     entry.el.style.background=appearance.background;entry.el.style.color=appearance.ink;
-     entry.el.setAttribute('aria-label',isPrivateCatalogue(context)?`${groups} gruppi di schede/indirizzi da verificare · ${count} ancore osservate: avvicina`:translate('map.map3d.cluster',{count},`${count} luoghi in quest’area: avvicina`));
+    entry.data={site,lngLat,members};
+    if(clustered){
+     updateGroupButton(entry.el,members,state.selectedId,translate);
+     entry.marker.getElement().style.zIndex=members.some(site=>site.serviceIds.includes(String(state.selectedId)))?'25':'20';
     }else{
      entry.view.update(site);entry.view.expanded(site.key===expandedKey);
      entry.marker.getElement().style.zIndex=site.key===expandedKey?'25':'20';
@@ -178,9 +163,10 @@ export function createMap3d({context,sites,describe,emit,maplibre,pmtiles,transl
    }
   }
   for(const [key,entry] of runtime.markers)if(!next.has(key))entry.marker.remove();
-  runtime.markers=next;fan.reconcile(state.selectedId);layoutNames();
+  runtime.markers=next;layoutNames();
+  const points=positionMarkers(state,translate),positionKey=JSON.stringify(points);if(positionKey===runtime.positionKey)return;runtime.positionKey=positionKey;
   runtime.positions.forEach(marker=>marker.remove());
-  runtime.positions=positionMarkers(state,translate).map(point=>{const dot=document.createElement('div');dot.innerHTML=point.html;dot.setAttribute('role','img');dot.setAttribute('aria-label',point.label);return new maplibre.Marker({element:dot,anchor:'center'}).setLngLat([point.lng,point.lat]).addTo(map);});
+  runtime.positions=points.map(point=>{const dot=document.createElement('div');dot.innerHTML=point.html;dot.setAttribute('role','img');dot.setAttribute('aria-label',point.label);return new maplibre.Marker({element:dot,anchor:'center'}).setLngLat([point.lng,point.lat]).addTo(map);});
  }
 
  function contains(lat,lng){
@@ -206,9 +192,8 @@ export function createMap3d({context,sites,describe,emit,maplibre,pmtiles,transl
   const box=runtime.map.getContainer?.();const width=box?.clientWidth||725,height=box?.clientHeight||741;
   move({center:[lng,lat],zoom:17.5,pitch:runtime.map.getPitch(),offset:width>=960?[Math.min(220,width*.18),0]:[0,-height*.25],duration:reduceMotion?0:650});
  }
- function servicesVisible(value){fan.close();visible=Boolean(value);render();}
+ function servicesVisible(value){visible=Boolean(value);render();}
  function dispose(){
-  fan.dispose();
   disposed=true;
   for(const clean of runtime.cleanups.splice(0))clean();
   for(const entry of runtime.markers.values())entry.marker.remove();

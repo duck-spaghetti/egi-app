@@ -146,3 +146,28 @@ Real Leaflet/MapLibre tests use synthetic positions only. They verify pending,
 manual-reference preservation,10px/30px camera offsets, recenter without another
 fix and renderer round trips. Focused module tests cover inclusive16px, denied and
 coarse fallback, bounds, stale callbacks, cancellation and marker distinctions.
+
+## Map refinements B04 — EGI-284
+
+Both engines use deterministic screen-footprint grouping at every zoom, including
+coincident points at their maximum zoom. The shared60CSSpixel separation includes
+the maximum48px count symbol and selection/focus clearance. Site/card identities
+and authoritative coordinates stay intact; only a group's display anchor averages
+its members. Input order does not alter membership, and camera/resize changes
+reconcile stable surviving nodes using the current projection.
+
+Count symbols represent distinct readable cards, including already-readable
+same-site siblings outside current filters. Multiple observation anchors do not
+count a card twice. Choosing a group opens the existing service chooser with each
+card's site/address and outside-filter state. The optional frame-group action is
+explicit; opening a group does not zoom automatically. Selecting a member highlights
+its containing group. No cluster cutoff, native spiderfy, radial pin fan, raised
+selected head or displacement connector remains. The unused Leaflet markercluster
+runtime imports were removed; no package/dependency was added.
+
+Tests exercise reversed input order, rotation,2,000coincident cards, exact binding
+choices and source-coordinate invariance. Real Leaflet/MapLibre browser cases cover
+coincident and close different sites at maximum zoom, three-card counts, selection
+highlight, optional framing and exact binding in shared links. The selected desktop
+MapLibre view was visually inspected. These are display/interaction checks, not a
+new geographic identity or phone-performance acceptance.
