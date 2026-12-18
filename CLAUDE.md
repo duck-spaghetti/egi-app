@@ -1,4 +1,4 @@
 # Project instructions
 
-Before working in this directory, read and follow [AGENTS.md](AGENTS.md).
-It points to the shared workspace rules and their task-specific documents.
+Before working in this repository, read and follow [AGENTS.md](AGENTS.md).
+Read its task-specific documents when their stated conditions apply.
