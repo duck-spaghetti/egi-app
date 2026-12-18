@@ -51,6 +51,13 @@ jobs:
           ref: ${{ steps.inputs.outputs.schema }}
           path: .local/providers/schema
           persist-credentials: false
+      - name: Check out the geographic schema required by the ANNCSU adapter test
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: duck-spaghetti/egi-db
+          ref: bc5714f29537ad7a837158aba7a5a0b80ea46f6a
+          path: .local/providers/anncsu-schema
+          persist-credentials: false
       - name: Check out the exact Reviewer provider
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -106,6 +113,7 @@ jobs:
           npm ci
           npx playwright install --with-deps chromium
           echo "EGI_DATABASE_PROVIDER=$GITHUB_WORKSPACE/.local/providers/database" >> "$GITHUB_ENV"
+          echo "EGI_ANNCSU_DATABASE_REPO=$GITHUB_WORKSPACE/.local/providers/anncsu-schema" >> "$GITHUB_ENV"
           echo "EGI_DATABASE_SCHEMA=$GITHUB_WORKSPACE/.local/providers/schema" >> "$GITHUB_ENV"
           echo "EGI_IMPORTER_REPO=$GITHUB_WORKSPACE/.local/providers/importer" >> "$GITHUB_ENV"
           echo "EGI_REVIEWER_PROVIDER=$GITHUB_WORKSPACE/.local/providers/reviewer" >> "$GITHUB_ENV"
