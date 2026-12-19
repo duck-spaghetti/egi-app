@@ -10,7 +10,7 @@ import subprocess
 import sys
 
 from devchecks.python_tests import check as python_check
-from devchecks.report import Check, exit_code, report
+from devchecks.report import Check, exit_code, report, new_run
 from devchecks.resources import ResourceRun, preflight, PrerequisiteError, CleanupError, run_check as run
 from devchecks.integration import prepare
 
@@ -62,6 +62,8 @@ def checks(root, profile):
             yield Check("eslint", "blocked", "Approved dev dependency missing; run npm ci")
         else:
             yield run("eslint", [eslint, "app/frontend/static/js", "tests", "--max-warnings=0"], root)
+    if profile == "complete":
+        yield run("map-acceptance", [sys.executable, root / "checks/map_acceptance.py"], root, timeout=1800)
     stages = ["browser", "offline", "pdf"] if profile == "complete" else ["integration"] if profile == "integration" else []
     for stage in stages:
         script = root / "checks" / (stage + ".py")
@@ -84,7 +86,11 @@ def main(argv=None):
     for name in tuple(os.environ):
         if name.startswith('GIT_'):
             del os.environ[name]
-    result = report("app", args.profile, root, checks(root, args.profile))
+    invocation = new_run()
+    os.environ['EGI_CHECK_RUN_ID'] = invocation['id']
+    run_dir = root / '.local/checks/runs' / invocation['id']
+    run_dir.mkdir(parents=True, exist_ok=False, mode=0o700)
+    result = report("app", args.profile, root, checks(root, args.profile), invocation=invocation)
     try:
         destination = root / '.local/checks'
         destination.mkdir(parents=True, exist_ok=True)

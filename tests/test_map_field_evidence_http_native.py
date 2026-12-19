@@ -31,10 +31,16 @@ def exercise_field_evidence(test, connections):
         corpus = json.loads((Path(__file__).parent / 'fixtures/map_contracts.json').read_text())
         item = detail.json()['item']
         example = corpus['catalogue_rows'][0]
-        for field in ('item_id', 'item_version_id', 'places'):
-            test.assertIsInstance(item[field], type(example[field]))
-        for field in ('binding_id', 'site_id', 'site_namespace'):
-            test.assertIsInstance(item['places'][0][field], type(example['places'][0][field]))
+        test.assertEqual(detail.json()['schema_version'], example['schema_version'])
+        test.assertEqual(detail.json()['row_schema_version'], example['row_schema_version'])
+        test.assertEqual(item['id'], item['item_id'])
+        for value in (item['item_id'], item['item_version_id']):
+            from uuid import UUID
+            test.assertEqual(str(UUID(value)), value)
+        test.assertIsInstance(item['places'], list)
+        for place in item['places']:
+            for field in ('binding_id', 'site_id', 'site_namespace'):
+                test.assertIsInstance(place[field], type(example['places'][0][field]))
         version = detail.json()['item']['item_version_id']
         binding = detail.json()['item']['places'][0]['binding_id']
         path = '/api/community/catalogo/'+ITEM+'/fonti'
@@ -43,15 +49,25 @@ def exercise_field_evidence(test, connections):
         test.assertEqual(compact.headers['cache-control'], 'no-store')
         refs = compact.json()['references']
         sample = corpus['reference_fields']
-        for field in ('field', 'field_key', 'source_id', 'availability', 'kind'):
-            test.assertIsInstance(refs[0][field], type(sample[field]))
+        reference_shape = set(sample) - {'date', 'source_url'}
+        for ref in refs:
+            test.assertTrue(reference_shape <= ref.keys())
+            test.assertRegex(ref['id'], r'^[0-9a-f]{64}$')
+            test.assertEqual(ref['field_key'].split('/')[-1], ref['field'])
+            test.assertIn(ref['availability'], ('available', 'fragment_unavailable'))
+            test.assertIn(ref['relation'], ('supporting', 'context'))
+            test.assertIsInstance(ref['source_name'], str)
+            test.assertIsInstance(ref['source_id'], str)
+            test.assertEqual(ref['kind'] == 'alternative', ref['relation'] == 'context')
         test.assertEqual({row['field'] for row in refs}, {'description'})
         test.assertEqual({row['kind'] for row in refs}, {'assertion', 'interpretation', 'alternative'})
         test.assertTrue(all('quote' not in row for row in refs))
         reference = next(row for row in refs if row['kind'] == 'assertion')
         fragment = client.get(path, params={'version': version, 'binding': binding, 'reference': reference['id']}, headers=headers)
         test.assertEqual(fragment.status_code, 200, fragment.text)
-        test.assertEqual(fragment.json()['reference']['quote'], 'Literal source fragment')
+        quote = next(case['value'] for case in corpus['quotes'] if case['id'] == 'native-literal')
+        test.assertEqual(fragment.json()['reference']['quote'], quote)
+        test.assertEqual(fragment.json()['reference']['id'], reference['id'])
         test.assertNotIn('private_note', fragment.text)
         stale = client.get(path, params={'version': 'ffffffff-ffff-ffff-ffff-ffffffffffff', 'binding': binding}, headers=headers)
         test.assertEqual(stale.status_code, 409)

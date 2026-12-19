@@ -48,6 +48,33 @@
           "Guidance"
         ]
       }
+    },
+    {
+      "id": "native-literal",
+      "value": "Literal source fragment",
+      "expected": {
+        "it": [
+          "Literal source fragment"
+        ]
+      }
+    },
+    {
+      "id": "alternative-passage",
+      "value": "Una formulazione alternativa conservata",
+      "expected": {
+        "it": [
+          "Una formulazione alternativa conservata"
+        ]
+      }
+    },
+    {
+      "id": "description-passage",
+      "value": "Passaggio originale della descrizione",
+      "expected": {
+        "it": [
+          "Passaggio originale della descrizione"
+        ]
+      }
     }
   ],
   "schedules": [

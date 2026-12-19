@@ -1,5 +1,6 @@
 /** Exercise production Map composition with explicit synthetic service/location contracts. */
 const {test,expect}=require('@playwright/test');
+const owned=process.env.EGI_MAP_OWNED_FIXTURE==='1';
 const mapContracts=require('../fixtures/map_contracts.json');
 /* global window, document, navigator */
 const prep='00000000-0000-0000-0000-000000000099',contextKey='trial/'+prep;
@@ -15,7 +16,7 @@ async function fixture(page,{extraContacts=false,extraRefinements=false,denseMar
  const errors=[];page.on('pageerror',error=>errors.push(error.message));
  await page.route('https://**/*',route=>route.abort());
  await page.route(/\/map\?/,async route=>{
-  const native=new URL(route.request().url());native.searchParams.set('catalogue','trial/8e422457-e35e-5a8e-a7a2-5d885877933d');
+  const native=new URL(route.request().url());if(owned){native.searchParams.delete('catalogue');native.searchParams.set('map_fixture','1');}else native.searchParams.set('catalogue','trial/8e422457-e35e-5a8e-a7a2-5d885877933d');
   const response=await route.fetch({url:native.href});let html=await response.text();
   html=html.replace(/localCatalogue: [^\n]+/,`localCatalogue: ${JSON.stringify({schema_version:1,protocol:'context.v1',enabled:true,items:[{...snapshot,label:'Binding fixture',available:true}],selected_context_key:contextKey,local_token:'fixture'})},`);
   html=html.replace(/localLayers: true,/,'localLayers: false,');
@@ -73,6 +74,7 @@ for(const [width,height,zoom,language] of [[629,662,100,'it'],[390,844,100,'it']
 });
 
 test('real Rome inventory and Antelao/SERD detail remain coherent',async({page},info)=>{
+ test.skip(owned,'Retained Rome inventory requires the manually selected preview');
  const errors=[];page.on('pageerror',error=>errors.push(error.message));await page.route('https://**/*',route=>route.abort());
  const native='trial/8e422457-e35e-5a8e-a7a2-5d885877933d';await page.goto('/map?lang=it&vista=3d&catalogue='+encodeURIComponent(native));
  await expect(page.locator('#list-count')).toHaveText('1785',{timeout:30000});
@@ -291,11 +293,12 @@ expect(errors).toEqual([]);
 
 for(const [width,language] of [[629,'it'],[320,'ar']])test('field references share source numbers and lazily resolve their own passage '+width+' '+language,async({page},info)=>{
  const errors=await fixture(page);await page.setViewportSize({width,height:662});if(width===320)await page.addInitScript(()=>window.localStorage.setItem('egi-text-zoom','200'));
+ const passage=id=>mapContracts.quotes.find(value=>value.id===id).value;
  const source=mapContracts.reference_fields.source_url,ref=(key,field,occurrence=null)=>({...mapContracts.reference_fields,id:key.repeat(64),field_key:'common/'+field,field,occurrence});
  const refs=[{...ref('e','description'),availability:'fragment_unavailable'},ref('a','description'),ref('b','contacts',0),{...ref('c','description'),kind:'alternative'},{...ref('d','prestations',0),source_id:'https://example.invalid/other',source_name:'Altra fonte'}];let compact=0,fragments=0,deny=false;
  await page.route('**/api/community/catalogo/*/fonti?**',async route=>{
   const url=new URL(route.request().url()),reference=url.searchParams.get('reference');expect(url.searchParams.get('binding')).toBe(id(12));expect(url.searchParams.get('version')).toBe(id(51));
-  if(reference){fragments++;if(deny)return route.fulfill({status:403,json:{error:'permission_denied'}});const selected=refs.find(ref=>ref.id===reference);return route.fulfill({json:{...snapshot,item_version_id:id(51),binding_id:id(12),reference:{...selected,quote:selected.field==='contacts'?'Telefono +390600002':selected.kind==='alternative'?'Una formulazione alternativa conservata':'Passaggio originale della descrizione',locator:'pagina 4'}}});}
+  if(reference){fragments++;if(deny)return route.fulfill({status:403,json:{error:'permission_denied'}});const selected=refs.find(ref=>ref.id===reference);return route.fulfill({json:{...snapshot,item_version_id:id(51),binding_id:id(12),reference:{...selected,quote:selected.field==='contacts'?'Telefono +390600002':selected.kind==='alternative'?passage('alternative-passage'):passage('description-passage'),locator:'pagina 4'}}});}
   compact++;return route.fulfill({json:{...snapshot,item_version_id:id(51),binding_id:id(12),references:refs}});
  });
  await page.goto(path().replace('lang=it','lang='+language));await page.locator('#view-toggle').click();await page.locator('#poi-list .poi-item').filter({hasText:'Via Y'}).click();await expect(page.locator('#detail-top')).toContainText('Via Y');
@@ -398,8 +401,8 @@ test('wrapped labels have equal text-to-icon gaps on either side',async({page})=
 for(const markerCount of [8,14])test('early fan circle or spiral animates and preserves all sites '+markerCount,async({page},info)=>{
  const errors=await fixture(page,{markerCount});await page.setViewportSize({width:816,height:741});
  await page.addInitScript(()=>{void import('/static/vendor/maplibre-gl-6.19.0/maplibre-gl.mjs').then(engine=>{const on=engine.Map.prototype.on;engine.Map.prototype.on=function(...args){window.__actualGL=this;return on.apply(this,args);};});});
- await page.goto(path('3d'));await expect(page.locator('#list-count')).toHaveText(String(markerCount));await page.evaluate(()=>window.__actualGL.jumpTo({center:[12.49,41.9],zoom:16,pitch:0}));await page.locator('#map .map-card-cluster').click();
- const targets=page.locator('#map .map-spider-member');await expect(targets).toHaveCount(markerCount);expect(await page.evaluate(()=>window.__actualGL.getZoom())).toBe(16);await expect(targets.first()).toHaveCSS('animation-name','map-spider-open');
+ await page.goto(path('3d'));await expect.poll(()=>page.evaluate(()=>Boolean(window.__actualGL))).toBe(true);await expect(page.locator('#list-count')).toHaveText(String(markerCount));await page.evaluate(()=>window.__actualGL.jumpTo({center:[12.49,41.9],zoom:17.5,pitch:0}));await page.locator('#map .map-card-cluster').click();
+ const targets=page.locator('#map .map-spider-member');await expect(targets).toHaveCount(markerCount);expect(await page.evaluate(()=>window.__actualGL.getZoom())).toBe(17.5);await expect(targets.first()).toHaveCSS('animation-name','map-spider-open');
  await expect.poll(()=>targets.first().evaluate(node=>['0px','0px 0px'].includes(window.getComputedStyle(node).translate))).toBe(true);
  const points=await targets.evaluateAll(nodes=>nodes.map(node=>{const r=node.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2};}));for(let i=0;i<points.length;i++)for(let j=i+1;j<points.length;j++)expect(Math.abs(points[i].x-points[j].x)>=44||Math.abs(points[i].y-points[j].y)>=44).toBe(true);
  if(markerCount===8){const cx=points.reduce((s,p)=>s+p.x,0)/8,cy=points.reduce((s,p)=>s+p.y,0)/8,r=points.map(p=>Math.hypot(p.x-cx,p.y-cy));expect(Math.max(...r)-Math.min(...r)).toBeLessThan(1);}

@@ -429,4 +429,8 @@ def run_check(name, command, root, *, timeout=300, environment=None):
         state, output = 'failed', output + '\n' + str(error)
     except (OSError, PrerequisiteError, subprocess.TimeoutExpired, InterruptedError) as error:
         state, output = 'blocked', output + '\n' + str(error)
-    return Check(name, state, output[-4000:], round(time.monotonic() - started, 3))
+    from .report import public_excerpt, retained_output
+    excerpt, truncated = public_excerpt(output, root)
+    artifact = retained_output(root, name, output) if state != 'passed' else None
+    return Check(name, state, excerpt, round(time.monotonic() - started, 3),
+                 diagnostics=artifact, truncated=truncated)

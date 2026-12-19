@@ -1,5 +1,6 @@
 """Identify effective check inputs from working-tree bytes, never staged blobs."""
 import hashlib
+from importlib import metadata
 import os
 from pathlib import Path
 import subprocess
@@ -62,6 +63,11 @@ def capture(root, profile=None):
             runtime['node'] = subprocess.check_output([node, '--version'], text=True, timeout=5, stderr=subprocess.PIPE).strip()
         except (OSError, subprocess.SubprocessError):
             runtime['node'] = 'unavailable'
+    for package in ('fastapi', 'uvicorn', 'psycopg', 'starlette'):
+        try:
+            runtime[package] = metadata.version(package)
+        except metadata.PackageNotFoundError:
+            runtime[package] = 'unavailable'
     providers = {}
     manifest = root / '.checks/integration.json'
     if profile == 'integration':
