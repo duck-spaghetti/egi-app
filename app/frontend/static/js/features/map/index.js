@@ -1,6 +1,6 @@
 import {siteMarkers,PIN_SIZE,PIN_ANCHOR,positionMarkers,USER_DOT_SIZE} from './pins.js';
 import {createPlaceMarker,layoutPlaceNames} from './place-markers.js';
-import {clusterSites,updateGroupButton,clusterKey,expandCluster} from './grouping.js';
+import {clusterSites,updateGroupButton,clusterKey,expandCluster,clusterZoom} from './grouping.js';
 /** Own the lightweight Leaflet renderer, sharing identities, footprints and chooser with GL. */
 export function createMap({context,sites,describe,emit,translate=(_key,_params,fallback)=>fallback,leaflet=L}){
  const L=leaflet,runtime={map:null,markersLayer:null,cityBounds:null,positions:[],positionKey:null};
@@ -33,6 +33,8 @@ export function createMap({context,sites,describe,emit,translate=(_key,_params,f
     entry={group};let element;
     if(clustered){element=document.createElement('button');element.type='button';element.className='map-card-cluster';element.addEventListener('click',event=>{
      event.stopPropagation?.();
+     const zoom=clusterZoom(map.getZoom(),map.getMaxZoom());
+     if(zoom!==null){map.setView(entry.group.lngLat.slice().reverse(),zoom,{animate:false});return;}
      fanKey=clusterKey(entry.group);renderMarkers();[...entries.values()].find(e=>e.group.spider)?.view.dot.focus();
 
 

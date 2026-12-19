@@ -26,7 +26,7 @@ async function fixture(page,{extraContacts=false,extraRefinements=false,denseMar
   if(url.pathname.endsWith('/tassonomia'))return route.fulfill({json:{...snapshot,vocabulary:{categories:[{code:'cibo',label:'Cibo',color:'#c60'}],concepts:[{key:'P',code:'P',category:'cibo',label:'Pasti pronti'},{key:'Q',code:'Q',category:'cibo',label:'Generi alimentari'}]}}});
   if(parent){const sites=parent.places.map((p,i)=>({...p,inherited_keys:[],effective:facts(p.filter_facts.prestations[0].code,'+39060000'+(i+1),i?'11:00':'09:00')}));
    if(richHours)for(const site of sites){site.effective.schedules=[{scope:'service',text:'Colazione da Lunedì a Sabato 8:30-10:00',intervals:[1,2,3,4,5,6].map(weekday=>({weekday,start:'08:30',end:'10:00'}))}];site.effective.costs=[{state:'free',scope:'unknown',text:'Publisher gratuito:true; applicability/conditions unresolved'}];}
-   if(richHours==='literal')for(const site of sites)site.effective.schedules=[1,2,3,4,5].flatMap(weekday=>[['09:00','12:00'],['13:00','16:00']].map(([start,end])=>({scope:'service',text:['lun','mar','mer','gio','ven'][weekday-1]+': '+start+'–'+end,intervals:[{weekday,start,end}]})));
+   if(richHours==='literal')for(const site of sites)site.effective.schedules=structuredClone(mapContracts.weekday_restatements);
    if(extraContacts)sites[0].effective.contacts.push({channel:'phone',value:'+3906123456'},{channel:'email',value:'office@example.org'},{channel:'website',value:'https://example.org'});
    return route.fulfill({json:{...snapshot,item:parent,details:{description:'Parent description',prestations:[offer('P')],contacts:[],schedules:[],conditions:[],costs:[]},site_context:{common:{},sites}}});}
   return route.fulfill({json:{...snapshot,items:dataRows,result_counts:{services_total:dataRows.length},coverage:{total:dataRows.length,offset:0,limit:200,next_offset:null,complete:true}}});
@@ -239,15 +239,27 @@ for(const view of ['2d','3d'])test('overlap clusters zoom and single-site groups
  await fixture(page,{denseMarkers:'separable'});await page.goto(path(view));await expect(page.locator('#list-count')).toHaveText('3');
  await page.evaluate(complete=>{if(complete)window.__actualGL.jumpTo({center:[12.49,41.9],zoom:16,bearing:0,pitch:0});else window.__actualLeaflet.setView([41.9,12.49],16,{animate:false});},view==='3d');
  const cluster=page.locator('#map .map-card-cluster');await expect(cluster).toHaveCount(1);await expect(cluster).toHaveText('3');
- await cluster.focus();await page.keyboard.press('Enter');await expect(page.locator('#sheet-detail')).not.toHaveClass(/shown/);
- await expect.poll(()=>page.evaluate(complete=>(complete?window.__actualGL:window.__actualLeaflet).getZoom(),view==='3d')).toBe(18);
+ await cluster.focus();await page.keyboard.press('Enter');
+ await expect.poll(()=>page.evaluate(complete=>(complete?window.__actualGL:window.__actualLeaflet).getZoom(),view==='3d')).toBe(17.5);
  await fixture(page,{denseMarkers:'nearby'});await page.goto(path(view));await expect(page.locator('#list-count')).toHaveText('3');
- await page.evaluate(complete=>{if(complete)window.__actualGL.jumpTo({center:[12.49,41.9],zoom:16,pitch:55,bearing:37});else window.__actualLeaflet.setView([41.9,12.49],16,{animate:false});},view==='3d');await page.locator('#map .map-card-cluster').click();await expect(page.locator('#map .map-spider-member')).toHaveCount(2);expect(await page.evaluate(complete=>(complete?window.__actualGL:window.__actualLeaflet).getZoom(),view==='3d')).toBe(16);await page.keyboard.press('Escape');await page.evaluate(complete=>{const map=complete?window.__actualGL:window.__actualLeaflet;if(complete)map.jumpTo({zoom:map.getMaxZoom()});else map.setZoom(map.getMaxZoom(),{animate:false});},view==='3d');await expect(page.locator('#map .map-card-cluster')).toHaveCount(1);
+ await page.evaluate(complete=>{if(complete)window.__actualGL.jumpTo({center:[12.49,41.9],zoom:16,pitch:55,bearing:37});else window.__actualLeaflet.setView([41.9,12.49],16,{animate:false});},view==='3d');await page.locator('#map .map-card-cluster').click();await expect.poll(()=>page.evaluate(complete=>(complete?window.__actualGL:window.__actualLeaflet).getZoom(),view==='3d')).toBe(17.5);await page.keyboard.press('Escape');await page.evaluate(complete=>{const map=complete?window.__actualGL:window.__actualLeaflet;if(complete)map.jumpTo({zoom:map.getMaxZoom()});else map.setZoom(map.getMaxZoom(),{animate:false});},view==='3d');await expect(page.locator('#map .map-card-cluster')).toHaveCount(1);
  await fixture(page,{denseMarkers:true});await page.goto(path(view));await expect(page.locator('#list-count')).toHaveText('3');
  await page.evaluate(complete=>{const map=complete?window.__actualGL:window.__actualLeaflet;if(complete)map.jumpTo({center:[12.49,41.9],zoom:map.getMaxZoom(),pitch:0});else map.setView([41.9,12.49],map.getMaxZoom(),{animate:false});},view==='3d');
  await page.locator('#map .map-card-cluster').click();await expect(page.locator('#map .map-spider-member')).toHaveCount(2);await expect(page.locator('#sheet-detail')).not.toHaveClass(/shown/);await page.screenshot({path:info.outputPath('maximum-zoom-fan.png')});await page.keyboard.press('Escape');await expect(page.locator('#map .map-spider-member')).toHaveCount(0);await expect(page.locator('#map .map-card-cluster')).toBeFocused();await page.keyboard.press('Enter');await expect(page.locator('#map .map-spider-member')).toHaveCount(2);
- const beforeFocus=await page.evaluate(complete=>{const c=(complete?window.__actualGL:window.__actualLeaflet).getCenter();return [c.lat,c.lng];},view==='3d'); await page.locator('#map .map-spider-member .place-target').filter({has:page.locator('.site-total')}).click();await expect(page.locator('#sheet-detail .place-service-list [data-service-id]')).toHaveCount(2);await page.locator('#sheet-detail .place-service-list [data-service-id]').first().click();await expect(page.locator('#map .map-spider-member')).toHaveCount(2);await expect.poll(()=>page.evaluate(({complete,before})=>{const c=(complete?window.__actualGL:window.__actualLeaflet).getCenter();return Math.hypot(c.lat-before[0],c.lng-before[1]);},{complete:view==='3d',before:beforeFocus})).toBeGreaterThan(.000001);await expect(page.locator('#map .map-spider-member')).toHaveCount(2);await expect(page.locator('#sheet-detail h4 .map-field-reference')).toHaveCount(0);
- const otherCenter=await page.evaluate(complete=>{const c=(complete?window.__actualGL:window.__actualLeaflet).getCenter();return [c.lat,c.lng];},view==='3d');await page.locator('#map .map-spider-member .place-target').filter({hasNot:page.locator('.site-total')}).click();await expect(page.locator('#detail-top')).toContainText('Via Y');await expect.poll(()=>page.evaluate(({complete,before})=>{const c=(complete?window.__actualGL:window.__actualLeaflet).getCenter();return Math.hypot(c.lat-before[0],c.lng-before[1]);},{complete:view==='3d',before:otherCenter})).toBeGreaterThan(.000001);await expect(page.locator('#map .map-spider-member')).toHaveCount(2);
+ const centered=()=>page.evaluate(complete=>{
+  const map=complete?window.__actualGL:window.__actualLeaflet,box=document.querySelector('#map');
+  const point=complete?map.project([12.49,41.9]):map.latLngToContainerPoint([41.9,12.49]);
+  const x=box.clientWidth>=960?box.clientWidth/2+Math.min(220,box.clientWidth*.18):box.clientWidth/2;
+  const y=box.clientWidth>=960?box.clientHeight/2:box.clientHeight*.25;
+  return Math.hypot(point.x-x,point.y-y);
+ },view==='3d');
+ await page.locator('#map .map-spider-member .place-target').filter({has:page.locator('.site-total')}).click();
+ await expect(page.locator('#sheet-detail .place-service-list [data-service-id]')).toHaveCount(2);
+ await page.locator('#sheet-detail .place-service-list [data-service-id]').first().click();
+ await expect.poll(centered).toBeLessThan(3);await expect(page.locator('#map .map-spider-member')).toHaveCount(2);
+ await page.locator('#map .map-spider-member .place-target').filter({hasNot:page.locator('.site-total')}).click();
+ await expect(page.locator('#detail-top')).toContainText('Via Y');await expect.poll(centered).toBeLessThan(3);
+ await expect(page.locator('#map .map-spider-member')).toHaveCount(2);
  await expect.poll(()=>page.evaluate(complete=>(complete?window.__actualGL:window.__actualLeaflet).isMoving?.()||false,view==='3d')).toBe(false);await page.evaluate(complete=>(complete?window.__actualGL:window.__actualLeaflet).panBy([20,0],{animate:false,duration:0}),view==='3d');await expect(page.locator('#map .map-spider-member')).toHaveCount(0);
  await page.screenshot({path:info.outputPath('site-icon-and-geographic-zoom.png')});expect(errors).toEqual([]);
 });
@@ -279,7 +291,7 @@ expect(errors).toEqual([]);
 
 for(const [width,language] of [[629,'it'],[320,'ar']])test('field references share source numbers and lazily resolve their own passage '+width+' '+language,async({page},info)=>{
  const errors=await fixture(page);await page.setViewportSize({width,height:662});if(width===320)await page.addInitScript(()=>window.localStorage.setItem('egi-text-zoom','200'));
- const source='https://example.invalid/original',ref=(key,field,occurrence=null)=>({id:key.repeat(64),field_key:'common/'+field,field,occurrence,source_id:source,source_name:'Fonte del servizio',source_url:source,date:'2026-12-18',kind:'assertion',relation:'supporting',availability:'available'});
+ const source=mapContracts.reference_fields.source_url,ref=(key,field,occurrence=null)=>({...mapContracts.reference_fields,id:key.repeat(64),field_key:'common/'+field,field,occurrence});
  const refs=[{...ref('e','description'),availability:'fragment_unavailable'},ref('a','description'),ref('b','contacts',0),{...ref('c','description'),kind:'alternative'},{...ref('d','prestations',0),source_id:'https://example.invalid/other',source_name:'Altra fonte'}];let compact=0,fragments=0,deny=false;
  await page.route('**/api/community/catalogo/*/fonti?**',async route=>{
   const url=new URL(route.request().url()),reference=url.searchParams.get('reference');expect(url.searchParams.get('binding')).toBe(id(12));expect(url.searchParams.get('version')).toBe(id(51));

@@ -5,7 +5,7 @@ import {attachStreetNames} from './street-names.js';
 import {createBridgeScene} from './bridge-scene.js';
 import {createTransportScene} from '../transport-scene/index.js';
 import {siteMarkers,positionMarkers} from "../map/pins.js";
-import {clusterSites,updateGroupButton,CLUSTER_DISTANCE,clusterKey,expandCluster} from "../map/grouping.js";
+import {clusterSites,updateGroupButton,CLUSTER_DISTANCE,clusterKey,expandCluster,clusterZoom} from "../map/grouping.js";
 import {createPlaceMarker,layoutPlaceNames} from "../map/place-markers.js";
 import {egiStyle,liftBridgeLabels,BASEMAP_BOUNDS} from "./style.js";
 /** createMap3d: the 3D mode's map module, on MapLibre GL JS, with the current map's interface.
@@ -43,7 +43,7 @@ export function createMap3d({context,sites,describe,emit,maplibre,pmtiles,transl
  // Camera coverage is the intersection of the chosen territory and retained tiles.
  const bounds=()=>[[Math.max(Number(context.boundsWest),BASEMAP_BOUNDS[0][0]),Math.max(Number(context.boundsSouth),BASEMAP_BOUNDS[0][1])],
   [Math.min(Number(context.boundsEast),BASEMAP_BOUNDS[1][0]),Math.min(Number(context.boundsNorth),BASEMAP_BOUNDS[1][1])]];
- const move=options=>reduceMotion?runtime.map.jumpTo(options):runtime.map.easeTo({duration:500,...options});
+ const move=options=>reduceMotion?runtime.map.easeTo({...options,duration:0}):runtime.map.easeTo({duration:500,...options});
 
  function mount() {
   if(runtime.map||disposed)return;
@@ -158,6 +158,8 @@ export function createMap3d({context,sites,describe,emit,maplibre,pmtiles,transl
       el=document.createElement('button');el.type='button';el.className='map-card-cluster';
       el.addEventListener('click',event=>{
        event?.stopPropagation?.();
+       const zoom=clusterZoom(map.getZoom(),map.getMaxZoom());
+       if(zoom!==null){move({center:entry.data.lngLat,zoom});return;}
        fanKey=clusterKey(entry.data);render();[...runtime.markers.values()].find(e=>e.data.spider)?.view.dot.focus();
 
 

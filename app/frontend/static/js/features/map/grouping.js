@@ -73,3 +73,9 @@ export function expandCluster(group,unproject,{width,height}){
  const center={x:fit(group.point.x,width,axis('x')),y:fit(group.point.y,height,axis('y'))},key=clusterKey(group);
  return group.members.map((site,index)=>{const point={x:center.x+points[index].x,y:center.y+points[index].y},lngLat=unproject(point);return {site,members:[site],point,lngLat,displayKey:`fan:${key}:${siteKey(site)}`,spider:true};});
 }
+
+/** Geographic clusters zoom at overview scales and fan at service scale. */
+export function clusterZoom(zoom,maxZoom){
+ const threshold=Math.min(17.5,maxZoom);
+ return zoom>=threshold-.01?null:Math.min(threshold,zoom+2);
+}
