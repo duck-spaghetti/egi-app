@@ -5,7 +5,7 @@ import {attachStreetNames} from './street-names.js';
 import {createBridgeScene} from './bridge-scene.js';
 import {createTransportScene} from '../transport-scene/index.js';
 import {siteMarkers,positionMarkers} from "../map/pins.js";
-import {clusterSites,updateGroupButton,CLUSTER_DISTANCE,clusterKey,expandCluster} from "../map/grouping.js";
+import {clusterSites,updateGroupButton,CLUSTER_DISTANCE,clusterKey,expandCluster,canExpandCluster} from "../map/grouping.js";
 import {createPlaceMarker,layoutPlaceNames} from "../map/place-markers.js";
 import {egiStyle,liftBridgeLabels,BASEMAP_BOUNDS} from "./style.js";
 /** createMap3d: the 3D mode's map module, on MapLibre GL JS, with the current map's interface.
@@ -146,7 +146,7 @@ export function createMap3d({context,sites,describe,emit,maplibre,pmtiles,transl
    });
    const groups=clusterSites(onscreen,p=>runtime.map.project(p));
    if(fanKey&&!groups.some(group=>clusterKey(group)===fanKey))fanKey=null;
-   for(const group of groups.flatMap(group=>fanKey===clusterKey(group)&&map.getZoom()>=map.getMaxZoom()-.01?expandCluster(group,point=>{const p=map.unproject([point.x,point.y]);return [p.lng,p.lat];},{width,height}):[group])){
+   for(const group of groups.flatMap(group=>fanKey===clusterKey(group)?expandCluster(group,point=>{const p=map.unproject([point.x,point.y]);return [p.lng,p.lat];},{width,height}):[group])){
     const {site,members,lngLat}=group;
     const clustered=members.length>1;
     const key=group.displayKey||(!clustered?site.key:clusterKey(group));
@@ -157,7 +157,7 @@ export function createMap3d({context,sites,describe,emit,maplibre,pmtiles,transl
       el=document.createElement('button');el.type='button';el.className='map-card-cluster';
       el.addEventListener('click',event=>{
        event?.stopPropagation?.();
-       if(map.getZoom()>=map.getMaxZoom()-.01){fanKey=clusterKey(entry.data);render();[...runtime.markers.values()].find(e=>e.data.spider)?.view.dot.focus();}else move({center:entry.data.lngLat,zoom:Math.min(map.getMaxZoom(),map.getZoom()+2)});
+       if(map.getZoom()>=map.getMaxZoom()-.01||canExpandCluster(entry.data,{projectAtMax:maplibre.MercatorCoordinate?site=>{const p=maplibre.MercatorCoordinate.fromLngLat([site.lng,site.lat]),world=512*2**map.getMaxZoom();return {x:p.x*world,y:p.y*world};}:null,viewportHeight:map.getContainer?.()?.clientHeight||0,perspective:(map.getPitch?.()||0)>0})){fanKey=clusterKey(entry.data);render();[...runtime.markers.values()].find(e=>e.data.spider)?.view.dot.focus();}else move({center:entry.data.lngLat,zoom:Math.min(map.getMaxZoom(),map.getZoom()+2)});
 
       });
      }else{

@@ -9,9 +9,10 @@ const facts=(code,phone,start)=>({prestations:[offer(code)],contacts:[{channel:'
 const place=(binding,site,address,code)=>({binding_id:id(binding),id:id(site),site_id:id(site),site_namespace:'canonical',address,geometry:{type:'Point',coordinates:site===21?[12.49,41.9]:[12.51,41.91]},filter_facts:{prestations:[offer(code)],access:[]},actions:[{key:'open_community',available:true,label:'Apri in Community',href:'/community/preparazioni/'+prep+'?item='+id(1)+'&binding='+id(binding)}]});
 const rows=[{...snapshot,id:id(1),item_id:id(1),item_version_id:id(51),name:'Service A',categories:['cibo'],site_count:2,places:[place(11,21,'Via X','P'),place(12,22,'Via Y','Q')],display_fields:{delivery_mode:'in_person',primary_category_code:'cibo'},actions:[{key:'report_error',available:true,label:'Segnala un errore',href:'/community/preparazioni/'+prep+'/segnalazioni/nuova?item='+id(1)+'&version='+id(51)}]},
  {...snapshot,id:id(2),item_id:id(2),item_version_id:id(52),name:'Service B',categories:['cibo'],site_count:1,places:[place(13,21,'Via X','P')],display_fields:{delivery_mode:'in_person',primary_category_code:'cibo'}}];
-async function fixture(page,{extraContacts=false,extraRefinements=false,denseMarkers=false}={}){
+async function fixture(page,{extraContacts=false,extraRefinements=false,denseMarkers=false,markerCount=0}={}){
  const projected=extraRefinements?rows.map(row=>({...row,name:row.id===id(1)?'Alpha':'Beta',refinement:{conditions:[],costs:[],schedules:[]},places:row.places.map((place,index)=>({...place,refinement:row.id===id(1)?{conditions:[{type:'audience',text:index?'Minori':'Adulti',scope:'service'}],costs:[{state:index?'paid':'free',scope:'service'}],schedules:index?[]:[{scope:'service',intervals:[{weekday:1,start:'09:00',end:'12:00'}]}]}:{conditions:[],costs:[],schedules:[]}}))})):rows;
- const dataRows=projected.map(row=>({...row,places:row.places.map(place=>denseMarkers?{...place,geometry:{type:'Point',coordinates:[12.49+(denseMarkers==='nearby'&&place.site_id===id(22)?.00002:0),41.9]}}:place)}));
+ const markerRows=markerCount?Array.from({length:markerCount},(_,i)=>({...projected[0],id:id(101+i),item_id:id(101+i),site_count:1,places:[{...projected[0].places[0],binding_id:id(301+i),id:id(201+i),site_id:id(201+i),address:'Sede '+i,geometry:{type:'Point',coordinates:[12.49,41.9]}}]})):projected;
+ const dataRows=markerRows.map(row=>({...row,places:row.places.map(place=>denseMarkers?{...place,geometry:{type:'Point',coordinates:[12.49+(['nearby','separable'].includes(denseMarkers)&&place.site_id===id(22)?denseMarkers==='separable'?.0002:.00002:0),41.9]}}:place)}));
  const errors=[];page.on('pageerror',error=>errors.push(error.message));
  await page.route('https://**/*',route=>route.abort());
  await page.route(/\/map\?/,async route=>{
@@ -27,7 +28,7 @@ async function fixture(page,{extraContacts=false,extraRefinements=false,denseMar
   if(parent){const sites=parent.places.map((p,i)=>({...p,inherited_keys:[],effective:facts(p.filter_facts.prestations[0].code,'+39060000'+(i+1),i?'11:00':'09:00')}));
    if(extraContacts)sites[0].effective.contacts.push({channel:'phone',value:'+3906123456'},{channel:'email',value:'office@example.org'},{channel:'website',value:'https://example.org'});
    return route.fulfill({json:{...snapshot,item:parent,details:{description:'Parent description',prestations:[offer('P')],contacts:[],schedules:[],conditions:[],costs:[]},site_context:{common:{},sites}}});}
-  return route.fulfill({json:{...snapshot,items:dataRows,result_counts:{services_total:2},coverage:{total:2,offset:0,limit:200,next_offset:null,complete:true}}});
+  return route.fulfill({json:{...snapshot,items:dataRows,result_counts:{services_total:dataRows.length},coverage:{total:dataRows.length,offset:0,limit:200,next_offset:null,complete:true}}});
  });
  await page.addInitScript(()=>Object.defineProperty(navigator,'share',{configurable:true,value:async data=>{window.lastSharedUrl=data.url;}}));
  return errors;
@@ -234,11 +235,13 @@ for(const view of ['2d','3d'])test('overlap clusters zoom and single-site groups
  const site=page.locator('#map .place-target').filter({has:page.locator('.site-total')});await expect(site).toHaveCount(1);await expect(site.locator('.site-total')).toHaveText('2');await expect(site.locator('img[src$="multiple-services.svg"]')).toHaveCount(1);
  await site.click();await expect(page.locator('#sheet-detail .place-service-list [data-service-id]')).toHaveCount(2);await expect(page.locator('#sheet-detail')).toContainText('Via X');await expect(page.locator('[data-frame-group]')).toHaveCount(0);await expect(page.locator('.place-service-list .dist')).toHaveCount(2);for(const text of await page.locator('.place-service-list .dist').allTextContents())expect(text).toMatch(/(?:m|km)$/);
  await page.locator('#sheet-detail [data-close-service]').click();
- await fixture(page,{denseMarkers:'nearby'});await page.goto(path(view));await expect(page.locator('#list-count')).toHaveText('3');
+ await fixture(page,{denseMarkers:'separable'});await page.goto(path(view));await expect(page.locator('#list-count')).toHaveText('3');
  await page.evaluate(complete=>{if(complete)window.__actualGL.jumpTo({center:[12.49,41.9],zoom:16,bearing:0,pitch:0});else window.__actualLeaflet.setView([41.9,12.49],16,{animate:false});},view==='3d');
  const cluster=page.locator('#map .map-card-cluster');await expect(cluster).toHaveCount(1);await expect(cluster).toHaveText('3');
  await cluster.focus();await page.keyboard.press('Enter');await expect(page.locator('#sheet-detail')).not.toHaveClass(/shown/);
  await expect.poll(()=>page.evaluate(complete=>(complete?window.__actualGL:window.__actualLeaflet).getZoom(),view==='3d')).toBe(18);
+ await fixture(page,{denseMarkers:'nearby'});await page.goto(path(view));await expect(page.locator('#list-count')).toHaveText('3');
+ await page.evaluate(complete=>{if(complete)window.__actualGL.jumpTo({center:[12.49,41.9],zoom:16,pitch:55,bearing:37});else window.__actualLeaflet.setView([41.9,12.49],16,{animate:false});},view==='3d');await page.locator('#map .map-card-cluster').click();await expect(page.locator('#map .map-spider-member')).toHaveCount(2);expect(await page.evaluate(complete=>(complete?window.__actualGL:window.__actualLeaflet).getZoom(),view==='3d')).toBe(16);await page.keyboard.press('Escape');await page.evaluate(complete=>{const map=complete?window.__actualGL:window.__actualLeaflet;if(complete)map.jumpTo({zoom:map.getMaxZoom()});else map.setZoom(map.getMaxZoom(),{animate:false});},view==='3d');await expect(page.locator('#map .map-card-cluster')).toHaveCount(1);
  await fixture(page,{denseMarkers:true});await page.goto(path(view));await expect(page.locator('#list-count')).toHaveText('3');
  await page.evaluate(complete=>{const map=complete?window.__actualGL:window.__actualLeaflet;if(complete)map.jumpTo({center:[12.49,41.9],zoom:map.getMaxZoom(),pitch:0});else map.setView([41.9,12.49],map.getMaxZoom(),{animate:false});},view==='3d');
  await page.locator('#map .map-card-cluster').click();await expect(page.locator('#map .map-spider-member')).toHaveCount(2);await expect(page.locator('#sheet-detail')).not.toHaveClass(/shown/);await page.screenshot({path:info.outputPath('maximum-zoom-fan.png')});await page.keyboard.press('Escape');await expect(page.locator('#map .map-spider-member')).toHaveCount(0);await expect(page.locator('#map .map-card-cluster')).toBeFocused();await page.keyboard.press('Enter');await expect(page.locator('#map .map-spider-member')).toHaveCount(2);
@@ -366,4 +369,24 @@ test('disabled management action has opaque styling and separate spacing',async(
  const claim=page.locator('.service-end-actions .claim-service'),report=page.locator('.service-end-actions .report-error');await expect(claim).toBeDisabled();
  const treatment=await claim.evaluate(node=>{const style=window.getComputedStyle(node);return {background:style.backgroundColor,opacity:style.opacity};});expect(treatment).toEqual({background:'rgb(236, 235, 230)',opacity:'1'});
  const a=await claim.boundingBox(),b=await report.boundingBox();expect(b.y-a.y-a.height).toBeGreaterThanOrEqual(11);expect(errors).toEqual([]);
+});
+
+test('wrapped labels have equal text-to-icon gaps on either side',async({page})=>{
+ await fixture(page);await page.setViewportSize({width:816,height:741});await page.goto(path());await expect(page.locator('#list-count')).toHaveText('3');
+ const result=await page.evaluate(async()=>{
+  const {createPlaceMarker,layoutPlaceNames}=await import('/static/js/features/map/place-markers.js');const host=document.createElement('div');host.style.cssText='position:fixed;inset:0;z-index:2000;pointer-events:none';document.body.append(host);
+  const entries=[{x:760,y:150},{x:50,y:350}].map((point,index)=>{const view=createPlaceMarker({onExpand(){},onChoose(){}});view.el.style.position='absolute';view.el.style.left=point.x-22+'px';view.el.style.top=point.y-22+'px';host.append(view.el);view.update({name:'Umana – Via Quattro Novembre',compactName:'Umana – Via Quattro Novembre',html:'<span class="place-dot"></span>',label:'Label',serviceCount:1,categories:[],choose(){}});return {key:String(index),view,point,expanded:false};});
+  layoutPlaceNames(entries,{width:816,height:741,zoom:18});return entries.map(({view,point})=>{const range=document.createRange();range.selectNodeContents(view.name);const rects=[...range.getClientRects()],left=Math.min(...rects.map(r=>r.left)),right=Math.max(...rects.map(r=>r.right));return {hidden:view.name.hidden,gap:point.x>400?point.x-15-right:left-point.x-15,align:window.getComputedStyle(view.name).textAlign};});
+ });for(const row of result){expect(row.hidden).toBe(false);expect(row.align).toBe('left');expect(Math.abs(row.gap-8)).toBeLessThan(2);}
+});
+
+for(const markerCount of [8,14])test('early fan circle or spiral animates and preserves all sites '+markerCount,async({page},info)=>{
+ const errors=await fixture(page,{markerCount});await page.setViewportSize({width:816,height:741});
+ await page.addInitScript(()=>{void import('/static/vendor/maplibre-gl-6.19.0/maplibre-gl.mjs').then(engine=>{const on=engine.Map.prototype.on;engine.Map.prototype.on=function(...args){window.__actualGL=this;return on.apply(this,args);};});});
+ await page.goto(path('3d'));await expect(page.locator('#list-count')).toHaveText(String(markerCount));await page.evaluate(()=>window.__actualGL.jumpTo({center:[12.49,41.9],zoom:16,pitch:0}));await page.locator('#map .map-card-cluster').click();
+ const targets=page.locator('#map .map-spider-member');await expect(targets).toHaveCount(markerCount);expect(await page.evaluate(()=>window.__actualGL.getZoom())).toBe(16);await expect(targets.first()).toHaveCSS('animation-name','map-spider-open');
+ await expect.poll(()=>targets.first().evaluate(node=>['0px','0px 0px'].includes(window.getComputedStyle(node).translate))).toBe(true);
+ const points=await targets.evaluateAll(nodes=>nodes.map(node=>{const r=node.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2};}));for(let i=0;i<points.length;i++)for(let j=i+1;j<points.length;j++)expect(Math.abs(points[i].x-points[j].x)>=44||Math.abs(points[i].y-points[j].y)>=44).toBe(true);
+ if(markerCount===8){const cx=points.reduce((s,p)=>s+p.x,0)/8,cy=points.reduce((s,p)=>s+p.y,0)/8,r=points.map(p=>Math.hypot(p.x-cx,p.y-cy));expect(Math.max(...r)-Math.min(...r)).toBeLessThan(1);}
+ await page.screenshot({path:info.outputPath('animated-fan.png')});await page.keyboard.press('Escape');await page.emulateMedia({reducedMotion:'reduce'});await page.locator('#map .map-card-cluster').click();await expect(targets).toHaveCount(markerCount);await expect(targets.first()).toHaveCSS('animation-name','none');expect(errors).toEqual([]);
 });

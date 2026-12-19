@@ -41,13 +41,35 @@ export function updateGroupButton(button,members,selectedId,translate=(_key,_par
 
 /** Stable cluster identity, independent of display projection and card selection. */
 export const clusterKey=group=>'cluster:'+group.members.map(site=>siteKey(site)).sort().join('|');
-/** Expand only the activated maximum-zoom cluster into exact, selectable site markers.
- * Display coordinates are derived through the engine; source coordinates and choose payloads stay intact.
+/** Conservatively identify a group that stays inside one target footprint at maximum zoom.
+ * Flat projection is exact for Leaflet; the existing GL camera uses a viewport-based
+ * perspective allowance and a 4px safety margin. Uncertain groups retain normal zoom.
  */
+export function canExpandCluster(group,{projectAtMax=null,viewportHeight=Infinity,perspective=false}={}){
+ const members=group.members;if(members.length<2)return false;
+ const first=members[0];if(members.every(site=>site.lat===first.lat&&site.lng===first.lng))return true;
+ if(!projectAtMax)return false;
+ const points=members.map(projectAtMax);if(points.some(p=>!p||!Number.isFinite(p.x)||!Number.isFinite(p.y)))return false;
+ const extent=Math.hypot(Math.max(...points.map(p=>p.x))-Math.min(...points.map(p=>p.x)),Math.max(...points.map(p=>p.y))-Math.min(...points.map(p=>p.y)));
+ const allowance=perspective?1-2*extent/viewportHeight:1;
+ return allowance>0&&extent/(allowance*allowance)<40;
+}
+/** Display-only V/circle/spiral offsets; every 44px target has at least 4px clearance. */
+function fanOffsets(count,width,height){
+ if(count===2)return [Math.PI/6,5*Math.PI/6].map(angle=>({x:52*Math.cos(angle),y:52*Math.sin(angle)}));
+ if(count<=8){
+  const unit=Array.from({length:count},(_,i)=>({x:Math.cos(-Math.PI/2+i*2*Math.PI/count),y:Math.sin(-Math.PI/2+i*2*Math.PI/count)}));
+  let separation=Infinity;for(let i=0;i<count;i++)for(let j=i+1;j<count;j++)separation=Math.min(separation,Math.max(Math.abs(unit[i].x-unit[j].x),Math.abs(unit[i].y-unit[j].y)));
+  const radius=Math.max(48,48/separation);return unit.map(p=>({x:p.x*radius,y:p.y*radius}));
+ }
+ const ratio=width/height,aspect=Number.isFinite(ratio)&&ratio>0?Math.max(.65,Math.min(1.35,Math.sqrt(ratio))):1,points=[];let angle=0;
+ while(points.length<count){const radius=40+12*angle,point={x:Math.cos(angle)*radius*aspect,y:Math.sin(angle)*radius/aspect};if(points.every(p=>Math.abs(p.x-point.x)>=48||Math.abs(p.y-point.y)>=48)){points.push(point);angle+=Math.min(1,68/radius);}else angle+=.15;}
+ return points;
+}
+/** Expose exact site identities through engine-derived display coordinates only. */
 export function expandCluster(group,unproject,{width,height}){
- const count=group.members.length,points=[];let index=0,ring=1;
- while(index<count){const radius=72*ring,capacity=Math.max(2,Math.floor(2*Math.PI*radius/64)),amount=Math.min(capacity,count-index);for(let n=0;n<amount;n++){const angle=-Math.PI/2+n*2*Math.PI/amount;points.push({x:radius*Math.cos(angle),y:radius*Math.sin(angle)});}index+=amount;ring++;}
- const extent=72*(ring-1)+24,fit=(value,size)=>size>=extent*2?Math.max(extent,Math.min(value,size-extent)):size/2;
- const center={x:fit(group.point.x,width),y:fit(group.point.y,height)},key=clusterKey(group);
+ const points=fanOffsets(group.members.length,width,height),axis=key=>{const values=points.map(p=>p[key]);return {min:Math.min(...values),max:Math.max(...values)};};
+ const fit=(value,size,{min,max})=>max-min+48<=size?Math.max(24-min,Math.min(value,size-24-max)):(size-min-max)/2;
+ const center={x:fit(group.point.x,width,axis('x')),y:fit(group.point.y,height,axis('y'))},key=clusterKey(group);
  return group.members.map((site,index)=>{const point={x:center.x+points[index].x,y:center.y+points[index].y},lngLat=unproject(point);return {site,members:[site],point,lngLat,displayKey:`fan:${key}:${siteKey(site)}`,spider:true};});
 }

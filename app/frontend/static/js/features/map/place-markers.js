@@ -27,12 +27,15 @@ export function createPlaceMarker({onExpand,onChoose}) {
    if(metrics)return metrics;
    name.style.visibility='hidden';name.hidden=false;name.textContent=site.name;
    if((name.offsetHeight||Math.ceil(site.name.length*8/180)*22)>44&&site.compactName!==site.name)name.textContent=site.compactName;
-   metrics={width:Math.min(180,name.offsetWidth||Math.max(50,name.textContent.length*8)),height:name.offsetHeight||Math.min(44,Math.ceil(name.textContent.length*8/180)*22)};
+   // Width:max-content may include unused wrapping space; place the actual text ink.
+   const range=document.createRange?.();range?.selectNodeContents(name);const rects=range?[...range.getClientRects()].filter(r=>r.width>0):[];
+   const inkWidth=rects.length?Math.max(...rects.map(r=>r.right))-Math.min(...rects.map(r=>r.left)):0;
+   metrics={width:Math.ceil(inkWidth||Math.min(180,name.offsetWidth||Math.max(50,name.textContent.length*8))),height:name.offsetHeight||Math.min(44,Math.ceil(name.textContent.length*8/180)*22)};
    name.hidden=true;name.style.visibility='';return metrics;
   },
   spider(offset){
    el.classList.toggle('map-spider-member',Boolean(offset));leg.hidden=!offset;
-   if(offset){leg.style.width=Math.hypot(offset.x,offset.y)+'px';leg.style.transform=`rotate(${Math.atan2(offset.y,offset.x)}rad)`;}
+   if(offset){el.style.setProperty?.('--spider-from-x',offset.x+'px');el.style.setProperty?.('--spider-from-y',offset.y+'px');leg.style.width=Math.hypot(offset.x,offset.y)+'px';leg.style.transform=`rotate(${Math.atan2(offset.y,offset.x)}rad)`;}
   },
   expanded(value){
    el.dataset.selected=String(value);dot.setAttribute('aria-expanded',String(value));dot.setAttribute('aria-controls','sheet-detail');

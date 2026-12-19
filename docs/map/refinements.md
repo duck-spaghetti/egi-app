@@ -164,8 +164,10 @@ existing service chooser with each card's site/address and outside-filter state.
 A single multiservice site always keeps its special icon and count badge, even
 when its services share one category. Its sheet has no frame-group button. Selecting
 a member highlights its containing group. No cluster cutoff or automatic marker displacement is used. At the maximum engine
-zoom only, activating an unresolved overlap cluster explicitly fans its exact site
-markers out in display space, with connecting legs. Original coordinates, binding
+zoom, or earlier when public maximum-zoom projections conservatively prove the
+whole group stays overlapped, activation fans its exact site markers out in display
+space with connecting legs. Coincident coordinates need no projection forecast.
+Uncertain or separable groups keep the normal zoom action. Original coordinates, binding
 identities and single-site chooser semantics remain unchanged. Escape, map movement
 or an outside click collapses the fan; Escape returns focus to the cluster. The unused Leaflet markercluster
 runtime imports were removed; no package/dependency was added.
@@ -428,3 +430,22 @@ group. Missing fixed coordinates or remote-only entries still have no distance.
 The 2026-12-19 desktop camera row replaces the earlier camera-command fan layout.
 
 Removing “La mia posizione” clears its marker, navigation target and tab restoration value.
+
+## Overlap fan and label spacing refinement
+
+Two sites open as a V on the same side of the anchor; three to eight sites use one
+regular circle; larger groups use a deterministic spiral with separate 44px targets.
+A short 240ms opening animation follows the connecting legs and is omitted under
+reduced motion. Early activation does not change clustering or source coordinates.
+
+The early-expansion predicate uses Leaflet's public maximum-zoom projection and
+MapLibre's existing MercatorCoordinate conversion. It accepts exact coincidence
+or a maximum-zoom footprint bound with a 4px safety margin and a conservative
+viewport-based perspective allowance for the existing default GL camera. It does
+not reposition the live camera to predict, add a hidden renderer, or assume every
+current cluster is inseparable.
+
+Labels keep physical left text alignment. Their cached width is measured from
+rendered text ranges rather than unused wrapping-box space, so left/right labels
+have the same 8px gap from the 30px icon. The selected label uses that same ink
+measurement for centering.
