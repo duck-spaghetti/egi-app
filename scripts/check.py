@@ -73,6 +73,20 @@ def checks(root, profile):
             yield run(stage, [sys.executable, script], root)
 
 
+def retain_report(root, profile, result):
+    """Write an immutable invocation report and atomically replace the latest view."""
+    destination = Path(root) / '.local/checks'
+    run_dir = destination / 'runs' / result['run']['id']
+    run_dir.mkdir(parents=True, exist_ok=True, mode=0o700)
+    encoded = json.dumps(result, ensure_ascii=False, indent=2) + '\n'
+    with (run_dir / 'report.json').open('x') as stream:
+        stream.write(encoded)
+    latest = destination / ('.' + result['run']['id'] + '.tmp')
+    with latest.open('x') as stream:
+        stream.write(encoded)
+    latest.replace(destination / (profile + '.json'))
+
+
 def main(argv=None):
     """Print and retain the observed report; fail or block when evidence is missing."""
     parser = argparse.ArgumentParser(description=__doc__)
@@ -92,11 +106,10 @@ def main(argv=None):
     run_dir.mkdir(parents=True, exist_ok=False, mode=0o700)
     result = report("app", args.profile, root, checks(root, args.profile), invocation=invocation)
     try:
-        destination = root / '.local/checks'
-        destination.mkdir(parents=True, exist_ok=True)
-        (destination / (args.profile + '.json')).write_text(json.dumps(result, ensure_ascii=False, indent=2) + '\n')
+        retain_report(root, args.profile, result)
     except OSError as error:
         print('Unable to retain check report: ' + type(error).__name__, file=sys.stderr)
+        return 2
     print(json.dumps(result, ensure_ascii=False, indent=2) if args.json else
           "\n".join([f"{item['status']}: {item['name']}" + (f" — {item['reason']}" if item['reason'] else "")
                       for item in result["checks"]] + [f"app {args.profile}: {result['status']} ({result['seconds']}s)"]))
