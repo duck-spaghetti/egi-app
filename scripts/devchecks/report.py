@@ -3,7 +3,7 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 import subprocess
 import time
-from .inputs import capture
+from .inputs import capture, InputIdentityError
 
 
 @dataclass
@@ -32,11 +32,21 @@ def run(name, command, root, *, timeout=300, environment=None):
 
 def report(repository, profile, root, checks):
     """Aggregate checks without converting missing required evidence to success."""
-    initial = capture(root, profile)
-    checks = list(checks)
-    final = capture(root, profile)
-    if initial != final:
-        checks.append(Check("effective-inputs", "blocked", "Inputs changed during checks; rerun affected checks"))
+    initial = None
+    try:
+        initial = capture(root, profile)
+    except (InputIdentityError, OSError) as error:
+        checks = [Check("effective-inputs", "blocked", str(error))]
+    else:
+        checks = list(checks)
+        if initial is None:
+            checks.append(Check("effective-inputs", "blocked", "Git input identity unavailable"))
+        try:
+            final = capture(root, profile)
+            if final is None or initial != final:
+                checks.append(Check("effective-inputs", "blocked", "Inputs changed during checks; rerun affected checks"))
+        except (InputIdentityError, OSError) as error:
+            checks.append(Check("effective-inputs", "blocked", str(error)))
     states = {item.status for item in checks}
     status = "failed" if "failed" in states else "blocked" if "blocked" in states else "passed"
     revision = run("source", ["git", "rev-parse", "HEAD"], root)

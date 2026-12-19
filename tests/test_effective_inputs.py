@@ -62,3 +62,32 @@ class EffectiveInputsTests(unittest.TestCase):
             before = capture(self.root)['fingerprint']
             path.write_bytes(b'two')
             self.assertNotEqual(before, capture(self.root)['fingerprint'], name)
+
+    def test_invalid_or_missing_policy_blocks_without_running_checks(self):
+        def checks():
+            self.fail('checks must not run without input identity')
+            yield Check('unreachable', 'passed')
+        manifest = self.root / '.checks/integration.json'
+        manifest.parent.mkdir()
+        for content in (None, '{broken', '{}', '{"schema_version":1}'):
+            with self.subTest(content=content):
+                if content is not None:
+                    manifest.write_text(content)
+                result = report('app', 'integration', self.root, checks())
+                self.assertEqual(result['status'], 'blocked')
+                self.assertIsNone(result['effective_inputs'])
+                self.assertEqual(result['checks'][0]['name'], 'effective-inputs')
+
+    def test_policy_invalidated_during_run_blocks(self):
+        def checks():
+            path = self.root / '.checks/integration.json'
+            path.write_text('{broken')
+            yield Check('example', 'passed')
+        path = self.root / '.checks/integration.json'
+        path.parent.mkdir()
+        entry = {'name':'fixture','environment':'EGI_TEST_PROVIDER','path':'.','revision':'abc'}
+        import json
+        path.write_text(json.dumps({'schema_version':1,'native_schema':entry,'catalogue_schema':entry,
+            'importer_fixture':entry,'providers':[], 'consumer_wheel':{'path':'missing','sha256':'abc'}}))
+        result = report('app', 'integration', self.root, checks())
+        self.assertEqual(result['status'], 'blocked')

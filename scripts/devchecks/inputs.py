@@ -14,6 +14,10 @@ SUFFIXES = {'.py', '.js', '.cjs', '.mjs', '.json', '.html', '.css', '.yaml', '.y
 EXCLUDED = {'.local', '__pycache__', 'node_modules', '.venv', '.git', '.pytest_cache'}
 
 
+class InputIdentityError(Exception):
+    """Effective input identity could not be established safely."""
+
+
 def capture(root, profile=None):
     """Hash relevant tracked and untracked paths, including missing tracked files."""
     root = Path(root)
@@ -55,19 +59,31 @@ def capture(root, profile=None):
     node = shutil.which('node')
     if node:
         try:
-            runtime['node'] = subprocess.check_output([node, '--version'], text=True, timeout=5).strip()
+            runtime['node'] = subprocess.check_output([node, '--version'], text=True, timeout=5, stderr=subprocess.PIPE).strip()
         except (OSError, subprocess.SubprocessError):
             runtime['node'] = 'unavailable'
     providers = {}
     manifest = root / '.checks/integration.json'
-    if profile == 'integration' and manifest.is_file():
-        policy = json.loads(manifest.read_text())
-        entries = [policy.get('native_schema'), policy.get('catalogue_schema'),
-                   policy.get('importer_fixture'), *policy.get('providers', [])]
-        for entry in list(filter(None, entries)):
-            if entry.get('devtools'):
-                entries.append(entry['devtools'])
-        for entry in filter(None, entries):
+    if profile == 'integration':
+        try:
+            policy = json.loads(manifest.read_text())
+            if not isinstance(policy, dict) or policy.get('schema_version') != 1:
+                raise ValueError('invalid policy')
+            entries = [policy['native_schema'], policy['catalogue_schema'],
+                       policy['importer_fixture'], *policy['providers']]
+            for entry in list(entries):
+                if entry.get('devtools'):
+                    entries.append(entry['devtools'])
+            if any(not all(isinstance(entry.get(key), str) and entry[key]
+                           for key in ('name', 'environment', 'path', 'revision'))
+                   for entry in entries):
+                raise ValueError('invalid provider identity')
+            wheel = policy['consumer_wheel']
+            if not all(isinstance(wheel.get(key), str) and wheel[key] for key in ('path', 'sha256')):
+                raise ValueError('invalid wheel identity')
+        except (OSError, ValueError, KeyError, TypeError, AttributeError) as error:
+            raise InputIdentityError('Integration identity manifest missing or invalid') from error
+        for entry in entries:
             name = entry['name']
             path = Path(os.environ.get(entry['environment'], str(root / entry['path']))).resolve()
             try:
