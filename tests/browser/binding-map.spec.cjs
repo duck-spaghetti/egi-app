@@ -1,18 +1,17 @@
 /** Exercise production Map composition with explicit synthetic service/location contracts. */
 const {test,expect}=require('@playwright/test');
+const mapContracts=require('../fixtures/map_contracts.json');
 /* global window, document, navigator */
 const prep='00000000-0000-0000-0000-000000000099',contextKey='trial/'+prep;
 const id=n=>`00000000-0000-0000-0000-${String(n).padStart(12,'0')}`;
 const snapshot={schema_version:1,row_schema_version:1,context_key:contextKey,catalogue_revision:'binding-map-fixture',mode:'trial',access_scope:'local',preparation_id:prep};
 const offer=code=>({code,label:code==='P'?'Pasti pronti':'Generi alimentari',category:'cibo'});
 const facts=(code,phone,start)=>({prestations:[offer(code)],contacts:[{channel:'phone',value:phone}],conditions:[],costs:[],directions:'Ingresso '+code,schedules:[{scope:'service',intervals:[{weekday:1,start,end:'12:00'}]}]});
-const place=(binding,site,address,code)=>({binding_id:id(binding),id:id(site),site_id:id(site),site_namespace:'canonical',address,geometry:{type:'Point',coordinates:site===21?[12.49,41.9]:[12.51,41.91]},filter_facts:{prestations:[offer(code)],access:[]},actions:[{key:'open_community',available:true,label:'Apri in Community',href:'/community/preparazioni/'+prep+'?item='+id(1)+'&binding='+id(binding)}]});
-const rows=[{...snapshot,id:id(1),item_id:id(1),item_version_id:id(51),name:'Service A',categories:['cibo'],site_count:2,places:[place(11,21,'Via X','P'),place(12,22,'Via Y','Q')],display_fields:{delivery_mode:'in_person',primary_category_code:'cibo'},actions:[{key:'report_error',available:true,label:'Segnala un errore',href:'/community/preparazioni/'+prep+'/segnalazioni/nuova?item='+id(1)+'&version='+id(51)}]},
- {...snapshot,id:id(2),item_id:id(2),item_version_id:id(52),name:'Service B',categories:['cibo'],site_count:1,places:[place(13,21,'Via X','P')],display_fields:{delivery_mode:'in_person',primary_category_code:'cibo'}}];
+const rows=mapContracts.catalogue_rows;
 async function fixture(page,{extraContacts=false,extraRefinements=false,denseMarkers=false,markerCount=0,richHours=false}={}){
  const projected=extraRefinements?rows.map(row=>({...row,name:row.id===id(1)?'Alpha':'Beta',refinement:{conditions:[],costs:[],schedules:[]},places:row.places.map((place,index)=>({...place,refinement:row.id===id(1)?{conditions:[{type:'audience',text:index?'Minori':'Adulti',scope:'service'}],costs:[{state:index?'paid':'free',scope:'service'}],schedules:index?[]:[{scope:'service',intervals:[{weekday:1,start:'09:00',end:'12:00'}]}]}:{conditions:[],costs:[],schedules:[]}}))})):rows;
  const markerRows=markerCount?Array.from({length:markerCount},(_,i)=>({...projected[0],id:id(101+i),item_id:id(101+i),site_count:1,places:[{...projected[0].places[0],binding_id:id(301+i),id:id(201+i),site_id:id(201+i),address:'Sede '+i,geometry:{type:'Point',coordinates:[12.49,41.9]}}]})):projected;
- const dataRows=markerRows.map(row=>({...row,places:row.places.map(place=>denseMarkers?{...place,geometry:{type:'Point',coordinates:[12.49+(['nearby','separable'].includes(denseMarkers)&&place.site_id===id(22)?denseMarkers==='separable'?.0002:.00002:0),41.9]}}:place)}));
+ const dataRows=markerRows.map(row=>({...row,places:row.places.map(place=>denseMarkers?{...place,geometry:{type:'Point',coordinates:[mapContracts.sites[0].coordinates[0]+(['nearby','separable'].includes(denseMarkers)&&place.site_id===id(22)?(denseMarkers==='separable'?mapContracts.sites[3].coordinates[0]-mapContracts.sites[0].coordinates[0]:.00002):0),mapContracts.sites[0].coordinates[1]]}}:place)}));
  const errors=[];page.on('pageerror',error=>errors.push(error.message));
  await page.route('https://**/*',route=>route.abort());
  await page.route(/\/map\?/,async route=>{
@@ -422,7 +421,7 @@ for(const [width,language] of [[629,'it'],[320,'ar']])test('structured source pa
  const errors=await fixture(page);await page.setViewportSize({width,height:662});if(width===320)await page.addInitScript(()=>window.localStorage.setItem('egi-text-zoom','200'));
  const source='https://example.invalid/original',ref={id:'a'.repeat(64),field_key:'common/description',field:'description',occurrence:null,source_id:source,source_name:'Fonte originale',source_url:source,kind:'assertion',availability:'available'};
  const name=language==='ar'?'مهاجرون':'Migranti',description=language==='ar'?'الدخول مخصص للمهاجرين':'Accesso riservato a persone migranti';
- await page.route('**/api/community/catalogo/*/fonti?**',route=>route.fulfill({json:{...snapshot,item_version_id:id(51),binding_id:id(12),...(new URL(route.request().url()).searchParams.has('reference')?{reference:{...ref,quote:JSON.stringify({id:'INTERNAL-ID',nome:{it:'Migranti',ar:'مهاجرون'},descrizione:{it:'Accesso riservato a persone migranti',ar:'الدخول مخصص للمهاجرين'}})}}:{references:[ref]})}}));
+ await page.route('**/api/community/catalogo/*/fonti?**',route=>route.fulfill({json:{...snapshot,item_version_id:id(51),binding_id:id(12),...(new URL(route.request().url()).searchParams.has('reference')?{reference:{...ref,quote:JSON.stringify(mapContracts.quotes.find(item=>item.id==='structured').value)}}:{references:[ref]})}}));
  await page.goto(path().replace('lang=it','lang='+language));await expect(page.locator('#list-count')).toHaveText('3');await page.locator('#view-toggle').click();await page.locator('#poi-list .poi-item').filter({hasText:'Via Y'}).click();await page.locator('[data-map-field-group="description"] .map-field-reference').click();
  const passage=page.locator('.map-evidence-dialog .source-excerpt');await expect(passage.locator('mark')).toHaveText([name,description]);await expect(passage).not.toContainText('INTERNAL-ID');await expect(passage).not.toContainText('{');await expect(page.locator('.map-evidence-dialog a')).toHaveAttribute('href',source);
  const bounds=await page.locator('.map-evidence-dialog').boundingBox();expect(bounds.x+bounds.width).toBeLessThanOrEqual(width);await page.screenshot({path:info.outputPath('readable-source-quote.png')});expect(errors).toEqual([]);

@@ -27,6 +27,14 @@ def exercise_field_evidence(test, connections):
         headers = {'x-egi-local-catalogue': 'trial/'+PID, 'x-egi-catalogue-snapshot': json.dumps(bootstrap['snapshot'])}
         detail = client.get('/api/community/catalogo/'+ITEM, headers=headers)
         test.assertEqual(detail.status_code, 200, detail.text)
+        # Compare the shared browser fixture's consumed fields with the real HTTP DTO.
+        corpus = json.loads((Path(__file__).parent / 'fixtures/map_contracts.json').read_text())
+        item = detail.json()['item']
+        example = corpus['catalogue_rows'][0]
+        for field in ('item_id', 'item_version_id', 'places'):
+            test.assertIsInstance(item[field], type(example[field]))
+        for field in ('binding_id', 'site_id', 'site_namespace'):
+            test.assertIsInstance(item['places'][0][field], type(example['places'][0][field]))
         version = detail.json()['item']['item_version_id']
         binding = detail.json()['item']['places'][0]['binding_id']
         path = '/api/community/catalogo/'+ITEM+'/fonti'
