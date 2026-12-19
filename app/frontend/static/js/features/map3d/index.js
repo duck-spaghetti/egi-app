@@ -204,7 +204,7 @@ export function createMap3d({context,sites,describe,emit,maplibre,pmtiles,transl
  function attach(factory){return factory(runtime.map,{maplibre,transportScene});}
  function center(lat,lng){if(runtime.map&&contains(lat,lng))move({center:[lng,lat],zoom:Math.max(runtime.map.getZoom(),15)});}
  /** Centre an opened service at z17.5, tilted; reduced motion jumps immediately. */
- function focusService(lat,lng){
+ function focusService(lat,lng){if(fanKey&&[...runtime.markers.values()].some(e=>e.data.spider&&e.data.site.lat===lat&&e.data.site.lng===lng))return;
   if(!runtime.map||!contains(lat,lng))return;
   const box=runtime.map.getContainer?.();const width=box?.clientWidth||725,height=box?.clientHeight||741;
   move({center:[lng,lat],zoom:17.5,pitch:runtime.map.getPitch(),offset:width>=960?[Math.min(220,width*.18),0]:[0,-height*.25],duration:reduceMotion?0:650});

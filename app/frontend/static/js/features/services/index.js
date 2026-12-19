@@ -97,7 +97,7 @@ async function showServiceOptions(control){
  }
 }
 document.addEventListener('click',event=>{
- const report=event.target.closest('[data-map-report]');if(report){event.preventDefault();const poi=actionService(report)||renderedDetailPoi;if(poi){optionsDialog?.close();const card=document.createElement('div');card.innerHTML=[renderServiceHeader(poi),renderInfoSection(poi),renderHoursSection(poi),renderContactsSection(poi)].join('');reports.open(poi,report,card);}return;}
+ const report=event.target.closest('[data-map-report]');if(report){event.preventDefault();const poi=actionService(report)||renderedDetailPoi;if(poi){optionsDialog?.close();const card=document.createElement('div');card.innerHTML=[renderServiceHeader(poi),renderInfoSection(poi),renderHoursSection(poi,refreshTime||new Date()),renderContactsSection(poi)].join('');reports.open(poi,report,card);}return;}
  if(event.target.closest('[data-map-menu]')){optionsDialog?.close();emit('openSheet',{id:'sheet-settings'});return;}
  const add=event.target.closest('[data-add-to-list]');
  if(add&&chooseSavedList){
@@ -232,7 +232,7 @@ async function openDetail(id,bindingId=null) {
   document.getElementById("detail-top").innerHTML=renderServiceHeader(actionPoi,{notice:savedCopyNotice(poi)});
   document.getElementById("detail-anchors").innerHTML=renderServiceAnchors();
   document.getElementById("detail-content").innerHTML=[
-    renderInfoSection(poi), renderHoursSection(poi), renderContactsSection(poi),
+    renderInfoSection(poi), renderHoursSection(poi,refreshTime||new Date()), renderContactsSection(poi),
     renderArriveSection(poi), renderOtherServices(poi), renderSourcesSection(poi), renderServiceEnd(poi)].join("");
   document.getElementById("detail-bar").innerHTML=renderServiceBar(actionPoi,{favorite:favoriteControls?.button(poi.raw?.parent_item_id||poi.id,serviceTitle(poi),'detail') || '',canSave:Boolean(chooseSavedList)});
   favoriteControls?.sync();

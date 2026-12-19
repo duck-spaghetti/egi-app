@@ -822,7 +822,7 @@ function dailyHours(display, week, now) {
 function renderHoursSection(poi, now=new Date()) {
   if (poi.raw?.data_status === 'egi_live_trial' || poi.raw?.map_binding_facts) {
     const card = liveTrialCard(poi);
-    return card ? r2Hours(card) : '';
+    return card ? r2Hours(card,{now,timezone:context.profile?.timezone||'Europe/Rome'}) : '';
   }
   if(poi.raw?.data_status==='egi_canonical_provisional')return r2Hours(poi.raw);
   if(poi.raw?.preview_members)return renderEgiSourceHours(poi.raw);

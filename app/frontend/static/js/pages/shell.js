@@ -21,6 +21,12 @@ const locStatus=document.getElementById("loc-status");
 const suggestions=document.getElementById("suggestions");
 const toast=document.getElementById("toast");
 const t=i18n.t;
+// Programmatic focus still enters the sheet; pointer activation needs no keyboard ring.
+const inputRoot=document.documentElement;
+inputRoot.dataset.mapInput='pointer';
+document.addEventListener('pointerdown',()=>{inputRoot.dataset.mapInput='pointer';},{capture:true,signal:scope.signal});
+document.addEventListener('keydown',event=>{if(!['Shift','Control','Alt','Meta'].includes(event.key))inputRoot.dataset.mapInput='keyboard';},{capture:true,signal:scope.signal});
+scope.own(()=>{delete inputRoot.dataset.mapInput;});
 const browse=bindListBrowse({scope,translate:t});
 const {refresh,renderFilters,resetFilters,chooseReferencePoint,geocodeAddress,locateUser}=actions;
 const drawer=createServiceDrawer({scope,translate:t,onChange(open){

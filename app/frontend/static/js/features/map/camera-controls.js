@@ -1,17 +1,16 @@
 import {TILT,ROTATE_STEP} from './camera.js';
 /** Own desktop camera pills and shared perspective/compass controls for either engine. */
 export function createCameraControls({scope,map,translate:t}){
- const host=document.getElementById('map-camera-controls'),commands=document.getElementById('map-control-commands'),rotation=document.getElementById('map-rotation-controls'),compass=document.getElementById('map-bearing-compass'),perspective=document.getElementById('view3d-toggle');
- const buttons=[...commands.querySelectorAll('[data-map-command]'),...rotation.querySelectorAll('[data-map-command]')];
- const labels={zoom_in:['map.controls.zoom_in','Avvicina'],zoom_out:['map.controls.zoom_out','Allontana'],rotate_left:['map.map3d.rotate_left','Ruota a sinistra'],rotate_right:['map.map3d.rotate_right','Ruota a destra']};
+ const rotation=document.getElementById('map-rotation-controls'),compass=document.getElementById('map-bearing-compass'),perspective=document.getElementById('view3d-toggle');
+ const buttons=[...rotation.querySelectorAll('[data-map-command]')];
+ const labels={rotate_left:['map.map3d.rotate_left','Ruota a sinistra'],rotate_right:['map.map3d.rotate_right','Ruota a destra']};
  let current=null,cleanup=()=>{},hideTimer=null,fadeTimer=null;
  const reduced=()=>window.matchMedia('(prefers-reduced-motion: reduce)').matches;
  function cancelHide(){clearTimeout(hideTimer);clearTimeout(fadeTimer);hideTimer=fadeTimer=null;compass.dataset.fading='false';}
- function layout(){const header=document.querySelector('.map-topbar')?.getBoundingClientRect(),stage=document.getElementById('stage').getBoundingClientRect();host.style.top=Math.max(8,(header?.bottom||stage.top)-stage.top+12)+'px';}
  function labelsForLanguage(){
   rotation.setAttribute('aria-label',t('map.map3d.rotate_left',{},'Ruota a sinistra')+' / '+t('map.map3d.rotate_right',{},'Ruota a destra'));
   for(const button of buttons){const [key,fallback]=labels[button.dataset.mapCommand],label=t(key,{},fallback);button.title=label;button.setAttribute('aria-label',label);}
-  update();layout();
+  update();
  }
  /** Delay north-state removal, then fade; a new rotation cancels both stages. */
  function compassVisibility(away){
@@ -31,10 +30,7 @@ export function createCameraControls({scope,map,translate:t}){
  function run(command){
   if(!current)return;
   const duration=reduced()?0:300;
-  if(command==='zoom_in'||command==='zoom_out'){
-   const zoom=Math.max(current.getMinZoom?.()??0,Math.min(current.getMaxZoom?.()??20,current.getZoom()+(command==='zoom_in'?1:-1)));
-   if(current.easeTo)current.easeTo({zoom,duration});else current.setZoom(zoom,{animate:!reduced()});
-  }else if(current.getBearing){
+  if(current.getBearing){
    if(command==='tilt'){const pitch=current.getPitch()>1?0:TILT;if(duration)current.easeTo({pitch,duration});else current.jumpTo({pitch});}
    else {const bearing=command==='north'?0:current.getBearing()+(command==='rotate_left'?-ROTATE_STEP:ROTATE_STEP);if(duration)current.rotateTo(bearing,{duration});else current.setBearing(bearing);}
   }
@@ -42,8 +38,6 @@ export function createCameraControls({scope,map,translate:t}){
  }
  for(const button of buttons)button.addEventListener('click',()=>run(button.dataset.mapCommand),{signal:scope.signal});
  compass.addEventListener('click',()=>run('north'),{signal:scope.signal});perspective.addEventListener('click',()=>run('tilt'),{signal:scope.signal});
- window.addEventListener('resize',layout,{signal:scope.signal});
- if(globalThis.ResizeObserver){const observer=new ResizeObserver(layout);observer.observe(document.querySelector('.map-topbar'));scope.own(()=>observer.disconnect());}
  function detach(){cleanup();cleanup=()=>{};current=null;cancelHide();compass.hidden=true;perspective.hidden=true;rotation.hidden=true;}
  function mount(){detach();map.attach(instance=>{current=instance;});if(current?.on){const instance=current;for(const name of ['move','zoom','resize'])instance.on(name,update);cleanup=()=>{for(const name of ['move','zoom','resize'])instance.off?.(name,update);};}labelsForLanguage();}
  scope.own(detach);return {mount,detach,translate:labelsForLanguage};

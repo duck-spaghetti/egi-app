@@ -111,12 +111,12 @@ forces a mode change. No dependency or basemap provider is added.
 
 ## Map refinements B02 — EGI-282
 
-Desktop exposes a zoom pill below the brand and a bottom camera row beside Filters:
+Desktop exposes a bottom camera row beside Filters:
 2D/3D, a horizontal left/right rotation pill, then the graphical compass. Mobile
 hides explicit zoom/rotation controls and keeps touch gestures, 2D/3D and north.
 Compass, perspective and Filter pills have the same 48px dimensions in both layouts.
 The shared camera owner binds/unbinds the current engine; 2D/3D changes MapLibre
-pitch, never renderer. Leaflet exposes desktop zoom; renderer selection is in the menu.
+pitch, never renderer. Zoom uses mouse-wheel/touch gestures in both engines; renderer selection is in the menu.
 
 North changes bearing only. Tilt changes pitch only between zero and the fixed
 55-degree ON view. The compass uses map bearing, never device orientation. At north
@@ -449,3 +449,26 @@ Labels keep physical left text alignment. Their cached width is measured from
 rendered text ranges rather than unused wrapping-box space, so left/right labels
 have the same 8px gap from the 30px icon. The selected label uses that same ink
 measurement for centering.
+
+
+## Card presentation and focus follow-up
+
+Pointer/touch-driven focus transfers do not draw keyboard rings on markers or sheet
+controls. Keyboard interaction restores visible focus, including Escape return from
+an expanded overlap group. Opening a member's chooser/detail retains the fan and
+camera; ordinary map movement, outside dismissal and Escape still close it.
+
+Description references follow the description text. Timetable references follow
+rendered timetable values, preserving all contributing schedule occurrence indexes.
+Structured weekly hours appear once, with today's civil weekday and slots first;
+weekly runs of four or more adjacent days use a compact range. Equal weekday sets
+share their time ranges. A literal restatement is removed only when its explicit
+weekday/time set matches the structured facts; remaining prose stays as a note
+below. Unmatched or differently scoped text remains visible. Raw facts and retained
+source quotations are not edited. Days without declared slots are not inferred closed.
+
+Scope alerts have a yellow indicator with an orange border. Opening one reveals
+its explanation below the field in normal flow, inside the drawer scroll area.
+The generic publisher gratuità review note is kept there; the price label remains
+“Gratuito”. Concrete price qualifications remain in the value. Desktop +/− controls
+are removed; rotation, compass, 2D/3D and native zoom gestures are retained.

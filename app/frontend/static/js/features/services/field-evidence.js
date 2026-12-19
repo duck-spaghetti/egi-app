@@ -51,6 +51,7 @@ export function createFieldEvidence({loader,scope,translate:t}){
     const field=aliases[ref.field]||ref.field;if(!fieldLabels[field])continue;
     const hosts=[...root.querySelectorAll('[data-map-field]')].filter(node=>node.dataset.mapField===field&&Number.isInteger(ref.occurrence)&&node.dataset.mapOccurrences?.split(',').includes(String(ref.occurrence)));
     let host=hosts[0]||root.querySelector(`[data-map-field-group="${field}"]`);
+    if(!host&&field==='schedules')host=root.querySelector('#sec-orari .r2-hours-row');
     if(!host&&field==='name')host=root.querySelector('.service-title');
     if(!host&&field==='organizations')host=root.querySelector('.service-organizers');
     if(!host){const sources=root.querySelector('#sec-fonti');if(!sources)continue;host=document.createElement('p');host.dataset.mapFieldGroup=field;host.textContent=label(field);sources.append(host);}

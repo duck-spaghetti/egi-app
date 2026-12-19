@@ -901,11 +901,11 @@ table.hours-table th[aria-current="date"] { font-weight:700; }
 .geography-summary{display:block;color:#563a16;font-size:.75rem;line-height:1.4;overflow-wrap:anywhere}
 
 /* Trial-only ambiguity is disclosed beside the factual text, without changing its source. */
-.trial-scope-warning{display:inline-block;vertical-align:middle;line-height:1}
+.trial-scope-warning{position:relative;display:inline-block;vertical-align:middle;line-height:1}
 .trial-scope-warning>summary{display:inline-grid;place-items:center;width:24px;height:24px;list-style:none;cursor:pointer;border-radius:4px}
 .trial-scope-warning>summary::-webkit-details-marker{display:none}
-.trial-scope-warning>summary>span{display:inline-grid;place-items:center;width:16px;height:16px;border-radius:50%;background:#a3540a;color:#fff;font:700 12px/1 'IBM Plex Sans',sans-serif}
-.trial-scope-popup{position:fixed;inset-inline:16px;bottom:24px;z-index:2000;width:fit-content;max-width:calc(100% - 32px);margin-inline:auto;padding:10px 14px;border:1px solid #a3540a;border-radius:8px;background:#fff7e9;color:#563a16;font:600 .875rem/1.4 'IBM Plex Sans',sans-serif;box-shadow:0 3px 14px #0003;overflow-wrap:anywhere}
+.trial-scope-warning>summary>span{display:inline-grid;place-items:center;width:16px;height:16px;border-radius:50%;border:1px solid #bc650a;background:#ffe48b;color:#704005;font:700 12px/1 'IBM Plex Sans',sans-serif}
+.trial-scope-popup{display:block;position:static;width:fit-content;max-width:100%;margin-top:6px;padding:10px 14px;border:1px solid #a3540a;border-radius:8px;background:#fff7e9;color:#563a16;font:600 .875rem/1.4 'IBM Plex Sans',sans-serif;box-shadow:0 3px 14px #0003;overflow-wrap:anywhere}
 
 /* Field references retain a useful pointer target without becoming card actions. */
 .map-field-reference {display:inline-flex;align-items:center;justify-content:center;min-width:36px;min-height:44px;padding:2px 6px;border:0;border-radius:10px;background:transparent;color:var(--ink);font:600 .85rem/1.2 "IBM Plex Sans",system-ui,sans-serif;cursor:pointer}
@@ -950,3 +950,5 @@ table.hours-table th[aria-current="date"] { font-weight:700; }
 .source-badges {display:flex;flex-wrap:wrap;gap:8px}
 .source-badge {display:inline-flex;align-items:center;max-width:100%;padding:8px 12px;border:0;border-radius:12px;background:var(--line);color:var(--ink);font:inherit;white-space:normal;overflow-wrap:anywhere}
 button.source-badge {cursor:pointer}
+
+.trial-scope-warning[open]{display:block;max-width:100%;margin-block:4px}
