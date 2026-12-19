@@ -3,6 +3,7 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 import subprocess
 import time
+from .inputs import capture
 
 
 @dataclass
@@ -31,14 +32,18 @@ def run(name, command, root, *, timeout=300, environment=None):
 
 def report(repository, profile, root, checks):
     """Aggregate checks without converting missing required evidence to success."""
+    initial = capture(root)
     checks = list(checks)
+    final = capture(root)
+    if initial != final:
+        checks.append(Check("effective-inputs", "blocked", "Inputs changed during checks; rerun affected checks"))
     states = {item.status for item in checks}
     status = "failed" if "failed" in states else "blocked" if "blocked" in states else "passed"
     revision = run("source", ["git", "rev-parse", "HEAD"], root)
     source = subprocess.run(["git", "rev-parse", "HEAD"], cwd=root, text=True,
                             capture_output=True, check=False).stdout.strip() if revision.status == "passed" else None
     return {"schema_version": 1, "repository": repository, "profile": profile,
-            "source": source, "status": status,
+            "source": source, "effective_inputs": initial, "status": status,
             "counts": {key: sum(item.status == key for item in checks)
                        for key in ("passed", "failed", "blocked", "skipped")},
             "seconds": round(sum(item.seconds for item in checks), 3),
