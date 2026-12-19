@@ -2,6 +2,7 @@
 import os
 from pathlib import Path
 import shutil
+import socket
 import subprocess
 import sys
 
@@ -17,6 +18,10 @@ def main():
         print('Required Node/Playwright unavailable')
         return 2
     env = dict(os.environ, EGI_CHECK_PYTHON=sys.executable, EGI_MAP_OWNED_FIXTURE="1")
+    if 'EGI_MAP_TEST_PORT' not in env:
+        with socket.socket() as reservation:
+            reservation.bind(('127.0.0.1', 0))
+            env['EGI_MAP_TEST_PORT'] = str(reservation.getsockname()[1])
     return subprocess.run([node, str(cli), 'test', '--config', 'checks/map-acceptance.playwright.cjs'],
                           cwd=root, env=env).returncode
 

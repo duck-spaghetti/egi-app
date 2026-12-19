@@ -6,10 +6,14 @@ ownership independently. This command never starts/stops a database or worker.
 import argparse
 import fcntl
 import importlib
+import hashlib
+import urllib.error
 import json
 import os
 from pathlib import Path
 import secrets
+import re
+import uuid
 import signal
 import socket
 import subprocess
@@ -20,6 +24,28 @@ import urllib.request
 ROOT = Path(__file__).resolve().parents[1]
 RUNTIME = ROOT / '.local/preview'
 IDENTITY = '/__egi_preview_identity'
+
+
+def effective():
+    """Capture the same effective input identity used by the owning checks."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from devchecks.inputs import capture
+    return capture(ROOT)
+
+
+def redact(text):
+    """Remove credentials and request data from bounded operator output."""
+    text = re.sub(r'(?i)postgres(?:ql)?://[^\s]+', '<redacted-dsn>', text)
+    text = re.sub(r'(?i)(authorization|cookie|password|token|secret|api[_-]?key)\s*[=:]\s*[^\s,;]+',
+                  r'\1=<redacted>', text)
+    return re.sub(r'(?i)(https?://[^\s?]+)\?[^\s]+', r'\1?<redacted>', text)
+
+
+
+def latest_log():
+    """Locate the most recent owned startup log without reading its contents."""
+    candidates = list((RUNTIME / 'runs').glob('*/server.log'))
+    return max(candidates, key=lambda path: path.stat().st_mtime_ns) if candidates else RUNTIME / 'server.log'
 
 
 def git(*args):
@@ -61,24 +87,103 @@ def available(port):
             return False
 
 
+def configuration_identity(target, port, path=None):
+    """Validate the selected private plan before any lifecycle mutation."""
+    if port in (4328, 4335, 55126, 55128, 55130, 55132) or not 1024 <= port <= 65535:
+        raise RuntimeError('Reserved or invalid preview origin')
+    plan = {}
+    if path:
+        plan = json.loads(Path(path).read_text())
+        if plan.get('schema_version') != 1 or plan.get('target') != target or plan.get('port') != port:
+            raise RuntimeError('Private preview configuration does not match target and origin')
+        required = plan.get('required_environment', [])
+        if not isinstance(required, list) or not all(isinstance(key, str) and key.startswith('EGI_') for key in required):
+            raise RuntimeError('Invalid private environment requirements')
+        if any(not os.environ.get(key) for key in required):
+            raise RuntimeError('Required private preview configuration is unavailable')
+    elif target == 'app.backend.main:app':
+        raise RuntimeError('An explicit private preview configuration is required')
+    if target == 'app.backend.main:app':
+        sys.path.insert(0, str(ROOT))
+        from app.backend.config import Configuration
+        cfg = Configuration.load()
+        if plan.get('canonical') is not cfg.canonical:
+            raise RuntimeError('Configured backend mode differs from the private plan')
+    required_caps = plan.get('required_capabilities', [])
+    if not isinstance(required_caps, list) or not set(required_caps) <= {'source_evidence'}:
+        raise RuntimeError('Unknown required preview capability')
+    if target == 'app.backend.main:app' and 'source_evidence' in required_caps and not cfg.editorial:
+        raise RuntimeError('Required source evidence capability is not configured')
+    observed = {'plan': plan, 'environment': {key: os.environ[key] for key in plan.get('required_environment', [])}}
+    return hashlib.sha256(json.dumps(observed, sort_keys=True).encode()).hexdigest()
+
+
+def classify_probe(status, body, reference=False):
+    """Distinguish read-only evidence failures without exposing response content."""
+    if status in (401, 403):
+        return 'insufficient-permission'
+    if status == 409:
+        return 'stale-catalogue-context'
+    if status == 404:
+        return 'missing-fragment' if reference else 'missing-catalogue-or-item'
+    if status == 200:
+        return 'available' if not reference or isinstance(body.get('reference'), dict) and body['reference'].get('quote') else 'missing-fragment'
+    return 'unavailable'
+
+
+def probe(receipt, path):
+    """Read an explicitly selected local evidence request without recording its headers."""
+    plan = json.loads(Path(path).read_text())
+    route = plan.get('path', '')
+    if not re.fullmatch(r'/api/community/catalogo/[a-fA-F0-9-]+/fonti(?:\?[^#]*)?', route):
+        raise RuntimeError('Invalid local evidence probe')
+    headers = plan.get('headers', {})
+    allowed = {'x-egi-local-catalogue', 'x-egi-catalogue-snapshot', 'cookie'}
+    if not isinstance(headers, dict) or any(key.lower() not in allowed for key in headers):
+        raise RuntimeError('Invalid private probe headers')
+    request = urllib.request.Request(receipt['url'] + route, headers=headers)
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    try:
+        with opener.open(request, timeout=3) as response:
+            status, body = response.status, json.loads(response.read(65536))
+    except urllib.error.HTTPError as error:
+        status, body = error.code, {}
+    return classify_probe(status, body, 'reference=' in route)
+
+
 def state():
     """Observe receipt/process/server separately and withhold the ownership token."""
     receipt = json.loads((RUNTIME / 'runtime.json').read_text()) if (RUNTIME / 'runtime.json').exists() else None
     result = {'worktree': str(ROOT), 'branch': git('branch', '--show-current'),
-              'source': git('rev-parse', 'HEAD'), 'logs': str(RUNTIME / 'server.log'),
+              'source': git('rev-parse', 'HEAD'), 'logs': str(latest_log()),
               'server': 'stopped', 'ownership': 'unregistered', 'database': 'unprobed',
               'worker_provider': 'disabled', 'browser': 'unprobed'}
     if not receipt:
         return result, None
-    result.update(url=receipt['url'], pid=receipt['pid'], started_source=receipt['source'])
+    current = effective()
+    result.update(url=receipt['url'], pid=receipt['pid'], started_source=receipt['source'],
+                  preview_id=receipt.get('preview_id'), effective_fingerprint=(current or {}).get('fingerprint'),
+                  started_fingerprint=receipt.get('input_fingerprint'),
+                  restart_needed=not current or receipt.get('input_fingerprint') != current.get('fingerprint'),
+                  capabilities={'source_evidence': 'unprobed', 'catalogue': 'unprobed'})
     identity = get(receipt['url'] + IDENTITY)
     alive = fingerprint(receipt['pid'])
+    expected = {'token': receipt['token'], 'worktree': str(ROOT), 'preview_id': receipt.get('preview_id'),
+                'input_fingerprint': receipt.get('input_fingerprint'), 'configuration': receipt.get('configuration')}
     matches = (receipt['worktree'] == str(ROOT) and alive == receipt['fingerprint']
-               and identity == {'token': receipt['token'], 'worktree': str(ROOT)})
+               and isinstance(identity, dict) and all(identity.get(key) == value for key, value in expected.items()))
     result['ownership'] = 'owned' if matches else 'conflict' if alive or identity or not available(receipt['port']) else 'stale'
     result['server'] = 'healthy' if matches else 'unverified' if alive else 'stopped'
     if matches:
         health = get(receipt['url'] + '/health')
+        result['backend_identity'] = 'verified'
+        result['capabilities'] = identity.get('capabilities', {'source_evidence': 'unprobed'})
+        try:
+            configured = configuration_identity(receipt['target'], receipt['port'], receipt.get('config_path'))
+            result['restart_needed'] |= configured != receipt.get('configuration')
+        except (OSError, ValueError, RuntimeError):
+            result['restart_needed'] = True
+            result['configuration'] = 'preflight-blocked'
         result['database'] = 'selected-reader-responding' if health and health.get('status') == 'ok' else 'unavailable-or-unprobed'
     return result, receipt
 
@@ -96,23 +201,36 @@ def stop(receipt):
         raise RuntimeError('Owned server did not release its port; inspect logs')
 
 
-def start(port, target, timeout):
+def start(port, target, timeout, config=None):
     """Start a loopback-only child with provider dispatch unavailable and record identity."""
     if port in (4328, 4335):
         raise RuntimeError('Reserved existing Community/saved-list origin; preserve its current owner')
     if not available(port):
         raise RuntimeError('Port occupied; refusing substitution or foreign process termination')
+    config_identity = configuration_identity(target, port, config)
+    current = effective()
+    if not current:
+        raise RuntimeError('Effective source identity unavailable')
     token = secrets.token_hex(24)
+    preview_id = uuid.uuid4().hex
     env = {k: v for k, v in os.environ.items() if not k.startswith(('OPENAI_', 'EGI_COMMUNITY_'))}
-    env.update(EGI_PREVIEW_TOKEN=token, EGI_COMMUNITY_LIVE_AUTHORIZED='0')
-    with (RUNTIME / 'server.log').open('a') as log:
+    env.update(EGI_PREVIEW_TOKEN=token, EGI_COMMUNITY_LIVE_AUTHORIZED='0',
+               EGI_PREVIEW_ID=preview_id, EGI_PREVIEW_INPUT=current['fingerprint'],
+               EGI_PREVIEW_CONFIG_ID=config_identity)
+    logs = RUNTIME / 'runs' / preview_id
+    logs.mkdir(parents=True, mode=0o700)
+    log_path = logs / 'server.log'
+    with log_path.open('x') as log:
+        log_path.chmod(0o600)
         child = subprocess.Popen([sys.executable, str(Path(__file__).resolve()), '--serve',
                                   '--port', str(port), '--target', target], cwd=ROOT,
                                  env=env, stdout=log, stderr=log, start_new_session=True)
     try:
         receipt = {'pid': child.pid, 'fingerprint': fingerprint(child.pid), 'token': token,
                    'port': port, 'url': f'http://127.0.0.1:{port}', 'worktree': str(ROOT),
-                   'source': git('rev-parse', 'HEAD'), 'target': target}
+                   'source': git('rev-parse', 'HEAD'), 'target': target,
+                   'preview_id': preview_id, 'input_fingerprint': current['fingerprint'],
+                   'configuration': config_identity, 'config_path': str(Path(config).resolve()) if config else None}
         path = RUNTIME / 'runtime.json'
         path.write_text(json.dumps(receipt)); path.chmod(0o600)
         deadline = time.monotonic() + timeout
@@ -154,7 +272,13 @@ def serve(target, port):
     async def owned(scope, receive, send):
         """Expose no app credentials or data through the ownership probe."""
         if scope['type'] == 'http' and scope['path'] == IDENTITY:
-            body = json.dumps({'token': os.environ['EGI_PREVIEW_TOKEN'], 'worktree': str(ROOT)}).encode()
+            routes = getattr(application, 'routes', [])
+            evidence = any(getattr(route, 'path', '') == '/api/community/catalogo/{entry}/fonti' for route in routes)
+            body = json.dumps({'token': os.environ['EGI_PREVIEW_TOKEN'], 'worktree': str(ROOT),
+                               'preview_id': os.environ['EGI_PREVIEW_ID'],
+                               'input_fingerprint': os.environ['EGI_PREVIEW_INPUT'],
+                               'configuration': os.environ['EGI_PREVIEW_CONFIG_ID'],
+                               'capabilities': {'source_evidence': 'installed' if evidence else 'missing-installation'}}).encode()
             await send({'type': 'http.response.start', 'status': 200, 'headers': [(b'content-type', b'application/json'), (b'cache-control', b'no-store')]})
             await send({'type': 'http.response.body', 'body': body})
         else:
@@ -166,15 +290,45 @@ def serve(target, port):
 def main():
     """Serialize lifecycle mutations and print bounded safe machine-readable status."""
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('operation', nargs='?', choices=['status', 'start', 'restart', 'stop'], default='status')
+    parser.add_argument('operation', nargs='?', choices=['status', 'start', 'restart', 'stop', 'logs', 'probe'], default='status')
     parser.add_argument('--port', type=int, default=None)
     parser.add_argument('--target', default=None, help='Trusted local ASGI module:app')
     parser.add_argument('--timeout', type=float, default=12)
+    parser.add_argument('--config', help='Explicit private preview configuration')
+    parser.add_argument('--probe-file', help='Private read-only evidence request specification')
+    parser.add_argument('--lines', type=int, default=40, help='Maximum log lines (1–200)')
     parser.add_argument('--serve', action='store_true', help=argparse.SUPPRESS)
     args = parser.parse_args()
     if args.serve:
         serve(args.target, args.port)
         return 0
+    if args.operation in ('status', 'logs', 'probe'):
+        try:
+            observed, receipt = state()
+            if args.operation == 'probe':
+                if observed['ownership'] != 'owned' or not args.probe_file:
+                    raise RuntimeError('An owned preview and private probe are required')
+                capability = observed.get('capabilities', {}).get('source_evidence')
+                outcome = probe(receipt, args.probe_file) if capability == 'installed' else 'missing-installation'
+                observed = {'preview_id': receipt['preview_id'], 'source_evidence': outcome}
+            if args.operation == 'logs':
+                if not 1 <= args.lines <= 200 or not receipt or not receipt.get('preview_id'):
+                    raise RuntimeError('No identified log or invalid bound')
+                identity = receipt['preview_id']
+                if not re.fullmatch('[0-9a-f]{32}', identity):
+                    raise RuntimeError('Invalid log identity')
+                path = RUNTIME / 'runs' / identity / 'server.log'
+                with path.open('rb') as stream:
+                    size = path.stat().st_size
+                    stream.seek(max(0, size - 65536))
+                    lines = stream.read(65536).decode(errors='replace').splitlines()
+                observed = {'preview_id': identity, 'lines': [redact(line) for line in lines[-args.lines:]],
+                            'truncated': size > 65536 or len(lines) > args.lines}
+            print(json.dumps(observed))
+            return 2 if observed.get('ownership') == 'conflict' else 0
+        except (RuntimeError, OSError, ValueError, KeyError, subprocess.SubprocessError):
+            print(json.dumps({'status': 'blocked', 'reason': 'Preview identity or log unavailable'}))
+            return 2
     RUNTIME.mkdir(parents=True, exist_ok=True, mode=0o700)
     started = time.monotonic()
     with (RUNTIME / 'lock').open('w') as lock:
@@ -186,17 +340,23 @@ def main():
                     raise RuntimeError('Conflicting or stale process identity; refusing lifecycle mutation')
                 if receipt and ((args.port is not None and args.port != receipt['port']) or (args.target and args.target != receipt['target'])):
                     raise RuntimeError('Recorded origin/target differs; refusing silent substitution')
+                port = receipt['port'] if receipt else args.port or 4340
+                target = receipt['target'] if receipt else args.target or 'app.backend.main:app'
+                config = args.config or (receipt.get('config_path') if receipt else None)
+                if args.operation in ('start', 'restart'):
+                    identity = configuration_identity(target, port, config)
+                    # Validate the new plan before stopping the old owned process.
                 if args.operation in ('restart', 'stop') and observed['ownership'] == 'owned':
                     stop(receipt)
                 if args.operation in ('start', 'restart') and not (args.operation == 'start' and observed['ownership'] == 'owned'):
                     start(receipt['port'] if receipt else args.port or 4340,
-                          receipt['target'] if receipt else args.target or 'app.backend.main:app', args.timeout)
+                          target, args.timeout, config)
                 observed, receipt = state()
             observed['seconds'] = round(time.monotonic() - started, 3)
             print(json.dumps(observed))
             return 2 if observed['ownership'] == 'conflict' else 0
         except (RuntimeError, OSError, ValueError, KeyError, subprocess.SubprocessError):
-            print(json.dumps({'status': 'blocked', 'reason': 'Preview ownership, origin or startup check failed; inspect configuration and local server log', 'logs': str(RUNTIME / 'server.log')}))
+            print(json.dumps({'status': 'blocked', 'reason': 'Preview ownership, origin or startup check failed; inspect configuration and local server log', 'logs': str(latest_log())}))
             return 2
 
 

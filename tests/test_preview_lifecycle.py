@@ -22,6 +22,8 @@ class PreviewLifecycleTests(unittest.TestCase):
         self.root = Path(self.temp.name)
         (self.root / 'scripts').mkdir()
         shutil.copy(Path(__file__).parents[1] / 'scripts/preview.py', self.root / 'scripts/preview.py')
+        shutil.copytree(Path(__file__).parents[1] / 'scripts/devchecks', self.root / 'scripts/devchecks',
+                        ignore=shutil.ignore_patterns('__pycache__'))
         (self.root / 'fixture.py').write_text('''import os
 async def app(scope, receive, send):
     if scope['type']=='lifespan':
@@ -62,6 +64,43 @@ async def app(scope, receive, send):
         self.assertEqual(restarted['browser'], 'unprobed')
         result, _ = self.command('start', '--port', str(self.port + 1))
         self.assertEqual(result.returncode, 2)
+
+    def test_preflight_refusal_preserves_running_preview(self):
+        """A missing private prerequisite cannot stop a healthy owned child."""
+        result, first = self.command('start', '--port', str(self.port), '--target', 'fixture:app')
+        self.assertEqual(result.returncode, 0)
+        plan = self.root / 'private.json'
+        plan.write_text(json.dumps({'schema_version': 1, 'target': 'fixture:app', 'port': self.port,
+                                    'required_environment': ['EGI_MISSING_PREVIEW_TEST']}))
+        result, blocked = self.command('restart', '--config', str(plan))
+        self.assertEqual(result.returncode, 2)
+        self.assertEqual(blocked['status'], 'blocked')
+        _, current = self.command('status')
+        self.assertEqual(current['pid'], first['pid'])
+        self.assertEqual(current['ownership'], 'owned')
+
+    def test_identified_logs_and_read_only_status(self):
+        """Status is nonmutating and bounded logs retain their preview identity."""
+        result, first = self.command('start', '--port', str(self.port), '--target', 'fixture:app')
+        self.assertEqual(result.returncode, 0)
+        result, logs = self.command('logs', '--lines', '2')
+        self.assertEqual(result.returncode, 0)
+        self.assertEqual(logs['preview_id'], first['preview_id'])
+        result, _ = self.command('logs', '--lines', '201')
+        self.assertEqual(result.returncode, 2)
+        self.assertEqual(self.command('status')[1]['capabilities']['source_evidence'], 'missing-installation')
+
+    def test_probe_classification_and_redaction(self):
+        """Evidence outcomes remain distinct and logs redact credentials."""
+        spec = importlib.util.spec_from_file_location('preview_probe', self.root / 'scripts/preview.py')
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        for status, reference, expected in [(403, False, 'insufficient-permission'),
+                (409, False, 'stale-catalogue-context'), (404, True, 'missing-fragment'),
+                (404, False, 'missing-catalogue-or-item'), (200, True, 'missing-fragment')]:
+            self.assertEqual(module.classify_probe(status, {}, reference), expected)
+        self.assertNotIn('secret-value', module.redact('token=secret-value'))
+        self.assertNotIn('password-value', module.redact('postgresql://user:password-value@localhost/db'))
 
     def test_foreign_port_and_reserved_origins_are_preserved(self):
         """Occupied or reserved origins fail without terminating/substituting anything."""
