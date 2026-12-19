@@ -109,6 +109,9 @@ async def app(scope, receive, send):
             'Authorization: Bearer SYNTHETIC_BEARER',
             'Cookie: first=SYNTHETIC_ONE; second=SYNTHETIC_TWO third=SYNTHETIC_THREE',
             '{"token": "SYNTHETIC_JSON"}',
+            "password='SYNTHETIC_FIRST SYNTHETIC_SECOND'",
+            'token="SYNTHETIC_FIRST SYNTHETIC_SECOND"',
+            "password='SYNTHETIC_FIRST \\' SYNTHETIC_SECOND'",
             'https://example.invalid/path?query=SYNTHETIC_QUERY',
         ]
         for sample in samples:
