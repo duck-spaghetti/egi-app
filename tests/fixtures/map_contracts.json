@@ -342,5 +342,129 @@
         "primary_category_code": "cibo"
       }
     }
+  ],
+  "reference_fields": {
+    "field_key": "common/description",
+    "field": "description",
+    "occurrence": null,
+    "source_id": "https://example.invalid/original",
+    "source_name": "Fonte del servizio",
+    "source_url": "https://example.invalid/original",
+    "date": "2026-12-18",
+    "kind": "assertion",
+    "relation": "supporting",
+    "availability": "available"
+  },
+  "weekday_restatements": [
+    {
+      "scope": "service",
+      "text": "lun: 09:00–12:00",
+      "intervals": [
+        {
+          "weekday": 1,
+          "start": "09:00",
+          "end": "12:00"
+        }
+      ]
+    },
+    {
+      "scope": "service",
+      "text": "lun: 13:00–16:00",
+      "intervals": [
+        {
+          "weekday": 1,
+          "start": "13:00",
+          "end": "16:00"
+        }
+      ]
+    },
+    {
+      "scope": "service",
+      "text": "mar: 09:00–12:00",
+      "intervals": [
+        {
+          "weekday": 2,
+          "start": "09:00",
+          "end": "12:00"
+        }
+      ]
+    },
+    {
+      "scope": "service",
+      "text": "mar: 13:00–16:00",
+      "intervals": [
+        {
+          "weekday": 2,
+          "start": "13:00",
+          "end": "16:00"
+        }
+      ]
+    },
+    {
+      "scope": "service",
+      "text": "mer: 09:00–12:00",
+      "intervals": [
+        {
+          "weekday": 3,
+          "start": "09:00",
+          "end": "12:00"
+        }
+      ]
+    },
+    {
+      "scope": "service",
+      "text": "mer: 13:00–16:00",
+      "intervals": [
+        {
+          "weekday": 3,
+          "start": "13:00",
+          "end": "16:00"
+        }
+      ]
+    },
+    {
+      "scope": "service",
+      "text": "gio: 09:00–12:00",
+      "intervals": [
+        {
+          "weekday": 4,
+          "start": "09:00",
+          "end": "12:00"
+        }
+      ]
+    },
+    {
+      "scope": "service",
+      "text": "gio: 13:00–16:00",
+      "intervals": [
+        {
+          "weekday": 4,
+          "start": "13:00",
+          "end": "16:00"
+        }
+      ]
+    },
+    {
+      "scope": "service",
+      "text": "ven: 09:00–12:00",
+      "intervals": [
+        {
+          "weekday": 5,
+          "start": "09:00",
+          "end": "12:00"
+        }
+      ]
+    },
+    {
+      "scope": "service",
+      "text": "ven: 13:00–16:00",
+      "intervals": [
+        {
+          "weekday": 5,
+          "start": "13:00",
+          "end": "16:00"
+        }
+      ]
+    }
   ]
 }

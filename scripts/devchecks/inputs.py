@@ -3,15 +3,18 @@ import hashlib
 import os
 from pathlib import Path
 import subprocess
+import json
+import shutil
+import sys
 
-ROOTS = ('app/', 'tests/', 'translations/', 'scripts/', 'checks/', '.github/workflows/')
+ROOTS = ('app/', 'tests/', 'translations/', 'scripts/', 'checks/', '.checks/', '.github/workflows/')
 FILES = {'package.json', 'package-lock.json', 'pyproject.toml', 'requirements.lock.txt',
          'requirements-dev.lock.txt', 'playwright.config.js', 'eslint.config.mjs'}
-SUFFIXES = {'.py', '.js', '.cjs', '.mjs', '.json', '.html', '.css', '.yaml', '.yml', '.txt', '.po', '.mo', '.sql', '.svg'}
+SUFFIXES = {'.py', '.js', '.cjs', '.mjs', '.json', '.html', '.css', '.yaml', '.yml', '.txt', '.po', '.mo', '.sql', '.svg', '.sh', '.bash', '.png', '.jpg', '.webp', '.woff', '.woff2', '.ttf', '.geojson', '.csv', '.sqlite'}
 EXCLUDED = {'.local', '__pycache__', 'node_modules', '.venv', '.git', '.pytest_cache'}
 
 
-def capture(root):
+def capture(root, profile=None):
     """Hash relevant tracked and untracked paths, including missing tracked files."""
     root = Path(root)
     env = {k: v for k, v in os.environ.items() if not k.startswith('GIT_')}
@@ -31,7 +34,7 @@ def capture(root):
     for raw in sorted(set(names.split(b'\0')) - {b''}):
         name = os.fsdecode(raw)
         path = Path(name)
-        if any(part in EXCLUDED or part.startswith('.env') for part in path.parts) or not (name in FILES or (name.startswith(ROOTS) and path.suffix in SUFFIXES)):
+        if any(part in EXCLUDED or part.startswith('.env') for part in path.parts) or not (name in FILES or (name.startswith(ROOTS) and (path.suffix in SUFFIXES or (not path.suffix and name.startswith(('scripts/', 'checks/')) and os.access(root / path, os.X_OK))))):
             continue
         target = root / path
         if target.is_symlink():
@@ -48,6 +51,36 @@ def capture(root):
         path = root / name
         if path.is_file():
             dependencies[name] = hashlib.sha256(path.read_bytes()).hexdigest()
-    import sys
+    runtime = {'python': sys.version.split()[0]}
+    node = shutil.which('node')
+    if node:
+        try:
+            runtime['node'] = subprocess.check_output([node, '--version'], text=True, timeout=5).strip()
+        except (OSError, subprocess.SubprocessError):
+            runtime['node'] = 'unavailable'
+    providers = {}
+    manifest = root / '.checks/integration.json'
+    if profile == 'integration' and manifest.is_file():
+        policy = json.loads(manifest.read_text())
+        entries = [policy.get('native_schema'), policy.get('catalogue_schema'),
+                   policy.get('importer_fixture'), *policy.get('providers', [])]
+        for entry in list(filter(None, entries)):
+            if entry.get('devtools'):
+                entries.append(entry['devtools'])
+        for entry in filter(None, entries):
+            name = entry['name']
+            path = Path(os.environ.get(entry['environment'], str(root / entry['path']))).resolve()
+            try:
+                revision = subprocess.check_output(['git', '-C', str(path), 'rev-parse', 'HEAD'],
+                    env=env, stderr=subprocess.PIPE, text=True, timeout=5).strip()
+                changed = bool(subprocess.check_output(['git', '-C', str(path), 'status', '--porcelain'],
+                    env=env, stderr=subprocess.PIPE, timeout=5))
+                providers[name] = {'revision': revision, 'dirty': changed}
+            except (OSError, subprocess.SubprocessError):
+                providers[name] = {'status': 'unavailable'}
+        wheel = policy.get('consumer_wheel')
+        if wheel:
+            path = (root / wheel['path']).resolve()
+            providers['consumer_wheel'] = {'sha256': hashlib.sha256(path.read_bytes()).hexdigest()} if path.is_file() else {'status': 'unavailable'}
     return {'head': head, 'dirty': dirty, 'fingerprint': digest.hexdigest(),
-            'configuration': dependencies, 'python': sys.version.split()[0]}
+            'configuration': dependencies, 'runtime': runtime, 'providers': providers}

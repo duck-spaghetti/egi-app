@@ -42,6 +42,9 @@ def exercise_field_evidence(test, connections):
         test.assertEqual(compact.status_code, 200, compact.text)
         test.assertEqual(compact.headers['cache-control'], 'no-store')
         refs = compact.json()['references']
+        sample = corpus['reference_fields']
+        for field in ('field', 'field_key', 'source_id', 'availability', 'kind'):
+            test.assertIsInstance(refs[0][field], type(sample[field]))
         test.assertEqual({row['field'] for row in refs}, {'description'})
         test.assertEqual({row['kind'] for row in refs}, {'assertion', 'interpretation', 'alternative'})
         test.assertTrue(all('quote' not in row for row in refs))

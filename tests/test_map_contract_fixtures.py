@@ -46,3 +46,13 @@ class MapContractFixtures(unittest.TestCase):
         self.assertEqual(CORPUS['position']['manual'], CORPUS['position']['gps'])
         self.assertEqual({row['schema_version'] for row in rows}, {1})
         self.assertEqual({row['row_schema_version'] for row in rows}, {1})
+
+    def test_reference_fields_and_restatements_match_public_shapes(self):
+        ref = CORPUS['reference_fields']
+        self.assertEqual(ref['availability'], 'available')
+        self.assertTrue(ref['source_id'].startswith('https://example.invalid/'))
+        rows = CORPUS['weekday_restatements']
+        self.assertEqual(validate_section('schedules', rows, []), [])
+        projected = CatalogueReads.display_details({'schedules': rows})['schedules']
+        self.assertEqual(projected, rows)
+        self.assertEqual(len(projected), 10)

@@ -52,3 +52,13 @@ class EffectiveInputsTests(unittest.TestCase):
         result = report('app', 'quick', self.root, checks())
         self.assertEqual(result['status'], 'blocked')
         self.assertEqual(result['checks'][-1]['name'], 'effective-inputs')
+
+    def test_check_policy_scripts_and_binary_assets_are_inputs(self):
+        for name in ('.checks/integration.json', 'scripts/check.sh', 'tests/fixture.png'):
+            path = self.root / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(b'one')
+            self.git('add', str(path.relative_to(self.root)))
+            before = capture(self.root)['fingerprint']
+            path.write_bytes(b'two')
+            self.assertNotEqual(before, capture(self.root)['fingerprint'], name)

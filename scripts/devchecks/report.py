@@ -32,9 +32,9 @@ def run(name, command, root, *, timeout=300, environment=None):
 
 def report(repository, profile, root, checks):
     """Aggregate checks without converting missing required evidence to success."""
-    initial = capture(root)
+    initial = capture(root, profile)
     checks = list(checks)
-    final = capture(root)
+    final = capture(root, profile)
     if initial != final:
         checks.append(Check("effective-inputs", "blocked", "Inputs changed during checks; rerun affected checks"))
     states = {item.status for item in checks}
