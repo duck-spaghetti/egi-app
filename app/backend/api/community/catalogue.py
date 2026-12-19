@@ -1,5 +1,7 @@
 """Read the Community catalogue, operational queue and retained evidence from PostgreSQL."""
 from fastapi import APIRouter, HTTPException, Response
+from fastapi.responses import StreamingResponse
+from starlette.background import BackgroundTask
 from fastapi import Request
 from .workspace import page
 from . import RUN
@@ -83,8 +85,23 @@ def queue():
 
 
 @router.get('/api/source')
-def source(id: str, start: int=0, end: int | None=None):
+def source(request: Request, id: str, start: int=0, end: int | None=None):
     """Return an exact excerpt from the selected retained source."""
+    remote = getattr(request.app.state, 'object_archive', None)
+    if remote is not None:
+        from .operation import CURRENT
+        operation = CURRENT.get()
+        if operation is None:
+            raise HTTPException(503, 'archive_context_required')
+        alias = remote.resolve(operation.verified, operation.preparation, RUN, id)
+        if alias is not None:
+            from .archive_reader import excerpt
+            with remote.open(operation.verified, operation.preparation,
+                             alias['acquisition_id'], alias['extraction_id']) as stream:
+                text, stop = excerpt(stream,start,end)
+            with connect() as db:
+                metadata = archive(db,RUN)['evidence_sources'][id]
+            return dict(source=metadata,text=text,start=start,end=stop)
     with connect() as db:
         row = db.execute('SELECT extracted FROM editorial.catalogue_captures WHERE archive=%s AND source_key=%s',(RUN,id)).fetchone()
         if not row:
@@ -96,11 +113,39 @@ def source(id: str, start: int=0, end: int | None=None):
 
 
 @router.get('/api/source-original')
-def original(id: str, archive: str=RUN):
+def original(request: Request, id: str, archive: str=RUN):
     """Download immutable original bytes as an attachment."""
+    remote = getattr(request.app.state, 'object_archive', None)
+    if remote is not None:
+        from .operation import CURRENT
+        operation = CURRENT.get()
+        if operation is None:
+            raise HTTPException(503, 'archive_context_required')
+        alias = remote.resolve(operation.verified, operation.preparation, archive, id)
+        if alias is not None:
+            lease = remote.open(operation.verified,operation.preparation,alias['acquisition_id'])
+            stream = lease.__enter__()
+            closed = False
+            def close():
+                """Release the private cache lease exactly once, including cancellations."""
+                nonlocal closed
+                if not closed:
+                    closed = True
+                    lease.__exit__(None,None,None)
+            def chunks():
+                """Keep the verified cache lease until the bounded download finishes."""
+                try:
+                    while block := stream.read(1024*1024):
+                        yield block
+                finally:
+                    close()
+            return StreamingResponse(chunks(),media_type='application/octet-stream',background=BackgroundTask(close),headers={
+                'Content-Disposition':'attachment; filename="fonte"','X-Content-Type-Options':'nosniff',
+                'Cache-Control':'no-store'})
     with connect() as db:
         row = db.execute('SELECT original FROM editorial.catalogue_captures WHERE archive=%s AND source_key=%s',(archive,id)).fetchone()
         if not row:
             raise HTTPException(404)
         return Response(bytes(row[0]),media_type='application/octet-stream',
-                        headers={'Content-Disposition':'attachment; filename="fonte"','X-Content-Type-Options':'nosniff'})
+                        headers={'Content-Disposition':'attachment; filename="fonte"','X-Content-Type-Options':'nosniff',
+                                 'Cache-Control':'no-store'})

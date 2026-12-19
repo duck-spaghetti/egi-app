@@ -23,6 +23,7 @@ dependencies = [
 [project.optional-dependencies]
 dev = []
 community = []
+archive = ["egi-importer[storage,sync]==0.6.0"]
 
 [tool.setuptools.packages.find]
 include = ["app", "app.*", "translations"]

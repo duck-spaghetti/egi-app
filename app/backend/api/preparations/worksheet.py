@@ -120,6 +120,10 @@ def original_records(member):
 async def original(request: Request, edition: UUID, member: UUID):
     """Provide the complete original projection, including unmapped private cells."""
     data = await execute(request, 'SELECT preparation.read_edition_member(%s,%s) AS result', (edition, member))
+    if data.get('acquisition_id'):
+        from .archive import read_original
+        raw, _ = await read_original(request, data['workspace_id'], data['acquisition_id'])
+        data['original_base64'] = base64.b64encode(raw).decode('ascii')
     return await run_in_threadpool(lambda: exact_reply(original_records(data)))
 
 
@@ -127,7 +131,12 @@ async def original(request: Request, edition: UUID, member: UUID):
 async def download(request: Request, edition: UUID, member: UUID):
     """Download exact, authorized source bytes with a fixed non-executable attachment name."""
     data = await execute(request, 'SELECT preparation.read_edition_member(%s,%s) AS result', (edition, member))
-    return Response(base64.b64decode(data['original_base64']), media_type='application/octet-stream',
+    if data.get('acquisition_id'):
+        from .archive import read_original
+        raw, _ = await read_original(request, data['workspace_id'], data['acquisition_id'])
+    else:
+        raw = base64.b64decode(data['original_base64'])
+    return Response(raw, media_type='application/octet-stream',
                     headers={'Content-Disposition':'attachment; filename="originale.' + data['format'] + '"'})
 
 

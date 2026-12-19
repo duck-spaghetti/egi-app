@@ -1,5 +1,7 @@
 ## Live local catalogue — M2a
 
+Optional local storage work: [private original/extraction reads](docs/community/archive-storage.md).
+
 The opt-in local Map reads current preparations and actual published heads through
 coherent bounded pages. [Protocol, transitions and acceptance boundary](docs/live-catalogue.md).
 Publication/readiness/restore remain separate; this does not activate a retained target.
@@ -1499,3 +1501,17 @@ private Map projection/cache transport. It is not enabled by ordinary `catalogue
 and requires migration121 on an authorized isolated database. See
 [private Map projections](docs/map-projections.md) for session ownership, read leases,
 300s/32MiB limits, full-adoption checks and separate D08 acceptance evidence.
+
+## Local storage flow verification
+
+The supplemental `.checks/storage-flow.json` pins the three local checkout
+HEADs and the contents of changed source files. Run
+`python3 checks/storage_flow_pins.py` from the app checkout to verify them.
+The pins deliberately cover the uncommitted storage baseline as well as the
+SGF changes. Refresh them only after reviewing a new snapshot.
+
+The workspace SGF harness runs native PostgreSQL, ASGI HTTP and encrypted
+Restic against synthetic data and an enforcing SDK double. It retains its
+artifacts and stops only its own cluster. The standard Integration runner
+still requires clean provider checkouts and its separate historical providers.
+See the workspace SGF execution record for the exact commands and limits.
