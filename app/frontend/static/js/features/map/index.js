@@ -1,10 +1,10 @@
 import {siteMarkers,PIN_SIZE,PIN_ANCHOR,positionMarkers,USER_DOT_SIZE} from './pins.js';
 import {createPlaceMarker,layoutPlaceNames} from './place-markers.js';
-import {clusterSites,updateGroupButton,clusterKey,expandCluster,canExpandCluster} from './grouping.js';
+import {clusterSites,updateGroupButton,clusterKey,expandCluster,clusterZoom} from './grouping.js';
 /** Own the lightweight Leaflet renderer, sharing identities, footprints and chooser with GL. */
 export function createMap({context,sites,describe,emit,translate=(_key,_params,fallback)=>fallback,leaflet=L}){
  const L=leaflet,runtime={map:null,markersLayer:null,cityBounds:null,positions:[],positionKey:null};
- let state={},entries=new Map(),currentSites=[],expandedKey=null,previousSelected=null,fanKey=null,fanCameraMove=false;
+ let state={},entries=new Map(),currentSites=[],expandedKey=null,previousSelected=null,fanKey=null,fanCameraMove=false,pendingFan=null;
  function initMap(){
   runtime.cityBounds=L.latLngBounds([Number(context.boundsSouth),Number(context.boundsWest)],[Number(context.boundsNorth),Number(context.boundsEast)]);
   const center=[Number(context.latitude),Number(context.longitude)];
@@ -17,6 +17,7 @@ export function createMap({context,sites,describe,emit,translate=(_key,_params,f
   map.on('movestart zoomstart',()=>{if(fanKey&&!fanCameraMove){fanKey=null;renderMarkers();}});
   map.on('dragstart',()=>{fanCameraMove=false;if(fanKey){fanKey=null;renderMarkers();}});
   map.on('move zoomend resize',renderMarkers);
+  map.on('moveend',()=>{if(pendingFan){fanKey=pendingFan;pendingFan=null;renderMarkers();}});
   map.on('move moveend',()=>{const point=map.getCenter();emit('cameraChanged',{lat:point.lat,lng:point.lng});});
  }
  /** Reconcile geographic clusters; only explicit activation expands inseparable or maximum-zoom site targets. */
@@ -33,7 +34,10 @@ export function createMap({context,sites,describe,emit,translate=(_key,_params,f
     entry={group};let element;
     if(clustered){element=document.createElement('button');element.type='button';element.className='map-card-cluster';element.addEventListener('click',event=>{
      event.stopPropagation?.();
-     if(map.getZoom()>=map.getMaxZoom()-.01||canExpandCluster(entry.group,{projectAtMax:typeof map.project==='function'?site=>map.project([site.lat,site.lng],map.getMaxZoom()):null})){fanKey=clusterKey(entry.group);renderMarkers();[...entries.values()].find(e=>e.group.spider)?.view.dot.focus();}else map.setView(entry.group.lngLat.slice().reverse(),Math.min(map.getMaxZoom(),map.getZoom()+2),{animate:false});
+     const zoom=clusterZoom(entry.group,map.getZoom(),map.getMaxZoom());
+     if(zoom===null){fanKey=clusterKey(entry.group);renderMarkers();[...entries.values()].find(e=>e.group.spider)?.view.dot.focus();}
+     else {pendingFan=zoom>=map.getMaxZoom()-.01?clusterKey(entry.group):null;map.setView(entry.group.lngLat.slice().reverse(),zoom,{animate:false});}
+
 
     });}
     else{entry.view=createPlaceMarker({onExpand:value=>{expandedKey=value===false?null:key;if(value===false){const parent=fanKey;fanKey=null;renderMarkers();entries.get(parent)?.element.focus();emit('dismissPlace');}},onChoose:payload=>emit('choose',payload)});element=entry.view.el;}
