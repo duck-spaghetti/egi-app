@@ -73,11 +73,3 @@ export function expandCluster(group,unproject,{width,height}){
  const center={x:fit(group.point.x,width,axis('x')),y:fit(group.point.y,height,axis('y'))},key=clusterKey(group);
  return group.members.map((site,index)=>{const point={x:center.x+points[index].x,y:center.y+points[index].y},lngLat=unproject(point);return {site,members:[site],point,lngLat,displayKey:`fan:${key}:${siteKey(site)}`,spider:true};});
 }
-
-/** Zoom before expanding. Coincident sites go straight to the maximum zoom. */
-export function clusterZoom(group,zoom,maxZoom){
- if(zoom>=maxZoom-.01)return null;
- const first=group.members[0];
- const coincident=group.members.every(site=>site.lat===first.lat&&site.lng===first.lng);
- return coincident?maxZoom:Math.min(maxZoom,zoom+2);
-}

@@ -5,7 +5,7 @@ import {attachStreetNames} from './street-names.js';
 import {createBridgeScene} from './bridge-scene.js';
 import {createTransportScene} from '../transport-scene/index.js';
 import {siteMarkers,positionMarkers} from "../map/pins.js";
-import {clusterSites,updateGroupButton,CLUSTER_DISTANCE,clusterKey,expandCluster,clusterZoom} from "../map/grouping.js";
+import {clusterSites,updateGroupButton,CLUSTER_DISTANCE,clusterKey,expandCluster} from "../map/grouping.js";
 import {createPlaceMarker,layoutPlaceNames} from "../map/place-markers.js";
 import {egiStyle,liftBridgeLabels,BASEMAP_BOUNDS} from "./style.js";
 /** createMap3d: the 3D mode's map module, on MapLibre GL JS, with the current map's interface.
@@ -36,7 +36,7 @@ export function createMap3d({context,sites,describe,emit,maplibre,pmtiles,transl
   devicePixelRatio=globalThis.devicePixelRatio||1,origin=globalThis.location?.origin||"",
   frame=globalThis.requestAnimationFrame?.bind(globalThis),cancelFrame=globalThis.cancelAnimationFrame?.bind(globalThis),
   clock=()=>globalThis.performance?.now?.()??Date.now(),heap=()=>globalThis.performance?.memory?.usedJSHeapSize??null}) {
- let expandedKey=null,previousSelected=null,fanKey=null,fanCameraMove=false,pendingFan=null;
+ let expandedKey=null,previousSelected=null,fanKey=null,fanCameraMove=false;
  let state={},entries=[],visible=true,disposed=false,namesDirty=false,transportScene=null,bridgeScene=null;
  const runtime={map:null,markers:new Map(),positions:[],positionKey:null,bounds:null,cleanups:[]};
  const t=(key,fallback)=>translate(key,{},fallback);
@@ -77,7 +77,7 @@ export function createMap3d({context,sites,describe,emit,maplibre,pmtiles,transl
    emit("pickedReference",{lat:event.lngLat.lat,lng:event.lngLat.lng,label:t("map.position","La mia posizione")});
   });
   map.on("movestart",()=>{if(fanKey&&!fanCameraMove){fanKey=null;render();}});
-  map.on("moveend",()=>{fanCameraMove=false;if(pendingFan){fanKey=pendingFan;pendingFan=null;}render();});
+  map.on("moveend",()=>{fanCameraMove=false;render();});
   for(const name of ['dragstart','zoomstart','rotatestart','pitchstart'])map.on(name,()=>{if(name==='zoomstart'&&fanCameraMove)return;fanCameraMove=false;if(fanKey){fanKey=null;render();}});
   const cameraChanged=()=>{const point=map.getCenter();emit('cameraChanged',{lat:point.lat,lng:point.lng});};map.on('move',cameraChanged);map.on('moveend',cameraChanged);
   map.on("move",queueNameLayout);
@@ -158,9 +158,7 @@ export function createMap3d({context,sites,describe,emit,maplibre,pmtiles,transl
       el=document.createElement('button');el.type='button';el.className='map-card-cluster';
       el.addEventListener('click',event=>{
        event?.stopPropagation?.();
-       const zoom=clusterZoom(entry.data,map.getZoom(),map.getMaxZoom());
-       if(zoom===null){fanKey=clusterKey(entry.data);render();[...runtime.markers.values()].find(e=>e.data.spider)?.view.dot.focus();}
-       else {pendingFan=zoom>=map.getMaxZoom()-.01?clusterKey(entry.data):null;move({center:entry.data.lngLat,zoom});}
+       fanKey=clusterKey(entry.data);render();[...runtime.markers.values()].find(e=>e.data.spider)?.view.dot.focus();
 
 
       });
