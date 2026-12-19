@@ -58,14 +58,14 @@ export function createMap({context,sites,describe,emit,translate=(_key,_params,f
  function contains(lat,lng){return runtime.cityBounds?runtime.cityBounds.contains(L.latLng(lat,lng)):true;}
  function update(snapshot,list){state=snapshot;currentSites=siteMarkers(list,{sites,describe,translate,selectedId:state.selectedId}).map(site=>({...site,key:site.viewKey||site.serviceIds.slice().sort().join(',')}));if(state.selectedId!==previousSelected){previousSelected=state.selectedId;expandedKey=null;}renderMarkers();}
  function center(lat,lng){if(runtime.map&&contains(lat,lng))runtime.map.setView([lat,lng],13);}
- /** Recenter a fan member without changing zoom or dismissing the open fan. */
+ /** Recenter and zoom to a member while retaining the open fan. */
  function focusService(lat,lng){
   if(!runtime.map||!contains(lat,lng))return;
   const candidates=fanKey?[...entries].filter(([,e])=>e.group.spider&&e.group.site.lat===lat&&e.group.site.lng===lng):[];
   const fan=(candidates.find(([key])=>key===expandedKey)||candidates.find(([,e])=>e.group.site.serviceIds.includes(String(state.selectedId)))||candidates[0])?.[1];
   const target=fan?fan.group.lngLat:[lng,lat],size=runtime.map.getSize();
   fanCameraMove=Boolean(fan);
-  try{runtime.map.setView(target.slice().reverse(),fan?runtime.map.getZoom():Math.max(runtime.map.getZoom(),16),{animate:false});runtime.map.panBy(size.x>=960?[-Math.min(220,size.x*.18),0]:[0,size.y*.25],{animate:false});}
+  try{runtime.map.setView(target.slice().reverse(),Math.max(runtime.map.getZoom(),16),{animate:false});runtime.map.panBy(size.x>=960?[-Math.min(220,size.x*.18),0]:[0,size.y*.25],{animate:false});}
   finally{fanCameraMove=false;}
  }
 
