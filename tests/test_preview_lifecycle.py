@@ -102,6 +102,35 @@ async def app(scope, receive, send):
         self.assertNotIn('secret-value', module.redact('token=secret-value'))
         self.assertNotIn('password-value', module.redact('postgresql://user:password-value@localhost/db'))
 
+    def test_sensitive_child_output_is_redacted_before_persistence(self):
+        """Both public excerpts and stored child logs remove complete credentials."""
+        from scripts.devchecks.report import public_excerpt
+        samples = [
+            'Authorization: Bearer SYNTHETIC_BEARER',
+            'Cookie: first=SYNTHETIC_ONE; second=SYNTHETIC_TWO third=SYNTHETIC_THREE',
+            '{"token": "SYNTHETIC_JSON"}',
+            'https://example.invalid/path?query=SYNTHETIC_QUERY',
+        ]
+        for sample in samples:
+            excerpt, _ = public_excerpt(sample)
+            self.assertNotIn('SYNTHETIC_', excerpt)
+        with (self.root / 'fixture.py').open('a') as fixture:
+            fixture.write('\nimport sys\n')
+            for sample in samples:
+                fixture.write('print(' + repr(sample) + ', file=sys.stderr, flush=True)\n')
+            fixture.write("print('REDACTION_COMPLETE', file=sys.stderr, flush=True)\n")
+        result, first = self.command('start', '--port', str(self.port), '--target', 'fixture:app')
+        self.assertEqual(result.returncode, 0, result.stdout)
+        path = self.root / '.local/preview/runs' / first['preview_id'] / 'server.log'
+        import time
+        deadline = time.monotonic() + 5
+        while time.monotonic() < deadline and 'REDACTION_COMPLETE' not in path.read_text():
+            time.sleep(.05)
+        content = path.read_text()
+        self.assertIn('REDACTION_COMPLETE', content)
+        self.assertIn('<redacted>', content)
+        self.assertNotIn('SYNTHETIC_', content)
+
     def test_foreign_port_and_reserved_origins_are_preserved(self):
         """Occupied or reserved origins fail without terminating/substituting anything."""
         with socket.socket() as sock:

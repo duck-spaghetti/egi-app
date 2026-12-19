@@ -8,6 +8,7 @@ from uuid import uuid4
 import time
 from datetime import datetime, timezone
 from .inputs import capture, InputIdentityError
+from .redaction import redact
 
 
 @dataclass
@@ -25,9 +26,7 @@ class Check:
 
 def public_excerpt(value, root=None, limit=4000):
     """Bound public output and remove credentials and host-specific paths."""
-    value = re.sub(r'(?i)postgres(?:ql)?://[^\s]+', '<redacted-dsn>', value)
-    value = re.sub(r'(?i)(authorization|cookie|password|token|secret|api[_-]?key)\s*[=:]\s*[^\s,;]+',
-                   r'\1=<redacted>', value)
+    value = redact(value)
     if root:
         value = value.replace(str(Path(root).resolve()), '<checkout>')
     value = value.replace(str(Path.home()), '<home>')

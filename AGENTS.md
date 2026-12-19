@@ -1,10 +1,9 @@
 # EGI application instructions
 
-Read the selected checkout's [development guide](README.md) and
-[Map environment checks](docs/map-environment-checks.md) for check and preview
-operations. Workspace instructions apply when the workspace is available.
-The [workspace index](../AGENTS.md) is a reference outside this component checkout.
-Keep this component in the `project_egi` workspace so these pointers resolve.
+Before working, read and follow the shared workspace instructions and their
+conditional references using the [workspace navigation](docs/agents/workspace.md).
+Read the selected checkout's [development guide](README.md),
+[standards](docs/agents/standards.md) and [Map environment checks](docs/map-environment-checks.md).
 
 This directory contains the implemented read-only Helpinet/transport preview,
 using the user-selected FastAPI/Jinja2/Uvicorn subset. Read [README.md](README.md)
@@ -29,8 +28,7 @@ other draft dependencies require their own approved scope.
 ## Commit attribution
 
 No AI attribution in commits, pull requests or issues (no `Co-Authored-By` trailer for
-Claude, Codex or another assistant, no "Generated with …" line); see the workspace
-[AGENTS.md](../AGENTS.md#commit-attribution).
+Claude, Codex or another assistant, no "Generated with …" line); see the [workspace instructions](docs/agents/workspace.md).
 
 ## Current navigation
 

@@ -34,11 +34,10 @@ def effective():
 
 
 def redact(text):
-    """Remove credentials and request data from bounded operator output."""
-    text = re.sub(r'(?i)postgres(?:ql)?://[^\s]+', '<redacted-dsn>', text)
-    text = re.sub(r'(?i)(authorization|cookie|password|token|secret|api[_-]?key)\s*[=:]\s*[^\s,;]+',
-                  r'\1=<redacted>', text)
-    return re.sub(r'(?i)(https?://[^\s?]+)\?[^\s]+', r'\1?<redacted>', text)
+    """Remove credentials from operator output using the shared redactor."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from devchecks.redaction import redact as redact_value
+    return redact_value(text)
 
 
 
@@ -257,12 +256,19 @@ def start(port, target, timeout, config=None):
     logs = RUNTIME / 'runs' / preview_id
     logs.mkdir(parents=True, mode=0o700)
     log_path = logs / 'server.log'
-    with log_path.open('x') as log:
-        log_path.chmod(0o600)
-        child = subprocess.Popen([sys.executable, str(Path(__file__).resolve()), '--serve',
-                                  '--port', str(port), '--target', target], cwd=ROOT,
-                                 env=env, stdout=log, stderr=log, start_new_session=True)
+    child = None
+    sink = None
     try:
+        with log_path.open('x') as log:
+            log_path.chmod(0o600)
+            child = subprocess.Popen([sys.executable, str(Path(__file__).resolve()), '--serve',
+                                      '--port', str(port), '--target', target], cwd=ROOT,
+                                     env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                     start_new_session=True)
+            sink = subprocess.Popen([sys.executable, str(Path(__file__).resolve().parent / 'devchecks/redaction.py')],
+                                    stdin=child.stdout, stdout=log, stderr=subprocess.DEVNULL,
+                                    start_new_session=True)
+            child.stdout.close()
         receipt = {'pid': child.pid, 'fingerprint': fingerprint(child.pid), 'token': token,
                    'port': port, 'url': f'http://127.0.0.1:{port}', 'worktree': str(ROOT),
                    'source': git('rev-parse', 'HEAD'), 'target': target,
@@ -272,7 +278,7 @@ def start(port, target, timeout, config=None):
         path.write_text(json.dumps(receipt)); path.chmod(0o600)
         deadline = time.monotonic() + timeout
         while time.monotonic() < deadline:
-            if child.poll() is not None:
+            if child.poll() is not None or sink.poll() is not None:
                 raise RuntimeError('Preview startup failed; inspect the recorded server log')
             if state()[0]['ownership'] == 'owned':
                 return
@@ -281,7 +287,8 @@ def start(port, target, timeout, config=None):
     except BaseException:
         # The Popen handle is the capability for this newly acquired child only.
         try:
-            discard_startup(child)
+            if child is not None:
+                discard_startup(child)
         except (OSError, subprocess.SubprocessError) as error:
             raise RuntimeError('Owned preview startup cleanup failed; inspect the recorded server log') from error
         raise
