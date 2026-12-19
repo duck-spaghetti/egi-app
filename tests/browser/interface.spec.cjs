@@ -16,18 +16,18 @@ test('desktop shell closes, reopens and persists across pages', async ({page}) =
   await expect(panel).toBeVisible();
   await expect(toggle).toHaveAttribute('aria-expanded', 'true');
   await expect(panel.getByRole('link', {name: 'Preparazioni', exact: true})).toHaveAttribute('href', '/community/preparazioni?servizio=public-one');
-  await expect(panel.getByRole('link', {name: 'Catalogo dati', exact: true})).toHaveAttribute('href', '/community/catalogo?vista=dati&servizio=public-one#catalogo');
-  await expect(panel.locator('.egi-nav-unavailable').filter({hasText: 'Pubblicazione'})).toBeVisible();
+  await expect(panel.getByRole('link', {name: 'Servizi', exact: true})).toHaveAttribute('href', '/community/catalogo?vista=dati&servizio=public-one#catalogo');
+  await expect(panel.locator('.egi-nav-unavailable').filter({hasText: 'Amministrazione'})).toBeVisible();
   await toggle.click();
   await expect(panel).not.toBeVisible();
   await page.reload();
-  await expect(toggle).toHaveText('Apri navigazione');
+  await expect(toggle).toHaveAttribute('aria-label', 'Apri navigazione');
   await toggle.click();
   await page.getByRole('link', {name: 'Preparazioni', exact: true}).click();
   await expect(panel).toBeVisible();
   await expect(panel.getByRole('link', {name: 'Preparazioni', exact: true})).toHaveAttribute('aria-current', 'page');
   await page.goto('/community?publication=1');
-  await expect(panel.getByRole('link', {name: 'Pubblicazione', exact: true})).toHaveAttribute('href', '/community/pubblicazione');
+  await expect(panel.locator('.egi-nav-unavailable').filter({hasText: 'Cataloghi'})).toBeVisible();
 });
 
 test('mobile focus, escape, transient close and viewport preferences', async ({page}) => {
@@ -35,7 +35,7 @@ test('mobile focus, escape, transient close and viewport preferences', async ({p
   await page.goto('/community');
   const panel = page.locator('#community-navigation');
   const toggle = page.locator('[data-nav-toggle]');
-  await expect(toggle).toHaveText('Apri navigazione');
+  await expect(toggle).toHaveAttribute('aria-label', 'Apri navigazione');
   await expect(panel).not.toBeVisible();
   await toggle.click();
   await expect(panel).toHaveAttribute('role', 'dialog');

@@ -445,3 +445,25 @@ outputs: language/revision changes are read on the next call, and callers cannot
 change source categories by editing a returned display category. Source-unit badges
 retain their dedicated label when no source category is declared. This removes
 repeated allocations without changing catalogue ownership or snapshot isolation.
+
+## Community grouped hamburger navigation — 18 December 2026
+
+The shared navigation uses an icon-only hamburger with a changing accessible
+open/close name. Overview stands alone. Preparation and review contains Sources,
+Insertion, Preparations and Moderation; Catalogues and data contains Catalogues,
+Organizations (labelled Enti), Places and Services; Management contains
+Administration. Groups remain expanded when the panel is open.
+
+Existing destination capability checks, contextual Map return, desktop visibility
+preferences and mobile focus/leave guards remain in use. Places selects the existing
+address view and Services selects the data table. Catalogue collection management
+and Administration have no mounted destination and remain explicitly unavailable;
+this navigation change does not implement those sections.
+
+## Stacked moderation layout — 18 December 2026
+
+At widths up to 700px the catalogue and selected-service workspace use natural
+content height. The desktop viewport-height rule previously left overflowing
+filters/results underneath the following service workspace. Browser regressions
+at 390, 629 and 700px check that the workspace starts below the list pagination
+using the production template/CSS with synthetic rows and no editorial provider.
