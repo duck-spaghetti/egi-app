@@ -417,3 +417,13 @@ test('literal weekday restatements coalesce with one source control and all pass
  const hours=page.locator('#sec-orari');await expect(hours.locator('.r2-hours-row')).toHaveCount(1);await expect(hours.locator('.r2-hours-note')).toHaveCount(0);await expect(hours).toContainText('Lun–Ven 09:00–12:00, 13:00–16:00');
  const reference=hours.locator('.map-field-reference');await expect(reference).toHaveCount(1);await reference.click();const dialog=page.locator('.map-evidence-dialog[open]');await expect(dialog.locator('option')).toHaveCount(10);await dialog.locator('select').selectOption({value:'9'});await expect(dialog).toContainText('Passaggio 9');expect(errors).toEqual([]);
 });
+
+for(const [width,language] of [[629,'it'],[320,'ar']])test('structured source passages are readable and highlighted '+width+' '+language,async({page},info)=>{
+ const errors=await fixture(page);await page.setViewportSize({width,height:662});if(width===320)await page.addInitScript(()=>window.localStorage.setItem('egi-text-zoom','200'));
+ const source='https://example.invalid/original',ref={id:'a'.repeat(64),field_key:'common/description',field:'description',occurrence:null,source_id:source,source_name:'Fonte originale',source_url:source,kind:'assertion',availability:'available'};
+ const name=language==='ar'?'مهاجرون':'Migranti',description=language==='ar'?'الدخول مخصص للمهاجرين':'Accesso riservato a persone migranti';
+ await page.route('**/api/community/catalogo/*/fonti?**',route=>route.fulfill({json:{...snapshot,item_version_id:id(51),binding_id:id(12),...(new URL(route.request().url()).searchParams.has('reference')?{reference:{...ref,quote:JSON.stringify({id:'INTERNAL-ID',nome:{it:'Migranti',ar:'مهاجرون'},descrizione:{it:'Accesso riservato a persone migranti',ar:'الدخول مخصص للمهاجرين'}})}}:{references:[ref]})}}));
+ await page.goto(path().replace('lang=it','lang='+language));await expect(page.locator('#list-count')).toHaveText('3');await page.locator('#view-toggle').click();await page.locator('#poi-list .poi-item').filter({hasText:'Via Y'}).click();await page.locator('[data-map-field-group="description"] .map-field-reference').click();
+ const passage=page.locator('.map-evidence-dialog .source-excerpt');await expect(passage.locator('mark')).toHaveText([name,description]);await expect(passage).not.toContainText('INTERNAL-ID');await expect(passage).not.toContainText('{');await expect(page.locator('.map-evidence-dialog a')).toHaveAttribute('href',source);
+ const bounds=await page.locator('.map-evidence-dialog').boundingBox();expect(bounds.x+bounds.width).toBeLessThanOrEqual(width);await page.screenshot({path:info.outputPath('readable-source-quote.png')});expect(errors).toEqual([]);
+});

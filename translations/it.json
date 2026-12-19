@@ -304,6 +304,7 @@
       "original": "Apri la fonte originale",
       "fragment_unavailable": "Il riferimento è conservato, ma il passaggio non è disponibile.",
       "no_excerpt": "senza estratto",
+      "structured_unavailable": "L’estratto conservato non contiene un passaggio testuale leggibile. Consulta la fonte originale.",
       "unavailable": "Fonte non disponibile per questa versione o per i permessi attuali.",
       "stale": "La versione è cambiata. Ricarica il contesto per consultare le fonti.",
       "kind": {

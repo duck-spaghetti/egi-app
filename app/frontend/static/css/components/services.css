@@ -952,3 +952,11 @@ table.hours-table th[aria-current="date"] { font-weight:700; }
 button.source-badge {cursor:pointer}
 
 .trial-scope-warning[open]{display:block;max-width:100%;margin-block:4px}
+
+.map-evidence-dialog .source-excerpt p{margin:0 0 12px;white-space:pre-wrap}
+.map-evidence-dialog .source-excerpt p:last-child{margin-bottom:0}
+.map-evidence-dialog .source-excerpt mark{background:#ffe48b;color:inherit;padding:1px 3px;border-radius:3px;box-decoration-break:clone}
+.map-evidence-dialog .source-excerpt dl{margin:0;white-space:normal}
+.map-evidence-dialog .source-excerpt dl>div{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:8px;margin-block:8px}
+.map-evidence-dialog .source-excerpt dt{font-weight:600}
+.map-evidence-dialog .source-excerpt dd{margin:0;min-width:0}

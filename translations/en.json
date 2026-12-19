@@ -301,6 +301,7 @@
       "original": "Open original source",
       "fragment_unavailable": "The reference is retained, but this passage is unavailable.",
       "no_excerpt": "no excerpt",
+      "structured_unavailable": "The retained excerpt contains no readable text passage. Consult the original source.",
       "unavailable": "Source unavailable for this version or your current permissions.",
       "stale": "The version has changed. Reload the context to inspect its sources.",
       "kind": {

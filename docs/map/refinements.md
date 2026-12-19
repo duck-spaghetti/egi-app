@@ -483,3 +483,16 @@ the evidence popup starts with an available passage. All associations remain in
 the selector; entries without an excerpt are explicitly marked. Opening one still
 reports the missing excerpt rather than fabricating a quotation or treating it as
 a permissions failure. No provider, source archive or stored evidence is changed.
+
+
+## Readable retained quotations
+
+Map evidence popups highlight the retained citation with semantic mark elements.
+Plain passages keep their literal text and line breaks. Structured JSON excerpts
+are presented as their own readable names, descriptions and labelled values;
+source-provided language variants are selected when available, with Italian/English
+fallback. IDs, locators and translation dictionaries are not displayed as prose.
+No surrounding paragraph is reconstructed, and the original source link remains.
+An excerpt with no readable content reports that explicitly. Content is escaped,
+not inserted as source HTML. This is a consumer display change: the bounded exact-
+card provider contract, authorized quotation and source archives are unchanged.

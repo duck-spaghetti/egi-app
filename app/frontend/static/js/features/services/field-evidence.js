@@ -3,6 +3,39 @@ import {escapeHtml} from '../../format.js';
 export function sourceNumbers(references){return new Map([...new Set(references.map(ref=>String(ref.source_id)))].sort().map((source,index)=>[source,index+1]));}
 const aliases={cost:'costs',classifications:'prestations'};
 const fieldLabels={name:'Nome',description:'Descrizione',contacts:'Contatti',schedules:'Orari',prestations:'Prestazioni',conditions:'Accesso e destinatari',costs:'Costi',organizations:'Ente',categories:'Categoria'};
+/** Present only the retained quotation's own text/values, never reconstructed prose. */
+export function renderSourceQuote(quote,{language='it',translate=(_key,_values,fallback)=>fallback}={}){
+ const marked=value=>`<mark>${escapeHtml(String(value))}</mark>`;
+ const localized=value=>{
+  if(typeof value==='string')return value;
+  if(!value||Array.isArray(value)||typeof value!=='object')return null;
+  const keys=Object.keys(value);if(!keys.some(key=>['it','en','fr','ar','ca','es','pt'].includes(key))||!keys.every(key=>/^[a-z]{2}(?:[-_][a-zA-Z]{2,4})?$/.test(key)&&typeof value[key]==='string'))return null;
+  return value[language]||value[language.split('-')[0]]||value.it||value.en||Object.values(value)[0];
+ };
+ const copyKeys=['testo','text','quote','descrizione','description','note','notes','messaggio','message'];
+ const titleKeys=['nome','name','titolo','title','label'];
+ const metadata=new Set(['id','chiave','key','code','codice','uuid','url','href','artifact','locator','traduzioni','translations']);
+ function content(value,depth=0){
+  if(value==null||depth>8)return '';
+  const text=localized(value);if(text!==null)return `<p>${marked(text)}</p>`;
+  if(typeof value==='number'||typeof value==='boolean')return `<p>${marked(value)}</p>`;
+  if(Array.isArray(value))return value.map(item=>content(item,depth+1)).join('');
+  if(typeof value!=='object')return '';
+  const name=titleKeys.map(key=>localized(value[key])).find(Boolean);
+  const translatedName=name&&(localized(value.traduzioni)||localized(value.translations));
+  const prose=[...new Set([translatedName||name,...copyKeys.map(key=>localized(value[key]))].filter(Boolean))].map(text=>`<p>${marked(text)}</p>`).join('');
+  const rows=Object.entries(value).filter(([key])=>!metadata.has(key)&&!/(?:^|_)id$/.test(key)&&!((titleKeys.includes(key)||copyKeys.includes(key))&&localized(value[key])!==null)).map(([key,item])=>{
+   const body=content(item,depth+1);if(!body)return '';
+   const label=key.replace(/_/g,' ').replace(/([a-z])([A-Z])/g,'$1 $2');
+   return `<div><dt>${escapeHtml(label.charAt(0).toUpperCase()+label.slice(1))}</dt><dd>${body}</dd></div>`;
+  }).join('');
+  return prose+(rows?`<dl>${rows}</dl>`:'');
+ }
+ let value;try{value=JSON.parse(quote);}catch{value=quote;}
+ const body=content(value);
+ return body?`<blockquote class="source-excerpt">${body}</blockquote>`:`<p role="note">${escapeHtml(translate('map.evidence.structured_unavailable',{},'L’estratto conservato non contiene un passaggio testuale leggibile. Consulta la fonte originale.'))}</p>`;
+}
+
 /** Own compact field references and one cancellable quotation popup for the exact selected card. */
 export function createFieldEvidence({loader,scope,translate:t}){
  let generation=0,controller=null,dialog=null;
@@ -29,7 +62,7 @@ export function createFieldEvidence({loader,scope,translate:t}){
     if(!ref||ref.id!==selected.id||String(ref.source_id)!==String(selected.source_id)||ref.field_key!==selected.field_key)throw Error('Evidence identity mismatch');
     const href=originalLink(ref.source_url);
     body.innerHTML=`
-     ${ref.availability==='available'&&ref.quote?`<blockquote class="source-excerpt">${escapeHtml(ref.quote)}</blockquote>`:`<p role="alert">${escapeHtml(t('map.evidence.fragment_unavailable',{},'Il riferimento è conservato, ma il passaggio non è disponibile.'))}</p>`}
+     ${ref.availability==='available'&&ref.quote?renderSourceQuote(ref.quote,{language,translate:t}):`<p role="alert">${escapeHtml(t('map.evidence.fragment_unavailable',{},'Il riferimento è conservato, ma il passaggio non è disponibile.'))}</p>`}
      ${href?`<a href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer">${escapeHtml(t('map.evidence.original',{},'Apri la fonte originale'))}</a>`:''}`;
    }catch(error){if(!current()||dialog!==own||request!==passageGeneration||read.signal.aborted)return;body.textContent=unavailable(error);body.setAttribute('role','alert');}
   }
