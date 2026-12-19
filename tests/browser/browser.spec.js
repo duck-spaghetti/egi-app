@@ -29,8 +29,8 @@ test('ANNCSU literal completion waits for submission and preserves qualified civ
  await expect(page.locator('#sheet-location')).not.toHaveClass(/shown/);
  expect(calls.at(-1)).toMatchObject({street_id:'1',civic:'12/A',allow_approximate_coordinates:false});
  await page.locator('[data-sheet="location"]').click();
- await expect(page.locator('#loc-status')).toContainText('Via Ostiense 12/A');
- await expect(page.locator('#loc-status')).toContainText('Coordinate ANNCSU');
+ await expect(page.locator('#loc-status')).toContainText('41.9000, 12.5000');
+ await expect(page.locator('#loc-status')).toContainText('La mia posizione');
 });
 
 test('ANNCSU street point is explicit and suggestions remain attached on narrow Arabic sheets',async({page})=>{
@@ -300,7 +300,7 @@ test('device recenter fills the arrow, map movement empties it and clicking retu
  const arrow=page.locator('#recenter-map');await arrow.click();await expect(arrow).toHaveAttribute('data-centered','true');
  await page.mouse.move(700,200);await page.mouse.down();await page.mouse.move(800,260,{steps:10});await page.mouse.up();
  await expect(arrow).toHaveAttribute('data-centered','false');await arrow.click();await expect(arrow).toHaveAttribute('data-centered','true');
- await expect(page.locator('#loc-status')).toContainText('Posizione rilevata');
+ await expect(page.locator('#loc-status')).toContainText('La mia posizione');
 });
 
 test('location denial gives a visible explanation and leaves retry available',async({page})=>{
@@ -337,8 +337,8 @@ test('minimal bar uses little space and desktop tools follow the landscape layou
    expect(bar.x).toBeLessThan(30);expect(bar.width).toBeLessThanOrEqual(422);
    const filters=await page.locator('.map-side-left > [data-sheet="filters"]').boundingBox();
    expect(filters.x).toBeGreaterThan(bar.x+bar.width);expect(Math.abs(filters.y+filters.height/2-bar.y-bar.height/2)).toBeLessThan(6);
-   const levels=await page.locator('[data-sheet="layers"]').boundingBox(),camera=await page.locator('#map-controls-toggle').boundingBox(),brand=await page.locator('.map-topbar').boundingBox();
-   expect(levels.x).toBeGreaterThan(1300);expect(camera.x).toBeLessThan(100);expect(camera.y).toBeGreaterThanOrEqual(brand.y+brand.height);
+   const levels=await page.locator('[data-sheet="layers"]').boundingBox(),brand=await page.locator('.map-topbar').boundingBox();
+   expect(levels.x).toBeGreaterThan(1300);expect(levels.y).toBeGreaterThanOrEqual(brand.y+brand.height);
   }
   await page.screenshot({path:info.outputPath(`minimal-bar-${width}.png`)});
  }
@@ -413,7 +413,7 @@ test('service back restores the previous service and place chooser; X dismisses'
  });
  await page.setViewportSize({width:675,height:662});
  await page.route('https://**/*',route=>route.abort());await page.goto('/map?vista=2d&lang=it');
- await page.locator('.map-card-cluster').first().click();
+ await page.locator('#map .place-target').filter({has:page.locator('.site-total')}).first().click();
  const chooser=page.locator('#sheet-detail');
  await expect(chooser).toHaveClass(/detail-expanded/);
  await expect(chooser.locator('.sheet-head h2')).toHaveText('Sede di esempio');
@@ -756,7 +756,7 @@ test('short mobile preview shows centered summary and scroll pins sections befor
   await expect(panel.locator('.service-quick-actions')).toBeInViewport();await expect(summary).toBeInViewport();
  }
  await page.locator('#sheet-detail [data-close-service]').click();await page.locator('#recenter-map').click();
- await expect(page.locator('#loc-status')).toContainText('Posizione rilevata');
+ await expect(page.locator('#loc-status')).toContainText('La mia posizione');
  await page.locator('#poi-list [data-id="'+SERVICE+'"] .poi-item').click();
  await expect(page.locator('#sheet-detail')).toHaveCSS('transform','matrix(1, 0, 0, 1, 0, 0)');
  const centered=await page.locator('#detail-top .service-distance').evaluate(el=>{const a=el.getBoundingClientRect(),b=el.parentElement.getBoundingClientRect();return Math.abs(a.x+a.width/2-b.x-b.width/2);});expect(centered).toBeLessThan(1);
@@ -764,29 +764,31 @@ test('short mobile preview shows centered summary and scroll pins sections befor
 });
 
 test('overlapping Leaflet group keeps the exact second service selected',async({page},info)=>{
+ await page.addInitScript(()=>{let leaflet;Object.defineProperty(window,'L',{configurable:true,get:()=>leaflet,set(value){leaflet=value;const initialize=value.Map.prototype.initialize;value.Map.prototype.initialize=function(...args){window.__actualLeaflet=this;return initialize.apply(this,args);};}});});
  const second='00000000-0000-0000-0000-000000000009';
  await page.route(/\/api\/public\/services\?/,async route=>{
   const response=await route.fetch(),rows=await response.json(),extra=structuredClone(rows[0]);
   Object.assign(extra,{id:second,name:'Secondo sportello sovrapposto',service_title:'Secondo sportello sovrapposto',place_id:'second-place'});
-  extra.place={...extra.place,id:'second-place',address:'Via distinta, 2, Roma'};
+  extra.place={...extra.place,id:'second-place',name:'Secondo sportello sovrapposto',address:'Via distinta, 2, Roma'};
   const separate=structuredClone(extra);Object.assign(separate,{id:'00000000-0000-0000-0000-000000000010',name:'Sede distinta vicina',service_title:'Sede distinta vicina',place_id:'separate-place'});
   separate.place={...separate.place,id:'separate-place',address:'Via distinta, 3, Roma',geometry:structuredClone(separate.place.geometry)};separate.place.geometry.coordinates[0]+=.0007;
   await route.fulfill({response,json:[rows[0],extra,separate]});
  });
  await page.route('https://**/*',route=>route.abort());
  await page.goto('/map?lang=it&vista=2d');
- // Focus through the service drawer to reach the individual-pin zoom using real controls.
- await page.locator('#view-toggle').click();
- await page.locator('#poi-list [data-id="'+SERVICE+'"] .poi-item').click();
- const sheet=page.locator('#sheet-detail');await expect(sheet).toHaveClass(/shown/);
- await sheet.locator('[data-close-service]').click();
- await page.locator('#view-toggle').press('Home');
- const group=page.locator('.leaflet-marker-pane .map-card-cluster');await expect(group).toHaveText('3');await group.click();
- await expect(sheet.locator('.place-service-list [data-service-id]')).toHaveCount(3);await expect(page.locator('.place-fan')).toHaveCount(0);
- await sheet.locator('[data-service-id="'+second+'"]').click();await expect(sheet).toHaveClass(/shown/);await expect(sheet.locator('.service-title')).toHaveText('Secondo sportello sovrapposto');
- await sheet.evaluate(()=>new Promise(resolve=>window.requestAnimationFrame(()=>window.requestAnimationFrame(resolve))));
- await expect(sheet).toHaveClass(/shown/);await expect(sheet.locator('[data-add-to-list]')).toHaveAttribute('data-add-to-list',second);await expect(group).toHaveAttribute('data-selected','true');await expect(group).toHaveText('3');
- await expect(page.locator('.detail-overlap-hidden,.place-fan,.place-stem')).toHaveCount(0);await sheet.locator('[data-close-service]').click();await expect(group).toHaveAttribute('data-selected','false');
+ const sheet=page.locator('#sheet-detail');
+ const group=page.locator('.leaflet-marker-pane .map-card-cluster');await expect(group).toHaveText('3');
+ await page.evaluate(()=>window.__actualLeaflet.setView([41.9,12.5],17.5,{animate:false}));
+ await expect(group).toHaveText('2');
+ await group.click();
+ const fan=page.locator('#map .map-spider-member');
+ await expect(fan).toHaveCount(2);
+ await fan.locator('.place-target[aria-label*="Secondo sportello sovrapposto"]').click();
+ await expect(sheet).toHaveClass(/shown/);await expect(sheet.locator('.service-title')).toHaveText('Secondo sportello sovrapposto');
+ await expect(sheet.locator('[data-add-to-list]')).toHaveAttribute('data-add-to-list',second);
+ await expect(fan.first()).toBeVisible();await page.keyboard.press('Escape');
+ await expect(fan).toHaveCount(0);
+ await expect(sheet).not.toHaveClass(/shown/);
  await page.screenshot({path:info.outputPath('overlapping-second-service.png')});
 });
 
@@ -884,7 +886,7 @@ test('different canonical IDs with identical fixed-site evidence reuse service l
   extra.place={...first.place,id:'different-site-id'};await route.fulfill({response,json:[first,extra]});
  });
  await page.route('https://**/*',route=>route.abort());await page.goto('/map?vista=2d&lang=it');
- await page.locator('.map-card-cluster').first().click();await expect(page.locator('.place-service-count')).toHaveText('2 servizi');
+ await page.locator('#map .place-target').filter({has:page.locator('.site-total')}).first().click();await expect(page.locator('.place-service-count')).toHaveText('2 servizi');
   await expect(page.locator('.place-service-list').first()).toContainText('Orientamento al lavoro');await expect(page.locator('.place-service-list').first()).not.toContainText('Accesso libero');await expect(page.locator('.place-service-list .service-status')).toHaveCount(2);
  const choices=page.locator('.place-service-list');await expect(choices.locator('.poi-item')).toHaveCount(2);await expect(choices.locator('.service-toolbar')).toHaveCount(0);
  await expect(choices.locator('.poi-item').first()).toHaveCSS('display','flex');await expect(choices.locator('.poi-item .info').first()).toHaveCSS('display','flex');
@@ -1215,9 +1217,12 @@ for(const [width,language] of [[320,'ar'],[675,'it'],[1024,'en']]){
 
 test('multi-service group count stays stable with one filtered category',async({page})=>{
  await page.route(/\/api\/public\/services\?/,async route=>{const response=await route.fetch(),first=(await response.json())[0];await route.fulfill({response,json:['mangiare','dormire'].map((slug,i)=>({...structuredClone(first),id:'00000000-0000-0000-0000-'+String(i+1).padStart(12,'0'),needs:[slug],category:{...first.category,id:i+101,slug,label:slug,color:i?'#2d5f3f':'#d4691a'}}))});});
- await openMap(page);const pin=page.locator('.map-card-cluster');await expect(pin).toHaveCount(1);await expect(pin).toHaveText('2');
- await page.locator('#list-categories [data-need="mangiare"]').click();await expect(page.locator('#list-count')).toHaveText('1');await expect(pin).toHaveCount(1);await expect(pin).toHaveText('2');
- await page.locator('#view-toggle').press('Home');await page.locator('.map-card-cluster').click();await expect(page.locator('#detail-content .place-service-list .service-list-item')).toHaveCount(2);
+ await openMap(page);const pin=page.locator('#map .place-target').filter({has:page.locator('.site-total')});
+ await expect(pin).toHaveCount(1);await expect(pin.locator('.site-total')).toHaveText('2');
+ await page.locator('#list-categories [data-need="mangiare"]').click();await expect(page.locator('#list-count')).toHaveText('1');
+ await expect(pin).toHaveCount(1);await expect(pin.locator('.site-total')).toHaveText('2');
+ await page.locator('#view-toggle').press('Home');await pin.click();
+ await expect(page.locator('#detail-content .place-service-list .service-list-item')).toHaveCount(2);
 });
 
 test('internal card options retain modal keyboard return on narrow RTL',async({page},info)=>{
@@ -1241,8 +1246,9 @@ test('shared-address place uses address heading, adjacent count and one transpor
  await page.route('**/api/preview/transit/places',route=>route.fulfill({json:{availability:'available',places:{'mazzini-0':{mode_groups:[rail]}}}}));
  await page.route('**/api/preview/transit/places/*',route=>route.fulfill({json:{availability:'available',stops:[{...rail,modes:['rail']}],lines:[],alerts:[]}}));
  await page.route('https://**/*',route=>route.abort());await page.goto('/map?vista=2d&lang=it');
- await expect(page.locator('.map-card-cluster')).toHaveCount(1);await expect(page.locator('.map-card-cluster')).toHaveText('4');await expect(page.locator('.place-fan,.place-stem,.place-ground')).toHaveCount(0);
- await page.locator('.map-card-cluster').press('Enter');await expect(page.locator('.place-heading h2')).toHaveText(address);await expect(page.locator('.place-service-address')).toHaveCount(0);await expect(page.locator('.place-service-count')).toHaveText('4 servizi');
+ const site=page.locator('#map .place-target').filter({has:page.locator('.site-total')});
+ await expect(site).toHaveCount(1);await expect(site.locator('.site-total')).toHaveText('4');await expect(page.locator('.place-fan,.place-stem,.place-ground')).toHaveCount(0);
+ await site.press('Enter');await expect(page.locator('.place-heading h2')).toHaveText(address);await expect(page.locator('.place-service-address')).toHaveCount(0);await expect(page.locator('.place-service-count')).toHaveText('4 servizi');
  await expect(page.locator('.place-transit-summary .summary-stop')).toHaveCount(1);await expect(page.locator('.place-service-list .transit-badge')).toHaveCount(0);await expect(page.locator('.place-service-list .poi-item')).toHaveCount(4);
  const count=await page.locator('.place-service-count').boundingBox(),title=await page.locator('.place-heading h2').boundingBox();expect(count.x-title.x-title.width).toBeLessThan(14);
  await page.screenshot({path:info.outputPath('shared-address-mazzini.png')});

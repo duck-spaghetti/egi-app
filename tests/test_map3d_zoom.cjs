@@ -20,6 +20,7 @@ const {environment}=require('./module_fixture.cjs');
   fire(k){for(const f of this.handlers[k]||[])f();}addControl(c){c.onAdd?.(this);}
   getCenter(){return {lat:41.9,lng:12.5};}getPitch(){return 45;}getZoom(){return this.zoom;}getMaxZoom(){return 19;}jumpTo(options){this.last=options;}
   project([x,y]){return {x:600+(x-12.5)*30000+panX,y:400+(y-41.9)*30000+panY};}
+  unproject([x,y]){return {lng:12.5+(x-600-panX)/30000,lat:41.9+(y-400-panY)/30000};}
   getContainer(){return container;}remove(){}
  }
  class Marker{
@@ -54,7 +55,7 @@ const {environment}=require('./module_fixture.cjs');
  gl.zoom=13.9;gl.fire('move');flush();assert.equal(buttons[0].textContent,'3');assert.equal(buttons[0].getAttribute('aria-current'),'true','selected member stays identifiable in the group');
  gl.zoom=17;gl.fire('move');gl.fire('moveend');assert.equal(frames.size,0,'settled layout cancels pending gesture work');
  assert(events.some(([type])=>type==='cameraChanged'),'settled movements report the camera for the recenter control');
- gl.zoom=18.5;const choices=events.filter(([type])=>type==='choose').length;buttons[0].click();assert.equal(events.filter(([type])=>type==='choose').length,choices,'geographic clusters never open a group sheet');assert.equal(gl.last.zoom,19,'zoom stops at the engine maximum');
+ gl.zoom=18.5;const choices=events.filter(([type])=>type==='choose').length;const camera=gl.last;buttons[0].click();assert.equal(events.filter(([type])=>type==='choose').length,choices,'fan does not open a group sheet');assert.equal(gl.last,camera,'service-scale clusters expand without camera zoom');assert.equal(gl.zoom,18.5);gl.fire('movestart');gl.fire('moveend');assert.equal(map.markerCount(),1,'manual movement dismisses the fan');
  for(let i=0;i<20;i++){gl.fire('move');assert.equal(frames.size,0,'layout uses the map render frame, not a second RAF');map.servicesVisible(false);assert.equal(frames.size,0);map.servicesVisible(true);assert.equal(map.markerCount(),1);}
  gl.fire('move');assert.equal(frames.size,0,'layout uses the map render frame, not a second RAF');map.dispose();assert.equal(frames.size,0);
  gl.fire('move');assert.equal(frames.size,0,'disposed map never schedules late work');

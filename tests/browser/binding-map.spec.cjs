@@ -383,10 +383,10 @@ test('report popup stays readable at 320 pixels with Arabic and enlarged text',a
 
 
 test('disabled management action has opaque styling and separate spacing',async({page})=>{
- const errors=await fixture(page);await page.setViewportSize({width:319,height:649});await page.goto(path('3d','&servizio='+id(1)+'&binding='+id(11)));
+ const errors=await fixture(page);await page.emulateMedia({reducedMotion:'reduce'});await page.setViewportSize({width:319,height:649});await page.goto(path('3d','&servizio='+id(1)+'&binding='+id(11)));
  const claim=page.locator('.service-end-actions .claim-service'),report=page.locator('.service-end-actions .report-error');await expect(claim).toBeDisabled();
  const treatment=await claim.evaluate(node=>{const style=window.getComputedStyle(node);return {background:style.backgroundColor,opacity:style.opacity};});expect(treatment).toEqual({background:'rgb(236, 235, 230)',opacity:'1'});
- const a=await claim.boundingBox(),b=await report.boundingBox();expect(b.y-a.y-a.height).toBeGreaterThanOrEqual(11);expect(errors).toEqual([]);
+ await expect.poll(()=>claim.evaluate(node=>{const a=node.getBoundingClientRect(),b=node.parentElement.querySelector('.report-error').getBoundingClientRect();return b.top-a.bottom;})).toBeGreaterThanOrEqual(11);expect(errors).toEqual([]);
 });
 
 test('wrapped labels have equal text-to-icon gaps on either side',async({page})=>{
