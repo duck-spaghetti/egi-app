@@ -170,6 +170,7 @@
       "no_date": "Data no indicada",
       "original": "Obre la font original",
       "fragment_unavailable": "La referència es conserva, però aquest passatge no està disponible.",
+      "no_excerpt": "sense extracte",
       "unavailable": "Font no disponible per a aquesta versió o amb els permisos actuals.",
       "stale": "La versió ha canviat. Torna a carregar el context per consultar-ne les fonts.",
       "kind": {

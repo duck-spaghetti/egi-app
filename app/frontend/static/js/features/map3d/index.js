@@ -36,7 +36,7 @@ export function createMap3d({context,sites,describe,emit,maplibre,pmtiles,transl
   devicePixelRatio=globalThis.devicePixelRatio||1,origin=globalThis.location?.origin||"",
   frame=globalThis.requestAnimationFrame?.bind(globalThis),cancelFrame=globalThis.cancelAnimationFrame?.bind(globalThis),
   clock=()=>globalThis.performance?.now?.()??Date.now(),heap=()=>globalThis.performance?.memory?.usedJSHeapSize??null}) {
- let expandedKey=null,previousSelected=null,fanKey=null;
+ let expandedKey=null,previousSelected=null,fanKey=null,fanCameraMove=false;
  let state={},entries=[],visible=true,disposed=false,namesDirty=false,transportScene=null,bridgeScene=null;
  const runtime={map:null,markers:new Map(),positions:[],positionKey:null,bounds:null,cleanups:[]};
  const t=(key,fallback)=>translate(key,{},fallback);
@@ -76,8 +76,9 @@ export function createMap3d({context,sites,describe,emit,maplibre,pmtiles,transl
    event.egiReferencePicked=true;
    emit("pickedReference",{lat:event.lngLat.lat,lng:event.lngLat.lng,label:t("map.position","La mia posizione")});
   });
-  map.on("movestart",()=>{if(fanKey){fanKey=null;render();}});
-  map.on("moveend",render);
+  map.on("movestart",()=>{if(fanKey&&!fanCameraMove){fanKey=null;render();}});
+  map.on("moveend",()=>{fanCameraMove=false;render();});
+  for(const name of ['dragstart','zoomstart','rotatestart','pitchstart'])map.on(name,()=>{fanCameraMove=false;if(fanKey){fanKey=null;render();}});
   const cameraChanged=()=>{const point=map.getCenter();emit('cameraChanged',{lat:point.lat,lng:point.lng});};map.on('move',cameraChanged);map.on('moveend',cameraChanged);
   map.on("move",queueNameLayout);
   map.on("render",flushNameLayout);
@@ -204,10 +205,14 @@ export function createMap3d({context,sites,describe,emit,maplibre,pmtiles,transl
  function attach(factory){return factory(runtime.map,{maplibre,transportScene});}
  function center(lat,lng){if(runtime.map&&contains(lat,lng))move({center:[lng,lat],zoom:Math.max(runtime.map.getZoom(),15)});}
  /** Centre an opened service at z17.5, tilted; reduced motion jumps immediately. */
- function focusService(lat,lng){if(fanKey&&[...runtime.markers.values()].some(e=>e.data.spider&&e.data.site.lat===lat&&e.data.site.lng===lng))return;
+ function focusService(lat,lng){
   if(!runtime.map||!contains(lat,lng))return;
+  const candidates=fanKey?[...runtime.markers.values()].filter(e=>e.data.spider&&e.data.site.lat===lat&&e.data.site.lng===lng):[];
+  const fan=candidates.find(e=>e.data.site.key===expandedKey)||candidates.find(e=>e.data.site.serviceIds.includes(String(state.selectedId)))||candidates[0];
+  runtime.map.stop?.();fanCameraMove=Boolean(fan);
   const box=runtime.map.getContainer?.();const width=box?.clientWidth||725,height=box?.clientHeight||741;
-  move({center:[lng,lat],zoom:17.5,pitch:runtime.map.getPitch(),offset:width>=960?[Math.min(220,width*.18),0]:[0,-height*.25],duration:reduceMotion?0:650});
+  move({center:fan?fan.data.lngLat:[lng,lat],zoom:fan?runtime.map.getZoom():17.5,pitch:runtime.map.getPitch(),offset:width>=960?[Math.min(220,width*.18),0]:[0,-height*.25],duration:reduceMotion?0:650});
+  if(!runtime.map.isMoving?.())fanCameraMove=false;
  }
  function servicesVisible(value){visible=Boolean(value);render();}
  function dispose(){

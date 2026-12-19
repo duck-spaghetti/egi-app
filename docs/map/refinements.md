@@ -455,8 +455,9 @@ measurement for centering.
 
 Pointer/touch-driven focus transfers do not draw keyboard rings on markers or sheet
 controls. Keyboard interaction restores visible focus, including Escape return from
-an expanded overlap group. Opening a member's chooser/detail retains the fan and
-camera; ordinary map movement, outside dismissal and Escape still close it.
+an expanded overlap group. Opening a member's chooser/detail recenters its displayed pin while retaining the
+fan and current zoom. The camera owner distinguishes this programmatic pan from
+user movement; ordinary map movement, outside dismissal and Escape still close it.
 
 Description references follow the description text. Timetable references follow
 rendered timetable values, preserving all contributing schedule occurrence indexes.
@@ -466,10 +467,19 @@ weekly runs of four or more adjacent days use a compact range. Equal weekday set
 share their time ranges. A literal restatement is removed only when its explicit
 weekday/time set matches the structured facts; remaining prose stays as a note
 below. Unmatched or differently scoped text remains visible. Raw facts and retained
-source quotations are not edited. Days without declared slots are not inferred closed.
+source quotations are not edited. The today label is “Oggi, <weekday>”. Days without slots are shown closed only
+when all supplied schedules form an unqualified normalized service/delivery week.
+Unresolved, contact-only, appointment or otherwise partial scopes remain unknown.
+Overnight carry from the previous day is retained before inferring closure.
 
 Scope alerts have a yellow indicator with an orange border. Opening one reveals
 its explanation below the field in normal flow, inside the drawer scroll area.
 The generic publisher gratuità review note is kept there; the price label remains
 “Gratuito”. Concrete price qualifications remain in the value. Desktop +/− controls
 are removed; rotation, compass, 2D/3D and native zoom gestures are retained.
+
+When a source has both quoted passages and associations without a retained excerpt,
+the evidence popup starts with an available passage. All associations remain in
+the selector; entries without an excerpt are explicitly marked. Opening one still
+reports the missing excerpt rather than fabricating a quotation or treating it as
+a permissions failure. No provider, source archive or stored evidence is changed.

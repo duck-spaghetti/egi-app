@@ -12,11 +12,12 @@ export function createFieldEvidence({loader,scope,translate:t}){
  function unavailable(error){return t(error?.code==='catalogue_changed'?'map.evidence.stale':'map.evidence.unavailable',{},error?.code==='catalogue_changed'?'La versione è cambiata. Ricarica il contesto per consultare le fonti.':'Fonte non disponibile per questa versione o per i permessi attuali.');}
  function originalLink(value){try{const url=new URL(value);return ['http:','https:'].includes(url.protocol)&&!url.username&&!url.password?url.href:null;}catch{return null;}}
  /** Opening a reference reads one retained passage, never a full capture or a sibling's evidence. */
- function open(button,refs,numbers,poi,language,current){
+ function open(button,references,numbers,poi,language,current){
+  const refs=[...references].sort((a,b)=>Number(b.availability==='available')-Number(a.availability==='available'));
   if(!current())return;dialog?.remove();const own=document.createElement('dialog');dialog=own;own.className='collection-dialog r2-evidence-dialog map-evidence-dialog';own.setAttribute('aria-labelledby','map-evidence-title');
   const number=numbers.get(String(refs[0].source_id));
   own.innerHTML=`<header><h2 id="map-evidence-title">${escapeHtml(refs[0].source_name||t('map.evidence.title',{},'Fonte'))} <bdi>[${number}]</bdi></h2><button type="button" data-evidence-close aria-label="${escapeHtml(t('common.close',{},'Chiudi'))}">×</button></header>
-   ${refs.length>1?`<label>${escapeHtml(t('map.evidence.passage',{},'Passaggio della fonte'))}<select data-evidence-passage>${refs.map((ref,index)=>`<option value="${index}">${index+1}</option>`).join('')}</select></label>`:''}<article data-evidence-body role="status"></article>`;
+   ${refs.length>1?`<label>${escapeHtml(t('map.evidence.passage',{},'Passaggio della fonte'))}<select data-evidence-passage>${refs.map((ref,index)=>`<option value="${index}">${index+1}${ref.availability==='available'?'':' · '+escapeHtml(t('map.evidence.no_excerpt',{},'senza estratto'))}</option>`).join('')}</select></label>`:''}<article data-evidence-body role="status"></article>`;
   document.body.append(own);const body=own.querySelector('[data-evidence-body]');let passageGeneration=0,read=null;
   async function passage(index){
    const selected=refs[index],request=++passageGeneration;read?.abort();read=new AbortController();

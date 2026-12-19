@@ -4,7 +4,7 @@ import {clusterSites,updateGroupButton,clusterKey,expandCluster,canExpandCluster
 /** Own the lightweight Leaflet renderer, sharing identities, footprints and chooser with GL. */
 export function createMap({context,sites,describe,emit,translate=(_key,_params,fallback)=>fallback,leaflet=L}){
  const L=leaflet,runtime={map:null,markersLayer:null,cityBounds:null,positions:[],positionKey:null};
- let state={},entries=new Map(),currentSites=[],expandedKey=null,previousSelected=null,fanKey=null;
+ let state={},entries=new Map(),currentSites=[],expandedKey=null,previousSelected=null,fanKey=null,fanCameraMove=false;
  function initMap(){
   runtime.cityBounds=L.latLngBounds([Number(context.boundsSouth),Number(context.boundsWest)],[Number(context.boundsNorth),Number(context.boundsEast)]);
   const center=[Number(context.latitude),Number(context.longitude)];
@@ -14,7 +14,8 @@ export function createMap({context,sites,describe,emit,translate=(_key,_params,f
   runtime.markersLayer=L.layerGroup();runtime.markersLayer.addTo(map);
   const minimum=()=>map.setMinZoom(Math.max(9,map.getBoundsZoom(runtime.cityBounds,true,[18,18])));minimum();map.on('resize',minimum);map.setMaxBounds(runtime.cityBounds);map.panInsideBounds(runtime.cityBounds,{animate:false});
   map.on('click',event=>{if(event.originalEvent?.target?.closest?.('.place-marker,.map-card-cluster'))return;expandedKey=null;fanKey=null;renderMarkers();emit('dismissPlace');if(state.choosingReference)emit('pickedReference',{lat:event.latlng.lat,lng:event.latlng.lng,label:translate('map.position',{},'La mia posizione')});});
-  map.on('movestart zoomstart',()=>{if(fanKey){fanKey=null;renderMarkers();}});
+  map.on('movestart zoomstart',()=>{if(fanKey&&!fanCameraMove){fanKey=null;renderMarkers();}});
+  map.on('dragstart',()=>{fanCameraMove=false;if(fanKey){fanKey=null;renderMarkers();}});
   map.on('move zoomend resize',renderMarkers);
   map.on('move moveend',()=>{const point=map.getCenter();emit('cameraChanged',{lat:point.lat,lng:point.lng});});
  }
@@ -57,7 +58,17 @@ export function createMap({context,sites,describe,emit,translate=(_key,_params,f
  function contains(lat,lng){return runtime.cityBounds?runtime.cityBounds.contains(L.latLng(lat,lng)):true;}
  function update(snapshot,list){state=snapshot;currentSites=siteMarkers(list,{sites,describe,translate,selectedId:state.selectedId}).map(site=>({...site,key:site.viewKey||site.serviceIds.slice().sort().join(',')}));if(state.selectedId!==previousSelected){previousSelected=state.selectedId;expandedKey=null;}renderMarkers();}
  function center(lat,lng){if(runtime.map&&contains(lat,lng))runtime.map.setView([lat,lng],13);}
- function focusService(lat,lng){if(fanKey&&[...entries.values()].some(e=>e.group.spider&&e.group.site.lat===lat&&e.group.site.lng===lng))return;if(!runtime.map||!contains(lat,lng))return;const size=runtime.map.getSize();runtime.map.setView([lat,lng],Math.max(runtime.map.getZoom(),16),{animate:false});runtime.map.panBy(size.x>=960?[-Math.min(220,size.x*.18),0]:[0,size.y*.25],{animate:false});}
+ /** Recenter a fan member without changing zoom or dismissing the open fan. */
+ function focusService(lat,lng){
+  if(!runtime.map||!contains(lat,lng))return;
+  const candidates=fanKey?[...entries].filter(([,e])=>e.group.spider&&e.group.site.lat===lat&&e.group.site.lng===lng):[];
+  const fan=(candidates.find(([key])=>key===expandedKey)||candidates.find(([,e])=>e.group.site.serviceIds.includes(String(state.selectedId)))||candidates[0])?.[1];
+  const target=fan?fan.group.lngLat:[lng,lat],size=runtime.map.getSize();
+  fanCameraMove=Boolean(fan);
+  try{runtime.map.setView(target.slice().reverse(),fan?runtime.map.getZoom():Math.max(runtime.map.getZoom(),16),{animate:false});runtime.map.panBy(size.x>=960?[-Math.min(220,size.x*.18),0]:[0,size.y*.25],{animate:false});}
+  finally{fanCameraMove=false;}
+ }
+
  function dispose(){entries.clear();currentSites=[];const container=runtime.map?.getContainer?.();runtime.map?.remove();if(container){String(container.className).split(/\s+/).filter(name=>name.startsWith('leaflet-')).forEach(name=>container.classList.remove(name));container.removeAttribute('tabindex');}runtime.map=null;runtime.markersLayer=null;runtime.positions=[];}
  return {mount:initMap,update,attach:factory=>factory(runtime.map),center,focusService,contains,invalidate:()=>runtime.map?.invalidateSize(),clearSelection(){expandedKey=null;fanKey=null;renderMarkers();},servicesVisible(visible){if(visible)runtime.map.addLayer(runtime.markersLayer);else runtime.map.removeLayer(runtime.markersLayer);},dispose};
 }

@@ -300,6 +300,7 @@
       "no_date": "Date non indiquée",
       "original": "Ouvrir la source originale",
       "fragment_unavailable": "La référence est conservée, mais ce passage est indisponible.",
+      "no_excerpt": "sans extrait",
       "unavailable": "Source indisponible pour cette version ou vos autorisations actuelles.",
       "stale": "La version a changé. Rechargez le contexte pour consulter ses sources.",
       "kind": {

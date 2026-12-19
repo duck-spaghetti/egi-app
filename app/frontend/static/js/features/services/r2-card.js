@@ -109,16 +109,18 @@ export function r2Hours(raw, {sectionId='orari',now=new Date(),timezone='Europe/
   if(normalized(s)){
    for(const v of s.intervals){
     const key=JSON.stringify([purpose(s),title,clock(v)]);
-    if(!groups.has(key))groups.set(key,{text:clock(v),purpose:purpose(s),title,days:[],evidence:[],keys:[],note:null});
+    if(!groups.has(key))groups.set(key,{text:clock(v),purpose:purpose(s),carryEnd:v.overnight||v.start>v.end?v.end:null,title,days:[],evidence:[],keys:[],note:null});
     const group=groups.get(key);group.days.push(v.weekday);group.evidence.push(...(s.evidence||[]));group.keys.push(i);
     if(note){group.note=note;group.keys.push(...note.keys);group.evidence.push(...note.evidence);}
    }
   }else if(!note?.keys.includes(i))groups.set('text:'+i,{text:s.text||s.intervals?.map(v=>`${days[v.weekday-1]} ${clock(v)}`).join('; ')||'Orario non indicato',title,days:[],evidence:s.evidence,keys:[i]});
  }
  const weekday=new Intl.DateTimeFormat('en-US',{timeZone:timezone,weekday:'short'}).format(now),today=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].indexOf(weekday)+1;
- const todaySlots=[...groups.values()].filter(g=>g.days.includes(today)),todayKnown=[...groups.values()].some(g=>g.days.length);
+ const previous=today===1?7:today-1;
+ const todaySlots=[...groups.values()].flatMap(g=>[...(g.days.includes(today)?[g]:[]),...(g.days.includes(previous)&&g.carryEnd&&g.carryEnd!=='00:00'?[{title:g.title,text:'00:00–'+g.carryEnd}]:[])]),todayKnown=[...groups.values()].some(g=>g.days.length);
+ const weeklyComplete=schedules.length>0&&schedules.every(s=>normalized(s)&&['service','delivery'].includes(s.scope)&&!s.appointment_required);
  const todayName=new Intl.DateTimeFormat('it',{timeZone:timezone,weekday:'long'}).format(now);
- const todayHtml=todayKnown?`<p class="r2-hours-today"><strong>${escapeHtml(todayName.charAt(0).toUpperCase()+todayName.slice(1))}:</strong> ${todaySlots.length?todaySlots.map(g=>escapeHtml((g.title?g.title+': ':'')+g.text)).join(', '):'Orari non indicati'}</p>`:'';
+ const todayHtml=todayKnown?`<p class="r2-hours-today"><strong>Oggi, ${escapeHtml(todayName.charAt(0).toUpperCase()+todayName.slice(1))}:</strong> ${todaySlots.length?todaySlots.map(g=>escapeHtml((g.title?g.title+': ':'')+g.text)).join(', '):weeklyComplete?'Chiuso':'Orari non indicati'}</p>`:'';
  const unassigned=['mixed_parent_timetable_unassigned','source_timetable_attribution_pending'].some(code=>raw.normalization?.pending?.includes(code));
  const warning=schedules.some(s=>s.review_state)?'<h4>Orari discordanti</h4><p>Sono presenti indicazioni diverse. Verifica gli orari con il servizio.</p>':'';
  const variants=(d.variants||[]).filter(v=>v.field==='/schedules').map(v=>`<details class="r2-variants"><summary>Altri orari conservati dalle fonti</summary>${v.values.map(slots=>`<p>${escapeHtml(Array.isArray(slots)?[...new Set(slots.map(slot=>slot.text||''))].join('; '):typeof slots==='string'?slots:JSON.stringify(slots))}</p>`).join('')}${evidence('variant:'+d.variants.indexOf(v),v.evidence)}</details>`).join('');
