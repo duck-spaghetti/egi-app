@@ -32,7 +32,8 @@ before a signal is sent. macOS's Python launcher may exec Python.app, so identit
 uses creation time and exact script arguments rather than the launcher filename.
 Healthy owned servers are reused. Stale/reused PIDs, foreign listeners, changed
 origin/target and startup failures return nonzero; no automatic port change, foreign
-kill or deletion occurs. Logs persist in `.local/preview/server.log`. Stop affects
+kill or deletion occurs. Logs persist in `.local/preview/runs/<preview-id>/server.log`. A detached
+stream redactor sanitizes child output before persistence. Stop affects
 only the verified web process; it never removes browser storage or canonical data.
 
 ## Browser recovery
