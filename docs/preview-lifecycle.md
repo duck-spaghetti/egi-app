@@ -68,7 +68,10 @@ missing fragment. An unprobed catalogue is never reported as verified.
 For a real app backend, start with `--config PATH`. The private JSON contains
 `schema_version: 1`, `target`, `port`, `canonical`, and optionally
 `required_environment` (EGI_ variable names) and `required_capabilities`
-(currently `source_evidence`). Restart validates this plan before stopping
+(currently `source_evidence`). For this capability select
+`app.backend.api.community.local:build` and specify the exact `owned_database`.
+Preflight checks the configured Unix socket, database identity, SQL function
+and execute privilege in a read-only transaction before restart. Restart validates this plan before stopping
 anything. The receipt binds the running process, input fingerprint and
 configuration identity. Configuration values and probe headers are never printed.
 Reserved Map, database and other-session ports cannot be selected.

@@ -66,6 +66,8 @@ generated-PDF stages. See [browser verification](docs/browser-verification.md). 
 checks through identified provider commands; see [Integration verification](docs/integration-verification.md).
 Exit codes:0 passed,1 failed,2 prerequisite-blocked. JSON schema1 includes source
 commit, observed per-check state, named Python outcomes, reasons and durations.
+See [Map environment checks](docs/map-environment-checks.md) for isolated Map acceptance, run identities and preview operations.
+
 Quick is not evidence of Complete success. Native desktop print remains separate.
 
 The approved workspace execution record is

@@ -57,7 +57,7 @@ def run(name, command, root, *, timeout=300, environment=None):
     except (OSError, subprocess.TimeoutExpired) as error:
         return Check(name, "blocked", type(error).__name__, round(time.monotonic()-started, 3))
     output = result.stdout + result.stderr
-    artifact = retained_output(root, name, output) if result.returncode else None
+    artifact = retained_output(root, name, output) if output else None
     excerpt, truncated = public_excerpt(output, root)
     return Check(name, "passed" if result.returncode == 0 else "failed",
                  excerpt if result.returncode else "",
@@ -107,6 +107,7 @@ def report(repository, profile, root, checks, *, invocation=None):
             "run": {**invocation, "ended_at": utc_now(), "profile": profile,
                     "artifact_directory": ".local/checks/runs/" + invocation["id"]},
             "case_counts": case_counts(checks),
+            "case_counts_complete": all(check.tests is not None for check in checks),
             "counts": {key: sum(item.status == key for item in checks)
                        for key in ("passed", "failed", "blocked", "skipped")},
             "seconds": round(sum(item.seconds for item in checks), 3),

@@ -87,6 +87,32 @@ def available(port):
             return False
 
 
+def evidence_preflight(plan):
+    """Verify the configured owned socket and function in a read-only transaction."""
+    import psycopg
+    host = os.environ.get('PGHOST', '')
+    database = os.environ.get('PGDATABASE', '')
+    port = os.environ.get('PGPORT', '5432')
+    expected = plan.get('owned_database')
+    if (not host.startswith('/') or ',' in host or os.environ.get('PGHOSTADDR')
+            or os.environ.get('PGSERVICE') or port in ('55126', '55132')
+            or not expected or database != expected or not database.startswith(('egi_preview', 'egi_test', 'egi_lane_b_preview'))):
+        raise RuntimeError('Explicit owned socket database is required for evidence preflight')
+    try:
+        with psycopg.connect(host=host, dbname=database, port=port, connect_timeout=4) as db:
+            db.execute('SET TRANSACTION READ ONLY')
+            name, address, actual_port, installed = db.execute(
+                "SELECT current_database(), inet_server_addr(), current_setting('port'), "
+                "CASE WHEN to_regprocedure('editorial.catalogue_field_evidence(text,uuid,uuid,uuid,uuid,jsonb,text,text)') IS NULL "
+                "THEN false ELSE has_function_privilege(current_user, "
+                "to_regprocedure('editorial.catalogue_field_evidence(text,uuid,uuid,uuid,uuid,jsonb,text,text)'), 'EXECUTE') END"
+            ).fetchone()
+            if name != expected or address is not None or actual_port in ('55126', '55132') or not installed:
+                raise RuntimeError('Evidence function or permission unavailable on selected owned database')
+    except psycopg.Error:
+        raise RuntimeError('Owned evidence database preflight unavailable') from None
+
+
 def configuration_identity(target, port, path=None):
     """Validate the selected private plan before any lifecycle mutation."""
     if port in (4328, 4335, 55126, 55128, 55130, 55132) or not 1024 <= port <= 65535:
@@ -101,7 +127,7 @@ def configuration_identity(target, port, path=None):
             raise RuntimeError('Invalid private environment requirements')
         if any(not os.environ.get(key) for key in required):
             raise RuntimeError('Required private preview configuration is unavailable')
-    elif target == 'app.backend.main:app':
+    elif target in ('app.backend.main:app', 'app.backend.api.community.local:build'):
         raise RuntimeError('An explicit private preview configuration is required')
     if target == 'app.backend.main:app':
         sys.path.insert(0, str(ROOT))
@@ -112,14 +138,21 @@ def configuration_identity(target, port, path=None):
     required_caps = plan.get('required_capabilities', [])
     if not isinstance(required_caps, list) or not set(required_caps) <= {'source_evidence'}:
         raise RuntimeError('Unknown required preview capability')
-    if target == 'app.backend.main:app' and 'source_evidence' in required_caps and not cfg.editorial:
-        raise RuntimeError('Required source evidence capability is not configured')
-    observed = {'plan': plan, 'environment': {key: os.environ[key] for key in plan.get('required_environment', [])}}
+    if 'source_evidence' in required_caps:
+        if target != 'app.backend.api.community.local:build':
+            raise RuntimeError('Source evidence requires the local Community composition')
+        evidence_preflight(plan)
+    keys = list(plan.get('required_environment', []))
+    if target == 'app.backend.api.community.local:build':
+        keys.extend(('PGHOST', 'PGPORT', 'PGDATABASE', 'EGI_LOCAL_OPERATOR_ACTOR', 'EGI_LOCAL_DEFAULT_PREPARATION'))
+    observed = {'plan': plan, 'environment': {key: os.environ.get(key) for key in keys}}
     return hashlib.sha256(json.dumps(observed, sort_keys=True).encode()).hexdigest()
 
 
 def classify_probe(status, body, reference=False):
     """Distinguish read-only evidence failures without exposing response content."""
+    if status == 503 and body.get('error') == 'field_evidence_unavailable':
+        return 'missing-installation'
     if status in (401, 403):
         return 'insufficient-permission'
     if status == 409:
@@ -147,7 +180,11 @@ def probe(receipt, path):
         with opener.open(request, timeout=3) as response:
             status, body = response.status, json.loads(response.read(65536))
     except urllib.error.HTTPError as error:
-        status, body = error.code, {}
+        status = error.code
+        try:
+            body = json.loads(error.read(65536))
+        except (ValueError, TypeError):
+            body = {}
     return classify_probe(status, body, 'reference=' in route)
 
 
@@ -268,6 +305,8 @@ def serve(target, port):
     import uvicorn
     module, name = target.split(':')
     application = getattr(importlib.import_module(module), name)
+    if target == 'app.backend.api.community.local:build':
+        application = application(catalogue=True)
 
     async def owned(scope, receive, send):
         """Expose no app credentials or data through the ownership probe."""

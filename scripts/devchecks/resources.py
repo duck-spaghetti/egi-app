@@ -416,7 +416,7 @@ def run_check(name, command, root, *, timeout=300, environment=None):
                                        start_new_session=True)
             try:
                 stdout, stderr = process.communicate(timeout=timeout)
-                output = (stdout + stderr)[-4000:]
+                output = stdout + stderr
                 state = 'passed' if process.returncode == 0 else 'blocked' if process.returncode == 2 else 'failed'
                 if state != 'passed':
                     receipt = preserve_failure(scope, scope.path, RuntimeError(output))
@@ -431,6 +431,6 @@ def run_check(name, command, root, *, timeout=300, environment=None):
         state, output = 'blocked', output + '\n' + str(error)
     from .report import public_excerpt, retained_output
     excerpt, truncated = public_excerpt(output, root)
-    artifact = retained_output(root, name, output) if state != 'passed' else None
+    artifact = retained_output(root, name, output) if output else None
     return Check(name, state, excerpt, round(time.monotonic() - started, 3),
                  diagnostics=artifact, truncated=truncated)

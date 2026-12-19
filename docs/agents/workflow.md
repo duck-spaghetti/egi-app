@@ -5,12 +5,12 @@ govern this Map branch. Use [GitHub tracker conventions](issue-tracker.md) for l
 state and retained history. Publication never authorizes implementation or delivery.
 
 Preserve the development cycle: exploration → grilling → specification → tickets →
-implementation → final review. Each phase ends at a user gate. Reuse the execution
+implementation → final review. Phase gates follow the current user-approved execution record. Reuse the execution
 mode and delivery grant already approved for the milestone; the current Map grant
 permits local Conventional Commits only, with no push, PR or merge.
 
 Within approved implementation scope, verify the actual changed state, correct
-issues and maintain affected docs. Whole-set work receives its agreed final in-depth
+issues and maintain affected docs. Whole-set work proceeds through approved dependencies and receives its agreed final in-depth
 review and human acceptance; do not mark In Review work Done through migration.
 New dependencies, architecture/API/schema changes, expanded scope or weaker
 acceptance return to the user. Preserve unrelated work and retained environments.

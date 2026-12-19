@@ -1,7 +1,9 @@
 # EGI application instructions
 
-Before working in this directory, read and follow the shared workspace
-[AGENTS.md](../AGENTS.md) and the documents it conditionally references.
+Read the selected checkout's [development guide](README.md) and
+[Map environment checks](docs/map-environment-checks.md) for check and preview
+operations. Workspace instructions apply when the workspace is available.
+The [workspace index](../AGENTS.md) is a reference outside this component checkout.
 Keep this component in the `project_egi` workspace so these pointers resolve.
 
 This directory contains the implemented read-only Helpinet/transport preview,
@@ -29,3 +31,10 @@ other draft dependencies require their own approved scope.
 No AI attribution in commits, pull requests or issues (no `Co-Authored-By` trailer for
 Claude, Codex or another assistant, no "Generated with …" line); see the workspace
 [AGENTS.md](../AGENTS.md#commit-attribution).
+
+## Current navigation
+
+Use [workflow](docs/agents/workflow.md) for execution boundaries and
+[capability routing](docs/agents/capability-routing.md) for tool selection.
+The private workspace checkpoint records the current agreement and evidence.
+A documentation worktree is a reference until its changes are integrated.

@@ -58,6 +58,8 @@ def checks(root, profile):
         for path in sources:
             yield run("syntax:" + str(path.relative_to(root)), [node, "--check", path], root)
         eslint = root / "node_modules/.bin/eslint"
+        if not eslint.exists() and os.environ.get('EGI_NODE_TOOLS'):
+            eslint = Path(os.environ['EGI_NODE_TOOLS']) / '.bin/eslint'
         if not eslint.exists():
             yield Check("eslint", "blocked", "Approved dev dependency missing; run npm ci")
         else:

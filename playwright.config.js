@@ -1,5 +1,6 @@
 /** Isolated synthetic app; real visitor profiles and existing previews are never reused. */
-import {defineConfig} from '@playwright/test';
+import {createRequire} from 'node:module';
+const {defineConfig}=createRequire(import.meta.url)('@playwright/test');
 const quote = value => "'" + value.replaceAll("'", "'\\''") + "'";
 const port = process.env.EGI_BROWSER_PORT || '4341';
 if (!/^\d+$/.test(port) || Number(port) < 1 || Number(port) > 65535) throw new Error('Invalid isolated browser port');
