@@ -27,6 +27,7 @@ async function fixture(page,{extraContacts=false,extraRefinements=false,denseMar
   if(url.pathname.endsWith('/tassonomia'))return route.fulfill({json:{...snapshot,vocabulary:{categories:[{code:'cibo',label:'Cibo',color:'#c60'}],concepts:[{key:'P',code:'P',category:'cibo',label:'Pasti pronti'},{key:'Q',code:'Q',category:'cibo',label:'Generi alimentari'}]}}});
   if(parent){const sites=parent.places.map((p,i)=>({...p,inherited_keys:[],effective:facts(p.filter_facts.prestations[0].code,'+39060000'+(i+1),i?'11:00':'09:00')}));
    if(richHours)for(const site of sites){site.effective.schedules=[{scope:'service',text:'Colazione da Lunedì a Sabato 8:30-10:00',intervals:[1,2,3,4,5,6].map(weekday=>({weekday,start:'08:30',end:'10:00'}))}];site.effective.costs=[{state:'free',scope:'unknown',text:'Publisher gratuito:true; applicability/conditions unresolved'}];}
+   if(richHours==='literal')for(const site of sites)site.effective.schedules=[1,2,3,4,5].flatMap(weekday=>[['09:00','12:00'],['13:00','16:00']].map(([start,end])=>({scope:'service',text:['lun','mar','mer','gio','ven'][weekday-1]+': '+start+'–'+end,intervals:[{weekday,start,end}]})));
    if(extraContacts)sites[0].effective.contacts.push({channel:'phone',value:'+3906123456'},{channel:'email',value:'office@example.org'},{channel:'website',value:'https://example.org'});
    return route.fulfill({json:{...snapshot,item:parent,details:{description:'Parent description',prestations:[offer('P')],contacts:[],schedules:[],conditions:[],costs:[]},site_context:{common:{},sites}}});}
   return route.fulfill({json:{...snapshot,items:dataRows,result_counts:{services_total:dataRows.length},coverage:{total:dataRows.length,offset:0,limit:200,next_offset:null,complete:true}}});
@@ -404,4 +405,13 @@ for(const width of [373,1046])test('clean schedules warnings and pointer focus '
  const bounds=await popup.boundingBox(),icon=await indicator.boundingBox();expect(bounds.y).toBeGreaterThanOrEqual(icon.y+icon.height);expect(bounds.x+bounds.width).toBeLessThanOrEqual(width);
  expect(await indicator.locator('span').evaluate(node=>window.getComputedStyle(node).backgroundColor)).toBe('rgb(255, 228, 139)');
  await page.screenshot({path:info.outputPath('scope-explanation.png')});expect(errors).toEqual([]);
+});
+
+test('literal weekday restatements coalesce with one source control and all passages',async({page})=>{
+ const errors=await fixture(page,{richHours:'literal'});
+ const refs=Array.from({length:10},(_,i)=>({id:i.toString(16).padStart(64,'0'),field:'schedules',field_key:'site/schedules',occurrence:i,source_id:'https://example.invalid/timetable',source_name:'Fonte orari',availability:'available'}));
+ await page.route('**/api/community/catalogo/*/fonti?**',route=>{const key=new URL(route.request().url()).searchParams.get('reference'),ref=refs.find(value=>value.id===key);return route.fulfill({json:{...snapshot,item_version_id:id(51),binding_id:id(12),...(key?{reference:{...ref,quote:'Passaggio '+ref.occurrence}}:{references:refs})}});});
+ await page.goto(path());await expect(page.locator('#list-count')).toHaveText('3');await page.locator('#view-toggle').click();await page.locator('#poi-list .poi-item').filter({hasText:'Via Y'}).click();
+ const hours=page.locator('#sec-orari');await expect(hours.locator('.r2-hours-row')).toHaveCount(1);await expect(hours.locator('.r2-hours-note')).toHaveCount(0);await expect(hours).toContainText('Lun–Ven 09:00–12:00, 13:00–16:00');
+ const reference=hours.locator('.map-field-reference');await expect(reference).toHaveCount(1);await reference.click();const dialog=page.locator('.map-evidence-dialog[open]');await expect(dialog.locator('option')).toHaveCount(10);await dialog.locator('select').selectOption({value:'9'});await expect(dialog).toContainText('Passaggio 9');expect(errors).toEqual([]);
 });

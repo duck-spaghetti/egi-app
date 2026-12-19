@@ -46,7 +46,7 @@ export function createFieldEvidence({loader,scope,translate:t}){
    const raw=poi.raw||poi;
    if(value.item_version_id!==(raw.item_version_id||raw.service_revision_id)||(value.binding_id||null)!==(raw.selected_binding_id||null))throw Error('Evidence target mismatch');
    const refs=value.references;if(!Array.isArray(refs)||refs.length>300||refs.some(ref=>!ref||!/^[0-9a-f]{64}$/.test(ref.id)||typeof ref.source_id!=='string'||!ref.source_id||typeof ref.field_key!=='string'||typeof ref.field!=='string'))throw Error('Invalid field references');
-   const numbers=sourceNumbers(refs),groups=new Map();
+   const numbers=sourceNumbers(refs),groups=new Map(),hostKeys=new Map();
    for(const ref of refs){
     const field=aliases[ref.field]||ref.field;if(!fieldLabels[field])continue;
     const hosts=[...root.querySelectorAll('[data-map-field]')].filter(node=>node.dataset.mapField===field&&Number.isInteger(ref.occurrence)&&node.dataset.mapOccurrences?.split(',').includes(String(ref.occurrence)));
@@ -55,7 +55,8 @@ export function createFieldEvidence({loader,scope,translate:t}){
     if(!host&&field==='name')host=root.querySelector('.service-title');
     if(!host&&field==='organizations')host=root.querySelector('.service-organizers');
     if(!host){const sources=root.querySelector('#sec-fonti');if(!sources)continue;host=document.createElement('p');host.dataset.mapFieldGroup=field;host.textContent=label(field);sources.append(host);}
-    const key=JSON.stringify([field,ref.occurrence??null,ref.source_id]);let group=groups.get(key);
+    if(!hostKeys.has(host))hostKeys.set(host,hostKeys.size);
+    const key=JSON.stringify([field,hostKeys.get(host),ref.source_id]);let group=groups.get(key);
     if(!group){group={host,refs:[]};groups.set(key,group);}group.refs.push(ref);
    }
    const sourceList=root.querySelector('[data-map-source-list]');

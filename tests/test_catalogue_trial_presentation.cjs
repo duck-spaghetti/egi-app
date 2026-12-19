@@ -71,5 +71,7 @@ const {environment} = require('./module_fixture.cjs');
   assert.match(qualified,/salvo contributo di 2 euro/,'concrete restrictions stay in the value');
   const appointments=r2Hours({r2_detail:{schedules:[{scope:'service',appointment_required:true,intervals,evidence:[]},{scope:'service',appointment_required:false,text:'Senza appuntamento da Lunedì a Sabato 8:30-10:00',evidence:[]}]}});
   assert.match(appointments,/Senza appuntamento da Lunedì a Sabato/,'different access modes cannot deduplicate each other');
+  const literalSlots={r2_detail:{schedules:intervals.slice(0,5).flatMap(v=>[v,{...v,start:'13:00',end:'16:00'}]).map(v=>({scope:'service',text:['lun','mar','mer','gio','ven'][v.weekday-1]+': '+v.start+'–'+v.end,intervals:[v],evidence:[]}))}};
+  const literalMarkup=r2Hours(literalSlots);assert.doesNotMatch(literalMarkup,/r2-hours-note/);assert.match(literalMarkup,/<strong>Lun–Ven<\/strong> 08:30–10:00, 13:00–16:00/);
   console.log('PASS: live trial structured description, prestations, access, cost, contacts and hours; no evidence or source mutation');
 })().catch(error => {console.error(error); process.exitCode = 1;});

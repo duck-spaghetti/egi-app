@@ -81,9 +81,10 @@ const purpose=s=>JSON.stringify([s.scope,s.scope_ref,s.prestation_refs,s.valid_f
 function scheduleNote(text,intervals){
  const literal=String(text||'').trim();if(!literal)return '';
  const dayNames=['lunedì','martedì','mercoledì','giovedì','venerdì','sabato','domenica'];
- const range=/(?:da\s+)?(lunedì|martedì|mercoledì|giovedì|venerdì|sabato|domenica)\s*(?:a|al|[-–])\s*(lunedì|martedì|mercoledì|giovedì|venerdì|sabato|domenica)/gi;
- const stated=[];let rest=literal.replace(range,(whole,a,b)=>{const first=dayNames.indexOf(a.toLowerCase())+1,last=dayNames.indexOf(b.toLowerCase())+1;if(last<first)return whole;for(let i=first;i<=last;i++)stated.push(i);return '';});
- rest=rest.replace(/lunedì|martedì|mercoledì|giovedì|venerdì|sabato|domenica/gi,day=>{stated.push(dayNames.indexOf(day.toLowerCase())+1);return '';});
+ const dayNumber=value=>dayNames.findIndex(day=>day.startsWith(value.toLowerCase().slice(0,3)))+1;
+ const range=/(?:da\s+)?(lunedì|martedì|mercoledì|giovedì|venerdì|sabato|domenica|lun\b|mar\b|mer\b|gio\b|ven\b|sab\b|dom\b)\s*(?:a|al|[-–])\s*(lunedì|martedì|mercoledì|giovedì|venerdì|sabato|domenica|lun\b|mar\b|mer\b|gio\b|ven\b|sab\b|dom\b)/gi;
+ const stated=[];let rest=literal.replace(range,(whole,a,b)=>{const first=dayNumber(a),last=dayNumber(b);if(last<first)return whole;for(let i=first;i<=last;i++)stated.push(i);return '';});
+ rest=rest.replace(/lunedì|martedì|mercoledì|giovedì|venerdì|sabato|domenica|lun\b|mar\b|mer\b|gio\b|ven\b|sab\b|dom\b/gi,day=>{stated.push(dayNumber(day));return '';});
  const times=[];rest=rest.replace(/(\d{1,2})[:.](\d{2})\s*[-–]\s*(\d{1,2})[:.](\d{2})/g,(whole,a,b,c,d)=>{times.push(a.padStart(2,'0')+':'+b+'–'+c.padStart(2,'0')+':'+d);return '';});
  const declared=[...new Set(intervals.map(v=>v.weekday))].sort((a,b)=>a-b),given=[...new Set(stated)].sort((a,b)=>a-b);
  if(!times.length||JSON.stringify(given)!==JSON.stringify(declared)||JSON.stringify([...new Set(times)].sort())!==JSON.stringify([...new Set(intervals.map(clock))].sort()))return literal;

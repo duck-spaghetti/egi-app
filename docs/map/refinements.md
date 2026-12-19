@@ -460,6 +460,7 @@ camera; ordinary map movement, outside dismissal and Escape still close it.
 
 Description references follow the description text. Timetable references follow
 rendered timetable values, preserving all contributing schedule occurrence indexes.
+A merged value has one control per source; its popup retains every original passage.
 Structured weekly hours appear once, with today's civil weekday and slots first;
 weekly runs of four or more adjacent days use a compact range. Equal weekday sets
 share their time ranges. A literal restatement is removed only when its explicit
