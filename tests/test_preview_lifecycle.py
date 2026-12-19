@@ -174,6 +174,23 @@ async def app(scope, receive, send):
         module.RUNTIME.mkdir(parents=True)
         return module
 
+    def test_launcher_exec_fingerprint_is_bound_after_readiness(self):
+        """A transient launcher identity is replaced only after the owned child responds."""
+        module = self.load_command()
+        original = module.fingerprint
+        calls = []
+        def changing_fingerprint(pid):
+            calls.append(pid)
+            return 'transient-launcher' if len(calls) == 1 else original(pid)
+        with patch.object(module, 'fingerprint', side_effect=changing_fingerprint):
+            module.start(self.port, 'fixture:app', 10)
+            observed, receipt = module.state()
+            self.assertEqual(observed['ownership'], 'owned')
+            try:
+                self.assertNotEqual(receipt['fingerprint'], 'transient-launcher')
+            finally:
+                module.stop(receipt)
+
     def test_receipt_write_failure_reaps_new_child(self):
         """A real child cannot outlive failed receipt persistence or source initialization."""
         module = self.load_command()

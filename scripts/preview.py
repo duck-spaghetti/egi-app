@@ -280,6 +280,16 @@ def start(port, target, timeout, config=None):
         while time.monotonic() < deadline:
             if child.poll() is not None or sink.poll() is not None:
                 raise RuntimeError('Preview startup failed; inspect the recorded server log')
+            # The macOS launcher may exec Python.app after Popen returns.
+            # Bind the stable fingerprint only after the new child's token responds.
+            identity = get(receipt['url'] + IDENTITY)
+            if (isinstance(identity, dict) and identity.get('token') == token
+                    and identity.get('worktree') == str(ROOT)
+                    and identity.get('preview_id') == preview_id and child.poll() is None):
+                current_fingerprint = fingerprint(child.pid)
+                if current_fingerprint and current_fingerprint != receipt['fingerprint']:
+                    receipt['fingerprint'] = current_fingerprint
+                    path.write_text(json.dumps(receipt)); path.chmod(0o600)
             if state()[0]['ownership'] == 'owned':
                 return
             time.sleep(.05)
