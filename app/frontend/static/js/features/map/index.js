@@ -1,10 +1,10 @@
 import {siteMarkers,PIN_SIZE,PIN_ANCHOR,positionMarkers,USER_DOT_SIZE} from './pins.js';
 import {createPlaceMarker,layoutPlaceNames} from './place-markers.js';
-import {clusterSites,updateGroupButton} from './grouping.js';
+import {clusterSites,updateGroupButton,clusterKey,expandCluster} from './grouping.js';
 /** Own the lightweight Leaflet renderer, sharing identities, footprints and chooser with GL. */
 export function createMap({context,sites,describe,emit,translate=(_key,_params,fallback)=>fallback,leaflet=L}){
  const L=leaflet,runtime={map:null,markersLayer:null,cityBounds:null,positions:[],positionKey:null};
- let state={},entries=new Map(),currentSites=[],expandedKey=null,previousSelected=null;
+ let state={},entries=new Map(),currentSites=[],expandedKey=null,previousSelected=null,fanKey=null;
  function initMap(){
   runtime.cityBounds=L.latLngBounds([Number(context.boundsSouth),Number(context.boundsWest)],[Number(context.boundsNorth),Number(context.boundsEast)]);
   const center=[Number(context.latitude),Number(context.longitude)];
@@ -13,31 +13,34 @@ export function createMap({context,sites,describe,emit,translate=(_key,_params,f
   L.tileLayer(context.tileUrl||'https://tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',maxNativeZoom:19,maxZoom:20,noWrap:true}).addTo(map);
   runtime.markersLayer=L.layerGroup();runtime.markersLayer.addTo(map);
   const minimum=()=>map.setMinZoom(Math.max(9,map.getBoundsZoom(runtime.cityBounds,true,[18,18])));minimum();map.on('resize',minimum);map.setMaxBounds(runtime.cityBounds);map.panInsideBounds(runtime.cityBounds,{animate:false});
-  map.on('click',event=>{if(event.originalEvent?.target?.closest?.('.place-marker,.map-card-cluster'))return;expandedKey=null;emit('dismissPlace');if(state.choosingReference)emit('pickedReference',{lat:event.latlng.lat,lng:event.latlng.lng,label:'Punto scelto sulla mappa'});});
+  map.on('click',event=>{if(event.originalEvent?.target?.closest?.('.place-marker,.map-card-cluster'))return;expandedKey=null;fanKey=null;renderMarkers();emit('dismissPlace');if(state.choosingReference)emit('pickedReference',{lat:event.latlng.lat,lng:event.latlng.lng,label:translate('map.position',{},'La mia posizione')});});
+  map.on('movestart zoomstart',()=>{if(fanKey){fanKey=null;renderMarkers();}});
   map.on('move zoomend resize',renderMarkers);
   map.on('move moveend',()=>{const point=map.getCenter();emit('cameraChanged',{lat:point.lat,lng:point.lng});});
  }
- /** Reconcile stable marker nodes; changing camera never displaces a source pin into a fan. */
+ /** Reconcile geographic clusters; only explicit maximum-zoom activation expands their site targets. */
  function renderMarkers(){
   const map=runtime.map;if(!map||!map.latLngToContainerPoint)return;
   const size=map.getSize?.(),visible=size?currentSites.filter(site=>{const p=map.latLngToContainerPoint([site.lat,site.lng]);return p.x>=-80&&p.x<=size.x+80&&p.y>=-80&&p.y<=size.y+80;}):currentSites;
   const next=new Map();
-  for(const group of clusterSites(visible,([lng,lat])=>map.latLngToContainerPoint([lat,lng]))){
-   const {site,members,lngLat}=group,clustered=members.length>1,key=clustered?'cluster:'+members.map(site=>site.key||site.viewKey||site.serviceIds.join(',')).sort().join('|'):site.key;
+  const groups=clusterSites(visible,([lng,lat])=>map.latLngToContainerPoint([lat,lng]));
+  if(fanKey&&!groups.some(group=>clusterKey(group)===fanKey))fanKey=null;
+  for(const group of groups.flatMap(group=>fanKey===clusterKey(group)&&map.getZoom()>=map.getMaxZoom()-.01?expandCluster(group,point=>{const p=map.containerPointToLatLng([point.x,point.y]);return [p.lng,p.lat];},{width:size.x,height:size.y}):[group])){
+   const {site,members,lngLat}=group,clustered=members.length>1,key=group.displayKey||(clustered?clusterKey(group):site.key);
    let entry=entries.get(key);
    if(!entry){
     entry={group};let element;
     if(clustered){element=document.createElement('button');element.type='button';element.className='map-card-cluster';element.addEventListener('click',event=>{
      event.stopPropagation?.();
-     if(entry.group.members.length>1)map.setView(entry.group.lngLat.slice().reverse(),Math.min(map.getMaxZoom(),map.getZoom()+2),{animate:false});
+     if(map.getZoom()>=map.getMaxZoom()-.01){fanKey=clusterKey(entry.group);renderMarkers();[...entries.values()].find(e=>e.group.spider)?.view.dot.focus();}else map.setView(entry.group.lngLat.slice().reverse(),Math.min(map.getMaxZoom(),map.getZoom()+2),{animate:false});
 
     });}
-    else{entry.view=createPlaceMarker({onExpand:value=>{expandedKey=value===false?null:key;if(value===false)emit('dismissPlace');},onChoose:payload=>emit('choose',payload)});element=entry.view.el;}
+    else{entry.view=createPlaceMarker({onExpand:value=>{expandedKey=value===false?null:key;if(value===false){const parent=fanKey;fanKey=null;renderMarkers();entries.get(parent)?.element.focus();emit('dismissPlace');}},onChoose:payload=>emit('choose',payload)});element=entry.view.el;}
     entry.element=element;entry.marker=L.marker([lngLat[1],lngLat[0]],{icon:L.divIcon({className:'place-leaflet',html:element,iconSize:PIN_SIZE,iconAnchor:PIN_ANCHOR}),keyboard:false,bubblingMouseEvents:false});runtime.markersLayer.addLayer(entry.marker);
    }
    entry.group=group;if(!entry.lngLat||entry.lngLat[0]!==lngLat[0]||entry.lngLat[1]!==lngLat[1])entry.marker.setLatLng([lngLat[1],lngLat[0]]);entry.lngLat=lngLat;
    const selected=members.some(site=>site.serviceIds.includes(String(state.selectedId)));
-   if(clustered)updateGroupButton(entry.element,members,state.selectedId,translate);else{entry.view.update(site);entry.view.expanded(selected||key===expandedKey);}
+   if(clustered)updateGroupButton(entry.element,members,state.selectedId,translate);else{entry.view.update(site);entry.view.spider(group.spider?{x:map.latLngToContainerPoint([site.lat,site.lng]).x-group.point.x,y:map.latLngToContainerPoint([site.lat,site.lng]).y-group.point.y}:null);entry.view.expanded(selected||key===expandedKey);}
    if(entry.selected!==selected)entry.marker.setZIndexOffset?.(selected?1000:0);entry.selected=selected;next.set(key,entry);
   }
   for(const [key,entry]of entries)if(!next.has(key))runtime.markersLayer.removeLayer(entry.marker);entries=next;layoutNames();renderPositions();
@@ -56,5 +59,5 @@ export function createMap({context,sites,describe,emit,translate=(_key,_params,f
  function center(lat,lng){if(runtime.map&&contains(lat,lng))runtime.map.setView([lat,lng],13);}
  function focusService(lat,lng){if(!runtime.map||!contains(lat,lng))return;const size=runtime.map.getSize();runtime.map.setView([lat,lng],Math.max(runtime.map.getZoom(),16),{animate:false});runtime.map.panBy(size.x>=960?[-Math.min(220,size.x*.18),0]:[0,size.y*.25],{animate:false});}
  function dispose(){entries.clear();currentSites=[];const container=runtime.map?.getContainer?.();runtime.map?.remove();if(container){String(container.className).split(/\s+/).filter(name=>name.startsWith('leaflet-')).forEach(name=>container.classList.remove(name));container.removeAttribute('tabindex');}runtime.map=null;runtime.markersLayer=null;runtime.positions=[];}
- return {mount:initMap,update,attach:factory=>factory(runtime.map),center,focusService,contains,invalidate:()=>runtime.map?.invalidateSize(),clearSelection(){expandedKey=null;renderMarkers();},servicesVisible(visible){if(visible)runtime.map.addLayer(runtime.markersLayer);else runtime.map.removeLayer(runtime.markersLayer);},dispose};
+ return {mount:initMap,update,attach:factory=>factory(runtime.map),center,focusService,contains,invalidate:()=>runtime.map?.invalidateSize(),clearSelection(){expandedKey=null;fanKey=null;renderMarkers();},servicesVisible(visible){if(visible)runtime.map.addLayer(runtime.markersLayer);else runtime.map.removeLayer(runtime.markersLayer);},dispose};
 }

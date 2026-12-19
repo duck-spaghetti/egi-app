@@ -6,11 +6,12 @@ export function createPlaceMarker({onExpand,onChoose}) {
  const el=document.createElement('div');el.className='place-marker';
  const dot=document.createElement('button');dot.type='button';dot.className='place-target';
  const name=document.createElement('span');name.className='place-name';name.setAttribute('aria-hidden','true');
- el.append(dot,name);
+ const leg=document.createElement('span');leg.className='map-spider-leg';leg.setAttribute('aria-hidden','true');leg.hidden=true;
+ el.append(leg,dot,name);
  let site=null,metrics=null,nameKey='';
  const choose=()=>{onExpand();onChoose(site.choose());};
  dot.addEventListener('click',event=>{event?.stopPropagation?.();choose();});
- el.addEventListener('keydown',event=>{if(event.key==='Escape'){event.stopPropagation?.();onExpand(false);dot.focus();}});
+ el.addEventListener('keydown',event=>{if(event.key==='Escape'){event.stopPropagation?.();onExpand(false);if(dot.isConnected)dot.focus();}});
  return {el,dot,name,
   update(value){
    site=value;
@@ -28,6 +29,10 @@ export function createPlaceMarker({onExpand,onChoose}) {
    if((name.offsetHeight||Math.ceil(site.name.length*8/180)*22)>44&&site.compactName!==site.name)name.textContent=site.compactName;
    metrics={width:Math.min(180,name.offsetWidth||Math.max(50,name.textContent.length*8)),height:name.offsetHeight||Math.min(44,Math.ceil(name.textContent.length*8/180)*22)};
    name.hidden=true;name.style.visibility='';return metrics;
+  },
+  spider(offset){
+   el.classList.toggle('map-spider-member',Boolean(offset));leg.hidden=!offset;
+   if(offset){leg.style.width=Math.hypot(offset.x,offset.y)+'px';leg.style.transform=`rotate(${Math.atan2(offset.y,offset.x)}rad)`;}
   },
   expanded(value){
    el.dataset.selected=String(value);dot.setAttribute('aria-expanded',String(value));dot.setAttribute('aria-controls','sheet-detail');

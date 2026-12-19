@@ -5,7 +5,7 @@ import {attachStreetNames} from './street-names.js';
 import {createBridgeScene} from './bridge-scene.js';
 import {createTransportScene} from '../transport-scene/index.js';
 import {siteMarkers,positionMarkers} from "../map/pins.js";
-import {clusterSites,updateGroupButton,CLUSTER_DISTANCE} from "../map/grouping.js";
+import {clusterSites,updateGroupButton,CLUSTER_DISTANCE,clusterKey,expandCluster} from "../map/grouping.js";
 import {createPlaceMarker,layoutPlaceNames} from "../map/place-markers.js";
 import {egiStyle,liftBridgeLabels,BASEMAP_BOUNDS} from "./style.js";
 /** createMap3d: the 3D mode's map module, on MapLibre GL JS, with the current map's interface.
@@ -36,7 +36,7 @@ export function createMap3d({context,sites,describe,emit,maplibre,pmtiles,transl
   devicePixelRatio=globalThis.devicePixelRatio||1,origin=globalThis.location?.origin||"",
   frame=globalThis.requestAnimationFrame?.bind(globalThis),cancelFrame=globalThis.cancelAnimationFrame?.bind(globalThis),
   clock=()=>globalThis.performance?.now?.()??Date.now(),heap=()=>globalThis.performance?.memory?.usedJSHeapSize??null}) {
- let expandedKey=null,previousSelected=null;
+ let expandedKey=null,previousSelected=null,fanKey=null;
  let state={},entries=[],visible=true,disposed=false,namesDirty=false,transportScene=null,bridgeScene=null;
  const runtime={map:null,markers:new Map(),positions:[],positionKey:null,bounds:null,cleanups:[]};
  const t=(key,fallback)=>translate(key,{},fallback);
@@ -71,11 +71,12 @@ export function createMap3d({context,sites,describe,emit,maplibre,pmtiles,transl
   runtime.cleanups.push(constrainCoverage(map,runtime.bounds));
   map.on("click",event=>{
    if(event.originalEvent?.target?.closest?.(".place-marker,.map-card-cluster"))return;
-   expandedKey=null;render();emit("dismissPlace");
+   expandedKey=null;fanKey=null;render();emit("dismissPlace");
    if(!state.choosingReference)return;
    event.egiReferencePicked=true;
-   emit("pickedReference",{lat:event.lngLat.lat,lng:event.lngLat.lng,label:"Punto scelto sulla mappa"});
+   emit("pickedReference",{lat:event.lngLat.lat,lng:event.lngLat.lng,label:t("map.position","La mia posizione")});
   });
+  map.on("movestart",()=>{if(fanKey){fanKey=null;render();}});
   map.on("moveend",render);
   const cameraChanged=()=>{const point=map.getCenter();emit('cameraChanged',{lat:point.lat,lng:point.lng});};map.on('move',cameraChanged);map.on('moveend',cameraChanged);
   map.on("move",queueNameLayout);
@@ -143,9 +144,12 @@ export function createMap3d({context,sites,describe,emit,maplibre,pmtiles,transl
    const onscreen=width===Infinity?entries:entries.filter(site=>{
     const p=map.project([site.lng,site.lat]);return p.x>=-120&&p.x<=width+120&&p.y>=-120&&p.y<=height+120;
    });
-   for(const {site,members,lngLat} of clusterSites(onscreen,p=>runtime.map.project(p))){
+   const groups=clusterSites(onscreen,p=>runtime.map.project(p));
+   if(fanKey&&!groups.some(group=>clusterKey(group)===fanKey))fanKey=null;
+   for(const group of groups.flatMap(group=>fanKey===clusterKey(group)&&map.getZoom()>=map.getMaxZoom()-.01?expandCluster(group,point=>{const p=map.unproject([point.x,point.y]);return [p.lng,p.lat];},{width,height}):[group])){
+    const {site,members,lngLat}=group;
     const clustered=members.length>1;
-    const key=!clustered?site.key:`cluster:${members.map(s=>s.key).sort().join('|')}`;
+    const key=group.displayKey||(!clustered?site.key:clusterKey(group));
     let entry=runtime.markers.get(key);
     if(!entry){
      entry={data:null};let el;
@@ -153,23 +157,23 @@ export function createMap3d({context,sites,describe,emit,maplibre,pmtiles,transl
       el=document.createElement('button');el.type='button';el.className='map-card-cluster';
       el.addEventListener('click',event=>{
        event?.stopPropagation?.();
-       if(entry.data.members.length>1)move({center:entry.data.lngLat,zoom:Math.min(map.getMaxZoom(),map.getZoom()+2)});
+       if(map.getZoom()>=map.getMaxZoom()-.01){fanKey=clusterKey(entry.data);render();[...runtime.markers.values()].find(e=>e.data.spider)?.view.dot.focus();}else move({center:entry.data.lngLat,zoom:Math.min(map.getMaxZoom(),map.getZoom()+2)});
 
       });
      }else{
-      entry.view=createPlaceMarker({onExpand:value=>{expandedKey=value===false?null:entry.data.site.key;render();if(value===false)emit('dismissPlace');},onChoose:payload=>emit('choose',payload)});
+      entry.view=createPlaceMarker({onExpand:value=>{expandedKey=value===false?null:entry.data.site.key;const parent=fanKey;if(value===false)fanKey=null;render();if(value===false){runtime.markers.get(parent)?.el.focus();emit('dismissPlace');}},onChoose:payload=>emit('choose',payload)});
       el=entry.view.el;
      }
      entry.el=el;
      entry.marker=new maplibre.Marker({element:wrap(el),anchor:'center',pitchAlignment:'viewport',rotationAlignment:'viewport'}).setLngLat(lngLat).addTo(map);
     }
     if(entry.data&&(entry.data.lngLat[0]!==lngLat[0]||entry.data.lngLat[1]!==lngLat[1]))entry.marker.setLngLat(lngLat);
-    entry.data={site,lngLat,members};
+    entry.data={...group,site,lngLat,members};
     if(clustered){
      updateGroupButton(entry.el,members,state.selectedId,translate);
      entry.marker.getElement().style.zIndex=members.some(site=>site.serviceIds.includes(String(state.selectedId)))?'25':'20';
     }else{
-     entry.view.update(site);entry.view.expanded(site.key===expandedKey);
+     entry.view.update(site);const original=map.project([site.lng,site.lat]);entry.view.spider(group.spider?{x:original.x-group.point.x,y:original.y-group.point.y}:null);entry.view.expanded(site.key===expandedKey);
      entry.marker.getElement().style.zIndex=site.key===expandedKey?'25':'20';
     }
     next.set(key,entry);
@@ -215,6 +219,6 @@ export function createMap3d({context,sites,describe,emit,maplibre,pmtiles,transl
   transportScene?.dispose();transportScene=null;
   runtime.map?.remove();runtime.map=null;
  }
- return {mount,update,attach,center,contains,focusService,clearSelection(){expandedKey=null;render();},invalidate:()=>runtime.map?.resize(),servicesVisible,dispose,
+ return {mount,update,attach,center,contains,focusService,clearSelection(){expandedKey=null;fanKey=null;render();},invalidate:()=>runtime.map?.resize(),servicesVisible,dispose,
   bridgeStats:()=>bridgeScene?.stats(),markerCount:()=>runtime.markers.size};
 }

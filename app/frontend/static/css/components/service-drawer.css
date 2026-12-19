@@ -211,22 +211,28 @@
 .map-engine-status[hidden] {display:none}
 .map-engine-status button {min-height:44px;border-radius:999px;padding:8px 16px;background:var(--ink);color:var(--paper);border:0;cursor:pointer}
 
-/* One compact launcher opens supported camera commands to the right and down. */
-.map-camera-controls {position:absolute;z-index:610;left:var(--map-edge-x,16px);width:48px;height:48px}
-.map-camera-control {display:grid;place-items:center;position:absolute;width:48px;height:48px;border:1px solid #fff9;border-radius:50%;background:var(--control-surface);color:var(--control-ink);box-shadow:0 4px 12px #0003;font:600 22px/1 "IBM Plex Sans",sans-serif;cursor:pointer;pointer-events:auto}
-.map-camera-control svg,.map-camera-control img {width:24px;height:24px}
-.map-camera-control[aria-pressed="true"] {background:var(--control-ink);color:var(--paper)}
-.map-camera-control:focus-visible {outline:3px solid var(--accent);outline-offset:3px}
-.map-control-commands {position:absolute;inset:0 auto auto 0;width:170px;height:170px;pointer-events:none}
-.map-control-commands[hidden],.map-camera-control[hidden],.map-bearing-compass[hidden] {display:none}
-.map-control-commands .map-camera-control {width:44px;height:44px}
-.map-side-left .map-camera-control {position:static;flex:none;width:var(--map-control-size);height:var(--map-control-size);min-width:44px}
-.map-side-left .map-view-toggle {font-size:18px;background:var(--control-surface);color:var(--control-ink)}
-.map-side-left .map-bearing-compass {position:relative}
+/* Desktop camera pills; touch screens keep gestures and the shared view shortcuts. */
+.map-camera-controls {display:none;position:absolute;z-index:610;left:var(--map-edge-x,16px)}
+.map-camera-control {box-sizing:border-box;display:grid;place-items:center;flex:none;width:48px;height:48px;min-width:48px;margin:0;padding:0;border:1px solid #fff9;border-radius:50%;background:var(--control-surface);color:var(--control-ink);box-shadow:0 4px 12px #0003;font:600 22px/1 "IBM Plex Sans",sans-serif;cursor:pointer;pointer-events:auto}
+.map-camera-control:focus-visible {outline:3px solid #0570b5;outline-offset:3px}
+.map-control-commands,.map-rotation-controls {display:flex;align-items:center;border:1px solid #fff9;border-radius:24px;background:var(--control-surface);box-shadow:0 4px 12px #0003}
+.map-control-commands .map-camera-control,.map-rotation-controls .map-camera-control {border:0;background:transparent;box-shadow:none}
+.map-rotation-controls {display:none}
+.map-camera-control[hidden],.map-bearing-compass[hidden],.map-rotation-controls[hidden] {display:none}
+.map-side-left {--map-control-size:48px}
+.map-side-left .map-camera-control,.map-side-left .nav-btn,.map-side-left .nav-btn .control-icon {box-sizing:border-box;width:48px;min-width:48px;height:48px}
+.map-side-left .map-view-toggle {font-size:18px}
+.map-side-left .map-bearing-compass {position:relative;order:-2;transition:opacity 180ms ease}
+.map-side-left .map-view-toggle {order:-1}
+.map-bearing-compass[data-fading="true"] {opacity:0;pointer-events:none}
 .map-bearing-compass svg {width:38px;height:38px;transform-origin:center}
 .compass-heading {position:absolute;inset:0;display:grid;place-items:center;font:600 14px/1 "IBM Plex Sans",sans-serif;pointer-events:none}
 @media (min-width:960px) {
- .map-side-left {display:flex;left:calc(24px + var(--desktop-drawer-width) + 12px);bottom:calc(25px + var(--safe-bottom))}
+ .map-camera-controls {display:block}
+ .map-rotation-controls {display:flex}
+ .map-side-left {display:flex;flex-direction:row;align-items:center;left:calc(24px + var(--desktop-drawer-width) + 12px);bottom:calc(25px + var(--safe-bottom))}
+ .map-side-left .map-bearing-compass,.map-side-left .map-view-toggle {order:0}
  .map-side-left > [data-sheet="filters"] {position:static;inset:auto}
 }
+@media (prefers-reduced-motion:reduce) {.map-bearing-compass {transition:none!important}}
 .stage.sheet-open .map-camera-controls,.stage[data-drawer="full"] .map-camera-controls {visibility:hidden;pointer-events:none}

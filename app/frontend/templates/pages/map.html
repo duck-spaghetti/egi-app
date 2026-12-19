@@ -57,18 +57,16 @@
       <button type="button" id="list-back-top" class="list-back-top" hidden data-i18n="map.browse.top">Torna su</button>
     </section>
 
-    <div id="map-camera-controls" class="map-camera-controls">
-      <button type="button" id="map-controls-toggle" class="map-camera-control" aria-expanded="false" aria-controls="map-control-commands" aria-label="Controlli della mappa"><img src="/static/assets/icons/ui/map-settings.svg" alt=""></button>
-      <div id="map-control-commands" class="map-control-commands" hidden>
+    <div id="map-camera-controls" class="map-camera-controls" role="group" aria-label="Zoom">
+      <div id="map-control-commands" class="map-control-commands">
         <button type="button" class="map-camera-control" data-map-command="zoom_in">+</button><button type="button" class="map-camera-control" data-map-command="zoom_out">−</button>
-        <button type="button" class="map-camera-control" data-map-command="rotate_left">↶</button><button type="button" class="map-camera-control" data-map-command="rotate_right">↷</button>
       </div>
     </div>
     <div class="map-side-tools map-side-left" aria-label="Vista e filtri">
-      <button type="button" id="map-bearing-compass" class="map-camera-control map-bearing-compass" data-map-command="north" hidden aria-label="Orienta a nord"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="13" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray=".8 4.3" opacity=".5"/><path d="M16 1L13.5 6H18.5Z" fill="#c73636"/></svg><span class="compass-heading" aria-hidden="true">N</span></button>
-      <button type="button" id="view3d-toggle" class="map-camera-control map-view-toggle" data-map-command="tilt" aria-pressed="true" aria-label="Passa alla vista 2D">2D</button>
-
       <button type="button" class="nav-btn" data-sheet="filters" aria-label="Filtri" data-i18n-aria-label="map.filters"><span class="control-icon"><img src="/static/assets/icons/ui/filters.svg" alt="" aria-hidden="true"></span></button>
+      <button type="button" id="view3d-toggle" class="map-camera-control map-view-toggle" data-map-command="tilt" aria-pressed="true" aria-label="Passa alla vista 2D">2D</button>
+      <div id="map-rotation-controls" class="map-rotation-controls" role="group" aria-label="Rotazione della mappa"><button type="button" class="map-camera-control" data-map-command="rotate_left">↶</button><button type="button" class="map-camera-control" data-map-command="rotate_right">↷</button></div>
+      <button type="button" id="map-bearing-compass" class="map-camera-control map-bearing-compass" data-map-command="north" hidden aria-label="Orienta a nord"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="13" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray=".8 4.3" opacity=".5"/><path d="M16 1L13.5 6H18.5Z" fill="#c73636"/></svg><span class="compass-heading" aria-hidden="true">N</span></button>
     </div>
     <div class="map-side-tools map-side-right" aria-label="Livelli e posizione">
       <button type="button" class="nav-btn layers-trigger" data-sheet="layers" aria-label="Livelli della mappa"><span class="control-icon"><img src="/static/assets/icons/ui/layers.svg" alt="" aria-hidden="true"></span></button>
@@ -166,7 +164,7 @@
       <div id="address-results"></div>
     </form>
     <p id="address-search-status" role="status"></p>
-    <div class="location-reference-actions"><button class="btn" type="button" id="pick-reference-location" data-i18n="map.pick_reference">Scegli un punto sulla mappa</button><button class="btn" type="button" id="clear-reference" data-i18n="map.clear_reference">Rimuovi riferimento</button></div>
+    <div class="location-reference-actions"><button class="btn" type="button" id="pick-reference-location" data-i18n="map.pick_reference">Scegli un punto sulla mappa</button><button class="btn" type="button" id="clear-reference" data-i18n="map.clear_reference">Rimuovi la mia posizione</button></div>
     <div class="suggestions" id="suggestions"></div>
   </div>
 </div>

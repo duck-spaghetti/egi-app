@@ -53,7 +53,7 @@ function locateUser() {
     if(!Number.isFinite(lat)||!Number.isFinite(lng)){locationError('map.geo.unavailable');return;}
     if(!isWithinCityBounds(lat,lng)){locationError('map.geo.outside');return;}
     locating=false;geoButton.disabled=false;geoButton.removeAttribute('aria-busy');
-    const label=t('map.detected_position');
+    const label=t('map.position');
     emit('deviceLocation',{lat,lng,label});
     setUserLocation(lat,lng,label);
     navigationState();
@@ -89,14 +89,14 @@ function setUserLocation(lat,lng,label) {
   try{globalThis.sessionStorage?.setItem(positionKey,JSON.stringify(selectedPosition));}catch{/* Selection still works without tab storage. */}
   emit("reference",{...selectedPosition});
   document.getElementById("sort-services").value="distance";
-  showReference({lat,lng,label});
+  showReference(selectedPosition);
   emit("center",{lat,lng});
   emit("closeSheets");
 }
 
 /** Keep the same chosen-reference description through device and filter refreshes. */
 function showReference({lat,lng,label=t('map.position')}){
- const named=!/^(Punto|Posizione rilevata|Detected)/i.test(label),display=named?label:`${label} · ${lat.toFixed(4)}, ${lng.toFixed(4)}`;
+ const display=`${t('map.position')} · ${lat.toFixed(4)}, ${lng.toFixed(4)}`;
  document.getElementById('reference-status').textContent=`Distanze in linea d’aria da ${display}`;
  locStatus.className='loc-status ok';locStatus.textContent=display;
 }
@@ -129,8 +129,8 @@ async function geocodeAddress(address) {
 function chooseReferencePoint() {
   cancelPending();
   emit("chooseReference");
-  document.getElementById("reference-status").textContent = "Tocca un punto sulla mappa come riferimento";
-  toast("Tocca la mappa per scegliere il riferimento");
+  document.getElementById("reference-status").textContent = "Tocca la mappa per impostare la tua posizione";
+  toast("Tocca la mappa per impostare la tua posizione");
 }
 
 function update(snapshot){
@@ -139,7 +139,9 @@ function update(snapshot){
     showReference(state.userLoc);
   }
 }
+/** Removing the position also removes its tab restoration value. */
+function clear(){cancelPending();selectedPosition=null;try{globalThis.sessionStorage?.removeItem(positionKey);}catch{/* Optional tab storage. */}}
 function dispose(){generation++;runtime.addressRequest?.abort();catalogue?.dispose();}
 
-return {update,recenter,camera,locate:locateUser,search:geocodeAddress,choose:chooseReferencePoint,set:setUserLocation,cancel:cancelPending,dispose};
+return {update,recenter,camera,locate:locateUser,search:geocodeAddress,choose:chooseReferencePoint,set:setUserLocation,cancel:cancelPending,clear,dispose};
 }

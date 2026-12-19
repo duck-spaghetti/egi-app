@@ -84,7 +84,7 @@ const live=c=>c.markers.filter(m=>!m.removed&&m.options.element.children?.[0]);
  // Reference pick emits the same event as the current map, only while choosing.
  gl.fire('click',{lngLat:{lat:41.9,lng:12.5}});assert.notEqual(events.at(-1)[0],'pickedReference');
  map.update({choosingReference:true},pois);gl.fire('click',{lngLat:{lat:41.91,lng:12.52}});
- same(events.at(-1),['pickedReference',{lat:41.91,lng:12.52,label:'Punto scelto sulla mappa'}]);
+ same(events.at(-1),['pickedReference',{lat:41.91,lng:12.52,label:'La mia posizione'}]);
  map.update({userLoc:{lat:41.9,lng:12.5}},pois);assert(created.markers.some(m=>!m.removed&&/user-dot/.test(m.getElement().innerHTML)));
  assert.equal(gl.controls.length,0,'The shared camera fan owns every camera command');
  gl.pitch=0;map.focusService(41.9,12.5);assert.equal(gl.last.pitch,0,'Opening a card retains the chosen flat perspective');

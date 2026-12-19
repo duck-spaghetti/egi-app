@@ -56,7 +56,8 @@
     },
     "walk": {
       "pace": "Velocitat de caminada",
-      "pace_description": "S’utilitza per calcular els temps de trajecte a peu"
+      "pace_description": "S’utilitza per calcular els temps de trajecte a peu",
+      "reference": "Estableix primer la teva ubicació."
     },
     "emergency_numbers": "Telèfons d’emergència",
     "remote_services": "Serveis a distància",
@@ -107,7 +108,7 @@
     "location_resize": "Amplia o redueix la fitxa de posició",
     "location_search": "Cerca una adreça o un lloc públic",
     "pick_reference": "Tria un punt al mapa",
-    "clear_reference": "Elimina la referència",
+    "clear_reference": "Elimina la meva ubicació",
     "transit_resize": "Amplia o redueix la fitxa de transports",
     "card": {
       "stops": "Parades properes",
@@ -226,7 +227,8 @@
       "too_large": "L’avís és massa llarg. Redueix el text abans d’enviar-lo.",
       "discard": "Vols descartar l’avís no enviat?",
       "discard_uncertain": "L’enviament pot haver quedat registrat. Vols tancar?"
-    }
+    },
+    "position": "La meva ubicació"
   },
   "favorites": {
     "menuDescription": "Llistes i preferits",

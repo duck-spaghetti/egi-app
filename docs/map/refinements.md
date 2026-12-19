@@ -111,23 +111,18 @@ forces a mode change. No dependency or basemap provider is added.
 
 ## Map refinements B02 — EGI-282
 
-A map/settings pill below the brand opens a compact lower-right fan containing
-zoom in/out and rotate left/right. Its four commands follow one regular quarter-circle arc around the launcher,
-with 44px target boxes disjoint within 170px. The graphical compass/north button and binary 2D/3D button
-form a separate left-hand stack directly above Filters. The shared camera owner
-binds/unbinds the current engine; the 2D/3D button changes MapLibre pitch, never
-renderer. Leaflet exposes zoom only; its renderer switch remains in the menu.
+Desktop exposes a zoom pill below the brand and a bottom camera row beside Filters:
+2D/3D, a horizontal left/right rotation pill, then the graphical compass. Mobile
+hides explicit zoom/rotation controls and keeps touch gestures, 2D/3D and north.
+Compass, perspective and Filter pills have the same 48px dimensions in both layouts.
+The shared camera owner binds/unbinds the current engine; 2D/3D changes MapLibre
+pitch, never renderer. Leaflet exposes desktop zoom; renderer selection is in the menu.
 
 North changes bearing only. Tilt changes pitch only between zero and the fixed
-55-degree ON view; opening another card preserves the chosen perspective. A bearing
-compass appears away from north, including with the fan closed, and disappears at
-north. It uses no orientation sensor. Keyboard Escape closes the fan and returns
-focus to its launcher. Existing reduced-motion preference controls camera animation.
-
-Real MapLibre browser tests verify independent camera values, no duplicated controls,
-focus and non-overlapping in-viewport targets at 629 px, 320 px with 200% text and 390 px RTL.
-The narrow enlarged layout was visually inspected. Existing renderer round-trip,
-startup recovery and direct-lightweight resource checks also pass with these controls.
+55-degree ON view. The compass uses map bearing, never device orientation. At north
+it remains visible for 300ms, fades for 180ms, then hides. Reduced motion omits the
+fade; renewed rotation cancels pending removal. Timers/listeners dispose with the owner.
+Camera controls have independent keyboard targets, translated labels and focus return.
 
 ## Map refinements B03 — EGI-283
 
@@ -168,8 +163,11 @@ opening a group sheet. Only a single site containing several services opens the
 existing service chooser with each card's site/address and outside-filter state.
 A single multiservice site always keeps its special icon and count badge, even
 when its services share one category. Its sheet has no frame-group button. Selecting
-a member highlights its containing group. No cluster cutoff, native spiderfy, radial pin fan, raised
-selected head or displacement connector remains. The unused Leaflet markercluster
+a member highlights its containing group. No cluster cutoff or automatic marker displacement is used. At the maximum engine
+zoom only, activating an unresolved overlap cluster explicitly fans its exact site
+markers out in display space, with connecting legs. Original coordinates, binding
+identities and single-site chooser semantics remain unchanged. Escape, map movement
+or an outside click collapses the fan; Escape returns focus to the cluster. The unused Leaflet markercluster
 runtime imports were removed; no package/dependency was added.
 
 Tests exercise reversed input order, rotation,2,000 coincident cards, exact binding
@@ -186,7 +184,7 @@ The integrated synthetic browser journey rotates/flattens the Map, acquires one
 controlled device fix, filters a crowded three-card group, chooses the exact Via Y
 binding, then changes engine four times. It retains document identity, the selected
 binding's hours, query/category/count, device dot and restored GL bearing. Separate
-cases cover direct lightweight assets, startup recovery, narrow/enlarged/RTL fan
+cases cover direct lightweight assets, startup recovery, narrow/enlarged/RTL controls
 geometry and all coincident/nearby cards at maximum zoom. GL source initialization
 errors and context loss expose explicit lightweight recovery, with disposed guards.
 
@@ -411,3 +409,22 @@ recenter target, is restored in the same tab, and requires no GPS call to recent
 An explicit subsequent GPS acquisition replaces the selected point. Late canceled
 fixes still cannot overwrite newer manual intent. No location source is inferred
 from labels and no device permission is requested by restoration.
+
+## Map annotation follow-up — 2026-12-19
+
+The active point is consistently called “La mia posizione” in Italian. Choosing a
+map point, address or GPS updates that same position. Source/evidence references
+retain their separate terminology.
+
+Visible map labels show a place name, otherwise the service name when it is the
+only service, otherwise the address. Visible names no longer append the address; accessible button descriptions and
+service cards retain it to distinguish same-named sites. Normal
+service selection adds no colored ring; keyboard focus retains its visible outline.
+
+Same-site group rows compute distance from the active position when the ordinary
+list-only cached distance is absent. Updating the position also refreshes an open
+group. Missing fixed coordinates or remote-only entries still have no distance.
+
+The 2026-12-19 desktop camera row replaces the earlier camera-command fan layout.
+
+Removing “La mia posizione” clears its marker, navigation target and tab restoration value.

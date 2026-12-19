@@ -38,3 +38,16 @@ export function updateGroupButton(button,members,selectedId,translate=(_key,_par
  const label=translate(count===1?'map.group.one':'map.group.many',{count},`${count} schede nel gruppo`),selection=selected?translate('map.group.selected',{},'Contiene la scheda selezionata'):'';
  button.setAttribute('aria-label',[label,selection].filter(Boolean).join(' · '));button.setAttribute('aria-controls',members.length>1?'map':'sheet-detail');button.setAttribute('aria-current',String(selected));button.dataset.selected=String(selected);
 }
+
+/** Stable cluster identity, independent of display projection and card selection. */
+export const clusterKey=group=>'cluster:'+group.members.map(site=>siteKey(site)).sort().join('|');
+/** Expand only the activated maximum-zoom cluster into exact, selectable site markers.
+ * Display coordinates are derived through the engine; source coordinates and choose payloads stay intact.
+ */
+export function expandCluster(group,unproject,{width,height}){
+ const count=group.members.length,points=[];let index=0,ring=1;
+ while(index<count){const radius=72*ring,capacity=Math.max(2,Math.floor(2*Math.PI*radius/64)),amount=Math.min(capacity,count-index);for(let n=0;n<amount;n++){const angle=-Math.PI/2+n*2*Math.PI/amount;points.push({x:radius*Math.cos(angle),y:radius*Math.sin(angle)});}index+=amount;ring++;}
+ const extent=72*(ring-1)+24,fit=(value,size)=>size>=extent*2?Math.max(extent,Math.min(value,size-extent)):size/2;
+ const center={x:fit(group.point.x,width),y:fit(group.point.y,height)},key=clusterKey(group);
+ return group.members.map((site,index)=>{const point={x:center.x+points[index].x,y:center.y+points[index].y},lngLat=unproject(point);return {site,members:[site],point,lngLat,displayKey:`fan:${key}:${siteKey(site)}`,spider:true};});
+}

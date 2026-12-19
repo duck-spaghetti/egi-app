@@ -1,3 +1,4 @@
+import {distanceKm} from '../../format.js';
 import {createContextualReport} from './contextual-report.js';
 import {createFieldEvidence} from './field-evidence.js';
 import {cardReference} from './binding-cards.js';
@@ -20,7 +21,7 @@ const model=createPresentation({snapshot:()=>state,context,translate});
 const {normalizePublicService,normalizeArea,normalizeCategory,mergeServiceCategories,applyCategoryLabels,categoryBadge,formatDistance,sourceOpeningStatus,renderServiceHeader,renderServiceAnchors,renderInfoSection,renderServiceEnd,renderHoursSection,renderContactsSection,renderSourcesSection,renderServiceBar,serviceButton,serviceTitle,SERVICE_SECTIONS,escapeHtml,t}=model;
 const fieldEvidence=createFieldEvidence({loader,scope,translate});
 const reports=createContextualReport({loader,context,scope,translate});
-let descriptions=new Map(),refreshTime=null,chooserItems=null,detailGeneration=0,renderedDetailPoi=null;
+let descriptions=new Map(),refreshTime=null,chooserItems=null,chooserPositionKey=null,detailGeneration=0,renderedDetailPoi=null;
 /** Memoization belongs to one coherent refresh, including its clock/reference/language context. */
 function beginRefresh(snapshot,now=new Date()){if(state.lang!==snapshot.lang||state.selectedId!==snapshot.selectedId){detailGeneration++;fieldEvidence.clear();reports.invalidate();}state=snapshot;refreshTime=now;descriptions=new Map();}
 function describe(poi,now=refreshTime||new Date()){
@@ -316,7 +317,7 @@ function openServiceChooser(items, matched = new Set(items.map(p=>p.id))) {
   document.getElementById("detail-top").innerHTML = "";
   document.getElementById("detail-anchors").replaceChildren();
   document.getElementById("detail-bar").innerHTML = "";
-  chooserItems=items;
+  chooserItems=items;chooserPositionKey=JSON.stringify(state.userLoc);
   const commonName=placeTitle(items);
   const commonAddress=placeAddress(items);
   const local=items.some(p=>p.raw?.preview_members);
@@ -336,7 +337,8 @@ function openServiceChooser(items, matched = new Set(items.map(p=>p.id))) {
 function renderListItem(poi,{position='list',selectAttribute='data-id',showAddress=true,matches=true,showTransit=true}={}) {
     const raw=poi.raw || {};
     const siblings=sites.siblings(poi).length;
-    const distance=state.userLoc ? (poi._dist==null ? "Distanza non disponibile" : formatDistance(poi._dist)) : "";
+    const km=poi._dist??(state.userLoc&&raw.placement?.section!=="directory"&&Number.isFinite(poi.latitude)&&Number.isFinite(poi.longitude)?distanceKm(state.userLoc,{lat:poi.latitude,lng:poi.longitude}):null);
+    const distance=state.userLoc ? (km==null ? "Distanza non disponibile" : formatDistance(km)) : "";
     // Same hierarchy as the service sheet header (layout r3): category, title, place, hours, who.
     const display=describe(poi);
     const status=display.status;
@@ -422,7 +424,8 @@ async function load(language, targetTranslate=translate) {
   cityOptions:bundle.areas.map(projection.normalizeArea),categoryTranslations:bundle.categoryTranslations,taxonomy:{...bundle.taxonomy,needs:(bundle.taxonomy.needs||[]).map(projection.displayCategory)}};
 }
 const listHost=document.getElementById('poi-list');listHost.addEventListener('click',event=>{if(event.target.closest('[data-favorites-empty-all]')){emit('allServices');return;}if(event.target.closest('[data-favorite-id]'))return;const row=event.target.closest('.poi-item[data-id]');if(row&&listHost.contains(row))emit('select',{id:row.dataset.id,origin:'list'});},{signal:scope.signal});
-function update(snapshot,list) {state=snapshot;const shared=document.querySelector('.place-transit-summary');if(chooserItems&&shared)reconcileMarkup(shared,placeTransit(chooserItems));if(list){document.getElementById('list-count').textContent=String(list.length);if(state.view==='list')renderList(list);else if(listHost.childNodes.length){listHost.replaceChildren();forgetMarkup(listHost);}}}
+function update(snapshot,list) {state=snapshot;const positionKey=JSON.stringify(state.userLoc);
+ if(chooserItems&&chooserPositionKey!==positionKey){chooserPositionKey=positionKey;const host=document.querySelector('.place-service-list');if(host){const address=placeAddress(chooserItems);reconcileMarkup(host,chooserItems.map(p=>`<li>${renderListItem(p,{position:'site',selectAttribute:'data-service-id',showAddress:!address,matches:state.matchedIds?.has(p.id)??true,showTransit:false})}</li>`).join(''));bindServiceButtons();}}const shared=document.querySelector('.place-transit-summary');if(chooserItems&&shared)reconcileMarkup(shared,placeTransit(chooserItems));if(list){document.getElementById('list-count').textContent=String(list.length);if(state.view==='list')renderList(list);else if(listHost.childNodes.length){listHost.replaceChildren();forgetMarkup(listHost);}}}
 function dispose(){fieldEvidence.clear();reports.invalidate();detailGeneration++;descriptions.clear();refreshTime=null;state={pois:[]};listHost.replaceChildren();forgetMarkup(listHost);document.getElementById('detail-body').onscroll=null;}
 
 return {openSaved:()=>savedPanel?.open(),load,update,beginRefresh,show:openDetail,choose:openServiceChooser,refreshHours:updateOpeningBadges,describe,savedServices,reloadFavorites,clearDetail,dispose};

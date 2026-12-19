@@ -94,7 +94,7 @@
     "select_all": "Seleziona tutto",
     "your_location": "La tua posizione",
     "current_status": "Stato attuale",
-    "position": "Posizione",
+    "position": "La mia posizione",
     "no_position_set": "Nessuna posizione impostata",
     "use_geolocation": "Usa la geolocalizzazione",
     "find_my_position": "Trova la mia posizione",
@@ -170,7 +170,7 @@
       "pace": "Velocità di camminata",
       "pace_description": "Usata per calcolare i tempi di percorrenza",
       "action": "Vai a piedi",
-      "reference": "Scegli prima un punto di riferimento.",
+      "reference": "Imposta prima la tua posizione.",
       "loading": "Calcolo il percorso indicativo…",
       "no_route": "Nessun percorso pedonale trovato.",
       "too_far": "Il percorso indicativo è disponibile entro 3 km in linea d’aria.",
@@ -216,11 +216,11 @@
       "recenter": "Torna alla mia posizione",
       "searching": "Cerco la tua posizione…",
       "denied": "Consenti la posizione nelle impostazioni del browser e del sistema, poi riprova. Puoi anche scegliere un indirizzo o un punto sulla mappa.",
-      "unavailable": "La posizione non è disponibile. Verifica che i servizi di localizzazione siano attivi, poi riprova oppure scegli un riferimento.",
+      "unavailable": "La posizione non è disponibile. Verifica che i servizi di localizzazione siano attivi, poi riprova oppure scegli la tua posizione sulla mappa.",
       "timeout": "Il rilevamento ha impiegato troppo tempo. Riprova oppure scegli un indirizzo o un punto sulla mappa.",
       "unsupported": "Questo browser non offre la geolocalizzazione. Scegli un indirizzo o un punto sulla mappa.",
       "insecure": "La geolocalizzazione richiede una connessione sicura. Scegli un indirizzo o un punto sulla mappa.",
-      "outside": "La posizione rilevata è fuori dall’area della mappa. Scegli un riferimento nell’area di Roma e dintorni."
+      "outside": "La posizione rilevata è fuori dall’area della mappa. Scegli la tua posizione nell’area di Roma e dintorni."
     },
     "credits": {
       "title": "Licenze e dati",
@@ -239,7 +239,7 @@
     "location_resize": "Espandi o riduci la scheda posizione",
     "location_search": "Cerca indirizzo o luogo pubblico",
     "pick_reference": "Scegli un punto sulla mappa",
-    "clear_reference": "Rimuovi riferimento",
+    "clear_reference": "Rimuovi la mia posizione",
     "transit_resize": "Espandi o riduci la scheda trasporti",
     "card": {
       "stops": "Fermate vicine",

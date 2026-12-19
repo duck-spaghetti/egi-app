@@ -123,7 +123,7 @@ export function createMapPage(context, dependencies={}) {
    if(!context.view?.available)return;
    state.pendingWalkId=String(poi.id);void map.switch?.('3d').then(ok=>{if(ok&&state.pendingWalkId===String(poi.id))walkTo(poi);});return;
   }
-  if(!state.userLoc){state.pendingWalkId=String(poi.id);shell.toast(i18n.t('map.walk.reference',{},'Scegli prima un punto di riferimento.'));origin.choose();return;}
+  if(!state.userLoc){state.pendingWalkId=String(poi.id);shell.toast(i18n.t('map.walk.reference',{},'Imposta prima la tua posizione.'));origin.choose();return;}
   state.pendingWalkId=null;shell.close();if(state.view!=='map')shell.toggle();
   void walking.walk([state.userLoc.lng,state.userLoc.lat],[poi.longitude,poi.latitude]);
  }
@@ -310,7 +310,7 @@ export function createMapPage(context, dependencies={}) {
    case 'previewVisibility':map.servicesVisible(payload.visible);break;
    case 'reference':walking?.clear();state.choosingReference=false;state.userLoc=payload;state.filters.order='distance';refresh();transit.referenceChanged();map.center(payload.lat,payload.lng);{const poi=state.pendingWalkId&&state.pois.find(p=>String(p.id)===state.pendingWalkId);if(poi)walkTo(poi);}break;
    case 'chooseReference':state.choosingReference=true;refresh();shell.close();if(state.view!=='map')shell.toggle();break;
-   case 'referenceCleared':origin.cancel?.();walking?.clear();cancelReference();refresh();break;
+   case 'referenceCleared':origin.clear?.();state.deviceLoc=null;walking?.clear();cancelReference();refresh();break;
    case 'originTransit':void transit.origin();break;
    case 'transit':state.transitByPlace=payload.places;state.transitAvailability=payload.availability;refresh();break;
    case 'focus':state.focusSiteKey=payload.key;refresh();break;
