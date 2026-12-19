@@ -64,7 +64,7 @@ export function createMap({context,sites,describe,emit,translate=(_key,_params,f
   if(!runtime.map||!contains(lat,lng))return;
   const candidates=fanKey?[...entries].filter(([,e])=>e.group.spider&&e.group.site.lat===lat&&e.group.site.lng===lng):[];
   const fan=(candidates.find(([key])=>key===expandedKey)||candidates.find(([,e])=>e.group.site.serviceIds.includes(String(state.selectedId)))||candidates[0])?.[1];
-  const target=fan?fan.group.lngLat:[lng,lat],size=runtime.map.getSize();
+  const target=[lng,lat],size=runtime.map.getSize();
   fanCameraMove=Boolean(fan);
   try{runtime.map.setView(target.slice().reverse(),Math.max(runtime.map.getZoom(),16),{animate:false});runtime.map.panBy(size.x>=960?[-Math.min(220,size.x*.18),0]:[0,size.y*.25],{animate:false});}
   finally{fanCameraMove=false;}

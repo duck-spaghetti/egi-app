@@ -212,7 +212,7 @@ export function createMap3d({context,sites,describe,emit,maplibre,pmtiles,transl
   const fan=candidates.find(e=>e.data.site.key===expandedKey)||candidates.find(e=>e.data.site.serviceIds.includes(String(state.selectedId)))||candidates[0];
   runtime.map.stop?.();fanCameraMove=Boolean(fan);
   const box=runtime.map.getContainer?.();const width=box?.clientWidth||725,height=box?.clientHeight||741;
-  move({center:fan?fan.data.lngLat:[lng,lat],zoom:Math.max(runtime.map.getZoom(),17.5),pitch:runtime.map.getPitch(),offset:width>=960?[Math.min(220,width*.18),0]:[0,-height*.25],duration:reduceMotion?0:650});
+  move({center:[lng,lat],zoom:Math.max(runtime.map.getZoom(),17.5),pitch:runtime.map.getPitch(),offset:width>=960?[Math.min(220,width*.18),0]:[0,-height*.25],duration:reduceMotion?0:650});
   if(!runtime.map.isMoving?.())fanCameraMove=false;
  }
  function servicesVisible(value){visible=Boolean(value);render();}
