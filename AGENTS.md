@@ -14,8 +14,9 @@ Before task execution, read the approved specification and mapped GitHub issue i
 [tracker guide](docs/agents/issue-tracker.md), including in isolated Map worktrees.
 The explicit 2026-12-18 tracker decision supersedes older operational Linear
 references: make no further Linear writes and use the off-Linear history archive.
-Earlier efforts are indexed by that tracker guide,
-and post-handoff work is in [the P0–P5 plan](../.scratch/post-handoff/plan.md).
+Earlier efforts are indexed by that tracker guide. The historical P0–P5 plan
+is retained in the workspace at `.scratch/post-handoff/plan.md`. See
+[workspace navigation](docs/agents/workspace.md) to locate it.
 Development happens on `dev` of origin `duck-spaghetti/egi-app` (public), following the
 workspace development cycle; `main` receives only authorized promotions.
 
