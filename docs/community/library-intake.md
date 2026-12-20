@@ -27,7 +27,9 @@ and token header. CSV/JSON originals are limited by the existing parser to 5 MiB
 1000 records and 256 columns. Source-complete declarations and AI remain outside
 this local consumer. Mapping does not automatically submit rows to moderation.
 
-The preparation list shows cards before the secondary union form. Creation is
+The preparation list shows working cards before archives and the secondary union form.
+Recovering an existing union attempt opens that section automatically, including
+its receipt or reconnect error after a reload. Creation is
 explicitly the library registration date; historical creator is unknown unless
 recorded. Current ownership is not substituted for authorship. Pipeline states
 reflect new intake activity and pending contributions; old working/archived state

@@ -45,6 +45,7 @@ export function bindPreparationUnion(root=globalThis.document,location=globalThi
   }
   more.addEventListener('click',loadMore);
   async function read(id,offset=0) {
+    const group=form.closest?.('details');if(group)group.open=true;
     const value=await request(base+'/'+encodeURIComponent(id)+'?offset='+offset);
     if(disposed)return;
     attempt=value;dirty=false;preview.hidden=false;preview.replaceChildren();
