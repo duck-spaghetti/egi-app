@@ -58,8 +58,18 @@ def template_context(request):
     destinations = {'preparations': {'available': True}, 'publication': {'available': False, 'reason': 'Pubblicazione non disponibile'}}
     if callable(map_destination):
         destinations['map'] = map_destination(request, getattr(request.state, 'preparation_id', None))
-    return {'current_preparation_id': getattr(request.state, 'preparation_id', None),
+    context = {'current_preparation_id': getattr(request.state, 'preparation_id', None),
         'community_destinations': destinations}
+    # A page that rendered its own verified preparation keeps it when the request has none.
+    descriptor = getattr(request.state, 'preparation', None)
+    if descriptor:
+        context['current_preparation'] = context_summary(descriptor)
+    return context
+
+
+def context_summary(descriptor):
+    """What the navigation shows of a verified preparation; it carries no capability or grant."""
+    return {key: descriptor.get(key) for key in ('preparation_id', 'title', 'state', 'binding_kind')}
 
 
 def selection(request, default):

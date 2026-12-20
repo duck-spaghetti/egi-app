@@ -326,5 +326,5 @@ export function setupQueues({rows,concepts=[],agent,identity,escape,open,meta,ed
   }
  });
  window.addEventListener('beforeunload',event=>{const edit=el('field-dialog').querySelector('textarea');if(unsaved()||(el('field-dialog').open&&edit&&edit.value!==edit.defaultValue)){event.preventDefault();event.returnValue='';}});
- return {context,refresh,start,showService,serviceExtras,extraFields,concepts:()=>concepts.length?concepts:sample.concepts||[],sampleIds:()=>el("dup-state").value==="sample"?new Set(sample.services.map(s=>s.id)):null};
+ return {context,refresh,start,showService,show,serviceExtras,extraFields,concepts:()=>concepts.length?concepts:sample.concepts||[],sampleIds:()=>el("dup-state").value==="sample"?new Set(sample.services.map(s=>s.id)):null};
 }

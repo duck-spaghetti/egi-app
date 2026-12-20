@@ -6,8 +6,9 @@
 {% endblock %}
 {% block workspace %}
 <div id="preparation-library-workspace">
-<div class="pagehead"><div><div class="eyebrow">Community</div><h1>{{ preparation.title if preparation else 'Preparazioni' }}</h1></div>{% if preparation %}<a class="button" href="/community/preparazioni">Tutte le preparazioni</a>{% endif %}</div>
-{% if private_reports_destination and private_reports_destination.available %}<p><a class="button" href="{{ private_reports_destination.href }}">Segnalazioni private</a></p>{% endif %}
+{% if preparation %}{% from 'community/context-title.html' import context_title with context %}
+{% call context_title() %}<a class="button" href="/community/preparazioni">Tutte le preparazioni</a>{% endcall %}
+{% else %}<div class="pagehead"><div><div class="eyebrow">Community</div><h1>Preparazioni</h1></div></div>{% endif %}
 {% if not preparation %}
 <p>Scegli una preparazione. Gli archivi restano consultabili in sola lettura.</p>
 <form id="preparation-union" data-offset="{{ library.offset }}" data-limit="{{ limit }}" data-total="{{ library.total }}"><fieldset><legend>Crea una preparazione derivata</legend><p>Scegli almeno due preparazioni di lavoro compatibili. Le origini restano conservate; gli archivi non vengono riaperti.</p><label>Nome della nuova preparazione<input name="title" maxlength="200" required></label>
@@ -52,7 +53,43 @@
 {% if offset %}<a class="button" href="?offset={{ [0,offset-limit]|max }}&amp;limit={{ limit }}">Precedenti</a>{% endif %}
 {% if offset+limit < archive_total %}<a class="button" href="?offset={{ offset+limit }}&amp;limit={{ limit }}">Successive</a>{% endif %}
 {% else %}
-<p>Preparazione di lavoro · {{ preparation.counts.active_items }} schede attive · {{ preparation.counts['items'] }} schede conservate.</p>
+{% if not items.offset %}
+{% set pid = preparation.preparation_id|string %}
+{% set scoped = '?preparation=' ~ (pid|urlencode) %}
+{% set legacy = preparation.state == 'working' and preparation.binding_kind == 'cm_catalogue' %}
+<div class="preparation-overview" data-preparation-brief="{{ pid }}">
+<section class="overview-panel" aria-labelledby="brief-title"><h2 id="brief-title">In breve</h2>
+<div class="overview-row"><div><strong>{{ preparation.counts.active_items }} schede attive</strong><p data-brief="points">{{ preparation.counts['items'] }} schede conservate</p></div>{% if legacy %}<a href="/community/consulta{{ scoped }}">Consulta</a>{% endif %}</div>
+<div class="overview-row"><div><strong data-brief="proposals">Proposte</strong><p data-brief="proposals-detail">Conteggio non disponibile</p></div>{% if legacy %}<a href="/community/catalogo{{ scoped }}&amp;vista=coda">Moderazione</a>{% endif %}</div>
+{% if private_reports_destination and private_reports_destination.available %}<div class="overview-row"><div><strong data-brief="reports">Segnalazioni</strong><p>Coda privata di questa preparazione</p></div><a href="{{ private_reports_destination.href }}">Segnalazioni</a></div>{% endif %}
+{% if legacy %}<div class="overview-row"><div><strong>Cronologia</strong><p>Revisioni, identità e nuove schede di questa preparazione</p></div><a href="/community/storico{{ scoped }}">Cronologia</a></div>{% endif %}
+<div class="overview-row"><div><strong>Pubblicazione</strong><p data-brief="publication">Stato non disponibile</p></div></div>
+</section>
+<section class="overview-panel" aria-labelledby="catalogues-title"><h2 id="catalogues-title">Cataloghi che la contengono</h2>
+<p>Nessun catalogo. Comporre cataloghi da preparazioni pronte arriverà con la pubblicazione: le modifiche di questa preparazione arriveranno lì come segnalazioni di aggiornamento.</p>
+</section>
+{% if workbench %}
+{% macro tool(name, info, url=None) %}{% if url %}<a class="overview-row" href="{{ url }}"><div><strong>{{ name }}</strong><p>{{ info }}</p></div><span aria-hidden="true">→</span></a>{% else %}<div class="overview-row is-unavailable"><div><strong>{{ name }}</strong><p>{{ info }}</p></div><span>Non ancora disponibile</span></div>{% endif %}{% endmacro %}
+{% set n = workbench %}
+<section class="overview-panel overview-tools" aria-labelledby="tools-title"><h2 id="tools-title">Strumenti di lavoro</h2>
+<div class="overview-columns">
+<div><h3>Gestisci le informazioni</h3>
+{{ tool('Deduplicazione', 'Confronta luoghi, enti e servizi', '/community/catalogo' ~ scoped ~ '&vista=dedup#dedup') }}
+{{ tool('Geocoding', '{:,}'.format(n.geocoding).replace(',', '.') ~ ' in attesa', '/community/geocoding' ~ scoped) }}
+{{ tool('Organizzazioni', '{:,}'.format(n.organizations).replace(',', '.') ~ ' denominazioni presenti', '/community/organizzazioni' ~ scoped) }}
+</div>
+<div><h3>Contributi</h3>
+{{ tool('Contributi da moderare · ' ~ '{:,}'.format(n.contributions).replace(',', '.'), 'Inserimenti singoli e di gruppo') }}
+{{ tool('Salvataggi recuperati', 'Bozze conservate nel browser') }}
+{{ tool('Inserimento di gruppo', 'Crea un foglio o riprendi una preparazione salvata') }}
+</div>
+</div>
+</section>
+{% endif %}
+</div>
+{% endif %}
+<h2 class="egi-section-title">Schede di lavoro</h2>
+<p>{{ preparation.counts.active_items }} schede attive · {{ preparation.counts['items'] }} schede conservate.</p>
 {% for row in items['items'] %}<div class="line"><span><a href="?item={{ row.item_id }}"><strong>{{ row.name }}</strong></a><small>{{ 'Ritirata dalla preparazione · storico conservato' if row.item_state == 'retired' else 'Scheda di lavoro' }}</small></span></div>
 {% else %}<p role="status">Questa preparazione non contiene schede.</p>{% endfor %}
 {% if preparation.binding_kind == 'derived' and preparation.capabilities.edit.available %}

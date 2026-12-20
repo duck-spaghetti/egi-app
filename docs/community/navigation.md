@@ -493,3 +493,123 @@ saved draft name when there is one.
 
 `tests/test_community_consulta.py` covers the projection; the interface fixture serves a
 synthetic Consulta for `tests/browser/interface.spec.cjs`.
+
+## Working context ("Lavora su") — 20 December 2026
+
+This section supersedes the "Catalogues and data" group above. The navigation has general
+entries (Overview, Insertion, All sources, Preparations) and a **Lavora su** block naming
+the verified preparation of the page: the request's legacy binding (`request.state.preparation`,
+exposed as `current_preparation` by `template_context`) or a preparation page's own descriptor.
+The block carries no capability; handlers still enforce access.
+
+- The context's sections carry `?preparation=`: Overview (the preparation page), Consulta,
+  Moderation and History. Only a working `cm_catalogue` preparation offers the last three;
+  any other preparation shows Overview only, with the reason.
+- The picker reads `/api/community/contesti` when first opened. Catalogues are the published
+  contexts and stay unavailable with their reason until publication exists; preparations are
+  the working `trial` contexts; archived preparations open their read-only page. Choosing a
+  preparation keeps the current context section and view, otherwise it opens the overview.
+- Without a known context (the library page) the block invites a choice.
+- History and Sources still read the whole retained archive; the Consulta reads only the
+  members of the bound preparation.
+
+`tests/test_context_picker.cjs` covers the destination and grouping; the interface fixture
+serves a synthetic allowlist for `tests/browser/interface.spec.cjs`.
+
+## Reports, history and overview by context — 20 December 2026
+
+- **Segnalazioni** appears among a working preparation's sections (bound to the
+  catalogue or derived). It opens the existing private queue
+  `/community/preparazioni/<id>/segnalazioni`; the number of open reports
+  (received, open, in progress) comes from
+  `GET /api/community/preparazioni/<id>/segnalazioni/riepilogo`, read through the
+  scoped management queue. Without management installed or with no open reports
+  the entry has no number. Report pages name their preparation in "Lavora su".
+- **Cronologia** (`/community/storico`) shows only revisions and identity
+  proposals whose cards belong to the verified preparation. New cards (`nuove`)
+  are not yet cards of any preparation and stay unfiltered.
+- The general **Panoramica** opens with a card for each allowed context:
+  catalogues (unavailable with their reason until publication exists),
+  working preparations with their counts and open reports, archived ones.
+- Sources stay "Tutte le fonti": source captures are not linked to preparation
+  members, so they cannot be filtered per preparation yet.
+- Composed catalogues, reports cascading from preparations to catalogues and
+  publication belong to M2b and remain paused.
+
+## Shared frame and Home from the structure prototype — 20 December 2026
+
+- Every page that works inside a preparation (Panoramica, Consulta, Moderazione,
+  Segnalazioni, Cronologia) opens with the same heading,
+  `community/context-title.html`: kind and state tags, the preparation's title
+  and a subtitle with its counts from the context allowlist. Page titles below it
+  are section headings. The heading never names another context than the
+  verified one.
+- The menu follows the prototype: icons, general entries Home, Segnala un
+  servizio, Tutte le fonti and Preparazioni (kept because the library hosts
+  derived preparations), and the context sections under "Lavora su".
+- The Home is "Su cosa vuoi lavorare?": a name filter and one card per allowed
+  context grouped as Cataloghi, Preparazioni and Archivio. Nothing else: the
+  work tools moved to the preparation's Panoramica (see Preparation overview).
+- The context allowlist is requested once per page and shared by the picker, the
+  heading and the Home.
+
+## Preparation overview — 20 December 2026
+
+The first page of a working preparation opens with two panels before its cards:
+
+- **In breve**: active and retained cards, cards with and without a map
+  position, active proposals and the cards they touch, open reports, history and
+  publication state, each with a link to its section. Counts come from the
+  context allowlist (`scope_counts`, `readiness`) and the report summary; a
+  missing read keeps a neutral text and never shows another context's counts.
+- **Cataloghi che la contengono**: empty until catalogues can be composed from
+  ready preparations at publication.
+
+The prototype's Pipeline panel is not shown: phases are not recorded.
+
+The preparation bound to the working catalogue (working, `cm_catalogue`) adds a
+third panel, **Strumenti di lavoro**, formerly on the Home:
+
+- Gestisci le informazioni: Deduplicazione, Geocoding (jobs waiting) and
+  Organizzazioni (names present), linked within this preparation.
+- Contributi: contributions to moderate, recovered drafts and group entry. Their
+  pages stay blocked in a verified context (`operation.BLOCKED`, 503), so they are
+  named as "Non ancora disponibile" instead of linked.
+
+The counts come from `app.state.preparation_workbench` (mounted by `local.build`)
+and cover the whole working catalogue, which is this preparation's scope. The
+local Rome smoke check (`tests/community_local_check.py`) reads the panel from the
+preparation page and checks that the Home only chooses the context. In breve's
+Moderazione link opens the moderation queue.
+
+## History as events — 20 December 2026
+
+`/community/storico` opens on **Eventi**: one row per day, kind and producer, newest
+day first, filtered by `tipo` (moderazione, identita, modifiche, segnalazioni,
+stato). Rows come from dated facts of the verified preparation's cards only:
+agent findings (`payload.created_at`), dated moderation decisions
+(`catalogue_events`), identity proposals, card versions (imported and modified),
+private report submissions and the preparation's creation. Decisions recorded
+only inside a finding's payload carry no date and are not shown. The former lists
+stay as the tabs Rilievi, Identità and Nuove schede.
+
+## Moderation queue — 20 December 2026
+
+**Moderazione** opens `/community/catalogo?vista=coda`: on the left, what is left
+to evaluate in the verified preparation; on the right, the existing card editor,
+unchanged. Decisions are still taken and saved in the editor (`/api/queue/draft`).
+
+- `/api/community/moderazione` returns open agent proposals (`catalogue_queue`,
+  pending or deferred) and open private reports (received, open, in progress) of
+  the preparation's member cards, with each card's name, entity and places.
+- Servizi / Enti / Luoghi regroup the list while it is shown: one group per
+  service, per entity (`consulta.organization`) or per place; a service at two
+  places appears under both. Filters: all, agent proposals, private reports.
+- Choosing an item opens its card; a private report also shows its text above the
+  card with a link to its management page.
+- The navigation counts the queue on Moderazione. Segnalazioni stays as its own
+  entry only where Moderazione is not available (derived preparations).
+- **Catalogo e filtri avanzati** shows the former catalogue column with presets,
+  subsets and the problem index; the table stays behind "Torna alla tabella".
+- Reports reach catalogues only once catalogues are composed from preparations
+  (M2b); today the queue reads preparations.

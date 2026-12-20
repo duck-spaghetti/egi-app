@@ -448,6 +448,8 @@ async function open(id){
 }
 function reset(){filterIds.forEach(id=>$(id).value=id==='sort'?'priority':'');$('saved-view').value='';page=0;document.querySelectorAll('[data-preset]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.preset==='all')));list();}
 $('results').addEventListener('click',e=>{const b=e.target.closest('[data-id]');if(b)open(b.dataset.id);});
+// The moderation queue chooses a card; the editor below stays the only place where decisions are saved.
+document.addEventListener('egi:open-service',e=>queues.showService(e.detail.id));
 filterIds.forEach(id=>$(id).addEventListener(id==='search'?'input':'change',()=>{page=0;document.querySelectorAll('[data-preset]').forEach(b=>b.setAttribute('aria-pressed','false'));list();if(selected&&draft){serviceProblems();preview();}}));
 document.querySelectorAll('[data-preset]').forEach(button=>button.addEventListener('click',()=>{reset();const p=button.dataset.preset;if(p==='real')$('queue-origin').value='real';if(p==='small'){$('queue-origin').value='real';$('review-batch').value='small-review-20261215';}if(p==='published')$('publication').value='Pubblicato';if(p==='proposals'||p==='manual')$('proposals').value=p==='proposals'?'yes':'no';document.querySelectorAll('[data-preset]').forEach(b=>b.setAttribute('aria-pressed',String(b===button)));list();}));
 $('clear').onclick=reset;$('prev').onclick=()=>{page--;list();};$('next').onclick=()=>{page++;list();};
@@ -612,7 +614,7 @@ try{
  $('category').innerHTML+=[...new Map(rows.filter(r=>r.category).map(r=>[r.category.id,r.category])).values()].map(c=>`<option value="${c.id}">${escape(c.label)}</option>`).join('');
  $('source').innerHTML+=[...new Set(rows.flatMap(r=>r.sources))].sort().map(s=>`<option>${escape(s)}</option>`).join('');
  setupNewServices({document,rows,agent,escape,waitForQueue:()=>queueReady});
- viewControls();list();await queues.start();if(location.hash==='#dedup'){document.querySelector('[data-queue=dedup]').click();$('dup-state').value='';queues.refresh(false);}
+ viewControls();list();await queues.start();if(new URLSearchParams(location.search).get('vista')==='coda')queues.show('service');if(location.hash==='#dedup'){document.querySelector('[data-queue=dedup]').click();$('dup-state').value='';queues.refresh(false);}
  $('queue-loading').textContent='Caricamento delle segnalazioni…';
  queueReady.then(()=>{
   $('queue-loading').textContent='';

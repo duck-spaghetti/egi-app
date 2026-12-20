@@ -15,7 +15,10 @@ test('real B detail and archive retain the preparation navigation selection', as
     await page.goto(route);
     await expect(page.locator('#preparation-library-workspace')).toBeVisible();
     const nav = page.locator('#community-navigation');
-    await expect(nav.getByRole('link', {name: 'Preparazioni', exact: true})).toHaveAttribute('aria-current', 'page');
+    // The library is a general page; a preparation's own page is its context overview.
+    const current = route === LIBRARY ? nav.getByRole('link', {name: 'Preparazioni', exact: true})
+      : nav.locator('.egi-nav-context').getByRole('link', {name: 'Panoramica', exact: true});
+    await expect(current).toHaveAttribute('aria-current', 'page');
     await expect(nav.getByRole('link', {name: 'Pubblicazione', exact: true})).toHaveCount(0);
     await expect(nav.locator('.egi-nav-unavailable').filter({hasText: 'Amministrazione'})).toBeVisible();
     expect(await page.locator('#community-navigation').count()).toBe(1);
@@ -38,7 +41,7 @@ test('mobile keeps the drawer and focus when B refuses leaving an unfinished uni
   await page.goto(LIBRARY);
   await page.locator('[name="title"]').fill('Intenzione non confermata');
   await page.locator('[data-nav-toggle]').click();
-  const link = page.locator('#community-navigation').getByRole('link', {name: 'Panoramica', exact: true});
+  const link = page.locator('#community-navigation').getByRole('link', {name: 'Home', exact: true});
   await link.click();
   await expect(page.locator('#union-message')).toContainText('Abbandona unione');
   await expect(page).toHaveURL(new RegExp(LIBRARY + '$'));
@@ -86,7 +89,7 @@ test('failed asynchronous leave guard retains visible focus and does not arm a t
       onError: () => {document.getElementById('union-message').textContent = 'Salvataggio non confermato (fixture)';}});
   });
   await page.locator('[data-nav-toggle]').click();
-  const link = page.locator('#community-navigation').getByRole('link', {name: 'Panoramica', exact: true});
+  const link = page.locator('#community-navigation').getByRole('link', {name: 'Home', exact: true});
   await link.click();
   await expect(page.locator('#union-message')).toContainText('Salvataggio non confermato');
   await expect(page.locator('#community-navigation')).toBeVisible();
@@ -98,7 +101,7 @@ test('approved private event closes only the drawer and preserves the mobile pre
   await page.setViewportSize({width: 390, height: 844});
   await page.goto(LIBRARY);
   await page.locator('[data-nav-toggle]').click();
-  await page.locator('#community-navigation').getByRole('link', {name: 'Panoramica', exact: true})
+  await page.locator('#community-navigation').getByRole('link', {name: 'Home', exact: true})
     .evaluate(element => element.dispatchEvent(new CustomEvent('egi:community-navigation-approved', {bubbles: true})));
   await expect(page.locator('#community-navigation')).not.toBeVisible();
   await expect(page).toHaveURL(new RegExp(LIBRARY + '$'));
@@ -118,7 +121,7 @@ test('real B emitter closes after its successful asynchronous guard', async ({pa
     bindPreparationNavigation({beforeLeave: async () => true});
   });
   await page.locator('[data-nav-toggle]').click();
-  await page.locator('#community-navigation').getByRole('link', {name: 'Panoramica', exact: true}).click();
+  await page.locator('#community-navigation').getByRole('link', {name: 'Home', exact: true}).click();
   await expect(page).toHaveURL(/\/community$/);
   await expect(page.locator('#community-navigation')).not.toBeVisible();
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('egi.community.navigation.v1')).mobile)).toBe(true);

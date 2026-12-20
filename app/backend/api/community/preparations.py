@@ -67,8 +67,11 @@ def router(sessions):
         reporting=getattr(request.app.state,'private_reports_destination',None)
         descriptor=context.get('preparation')
         reports=reporting(request,descriptor['preparation_id']) if callable(reporting) and descriptor and descriptor['binding_kind'] in ('cm_catalogue','derived') else {'available':False}
+        # Work tools act on the working catalogue, so only its working preparation shows them.
+        bench=getattr(request.app.state,'preparation_workbench',None)
+        tools=bench() if callable(bench) and descriptor and descriptor['state']=='working' and descriptor['binding_kind']=='cm_catalogue' else None
         return request.app.state.resources.templates.TemplateResponse(request=request,
-            name='community/preparations.html', context={**context, 'private_reports_destination':reports, 'community_destinations': destinations})
+            name='community/preparations.html', context={**context, 'private_reports_destination':reports, 'community_destinations': destinations, 'workbench': tools})
 
     def actions(request, preparation, item, version):
         """Describe only actual mounted item destinations, including an optional verified Map context."""
