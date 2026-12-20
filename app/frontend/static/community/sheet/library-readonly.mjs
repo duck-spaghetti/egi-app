@@ -30,7 +30,7 @@ if (root) {
     if (!control || !sheet) return;
     closeDialog();
     phaseState.set(phase,s.sheetUI); phase = Number(control.dataset.sheetPhase);
-    s.sheetUI = phaseState.get(phase) || {hiddenColumns:s.headers.filter(key => !phaseColumns(s.headers,phase).includes(key)).map(key => 'raw:'+key)};
+    s.sheetUI = phaseState.get(phase) || {selection:[],source:'raw:'+phaseColumns(s.headers,phase)[0],hiddenColumns:s.headers.filter(key => !phaseColumns(s.headers,phase).includes(key)).map(key => 'raw:'+key)};
     showPhases(); render();
   });
   function fitWorkspace() {
