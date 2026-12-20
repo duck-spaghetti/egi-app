@@ -8,6 +8,13 @@ if (root) {
   const status = root.querySelector('[data-sheet-status]'), mount = root.querySelector('[data-sheet-mount]');
   const search = root.querySelector('[data-sheet-search]');
   const dialog = document.getElementById('dialog');
+  // The retained controller locks main controls during filter previews, excluding its body-level dialog.
+  document.body.append(dialog);
+  function closeDialog(back = false) {
+    document.dispatchEvent(new CustomEvent('dialog-dismissing', {detail:{back}}));
+    dialog.close();
+  }
+  dialog.addEventListener('cancel', event => { event.preventDefault(); closeDialog(); });
   const s = initialState();
   Object.assign(s, {step:3,created:true,title:root.dataset.title,rows:[],headers:[],mapping:{},organizations:[],geocoderConnected:false});
   let sheet, query = '', filtered = [], timer, errorTimer;
@@ -22,7 +29,7 @@ if (root) {
     return `<button type="button" class="${esc(className)}" data-action="${esc(action)}" ${attributes} ${disabled ? 'disabled title="Sola lettura: operazione di modifica disabilitata"' : ''}>${label}</button>`;
   }
   function modal(title, body, footer = '', options = {}) {
-    dialog.close(); dialog.classList.toggle('floating-dialog', Boolean(options.floating));
+    if (dialog.open) closeDialog(); dialog.classList.toggle('floating-dialog', Boolean(options.floating));
     dialog.innerHTML = `<header><h2>${esc(title)}</h2>${button('Chiudi','close')}</header><div class="dialog-body">${body}</div><footer>${footer || button('Chiudi','close')}</footer>`;
     dialog.showModal();
   }
@@ -61,7 +68,7 @@ if (root) {
     const action = event.target.closest('[data-action]')?.dataset.action;
     if (!action) return;
     event.preventDefault();
-    if (action === 'close' || action === 'dialog-back') { dialog.close(); return; }
+    if (action === 'close' || action === 'dialog-back') { closeDialog(action === 'dialog-back'); return; }
     if (!readonlySheetAction(action)) { toast('Sola lettura: operazione di modifica disabilitata.'); return; }
     try { sheet?.handle(action); updateCount(); } catch (error) { toast(error.message); }
   });
@@ -94,7 +101,7 @@ if (root) {
     });
     Object.freeze(s.rows); filtered=s.rows;
     const live = {isBusy:()=>false,selectionChanged(){},cancelPendingSuggestions(){},controls:()=>'<span>Sola lettura</span>',inlineStatus:()=>''};
-    sheet = createSheet({state:()=>s,rows:()=>filtered,save:()=>{},render,modal,backDialog:()=>dialog.close(),refreshToolbar:updateCount,toast,esc,button,live,readOnly:true,
+    sheet = createSheet({state:()=>s,rows:()=>filtered,save:()=>{},render,modal,backDialog:()=>closeDialog(true),refreshToolbar:updateCount,toast,esc,button,live,readOnly:true,
       searchQuery:()=>query,clearSearch:()=>{query='';search.value='';filtered=s.rows;}});
     render(); search.disabled=false; root.dataset.loaded=String(s.rows.length); root.dataset.columns=String(s.headers.length);
   }
