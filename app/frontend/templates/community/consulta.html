@@ -9,7 +9,7 @@
 {% endblock %}
 {% block workspace %}
 <section class="consulta" data-consulta>
-<div class="pagehead"><div><div class="eyebrow">Community / Catalogo corrente</div><h1>Consulta</h1><p data-note>Servizi, enti e luoghi del catalogo.</p></div></div>
+<div class="pagehead"><div><div class="eyebrow">{% if current_preparation %}Preparazione / {{ current_preparation.title or "senza titolo" }}{% else %}Community / Consulta{% endif %}</div><h1>Consulta</h1><p data-note>Servizi, enti e luoghi del catalogo.</p></div></div>
 <div class="consulta-tools">
   <div class="consulta-segments" role="group" aria-label="Cosa consultare">
     <button type="button" data-view="servizi" aria-pressed="true">Servizi <small></small></button>
@@ -23,7 +23,7 @@
   <input type="search" data-search aria-label="Cerca nella consulta" placeholder="Cerca nome, ente, indirizzo o prestazione">
   <a class="button" data-edit-link href="/community/catalogo?vista=dati#catalogo">Modifica dati →</a>
 </div>
-<p class="consulta-notice">Sola lettura · servizi delle schede correnti, con le modifiche salvate ai nomi. Apri una voce per vederne il dettaglio.</p>
+<p class="consulta-notice">Sola lettura · servizi di questa preparazione, con le modifiche salvate ai nomi. Apri una voce per vederne il dettaglio.</p>
 <p class="consulta-notice" data-transit-note hidden>Fermate non disponibili in questo momento.</p>
 <div data-results><p class="consulta-empty">Caricamento della consulta…</p></div>
 </section>

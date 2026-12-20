@@ -58,8 +58,11 @@ def template_context(request):
     destinations = {'preparations': {'available': True}, 'publication': {'available': False, 'reason': 'Pubblicazione non disponibile'}}
     if callable(map_destination):
         destinations['map'] = map_destination(request, getattr(request.state, 'preparation_id', None))
+    # The navigation names the verified context; it carries no capability or grant.
+    descriptor = getattr(request.state, 'preparation', None) or {}
+    current = {key: descriptor.get(key) for key in ('preparation_id', 'title', 'state', 'binding_kind')} if descriptor else None
     return {'current_preparation_id': getattr(request.state, 'preparation_id', None),
-        'community_destinations': destinations}
+        'current_preparation': current, 'community_destinations': destinations}
 
 
 def selection(request, default):

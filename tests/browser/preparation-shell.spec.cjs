@@ -15,7 +15,10 @@ test('real B detail and archive retain the preparation navigation selection', as
     await page.goto(route);
     await expect(page.locator('#preparation-library-workspace')).toBeVisible();
     const nav = page.locator('#community-navigation');
-    await expect(nav.getByRole('link', {name: 'Preparazioni', exact: true})).toHaveAttribute('aria-current', 'page');
+    // The library is a general page; a preparation's own page is its context overview.
+    const current = route === LIBRARY ? nav.getByRole('link', {name: 'Preparazioni', exact: true})
+      : nav.locator('.egi-nav-context').getByRole('link', {name: 'Panoramica', exact: true});
+    await expect(current).toHaveAttribute('aria-current', 'page');
     await expect(nav.getByRole('link', {name: 'Pubblicazione', exact: true})).toHaveCount(0);
     await expect(nav.locator('.egi-nav-unavailable').filter({hasText: 'Amministrazione'})).toBeVisible();
     expect(await page.locator('#community-navigation').count()).toBe(1);

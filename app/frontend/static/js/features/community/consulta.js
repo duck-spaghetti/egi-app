@@ -51,10 +51,12 @@ export function organizationsOf(data,services){
 export function stopsMarkup(groups=[]){
  const shown=groups.slice(0,4);
  return shown.map(group=>{
-  const name=group.stop_name===group.stop_name.toLocaleUpperCase('it')
-   ?group.stop_name.toLocaleLowerCase('it').replace(/(^|[\s/])\p{L}/gu,part=>part.toLocaleUpperCase('it')):group.stop_name;
+  // Some network stops carry only a placeholder such as "_": show lines and distance, no name.
+  const raw=/[\p{L}\p{N}]/u.test(group.stop_name||'')?group.stop_name:'';
+  const name=raw===raw.toLocaleUpperCase('it')
+   ?raw.toLocaleLowerCase('it').replace(/(^|[\s/])\p{L}/gu,part=>part.toLocaleUpperCase('it')):raw;
   const lines=group.lines.slice(0,4),more=group.lines.length-lines.length;
-  return `<span class="summary-stop">${transportGroup(group.mode,lines,{expanded:false,collapse:false})}${more>0?`<span class="consulta-more">+${more}</span>`:''} <strong>${escape(name)}</strong> <small>${escape(group.distance_m)} m</small></span>`;
+  return `<span class="summary-stop">${transportGroup(group.mode,lines,{expanded:false,collapse:false})}${more>0?`<span class="consulta-more">+${more}</span>`:''}${name?` <strong>${escape(name)}</strong>`:''} <small>${escape(group.distance_m)} m</small></span>`;
  }).join('');
 }
 
@@ -131,11 +133,6 @@ export function mountConsulta(root=document){
   state.format==='tabella'?url.searchParams.set('formato','tabella'):url.searchParams.delete('formato');
   state.q?url.searchParams.set('q',state.q):url.searchParams.delete('q');
   history.replaceState(null,'',url);
-  // The shared navigation is rendered once; keep its current entry on the shown view.
-  root.querySelectorAll('a[href^="/community/consulta?vista="]').forEach(a=>{
-   const current=new URL(a.href,location.href).searchParams.get('vista')===state.view;
-   current?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current');
-  });
   highlight();
  }
  function tableRows(head,rows,name,cells,open){

@@ -9,6 +9,12 @@ from checks.fixture_app import app
 app.state.community = True
 
 
+PREPARATIONS = {
+    'p-1': dict(preparation_id='p-1', title='Roma · prova', state='working', binding_kind='cm_catalogue'),
+    'p-old': dict(preparation_id='p-old', title='Archivio vecchio', state='archived', binding_kind='recovered_archive'),
+}
+
+
 @app.get('/community')
 @app.get('/community/preparazioni')
 @app.get('/community/pubblicazione')
@@ -17,6 +23,7 @@ def community_fixture(request: Request):
     return request.app.state.resources.templates.TemplateResponse(
         request=request, name='community/home.html', context={
             'stats': [2, 1, 0, 1, 0], 'incoming': 0, 'recent': [],
+            'current_preparation': PREPARATIONS.get(request.query_params.get('preparation')),
             'community_destinations': {
                 'preparations': {'available': True},
                 'publication': {'available': request.query_params.get('publication') == '1',
@@ -80,3 +87,16 @@ def consulta_service_fixture(id: str):
     """One synthetic card in the shape the map card renders."""
     card = next(c for c in CONSULTA if c['id'] == id)
     return dict(id=id, name=card['name'], address=card['address'], category=card['category'], r2_detail={})
+
+
+@app.get('/api/community/contesti')
+def contexts_fixture():
+    """Synthetic context allowlist: an unpublished catalogue, two preparations, one archive."""
+    def counts(n):
+        return dict(services_total=n, active_proposals=2 if n else 0)
+    return dict(schema_version=1, protocol='context.v1', default_context_key='trial/p-1', items=[
+        dict(mode='published', context_key='published', label='Catalogo pubblicato', preparation_id=None,
+             readiness=dict(available=False, reason='publication_policy_unavailable'), scope_counts=counts(0)),
+        dict(mode='trial', context_key='trial/p-1', label='Prova · Roma · prova', preparation_id='p-1', scope_counts=counts(3)),
+        dict(mode='trial', context_key='trial/p-2', label='Prova · Lazio · prova', preparation_id='p-2', scope_counts=counts(5)),
+    ], library_only_entries=[dict(preparation_id='p-old', label='Archivio vecchio', href='/community/preparazioni/p-old')])

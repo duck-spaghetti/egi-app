@@ -16,8 +16,8 @@ test('desktop shell closes, reopens and persists across pages', async ({page}) =
   await expect(panel).toBeVisible();
   await expect(toggle).toHaveAttribute('aria-expanded', 'true');
   await expect(panel.getByRole('link', {name: 'Preparazioni', exact: true})).toHaveAttribute('href', '/community/preparazioni?servizio=public-one');
-  await expect(panel.getByRole('link', {name: 'Servizi', exact: true})).toHaveAttribute('href', '/community/consulta?vista=servizi&servizio=public-one');
-  await expect(panel.getByRole('link', {name: 'Enti', exact: true})).toHaveAttribute('href', '/community/consulta?vista=enti&servizio=public-one');
+  await expect(panel.locator('[data-context-switch]')).toHaveText(/Scegli catalogo o preparazione/);
+  await expect(panel.locator('.egi-context-hint')).toBeVisible();
   await expect(panel.locator('.egi-nav-unavailable').filter({hasText: 'Amministrazione'})).toBeVisible();
   await toggle.click();
   await expect(panel).not.toBeVisible();
@@ -27,8 +27,29 @@ test('desktop shell closes, reopens and persists across pages', async ({page}) =
   await page.getByRole('link', {name: 'Preparazioni', exact: true}).click();
   await expect(panel).toBeVisible();
   await expect(panel.getByRole('link', {name: 'Preparazioni', exact: true})).toHaveAttribute('aria-current', 'page');
-  await page.goto('/community?publication=1');
-  await expect(panel.locator('.egi-nav-unavailable').filter({hasText: 'Cataloghi'})).toBeVisible();
+});
+
+test('Lavora su names the context, scopes its sections and switches preparation', async ({page}) => {
+  await page.goto('/community?preparation=p-1');
+  const panel = page.locator('#community-navigation');
+  const context = panel.locator('.egi-nav-context');
+  await expect(context.locator('[data-context-switch]')).toHaveText(/Preparazione\s*Roma · prova/);
+  await expect(context.locator('nav a')).toHaveText(['Panoramica', 'Consulta', 'Moderazione', 'Cronologia']);
+  await expect(context.getByRole('link', {name: 'Consulta', exact: true})).toHaveAttribute('href', '/community/consulta?preparation=p-1');
+  await expect(context.getByRole('link', {name: 'Panoramica', exact: true})).toHaveAttribute('href', '/community/preparazioni/p-1');
+  await context.locator('[data-context-switch]').click();
+  const options = context.locator('[data-context-list]');
+  await expect(options.locator('.egi-context-group')).toHaveText(['Cataloghi', 'Preparazioni', 'Archivio']);
+  await expect(options.locator('span.egi-context-option')).toHaveText(/Catalogo pubblicato\s*Pubblicazione non ancora disponibile/);
+  await expect(options.locator('a[aria-current]')).toHaveText(/Roma · prova/);
+  await expect(options.getByRole('listitem').filter({hasText: 'Lazio'})).toHaveAttribute('href', '/community/preparazioni/p-2');
+  await context.locator('[data-context-search]').fill('lazio');
+  await expect(options.locator('.egi-context-option')).toHaveCount(1);
+  await page.keyboard.press('Escape');
+  await expect(context.locator('[data-context-picker]')).toBeHidden();
+  await page.goto('/community?preparation=p-old');
+  await expect(context.locator('nav a')).toHaveText(['Panoramica']);
+  await expect(context.locator('.egi-nav-unavailable')).toContainText('Consulta e moderazione');
 });
 
 test('mobile focus, escape, transient close and viewport preferences', async ({page}) => {
@@ -922,7 +943,6 @@ test('Consulta switches views, jumps by letter and opens details', async ({page}
 
   await page.locator('[data-view=enti]').click();
   await expect(page).toHaveURL(/vista=enti/);
-  await expect(page.locator('#community-navigation a[aria-current=page]')).toHaveText('Enti');
   const egidio = results.locator('.org-card').filter({hasText: "Comunità di Sant'Egidio"});
   await expect(egidio.locator('.consulta-children li')).toHaveText([/Monti/, /Trastevere/]);
   await egidio.click();

@@ -493,3 +493,25 @@ saved draft name when there is one.
 
 `tests/test_community_consulta.py` covers the projection; the interface fixture serves a
 synthetic Consulta for `tests/browser/interface.spec.cjs`.
+
+## Working context ("Lavora su") — 20 December 2026
+
+This section supersedes the "Catalogues and data" group above. The navigation has general
+entries (Overview, Insertion, All sources, Preparations) and a **Lavora su** block naming
+the verified preparation of the page: the request's legacy binding (`request.state.preparation`,
+exposed as `current_preparation` by `template_context`) or a preparation page's own descriptor.
+The block carries no capability; handlers still enforce access.
+
+- The context's sections carry `?preparation=`: Overview (the preparation page), Consulta,
+  Moderation and History. Only a working `cm_catalogue` preparation offers the last three;
+  any other preparation shows Overview only, with the reason.
+- The picker reads `/api/community/contesti` when first opened. Catalogues are the published
+  contexts and stay unavailable with their reason until publication exists; preparations are
+  the working `trial` contexts; archived preparations open their read-only page. Choosing a
+  preparation keeps the current context section and view, otherwise it opens the overview.
+- Without a known context (the library page) the block invites a choice.
+- History and Sources still read the whole retained archive; the Consulta reads only the
+  members of the bound preparation.
+
+`tests/test_context_picker.cjs` covers the destination and grouping; the interface fixture
+serves a synthetic allowlist for `tests/browser/interface.spec.cjs`.

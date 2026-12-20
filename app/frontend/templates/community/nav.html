@@ -21,24 +21,46 @@
       <span class="egi-nav-unavailable" aria-disabled="true">{{ label }}<small>{{ destination.get('reason', 'Non ancora disponibile') }}</small></span>
     {% endif %}
   {% endmacro %}
+  {# The context is the verified preparation of this page; the picker only offers others. #}
+  {% set ctx = none %}
+  {% if preparation is defined and preparation is mapping and preparation.get('preparation_id') %}
+    {% set ctx = preparation %}
+  {% elif current_preparation is defined and current_preparation %}
+    {% set ctx = current_preparation %}
+  {% endif %}
   <nav aria-label="Generale">
     {{ entry('Panoramica', '/community', active=route=='/community') }}
-  </nav>
-  <nav class="egi-nav-group" aria-labelledby="community-nav-work">
-    <h2 id="community-nav-work">Preparazione e revisione</h2>
-    {{ entry('Fonti', '/community/acquisizioni', active=route=='/community/acquisizioni') }}
     {{ entry('Inserimento', '/community/inserimento', active=route in ['/community/inserimento','/community/foglio']) }}
-    {{ entry('Preparazioni', '/community/preparazioni', 'preparations', route=='/community/preparazioni' or route.startswith('/community/preparazioni/') or route.startswith('/community/geografia/')) }}
-    {{ entry('Moderazione', '/community/catalogo', active=(route=='/community/catalogo' and not request.query_params.get('vista')) or route=='/community/contributi') }}
+    {{ entry('Tutte le fonti', '/community/acquisizioni', active=route=='/community/acquisizioni') }}
+    {{ entry('Preparazioni', '/community/preparazioni', 'preparations', route=='/community/preparazioni' or route.startswith('/community/geografia/') or (route.startswith('/community/preparazioni/') and not ctx)) }}
   </nav>
-  <nav class="egi-nav-group" aria-labelledby="community-nav-data">
-    <h2 id="community-nav-data">Cataloghi e dati</h2>
-    {{ entry('Cataloghi', '', 'catalogues') }}
-    {% set consulta = request.query_params.get('vista') if route=='/community/consulta' else None %}
-    {{ entry('Servizi', '/community/consulta?vista=servizi', active=route=='/community/consulta' and consulta not in ['enti','luoghi']) }}
-    {{ entry('Enti', '/community/consulta?vista=enti', active=consulta=='enti') }}
-    {{ entry('Luoghi', '/community/consulta?vista=luoghi', active=consulta=='luoghi') }}
-  </nav>
+  <section class="egi-nav-group egi-nav-context" aria-labelledby="community-nav-context" data-context-picker-root data-current-preparation="{{ ctx.get('preparation_id') if ctx else '' }}">
+    <h2 id="community-nav-context">Lavora su</h2>
+    <button type="button" class="egi-context-switch" data-context-switch aria-expanded="false" aria-controls="community-context-picker">
+      {% if ctx %}<span class="egi-context-kind">Preparazione</span><strong>{{ ctx.get('title') or 'Preparazione senza titolo' }}</strong>{% else %}<strong>Scegli catalogo o preparazione</strong>{% endif %}
+      <svg class="egi-nav-icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6"/></svg>
+    </button>
+    <div class="egi-context-picker" id="community-context-picker" data-context-picker hidden>
+      <input type="search" data-context-search placeholder="Cerca per nome" aria-label="Cerca catalogo o preparazione" autocomplete="off">
+      <div data-context-list role="list"></div>
+    </div>
+    {% if ctx %}
+      {% set pid = ctx.get('preparation_id')|string %}
+      {% set scoped = '?preparation=' ~ (pid|urlencode) %}
+      <nav aria-label="Sezioni di {{ ctx.get('title') or 'questa preparazione' }}">
+        {{ entry('Panoramica', '/community/preparazioni/' ~ (pid|urlencode), active=route=='/community/preparazioni/' ~ pid) }}
+        {% if ctx.get('state') == 'working' and ctx.get('binding_kind') == 'cm_catalogue' %}
+          {{ entry('Consulta', '/community/consulta' ~ scoped, active=route=='/community/consulta') }}
+          {{ entry('Moderazione', '/community/catalogo' ~ scoped, active=route in ['/community/catalogo','/community/contributi']) }}
+          {{ entry('Cronologia', '/community/storico' ~ scoped, active=route=='/community/storico') }}
+        {% else %}
+          <span class="egi-nav-unavailable" aria-disabled="true">Consulta e moderazione<small>Solo per una preparazione in lavorazione legata al catalogo</small></span>
+        {% endif %}
+      </nav>
+    {% else %}
+      <p class="egi-context-hint">Consulta, Moderazione e Cronologia dipendono da cosa scegli qui.</p>
+    {% endif %}
+  </section>
   <nav class="egi-nav-group" aria-labelledby="community-nav-management">
     <h2 id="community-nav-management">Gestione</h2>
     {{ entry('Amministrazione', '', 'administration') }}
@@ -56,3 +78,4 @@
   {% endif %}
 </aside>
 <script type="module" src="/static/js/features/community/navigation.js"></script>
+<script type="module" src="/static/js/features/community/context-picker.js"></script>
