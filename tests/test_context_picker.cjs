@@ -2,7 +2,7 @@
 const assert = require('node:assert/strict');
 const {environment} = require('./module_fixture.cjs');
 (async () => {
-  const {contextHref, contextGroups, contextCards, reportCountLabel} = await environment({document: undefined}).load('features/community/context-picker.js');
+  const {contextHref, contextGroups, contextCards, reportCountLabel, preparationBrief} = await environment({document: undefined}).load('features/community/context-picker.js');
   const at = href => ({href});
   assert.equal(contextHref('p-2', at('http://x/community/consulta?vista=enti&formato=tabella&q=mensa&preparation=p-1')),
     '/community/consulta?vista=enti&formato=tabella&preparation=p-2', 'same section and view, search dropped');
@@ -27,5 +27,14 @@ const {environment} = require('./module_fixture.cjs');
   assert.ok(cards.includes('href="/community/preparazioni/p-1"') && cards.includes('2 segnalazioni aperte'));
   assert.ok(cards.includes('href="/community/preparazioni/p-old"'));
   assert.equal(contextCards(contextGroups({})), '');
+  const payload = {items: [{mode: 'trial', preparation_id: 'p-1', readiness: {available: false, reason: 'publication_policy_unavailable'},
+    scope_counts: {services_with_point: 1592, services_without_point: 193, active_proposals: 1, services_with_active_proposals: 1}}]};
+  const brief = preparationBrief(payload, 'p-1', {open: 0});
+  assert.equal(brief.proposals, '1 proposta attiva');
+  assert.equal(brief.reports, 'Nessuna segnalazione aperta');
+  assert.equal(brief.publication, 'Pubblicazione non ancora disponibile');
+  assert.ok(brief.points.endsWith(' con posizione sulla mappa · 193 senza'));
+  assert.equal(preparationBrief(payload, 'p-1', null).reports, null, 'an unavailable summary keeps the neutral text');
+  assert.equal(preparationBrief(payload, 'p-2', null), null, 'never the facts of another preparation');
   console.log('PASS: context section kept, overview fallback, catalogues unavailable with reason, archive separate');
 })().catch(error => { console.error(error); process.exit(1); });

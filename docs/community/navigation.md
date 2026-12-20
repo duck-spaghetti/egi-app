@@ -553,3 +553,19 @@ serves a synthetic allowlist for `tests/browser/interface.spec.cjs`.
   until the preparation's own Panoramica takes them over.
 - The context allowlist is requested once per page and shared by the picker, the
   heading and the Home.
+
+## Preparation overview — 20 December 2026
+
+The first page of a working preparation opens with two panels before its cards:
+
+- **In breve**: active and retained cards, cards with and without a map
+  position, active proposals and the cards they touch, open reports, history and
+  publication state, each with a link to its section. Counts come from the
+  context allowlist (`scope_counts`, `readiness`) and the report summary; a
+  missing read keeps a neutral text and never shows another context's counts.
+- **Cataloghi che la contengono**: empty until catalogues can be composed from
+  ready preparations at publication.
+
+The prototype's Pipeline panel is not shown: phases are not recorded. The working
+preparation's moderation and maintenance links stay on the Home, where the local
+Rome smoke check (`tests/community_local_check.py`) reads them.

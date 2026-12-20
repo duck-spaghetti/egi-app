@@ -168,4 +168,34 @@ export async function mountContextTitle(root=document){
  }catch{/* The heading keeps its title and state. */}
 }
 
-if(typeof document!=='undefined'){mountContextPicker();mountReportCount();mountContextOverview();mountContextTitle();}
+/** The overview's short facts for one preparation, from its context entry and report summary. */
+export function preparationBrief(payload,id,reports){
+ const entry=(payload?.items||[]).find(item=>item.mode==='trial'&&item.preparation_id===id);
+ if(!entry)return null;
+ const n=value=>Number(value||0).toLocaleString('it-IT'),c=entry.scope_counts||{};
+ const open=Number(reports?.open)||0;
+ return {
+  points:`${n(c.services_with_point)} con posizione sulla mappa · ${n(c.services_without_point)} senza`,
+  proposals:`${n(c.active_proposals)} ${c.active_proposals===1?'proposta attiva':'proposte attive'}`,
+  proposalsDetail:c.active_proposals?`Su ${n(c.services_with_active_proposals)} schede`:'Nessuna proposta da valutare',
+  reports:reports?(open?`${n(open)} ${open===1?'segnalazione aperta':'segnalazioni aperte'}`:'Nessuna segnalazione aperta'):null,
+  publication:entry.readiness?.available?'Pubblicabile':(REASONS[entry.readiness?.reason]||'Non ancora pubblicabile'),
+ };
+}
+
+/** Fill the preparation overview; each fact keeps its neutral text when its read is unavailable. */
+export async function mountPreparationBrief(root=document,fetcher=globalThis.fetch){
+ const host=root.querySelector('[data-preparation-brief]');
+ if(!host)return;
+ const id=host.dataset.preparationBrief;
+ const summary=await fetcher(`/api/community/preparazioni/${encodeURIComponent(id)}/segnalazioni/riepilogo`,{credentials:'same-origin'})
+  .then(r=>r.ok?r.json():null).catch(()=>null);
+ let brief=null;
+ try{brief=preparationBrief(await loadContexts(),id,summary);}catch{/* Keep the neutral texts. */}
+ if(!brief)return;
+ const set=(key,value)=>{const node=host.querySelector(`[data-brief="${key}"]`);if(node&&value)node.textContent=value;};
+ set('points',brief.points);set('proposals',brief.proposals);set('proposals-detail',brief.proposalsDetail);
+ set('reports',brief.reports);set('publication',brief.publication);
+}
+
+if(typeof document!=='undefined'){mountContextPicker();mountReportCount();mountContextOverview();mountContextTitle();mountPreparationBrief();}
