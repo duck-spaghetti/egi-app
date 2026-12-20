@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "base": "a75bd0ec726df817ac082a6b032b608c1aa38616",
+  "base": "26cbe1b43fd68ad053b9ffa109672ab69d10c67b",
   "native_schema": {
     "name": "Community schema",
     "environment": "EGI_DATABASE_SCHEMA",
@@ -11,8 +11,8 @@
     {
       "name": "database",
       "environment": "EGI_DATABASE_PROVIDER",
-      "path": "../egi_database-rome-anncsu-autocomplete",
-      "revision": "31e60f1d0c266d43b8ebc3245cccc1cca473e627",
+      "path": "../egi_database",
+      "revision": "2bfa3e779ac46c02c2ba9fe5d807c87ebead6fc9",
       "devtools": {
         "name": "database accepted development tools",
         "environment": "EGI_DATABASE_DEVTOOLS_SOURCE",
@@ -53,6 +53,6 @@
     "name": "Integrated catalogue schema",
     "environment": "EGI_CATALOGUE_SCHEMA",
     "path": "../egi_database",
-    "revision": "79a1b148425a35e09cced79bf73218d0d99ac633"
+    "revision": "2bfa3e779ac46c02c2ba9fe5d807c87ebead6fc9"
   }
 }

@@ -4,27 +4,44 @@
 {% set destinations = community_destinations|default({}) %}
 <link rel="stylesheet" href="/static/community/navigation.css">
 <div class="egi-workspace-toolbar">
-  <button type="button" class="egi-nav-toggle" aria-controls="community-navigation" aria-expanded="true" data-nav-toggle data-open-label="Apri navigazione" data-close-label="Chiudi navigazione">Chiudi navigazione</button>
+  <button type="button" class="egi-nav-toggle" aria-controls="community-navigation" aria-expanded="true" data-nav-toggle data-open-label="Apri navigazione" data-close-label="Chiudi navigazione" aria-label="Apri navigazione" title="Apri navigazione"><svg class="egi-nav-icon" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
   <span>EGI Community</span>
 </div>
 <div class="egi-nav-backdrop" data-nav-backdrop hidden></div>
 <aside class="egi-nav" id="community-navigation" aria-label="Navigazione EGI Community" tabindex="-1">
   <a class="egi-mark" href="/community{{ follow }}"><img src="/static/assets/icons/egi-wordmark.svg" alt="EGI">Community</a>
   <button type="button" class="egi-nav-close" data-nav-close>Chiudi navigazione</button>
-  <nav aria-label="Spazio di lavoro">
-    {% for label,url,key in [('Panoramica','/community',''),('Preparazioni','/community/preparazioni','preparations'),('Inserimento','/community/inserimento',''),('Moderazione','/community/catalogo',''),('Catalogo dati','/community/catalogo?vista=dati#catalogo',''),('Pubblicazione','/community/pubblicazione','publication'),('Deduplicazione','/community/catalogo?vista=dedup#dedup',''),('Organizzazioni','/community/organizzazioni','')] %}
-      {% set destination = destinations.get(key, {}) if key else {} %}
-      {% set available = not key or destination.get('available', false) %}
-      {% set parts = url.split('#') %}
-      {% if available %}
-        <a href="{{ parts[0] }}{% if selected %}{{ '&' if '?' in parts[0] else '?' }}servizio={{ selected|urlencode }}{% endif %}{% if parts|length > 1 %}#{{ parts[1] }}{% endif %}" {% if (route==url and not request.query_params.get('vista')) or (key=='preparations' and (route.startswith('/community/preparazioni/') or route.startswith('/community/geografia/'))) or (request.query_params.get('vista')=='dati' and label=='Catalogo dati') or (request.query_params.get('vista')=='dedup' and label=='Deduplicazione') or (label=='Inserimento' and route=='/community/foglio') or (label=='Moderazione' and route=='/community/contributi') %}aria-current="page"{% endif %}>{{ label }}</a>
-      {% else %}
-        <span class="egi-nav-unavailable" aria-disabled="true">{{ label }}<small>{{ destination.get('reason', 'Non ancora disponibile') }}</small></span>
-      {% endif %}
-    {% endfor %}
+  {% macro entry(label, url, key='', active=false, fragment='') %}
+    {% set destination = destinations.get(key, {}) if key else {} %}
+    {% set available = not key or destination.get('available', false) %}
+    {% set parts = url.split('#') %}
+    {% if available %}
+      <a href="{{ parts[0] }}{% if selected %}{{ '&' if '?' in parts[0] else '?' }}servizio={{ selected|urlencode }}{% endif %}{% if parts|length > 1 %}#{{ parts[1] }}{% endif %}"{% if active %} aria-current="page"{% endif %}{% if fragment %} data-nav-fragment="{{ fragment }}"{% endif %}>{{ label }}</a>
+    {% else %}
+      <span class="egi-nav-unavailable" aria-disabled="true">{{ label }}<small>{{ destination.get('reason', 'Non ancora disponibile') }}</small></span>
+    {% endif %}
+  {% endmacro %}
+  <nav aria-label="Generale">
+    {{ entry('Panoramica', '/community', active=route=='/community') }}
   </nav>
-  <nav class="egi-nav-secondary" aria-label="Altri strumenti">
-    {% for label,url in [('Contributi','contributi'),('Luoghi','catalogo#luoghi'),('Fonti','acquisizioni'),('Geocoding','geocoding'),('Storico','storico')] %}<a href="/community/{{ url }}">{{ label }}</a>{% endfor %}
+  <nav class="egi-nav-group" aria-labelledby="community-nav-work">
+    <h2 id="community-nav-work">Preparazione e revisione</h2>
+    {{ entry('Fonti', '/community/acquisizioni', active=route=='/community/acquisizioni') }}
+    {{ entry('Inserimento', '/community/inserimento', active=route in ['/community/inserimento','/community/foglio']) }}
+    {{ entry('Preparazioni', '/community/preparazioni', 'preparations', route=='/community/preparazioni' or route.startswith('/community/preparazioni/') or route.startswith('/community/geografia/')) }}
+    {{ entry('Moderazione', '/community/catalogo', active=(route=='/community/catalogo' and not request.query_params.get('vista')) or route=='/community/contributi') }}
+  </nav>
+  <nav class="egi-nav-group" aria-labelledby="community-nav-data">
+    <h2 id="community-nav-data">Cataloghi e dati</h2>
+    {{ entry('Cataloghi', '', 'catalogues') }}
+    {% set consulta = request.query_params.get('vista') if route=='/community/consulta' else None %}
+    {{ entry('Servizi', '/community/consulta?vista=servizi', active=route=='/community/consulta' and consulta not in ['enti','luoghi']) }}
+    {{ entry('Enti', '/community/consulta?vista=enti', active=consulta=='enti') }}
+    {{ entry('Luoghi', '/community/consulta?vista=luoghi', active=consulta=='luoghi') }}
+  </nav>
+  <nav class="egi-nav-group" aria-labelledby="community-nav-management">
+    <h2 id="community-nav-management">Gestione</h2>
+    {{ entry('Amministrazione', '', 'administration') }}
   </nav>
   {% if 'map' in destinations %}
     {% set map_destination = destinations.get('map') or {} %}

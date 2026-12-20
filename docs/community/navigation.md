@@ -445,3 +445,51 @@ outputs: language/revision changes are read on the next call, and callers cannot
 change source categories by editing a returned display category. Source-unit badges
 retain their dedicated label when no source category is declared. This removes
 repeated allocations without changing catalogue ownership or snapshot isolation.
+
+## Community grouped hamburger navigation — 18 December 2026
+
+The shared navigation uses an icon-only hamburger with a changing accessible
+open/close name. Overview stands alone. Preparation and review contains Sources,
+Insertion, Preparations and Moderation; Catalogues and data contains Catalogues,
+Organizations (labelled Enti), Places and Services; Management contains
+Administration. Groups remain expanded when the panel is open.
+
+Existing destination capability checks, contextual Map return, desktop visibility
+preferences and mobile focus/leave guards remain in use. Places selects the existing
+address view and Services selects the data table. Catalogue collection management
+and Administration have no mounted destination and remain explicitly unavailable;
+this navigation change does not implement those sections.
+
+## Stacked moderation layout — 18 December 2026
+
+At widths up to 700px the catalogue and selected-service workspace use natural
+content height. The desktop viewport-height rule previously left overflowing
+filters/results underneath the following service workspace. Browser regressions
+at 390, 629 and 700px check that the workspace starts below the list pagination
+using the production template/CSS with synthetic rows and no editorial provider.
+
+## Consulta — 19 December 2026
+
+`/community/consulta` is the read-only view of the current catalogue; the navigation's
+Services, Organizations (Enti) and Places entries open it with `?vista=servizi|enti|luoghi`.
+`/community/organizzazioni` and the editable data grid in Moderation keep their routes; the
+page links to the grid with "Modifica dati". `/api/community/consulta` is bound to the
+working preparation like `/api/catalogue` and reads the same editorial cards, using a
+saved draft name when there is one.
+
+- Services follow the map list row, with offered prestazioni in place of stops.
+- Places follow the map popup for a point with several services: title, address only when a
+  name exists, nearest stop per mode from `Transport.nearby_transit`, service count, list.
+  Places carry no category.
+- Organizations come from the card's entity value, repaired where a source left a fragment,
+  URL or email. Offices and branches are grouped by name only and are labelled as such.
+- Every list is alphabetical, ignoring accents and leading punctuation, with letter
+  separators in cards and tables. There is no pagination: a right-hand index sized by entries
+  jumps to a letter, marks the current one and magnifies under the pointer using layout
+  positions, so it does not jitter.
+- Opening an entry shows the map service card (`createPresentation` with `/api/service`),
+  a place with its services, or an organization's services grouped by office, with Back
+  and Close.
+
+`tests/test_community_consulta.py` covers the projection; the interface fixture serves a
+synthetic Consulta for `tests/browser/interface.spec.cjs`.

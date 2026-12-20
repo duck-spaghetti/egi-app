@@ -16,18 +16,19 @@ test('desktop shell closes, reopens and persists across pages', async ({page}) =
   await expect(panel).toBeVisible();
   await expect(toggle).toHaveAttribute('aria-expanded', 'true');
   await expect(panel.getByRole('link', {name: 'Preparazioni', exact: true})).toHaveAttribute('href', '/community/preparazioni?servizio=public-one');
-  await expect(panel.getByRole('link', {name: 'Catalogo dati', exact: true})).toHaveAttribute('href', '/community/catalogo?vista=dati&servizio=public-one#catalogo');
-  await expect(panel.locator('.egi-nav-unavailable').filter({hasText: 'Pubblicazione'})).toBeVisible();
+  await expect(panel.getByRole('link', {name: 'Servizi', exact: true})).toHaveAttribute('href', '/community/consulta?vista=servizi&servizio=public-one');
+  await expect(panel.getByRole('link', {name: 'Enti', exact: true})).toHaveAttribute('href', '/community/consulta?vista=enti&servizio=public-one');
+  await expect(panel.locator('.egi-nav-unavailable').filter({hasText: 'Amministrazione'})).toBeVisible();
   await toggle.click();
   await expect(panel).not.toBeVisible();
   await page.reload();
-  await expect(toggle).toHaveText('Apri navigazione');
+  await expect(toggle).toHaveAttribute('aria-label', 'Apri navigazione');
   await toggle.click();
   await page.getByRole('link', {name: 'Preparazioni', exact: true}).click();
   await expect(panel).toBeVisible();
   await expect(panel.getByRole('link', {name: 'Preparazioni', exact: true})).toHaveAttribute('aria-current', 'page');
   await page.goto('/community?publication=1');
-  await expect(panel.getByRole('link', {name: 'Pubblicazione', exact: true})).toHaveAttribute('href', '/community/pubblicazione');
+  await expect(panel.locator('.egi-nav-unavailable').filter({hasText: 'Cataloghi'})).toBeVisible();
 });
 
 test('mobile focus, escape, transient close and viewport preferences', async ({page}) => {
@@ -35,7 +36,7 @@ test('mobile focus, escape, transient close and viewport preferences', async ({p
   await page.goto('/community');
   const panel = page.locator('#community-navigation');
   const toggle = page.locator('[data-nav-toggle]');
-  await expect(toggle).toHaveText('Apri navigazione');
+  await expect(toggle).toHaveAttribute('aria-label', 'Apri navigazione');
   await expect(panel).not.toBeVisible();
   await toggle.click();
   await expect(panel).toHaveAttribute('role', 'dialog');
@@ -904,3 +905,45 @@ for (const width of [1280, 320]) {
     await expect(page).toHaveURL(/__fixtures\/catalogue/);
   });
 }
+
+test('Consulta switches views, jumps by letter and opens details', async ({page}) => {
+  await page.goto('/community/consulta?vista=servizi');
+  const results = page.locator('[data-results]');
+  await expect(results.locator('.consulta-row')).toHaveCount(3);
+  await expect(results.locator('.consulta-letter')).toHaveText(['A', 'B', 'M']);
+  await expect(results.locator('.consulta-row').first()).toContainText('Ascolto');
+  await expect(results.locator('.consulta-prestations').first()).not.toContainText('Ascolto');
+  await expect(results.locator('.consulta-row').filter({hasText: 'Mensa serale'})).toContainText('Pasto caldo');
+  await expect(results.locator('.consulta-row').filter({hasText: 'Mensa serale'})).toContainText('2 servizi qui');
+  const index = page.locator('.consulta-index');
+  await expect(index.locator('button:not([disabled])')).toHaveCount(3);
+  await index.locator('[data-letter-jump="M"]').click();
+  await expect(page.locator('#consulta-M')).toBeInViewport();
+
+  await page.locator('[data-view=enti]').click();
+  await expect(page).toHaveURL(/vista=enti/);
+  await expect(page.locator('#community-navigation a[aria-current=page]')).toHaveText('Enti');
+  const egidio = results.locator('.org-card').filter({hasText: "Comunità di Sant'Egidio"});
+  await expect(egidio.locator('.consulta-children li')).toHaveText([/Monti/, /Trastevere/]);
+  await egidio.click();
+  const dialog = page.locator('#consulta-dialog');
+  await expect(dialog.locator('.consulta-group')).toHaveText(['Monti', 'Trastevere']);
+  await dialog.locator('.consulta-row').filter({hasText: 'Ascolto'}).click();
+  await expect(dialog.locator('#detail-content')).toContainText('Ascolto');
+  await dialog.getByRole('button', {name: '← Indietro'}).click();
+  await expect(dialog.locator('.consulta-group')).toHaveCount(2);
+  await dialog.getByRole('button', {name: 'Chiudi'}).click();
+  await expect(dialog).not.toBeVisible();
+
+  await page.locator('[data-view=luoghi]').click();
+  const place = results.locator('.place-card').filter({hasText: 'Centro Uno'});
+  await expect(place.locator('.place-service-count')).toHaveText('2 servizi');
+  await expect(place.locator('.place-transit-summary')).toContainText('Centro');
+  await expect(place.locator('.category-badge')).toHaveCount(0);
+  await expect(results.locator('.place-card').filter({hasText: 'Via Due 2'}).locator('.place-service-address')).toHaveCount(0);
+
+  await page.locator('[data-format=tabella]').click();
+  await expect(results.locator('.consulta-letter-row')).toHaveText(['C', 'V']);
+  await page.locator('[data-search]').fill('biblioteca');
+  await expect(results.locator('tbody tr[role=button]')).toHaveCount(1);
+});

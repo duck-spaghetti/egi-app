@@ -1,0 +1,31 @@
+{% extends "community/home.html" %}
+{% block head %}{{ super() }}
+<link rel="stylesheet" href="/static/css/foundations/tokens.css">
+<link rel="stylesheet" href="/static/css/components/services.css">
+<link rel="stylesheet" href="/static/css/components/transport-badges.css">
+<link rel="stylesheet" href="/static/community/r2-card.css">
+<link rel="stylesheet" href="/static/community/consulta.css">
+<script type="module">import {mountConsulta} from '/static/js/features/community/consulta.js';mountConsulta();</script>
+{% endblock %}
+{% block workspace %}
+<section class="consulta" data-consulta>
+<div class="pagehead"><div><div class="eyebrow">Community / Catalogo corrente</div><h1>Consulta</h1><p data-note>Servizi, enti e luoghi del catalogo.</p></div></div>
+<div class="consulta-tools">
+  <div class="consulta-segments" role="group" aria-label="Cosa consultare">
+    <button type="button" data-view="servizi" aria-pressed="true">Servizi <small></small></button>
+    <button type="button" data-view="enti" aria-pressed="false">Enti <small></small></button>
+    <button type="button" data-view="luoghi" aria-pressed="false">Luoghi <small></small></button>
+  </div>
+  <div class="consulta-segments" role="group" aria-label="Formato">
+    <button type="button" data-format="schede" aria-pressed="true">Schede</button>
+    <button type="button" data-format="tabella" aria-pressed="false">Tabella</button>
+  </div>
+  <input type="search" data-search aria-label="Cerca nella consulta" placeholder="Cerca nome, ente, indirizzo o prestazione">
+  <a class="button" data-edit-link href="/community/catalogo?vista=dati#catalogo">Modifica dati →</a>
+</div>
+<p class="consulta-notice">Sola lettura · servizi delle schede correnti, con le modifiche salvate ai nomi. Apri una voce per vederne il dettaglio.</p>
+<p class="consulta-notice" data-transit-note hidden>Fermate non disponibili in questo momento.</p>
+<div data-results><p class="consulta-empty">Caricamento della consulta…</p></div>
+</section>
+<dialog id="consulta-dialog" class="consulta-dialog" aria-label="Dettaglio"></dialog>
+{% endblock %}

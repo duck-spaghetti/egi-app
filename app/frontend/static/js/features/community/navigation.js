@@ -6,6 +6,13 @@ export function mountCommunityNavigation(root = document, view = window) {
   const backdrop = root.querySelector('[data-nav-backdrop]');
   if (!panel || !toggle || !close || !backdrop) return null;
   const html = root.documentElement;
+  if (view.location.pathname === '/community/catalogo' && new URLSearchParams(view.location.search).get('vista') === 'dati') {
+    const fragment = view.location.hash.slice(1) || 'catalogo';
+    for (const link of panel.querySelectorAll('[data-nav-fragment]')) {
+      if (link.dataset.navFragment === fragment) link.setAttribute('aria-current', 'page');
+      else link.removeAttribute('aria-current');
+    }
+  }
   const mobile = view.matchMedia('(max-width: 899px)');
   const key = 'egi.community.navigation.v1';
   const memory = {desktop: true, mobile: false};
@@ -33,7 +40,9 @@ export function mountCommunityNavigation(root = document, view = window) {
     panel.inert = !open;
     panel.setAttribute('aria-hidden', String(!open));
     toggle.setAttribute('aria-expanded', String(open));
-    toggle.textContent = open ? toggle.dataset.closeLabel : toggle.dataset.openLabel;
+    const label = open ? toggle.dataset.closeLabel : toggle.dataset.openLabel;
+    toggle.setAttribute('aria-label', label);
+    toggle.setAttribute('title', label);
     backdrop.hidden = !(mobile.matches && open);
     if (mobile.matches && open) {
       panel.setAttribute('role', 'dialog');

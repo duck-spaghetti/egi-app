@@ -1,0 +1,86 @@
+/* Consulta: read-only lists of services, entities and places with an alphabetical index. */
+.consulta{display:grid;gap:14px}
+.consulta-tools{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.consulta-segments{display:flex;gap:4px;padding:4px;border-radius:9px;background:var(--soft)}
+.consulta-segments button{border:0;background:none;min-height:32px;padding:5px 14px;box-shadow:none}
+.consulta-segments button[aria-pressed=true]{background:var(--paper);box-shadow:0 1px 3px #0000001a}
+.consulta-segments small{display:inline;margin-left:4px;font-size:11px}
+.consulta-tools input[type=search]{flex:1;min-width:220px;min-height:40px;padding:8px 12px;border:1px solid var(--line);border-radius:9px;background:#fffdf9;font:inherit}
+.consulta-notice{margin:0;padding:10px 14px;border-left:3px solid #b98636;background:#f6efdf;color:#74613d;font-size:12px}
+.consulta-empty,.consulta-total{color:var(--muted);font-size:12px}
+.consulta-body{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:14px;align-items:start}
+
+/* Services: the map list row, with prestazioni instead of stops. The badge base lives in map-layout.css, not loaded here. */
+.consulta .category-badge,.consulta-dialog .category-badge{display:inline-flex;align-items:center;gap:6px;max-width:100%;border-radius:30px;padding:5px 9px;color:white;font:600 .75rem/1.3 system-ui}
+.consulta .category-badge img,.consulta-dialog .category-badge img{width:17px;height:17px;object-fit:contain;filter:brightness(0) invert(1)}
+.consulta-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:0 20px;padding:4px 8px;border:1px solid var(--line);border-radius:12px;background:#fff}
+.consulta-list-single{grid-template-columns:1fr;margin-top:10px}
+.consulta-row{cursor:pointer;border-bottom:1px solid #e6e0d3}
+.consulta-row:hover{background:#f6f2e8}
+.consulta-row .poi-item{cursor:inherit}
+.consulta-prestations{display:flex;flex-wrap:wrap;gap:4px;margin:3px 0 2px}
+.consulta-prestations span{padding:2px 8px;border-radius:5px;background:#efeadf;color:#2b2822;font-size:.75rem;font-weight:500;line-height:1.3}
+.consulta-prestations small{align-self:center;font-size:.75rem}
+.consulta-sources{color:var(--muted);font-size:.6875rem}
+
+/* Places and entities: cards. */
+.consulta-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px}
+.consulta-card{margin:0;display:grid;gap:8px;align-content:start;padding:20px;border:1px solid var(--line);border-radius:13px;background:var(--paper);cursor:pointer}
+.consulta-card:hover{border-color:#b9ae98;box-shadow:0 2px 8px #0000000d}
+.consulta-card h3,.consulta-place-detail h3{margin:0;font:700 1.1rem/1.25 'IBM Plex Sans',sans-serif;overflow-wrap:anywhere}
+.org-card h3{font:600 19px/1.25 Fraunces,Georgia,serif}
+.place-service-address,.consulta-meta{margin:0;color:var(--muted);font-size:13px}
+.place-service-count{margin:0;font-weight:600;font-size:14px}
+.place-transit-summary{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:11px}
+.place-transit-summary small{display:inline;color:var(--muted)}
+.consulta-more{font-size:11px;color:var(--muted)}
+.consulta-badges{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+.consulta-badges small{display:inline}
+.consulta-names,.consulta-children{list-style:none;margin:0;padding:8px 0 0;border-top:1px solid #e6e0d3;display:grid;gap:4px;font-size:13px}
+.consulta-names li{display:flex;align-items:center;gap:7px}
+.consulta-names i{width:8px;height:8px;border-radius:50%;flex:none}
+.consulta-children{padding-left:12px;border-top:0;border-left:2px solid #e2dccf}
+.consulta-children li{display:flex;justify-content:space-between;gap:10px}
+.consulta-children small{display:inline;white-space:nowrap}
+.consulta-names .more,.consulta-children .more{color:var(--muted)}
+
+/* Letters: separators in lists, cards and tables. */
+.consulta-letter{grid-column:1/-1;margin:14px 0 0;font:600 22px Fraunces,Georgia,serif;color:var(--rust);scroll-margin-top:16px}
+.consulta-list .consulta-letter{margin:16px 8px 2px;padding-bottom:4px;border-bottom:1px solid #e6e0d3}
+.consulta-letter:first-child{margin-top:6px}
+.consulta-table{overflow:auto;border:1px solid var(--line);border-radius:10px;background:var(--paper)}
+.consulta-table table{width:100%;border-collapse:collapse;font-size:13px;text-align:left}
+.consulta-table th{padding:12px 14px;background:#ece7dc;color:var(--muted);font-size:10px;letter-spacing:.08em;text-transform:uppercase;white-space:nowrap}
+.consulta-table td{padding:12px 14px;border-top:1px solid #e4ded2;vertical-align:top}
+.consulta-table tr[role=button]{cursor:pointer}
+.consulta-table tr[role=button]:hover td{background:#f5f0e5}
+.consulta-letter-row td{padding:6px 14px;background:#f1ece1;color:var(--rust);font:600 16px Fraunces,Georgia,serif;scroll-margin-top:16px}
+
+/* Index: bars grow from the letter toward the list; the lens moves letters apart. */
+.community .consulta-index{gap:0;margin:0}
+.consulta-index{position:sticky;top:max(16px,calc(50vh - 260px));display:flex;flex-direction:column;padding:14px 0}
+.consulta-index button{display:flex;align-items:center;gap:6px;width:72px;height:18px;min-height:0;padding:0 2px;border:0;border-radius:4px;background:none;box-shadow:none;color:#4a463e;font:600 11px/1 system-ui,sans-serif;transform-origin:right center}
+.consulta-index button:hover{box-shadow:none}
+.consulta-index button:disabled{opacity:.3;cursor:default}
+.consulta-index button[aria-current]{color:var(--rust)}
+.consulta-bar{flex:1;height:6px;display:flex;justify-content:flex-end}
+.consulta-bar i{display:block;height:100%;border-radius:3px;background:#8f8169}
+.consulta-index button[aria-current] .consulta-bar i,.consulta-index button:not(:disabled):hover .consulta-bar i{background:var(--rust)}
+.consulta-index-letter{width:12px;text-align:center}
+
+/* Detail pop-up. */
+.consulta-dialog{width:min(760px,94vw);max-height:88dvh;overflow:auto;padding:16px 20px 22px;border:1px solid var(--line);border-radius:14px;background:var(--paper)}
+.consulta-dialog::backdrop{background:#28211566}
+.consulta-dialog-bar{position:sticky;top:-16px;z-index:2;display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;background:var(--paper)}
+.consulta-dialog-bar button{min-height:34px;padding:5px 10px;border:0;box-shadow:none}
+.consulta-card-host{padding:0 4px}
+.consulta-card-host header.service-head{display:block;height:auto;padding:0 0 8px;border:0;background:none;font-size:inherit;color:inherit}
+.consulta-place-detail{display:grid;gap:8px;padding:6px 4px 0}
+.consulta-place-detail~.consulta-list .facility-name,.consulta-place-detail~.consulta-list .service-key{display:none}
+.consulta-org-detail h2{margin:4px 0;font:600 24px/1.25 Fraunces,Georgia,serif}
+.consulta-jumps{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 4px}
+.consulta-jumps a{display:inline-flex;align-items:center;gap:5px;min-height:30px;padding:3px 11px;border:1px solid var(--line);border-radius:16px;background:#fcfaf5;font-size:13px}
+.consulta-jumps small{display:inline}
+.consulta-group{margin:20px 0 0;font:600 17px Fraunces,Georgia,serif;scroll-margin-top:50px}
+
+@media(max-width:760px){.consulta-body{gap:6px}.consulta-index button{width:40px}.consulta-list{grid-template-columns:1fr}}
