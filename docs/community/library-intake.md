@@ -67,3 +67,13 @@ The compact paginated summary remains an expandable fallback. Native input-file
 editions, mapping and row correction stay in their separately named section and
 retain their existing scoped write permissions outside read-only previews. Viewing
 Roma needs no upload, workspace creation, reimport or data reassignment.
+
+The preparation worksheet occupies the available viewport below Community navigation,
+without the ordinary page width cap. Its retained phase order (work sheet, contract,
+taxonomy, duplicates, review, report) provides read-only lenses over relevant saved
+columns; it does not reconstruct the prototype's missing contract/mapping history,
+run pipelines or assert completed phases. All columns remain available in the work
+sheet and column manager. Phase-specific presentation preferences remain in memory.
+Compact disclosure menus retain selection, transformation and column tools above
+the remaining-height grid. The summary table and native file tools remain below
+the workspace and are reachable from its additional-views link.

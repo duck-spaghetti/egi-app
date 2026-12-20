@@ -1,13 +1,14 @@
 {% extends 'community/home.html' %}
 {% block head %}{{ super() }}<link rel="stylesheet" href="/static/css/moderation/worksheet.css"><link rel="stylesheet" href="/static/community/preparation-sheet.css"><script type="module" src="/static/js/features/preparations/worksheet.js"></script><link rel="stylesheet" href="/static/community/sheet/sheet.css"><link rel="stylesheet" href="/static/community/sheet/library-readonly.css"><script type="module" src="/static/community/sheet/library-readonly.mjs"></script>{% endblock %}
 {% block workspace %}
-<div class="pagehead"><div><div class="eyebrow">Foglio della preparazione</div><h1>{{ preparation.title }}</h1></div><a class="button" href="/community/preparazioni/{{ preparation.preparation_id }}">Torna alla preparazione</a></div>
 <section data-complete-sheet data-preparation="{{ preparation.preparation_id }}" data-title="{{ preparation.title }}" data-endpoint="/api/community/preparazioni/{{ preparation.preparation_id }}/foglio/dati">
-<h2>Foglio di lavoro completo</h2><p>Colonne, filtri, ordinamento, selezione e lettura dei valori del Foglio esistente. Le operazioni di modifica restano visibili ma disabilitate; nessun autosalvataggio o copia nel browser.</p>
+<header class="complete-sheet-heading"><h1>{{ preparation.title }}</h1><span>Sola lettura</span><a class="button" href="/community/preparazioni/{{ preparation.preparation_id }}">Torna alla preparazione</a></header>
+<nav class="complete-sheet-phases" data-sheet-phases aria-label="Fasi del Foglio"></nav>
+<div class="complete-sheet-context"><p data-sheet-phase-note></p><details class="complete-sheet-help"><summary>Informazioni e viste aggiuntive</summary><p>Il Foglio conserva tutte le colonne. Le fasi permettono di consultare i dati pertinenti; non eseguono lavorazioni e non dichiarano completati passaggi. Gli strumenti di modifica sono disabilitati.</p><a href="#sheet-additional-views">Tabella sintetica e file originali</a></details></div>
 <label class="complete-sheet-search">Cerca in tutte le colonne <input type="search" data-sheet-search disabled placeholder="Cerca nei valori…"></label>
 <p data-sheet-status role="status">Lettura dei dati completi della preparazione…</p><div class="worksheet" data-sheet-mount></div></section>
 <dialog id="dialog" class="complete-sheet-dialog"></dialog><div id="toast" role="status" aria-live="polite"></div>
-<details class="preparation-sheet-files"><summary>Tabella sintetica paginata</summary>
+<details id="sheet-additional-views" class="preparation-sheet-files"><summary>Tabella sintetica paginata</summary>
 <section class="preparation-sheet" data-preparation-sheet data-total="{{ sheet.total }}" aria-labelledby="preparation-sheet-title">
 <h2 id="preparation-sheet-title">Schede della preparazione</h2>
 <p>{{ sheet.total }} schede · Sola lettura. Il nome include le modifiche salvate; gli altri campi sono riepiloghi conservati. Apri una scheda per consultarne i dati di lavoro completi.</p>

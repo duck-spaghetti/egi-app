@@ -15,3 +15,33 @@
 [data-complete-sheet] .wand-sheet small{display:block;color:var(--muted)}
 [data-complete-sheet] input:not([type=checkbox]),[data-complete-sheet] select,.complete-sheet-dialog input,.complete-sheet-dialog select{font:inherit;padding:8px;border:1px solid #d3d8ce;border-radius:4px;max-width:100%}
 [data-complete-sheet] .quiet{background:transparent}[data-complete-sheet] .hint{font-size:12px;color:var(--muted)}
+
+/* The sheet owns the available workspace, below Community navigation. */
+body:has([data-complete-sheet]) .community{max-width:none;padding:0 12px;margin:0}
+[data-complete-sheet]{height:calc(100dvh - var(--sheet-top,100px));min-height:380px;display:flex;flex-direction:column;gap:6px;padding:8px 0 12px;box-sizing:border-box}
+[data-complete-sheet] .complete-sheet-heading{display:flex;align-items:center;gap:14px;height:auto;min-height:36px;padding:0;background:none;border:0;flex:none}
+.complete-sheet-heading h1{font-size:22px;line-height:1.2;margin:0}.complete-sheet-heading>span{font-size:12px;white-space:nowrap;color:var(--muted)}.complete-sheet-heading>a{margin-left:auto;font-size:12px;padding:5px 10px}
+.complete-sheet-phases{display:flex;flex:none;gap:0;overflow-x:auto;border-bottom:1px solid var(--line);min-height:44px}
+[data-complete-sheet] .complete-sheet-phases button{display:flex;align-items:center;gap:8px;border:0;border-bottom:3px solid transparent;border-radius:0;background:none;white-space:nowrap;font-size:12px;flex:1;justify-content:center}
+.complete-sheet-phases button>span{border:1px solid #ccc9bd;border-radius:50%;width:22px;height:22px;display:grid;place-items:center;font-size:11px}
+[data-complete-sheet] .complete-sheet-phases [aria-current]{background:#eee8db;border-bottom-color:var(--rust);font-weight:600}
+.complete-sheet-context{display:flex;align-items:center;gap:12px;flex:none;position:relative}.complete-sheet-context>p{font-size:12px;margin:0;flex:1}.complete-sheet-help>summary{white-space:nowrap;font-size:12px;cursor:pointer}
+.complete-sheet-help[open]>p{position:absolute;right:0;top:24px;width:min(520px,90vw);padding:16px;background:var(--paper);box-shadow:0 4px 16px #0002;z-index:20;border:1px solid var(--line)}
+[data-complete-sheet] .complete-sheet-search{margin:0;display:flex;align-items:center;gap:12px;flex:none;font-size:12px;flex-wrap:nowrap}
+[data-complete-sheet] .complete-sheet-search input{flex:1;min-width:0;padding:6px 10px;height:34px}
+[data-sheet-status]{font-size:12px;margin:0;flex:none}
+[data-sheet-mount]{display:flex;flex-direction:column;flex:1;min-height:0;gap:6px}
+[data-sheet-mount] .wand-scroll{flex:1;min-height:0;max-height:none;overflow:auto;width:100%}
+[data-sheet-mount] .worksheet-controls{display:flex;flex:none;flex-wrap:wrap;align-items:center;gap:8px;position:relative}
+[data-sheet-mount] .worksheet-controls>details{margin:0;padding:0;border:0;background:none;position:relative;font-size:12px}
+[data-sheet-mount] .worksheet-controls>details>summary{padding:7px 10px;border:1px solid var(--line);border-radius:5px;background:var(--paper);cursor:pointer;font-size:12px}
+[data-sheet-mount] .worksheet-controls>details{position:static}
+[data-sheet-mount] .worksheet-controls>details[open]>.complete-sheet-popover{position:absolute;top:100%;left:0;z-index:30;background:var(--paper);box-shadow:0 4px 16px #0002;border:1px solid var(--line);padding:12px;width:min(700px,100%);max-height:45vh;overflow:auto;margin:0}
+[data-sheet-mount] .column-manager[open]{background:transparent}
+[data-sheet-mount] .column-context{padding:6px;min-height:0;margin:0;display:flex;align-items:center;gap:8px;font-size:12px}
+[data-sheet-mount] .sheet-filter-summary{margin:0;padding:4px 8px;flex:none;font-size:12px}
+@media(max-width:700px){body:has([data-complete-sheet]) .community{padding:0 6px}.complete-sheet-heading h1{font-size:18px}.complete-sheet-heading>a{font-size:11px;max-width:95px}.complete-sheet-context{align-items:flex-start}.complete-sheet-context>p{font-size:11px}.complete-sheet-help{display:none}[data-complete-sheet] .complete-sheet-search{font-size:11px}.complete-sheet-phases button{flex:none!important}.complete-sheet-phases button>span{display:none}}
+
+[data-complete-sheet] .complete-sheet-phases{margin:0;gap:0}
+[data-complete-sheet] .complete-sheet-help{margin:0;padding:0;border:0;border-radius:0;background:none}
+[data-complete-sheet] .complete-sheet-context{min-height:24px}

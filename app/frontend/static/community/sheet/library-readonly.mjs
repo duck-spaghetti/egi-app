@@ -1,6 +1,7 @@
 /** Reuse the complete retained worksheet over authorized preparation snapshots, in memory only. */
 import {createSheet} from './sheet.mjs';
 import {initialState,fields} from './model.mjs';
+import {readonlyPhases,phaseColumns,phaseNotes} from './readonly-phases.mjs';
 import {readonlySheetAction} from './readonly-policy.mjs';
 
 const root = document.querySelector('[data-complete-sheet]');
@@ -17,9 +18,31 @@ if (root) {
   dialog.addEventListener('cancel', event => { event.preventDefault(); closeDialog(); });
   const s = initialState();
   Object.assign(s, {step:3,created:true,title:root.dataset.title,rows:[],headers:[],mapping:{},organizations:[],geocoderConnected:false});
+  let phase = 3;
+  const phaseState = new Map();
+  const phases = root.querySelector('[data-sheet-phases]');
+  function showPhases() {
+    phases.innerHTML = readonlyPhases.map((item,index) => `<button type="button" data-sheet-phase="${item.index}" ${item.index === phase ? 'aria-current="step"' : ''}><span>${index+1}</span>${esc(item.label)}</button>`).join('');
+    root.querySelector('[data-sheet-phase-note]').textContent = phaseNotes[phase];
+  }
+  phases.addEventListener('click', event => {
+    const control = event.target.closest('[data-sheet-phase]');
+    if (!control || !sheet) return;
+    closeDialog();
+    phaseState.set(phase,s.sheetUI); phase = Number(control.dataset.sheetPhase);
+    s.sheetUI = phaseState.get(phase) || {hiddenColumns:s.headers.filter(key => !phaseColumns(s.headers,phase).includes(key)).map(key => 'raw:'+key)};
+    showPhases(); render();
+  });
+  function fitWorkspace() {
+    root.style.setProperty('--sheet-top', Math.max(0,root.getBoundingClientRect().top + window.scrollY)+'px');
+  }
+  const layoutObserver = new ResizeObserver(fitWorkspace);
+  layoutObserver.observe(document.querySelector('.egi-workspace-toolbar'));
+  window.addEventListener('resize', fitWorkspace); fitWorkspace();
   let sheet, query = '', filtered = [], timer, errorTimer;
   const abort = new AbortController();
   const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
+  showPhases();
   function toast(message) {
     const node = document.getElementById('toast'); node.textContent = message; node.classList.add('visible');
     clearTimeout(errorTimer); errorTimer = setTimeout(() => node.classList.remove('visible'), 4000);
@@ -37,7 +60,21 @@ if (root) {
     if (!sheet) return;
     const grid = root.querySelector('.wand-scroll');
     const position = grid ? {left:grid.scrollLeft,top:grid.scrollTop} : null;
-    sheet.releaseGrid(); mount.innerHTML = sheet.view(false); sheet.bindHorizontalScrollbar();
+    sheet.releaseGrid(); mount.innerHTML = sheet.view(false);
+    const controls = mount.querySelector('.worksheet-controls');
+    for (const [selector,label] of [['.wand-selection','Selezione'],['.column-creation-tools','Trasformazioni']]) {
+      const node = controls?.querySelector(selector);
+      if (!node) continue;
+      const menu = document.createElement('details'); menu.className='complete-sheet-tool-menu';
+      const heading = document.createElement('summary'); heading.textContent=label;
+      menu.append(heading,node); controls.append(menu);
+    }
+    controls?.querySelectorAll(':scope>details').forEach(menu => {
+      const summary=menu.querySelector(':scope>summary');
+      const panel=document.createElement('div'); panel.className='complete-sheet-popover';
+      [...menu.childNodes].filter(node => node !== summary).forEach(node => panel.append(node)); menu.append(panel);
+    });
+    sheet.bindHorizontalScrollbar();
     const next = root.querySelector('.wand-scroll');
     if (position && next) { next.scrollLeft=position.left; next.scrollTop=position.top; }
     updateCount();
@@ -78,7 +115,7 @@ if (root) {
       filtered = s.rows.filter(row => !query || row.searchText.includes(query)); sheet?.refreshSearch(); updateCount();
     }, 150);
   });
-  window.addEventListener('pagehide', () => { abort.abort(); sheet?.releaseGrid(); }, {once:true});
+  window.addEventListener('pagehide', () => { abort.abort(); sheet?.releaseGrid(); layoutObserver.disconnect(); }, {once:true});
   async function load() {
     let offset = 0, total = null, revision;
     const records = [], headers = new Set();
