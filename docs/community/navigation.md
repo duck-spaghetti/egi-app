@@ -569,3 +569,14 @@ The first page of a working preparation opens with two panels before its cards:
 The prototype's Pipeline panel is not shown: phases are not recorded. The working
 preparation's moderation and maintenance links stay on the Home, where the local
 Rome smoke check (`tests/community_local_check.py`) reads them.
+
+## History as events — 20 December 2026
+
+`/community/storico` opens on **Eventi**: one row per day, kind and producer, newest
+day first, filtered by `tipo` (moderazione, identita, modifiche, segnalazioni,
+stato). Rows come from dated facts of the verified preparation's cards only:
+agent findings (`payload.created_at`), dated moderation decisions
+(`catalogue_events`), identity proposals, card versions (imported and modified),
+private report submissions and the preparation's creation. Decisions recorded
+only inside a finding's payload carry no date and are not shown. The former lists
+stay as the tabs Rilievi, Identità and Nuove schede.

@@ -3,12 +3,24 @@
 {% from 'community/context-title.html' import context_title with context %}
 {{ context_title() }}
 <h2 class="egi-section-title">Cronologia</h2>
-<nav class="egi-section-tabs" aria-label="Tipo di evento">{% for key,label in [('revisioni','Revisioni'),('identita','Identità'),('nuove','Nuove schede')] %}<a href="?section={{ key }}{% if current_preparation_id %}&amp;preparation={{ current_preparation_id|urlencode }}{% endif %}"{% if section==key %} aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}<a href="/community/contributi?storico=true">Salvataggi recuperati</a></nav>
+{% set scope = '&preparation=' ~ (current_preparation_id|urlencode) if current_preparation_id else '' %}
+<nav class="egi-section-tabs" aria-label="Vista della cronologia">{% for key,label in [('eventi','Eventi'),('revisioni','Rilievi'),('identita','Identità'),('nuove','Nuove schede')] %}<a href="?section={{ key }}{{ scope }}"{% if section==key %} aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}<a href="/community/contributi?storico=true">Salvataggi recuperati</a></nav>
+{% if section == 'eventi' %}
+<p class="history-intro">Rilievi degli agenti, proposte di identità, modifiche alle schede, segnalazioni e cambi di stato. Una riga per tipo, giorno e autore.</p>
+<nav class="history-kinds" aria-label="Filtra per tipo">
+<a href="?section=eventi{{ scope }}"{% if not kind %} aria-current="page"{% endif %}>Tutti</a>{% for key,label in kinds.items() %}<a href="?section=eventi&amp;tipo={{ key }}{{ scope }}"{% if kind==key %} aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}
+</nav>
+<div class="history-timeline">
+{% for day in days %}<section aria-label="{{ day.label }}"><h3>{{ day.label }}</h3>
+{% for event in day.events %}<div class="history-event"><span class="history-kind history-kind-{{ event.kind }}">{{ event.kind_label }}</span><span>{{ event.text }}</span><small>{{ event.actor }}</small></div>{% endfor %}
+</section>{% else %}<p role="status">Nessun evento{% if kind %} di questo tipo{% endif %} per questa preparazione.</p>{% endfor %}
+</div>
+{% endif %}
 {% for key,item in rows %}
 <details><summary>{{ item.title or item.get('draft',{}).get('name') or key }}</summary>
 <small>{{ key }}</small><p>{{ item.reason or item.why_new }}</p>
 <pre style="white-space:pre-wrap;overflow-wrap:anywhere">{{ item|tojson(indent=2) }}</pre></details>
 {% endfor %}
-{% if page>1 %}<a href="?section={{ section|urlencode }}&page={{ page-1 }}">← Precedenti</a>{% endif %}
-{% if more %}<a href="?section={{ section|urlencode }}&page={{ page+1 }}">Successive →</a>{% endif %}
+{% if page>1 %}<a href="?section={{ section|urlencode }}&amp;page={{ page-1 }}{{ scope }}">← Precedenti</a>{% endif %}
+{% if more %}<a href="?section={{ section|urlencode }}&amp;page={{ page+1 }}{{ scope }}">Successive →</a>{% endif %}
 {% endblock %}

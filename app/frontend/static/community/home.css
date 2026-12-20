@@ -101,3 +101,17 @@ a.context-card:hover{border-color:var(--ink)}
 .context-empty{color:var(--muted)}
 .home-tools>h2{margin:0 0 14px;font-size:22px}
 .context-card[hidden],.context-group[hidden]{display:none}
+.history-intro{margin:0 0 12px;color:var(--muted)}
+.history-kinds{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 16px}
+.community .history-kinds a{padding:5px 11px;border:1px solid var(--line);border-radius:999px;color:inherit;text-decoration:none;font-size:12px;background:var(--paper)}
+.community .history-kinds a[aria-current]{background:var(--ink);border-color:var(--ink);color:#fff}
+.history-timeline{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:6px 22px 14px}
+.history-timeline h3{margin:16px 0 4px;font:600 11px/1.4 'IBM Plex Sans',sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.history-event{display:grid;grid-template-columns:110px minmax(0,1fr) auto;gap:14px;align-items:center;padding:9px 0;border-top:1px solid var(--soft)}
+.history-event small{color:var(--muted);text-align:right}
+.history-kind{justify-self:start;padding:2px 8px;border-radius:4px;font-size:11px;background:var(--soft)}
+.history-kind-moderazione{background:#f6e3dc;color:#8d2d14}
+.history-kind-identita{background:#e6e3f3;color:#3f3a74}
+.history-kind-modifiche{background:#e2ebe6;color:#2e5b48}
+.history-kind-segnalazioni{background:#f6ecd2;color:#7a5521}
+@media(max-width:660px){.history-event{grid-template-columns:1fr;gap:4px}.history-event small{text-align:left}}
