@@ -34,9 +34,10 @@
   <nav class="egi-nav-group" aria-labelledby="community-nav-data">
     <h2 id="community-nav-data">Cataloghi e dati</h2>
     {{ entry('Cataloghi', '', 'catalogues') }}
-    {{ entry('Enti', '/community/organizzazioni', active=route=='/community/organizzazioni') }}
-    {{ entry('Luoghi', '/community/catalogo?vista=dati#luoghi', fragment='luoghi') }}
-    {{ entry('Servizi', '/community/catalogo?vista=dati#catalogo', active=route=='/community/catalogo' and request.query_params.get('vista')=='dati', fragment='catalogo') }}
+    {% set consulta = request.query_params.get('vista') if route=='/community/consulta' else None %}
+    {{ entry('Servizi', '/community/consulta?vista=servizi', active=route=='/community/consulta' and consulta not in ['enti','luoghi']) }}
+    {{ entry('Enti', '/community/consulta?vista=enti', active=consulta=='enti') }}
+    {{ entry('Luoghi', '/community/consulta?vista=luoghi', active=consulta=='luoghi') }}
   </nav>
   <nav class="egi-nav-group" aria-labelledby="community-nav-management">
     <h2 id="community-nav-management">Gestione</h2>
