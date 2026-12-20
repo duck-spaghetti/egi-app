@@ -103,3 +103,10 @@ HTTP, cache and encrypted local backup/recovery suites with no permitted skips.
 Its resource owner closes only newly allocated fixtures. The pre-commit
 `.checks/storage-flow.json` remains historical evidence and is not reused as a
 current source identity.
+
+`python checks/build_storage_wheel.py` rebuilds the wheel from the pinned clean
+Git archive with its declared SOURCE_DATE_EPOCH, and requires the pinned SHA-256.
+The CI composition checks out Storage separately from the historical transport
+fixture, installs its declared storage extra and local Restic, and selects PG tools
+through EGI_PG_BIN. Remote CI execution requires separately authorized publication
+of all pinned source revisions.

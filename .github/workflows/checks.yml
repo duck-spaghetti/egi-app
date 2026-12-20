@@ -32,6 +32,8 @@ jobs:
           import json, os
           policy = json.load(open('.checks/integration.json'))
           pins = {entry['name']: entry['revision'] for entry in policy['providers']}
+          storage = json.load(open('.checks/storage-integration.json'))
+          pins['storage_importer'] = storage['importer']['revision']
           pins['database_devtools'] = next(entry['devtools']['revision'] for entry in policy['providers'] if entry['name'] == 'database')
           pins['catalogue'] = policy['catalogue_schema']['revision']
           pins.update(schema=policy['native_schema']['revision'], importer=policy['importer_fixture']['revision'])
@@ -109,6 +111,15 @@ jobs:
           path: .local/providers/importer
           token: ${{ secrets.EGI_IMPORTER_READ_TOKEN }}
           persist-credentials: false
+      - name: Check out the exact Storage importer source
+        if: github.event.pull_request.head.repo.full_name == github.repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: duck-spaghetti/egi-importer
+          ref: ${{ steps.inputs.outputs.storage_importer }}
+          path: .local/providers/storage-importer
+          token: ${{ secrets.EGI_IMPORTER_READ_TOKEN }}
+          persist-credentials: false
       - name: Restore checksum-pinned private historical pilot inputs
         if: github.event.pull_request.head.repo.full_name == github.repository
         env:
@@ -137,13 +148,22 @@ jobs:
           echo "EGI_REVIEWER_PROVIDER=$GITHUB_WORKSPACE/.local/providers/reviewer" >> "$GITHUB_ENV"
           echo "EGI_REVIEWER_DEVTOOLS_SOURCE=$GITHUB_WORKSPACE/.local/providers/reviewer-devtools" >> "$GITHUB_ENV"
           echo "EGI_REVIEWER_PYTHON=$(command -v python)" >> "$GITHUB_ENV"
+      - name: Build and verify the Storage importer wheel
+        env:
+          EGI_STORAGE_IMPORTER_SOURCE: ${{ github.workspace }}/.local/providers/storage-importer
+        run: |
+          python checks/build_storage_wheel.py
+          python -m pip install '.local/artifacts/egi_importer-0.6.0-py3-none-any.whl[storage,sync]'
+          echo "EGI_STORAGE_IMPORTER_SOURCE=$GITHUB_WORKSPACE/.local/providers/storage-importer" >> "$GITHUB_ENV"
+          echo "EGI_STORAGE_IMPORTER_WHEEL=$GITHUB_WORKSPACE/.local/artifacts/egi_importer-0.6.0-py3-none-any.whl" >> "$GITHUB_ENV"
+          echo 'EGI_ARCHIVE_RESTIC=/usr/bin/restic' >> "$GITHUB_ENV"
       - name: Install selected PostgreSQL18/PostGIS and Sqitch prerequisites
         run: |
           sudo install -d /usr/share/postgresql-common/pgdg
           sudo curl --fail --silent --show-error -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
           echo 'deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt noble-pgdg main' | sudo tee /etc/apt/sources.list.d/pgdg.list
           sudo apt-get update -qq
-          sudo apt-get install -y postgresql-18 postgresql-18-postgis-3 sqitch libdbd-pg-perl ripgrep poppler-utils
+          sudo apt-get install -y postgresql-18 postgresql-18-postgis-3 sqitch libdbd-pg-perl ripgrep poppler-utils restic
           sudo install -d -m 1777 /private/tmp
           echo 'EGI_PG_BIN=/usr/lib/postgresql/18/bin' >> "$GITHUB_ENV"
           echo 'EGI_SQITCH=/usr/bin/sqitch' >> "$GITHUB_ENV"

@@ -9,6 +9,7 @@
   "wheel": {
     "environment": "EGI_STORAGE_IMPORTER_WHEEL",
     "path": ".local/artifacts/egi_importer-0.6.0-py3-none-any.whl",
-    "sha256": "e122bb4fc8404763ccee44b98762c07a88b1624931c939f44231d5f04d0bd8c6"
+    "sha256": "de6e54ef60642e0f5f9fa252370c5c9c003e243a7bf947e9340e0151d46660b6",
+    "source_date_epoch": "1797792283"
   }
 }

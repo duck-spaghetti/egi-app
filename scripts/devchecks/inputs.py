@@ -77,6 +77,12 @@ def capture(root, profile=None):
                 raise ValueError('invalid policy')
             entries = [policy['native_schema'], policy['catalogue_schema'],
                        policy['importer_fixture'], *policy['providers']]
+            storage_manifest = root / '.checks/storage-integration.json'
+            storage = json.loads(storage_manifest.read_text()) if storage_manifest.is_file() else None
+            if storage:
+                if storage.get('schema_version') != 1:
+                    raise ValueError('invalid Storage policy')
+                entries.append(storage['importer'])
             for entry in list(entries):
                 if entry.get('devtools'):
                     entries.append(entry['devtools'])
@@ -104,5 +110,10 @@ def capture(root, profile=None):
         if wheel:
             path = (root / wheel['path']).resolve()
             providers['consumer_wheel'] = {'sha256': hashlib.sha256(path.read_bytes()).hexdigest()} if path.is_file() else {'status': 'unavailable'}
+        if storage:
+            entry = storage['wheel']
+            path = Path(os.environ.get(entry['environment'], str(root / entry['path']))).resolve()
+            providers['storage_importer_wheel'] = ({'sha256': hashlib.sha256(path.read_bytes()).hexdigest()}
+                                                   if path.is_file() else {'status': 'unavailable'})
     return {'head': head, 'dirty': dirty, 'fingerprint': digest.hexdigest(),
             'configuration': dependencies, 'runtime': runtime, 'providers': providers}

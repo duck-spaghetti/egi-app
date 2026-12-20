@@ -48,6 +48,7 @@ class BackupFlowTests(unittest.TestCase):
     def test_workspace_registry_restore(self):
         """Require current workspace policy and invalidate restored sessions."""
         root = Path(os.environ["SGF_ROOT"])
+        pg = Path(os.environ.get("EGI_PG_BIN", "/Library/PostgreSQL/18/bin"))
         socket = os.environ["SGF_OWNED_SOCKET"]
         user = os.environ["SGF_ADMIN"]
         params = dict(host=socket, port=55439, dbname="sgf_synthetic", user=user)
@@ -70,7 +71,7 @@ class BackupFlowTests(unittest.TestCase):
                        (wid, actor, owner))
 
         registry.mutate(grant)
-        pg_env = dict(PATH="/Library/PostgreSQL/18/bin:/usr/bin:/bin", HOME=str(root),
+        pg_env = dict(PATH=str(pg) + os.pathsep + os.defpath, HOME=str(root),
                       PGHOST=socket, PGPORT="55439", PGUSER=user, PGDATABASE="sgf_synthetic")
         # No object copies are needed for this SQL-only fixture. The test supplies
         # verified synthetic bytes through an explicit in-memory object store.
@@ -86,7 +87,7 @@ class BackupFlowTests(unittest.TestCase):
             data = next((v for v in candidates if hashlib.sha256(v).hexdigest() == digest and len(v) == length), None)
             self.assertIsNotNone(data, "unexpected synthetic content")
             sdk.objects[bucket, key_name] = data
-        backup = BackupSync(connections, stores, restic, "/Library/PostgreSQL/18/bin/pg_dump",
+        backup = BackupSync(connections, stores, restic, pg / "pg_dump",
                             pg_env, root, registry)
         receipt = backup.backup()
 
@@ -105,7 +106,7 @@ class BackupFlowTests(unittest.TestCase):
             db.autocommit = True
             db.execute("CREATE DATABASE sgf_recovered")
         restore_env = dict(pg_env, PGDATABASE="sgf_recovered")
-        result = subprocess.run(["/Library/PostgreSQL/18/bin/pg_restore", "--exit-on-error",
+        result = subprocess.run([pg / "pg_restore", "--exit-on-error",
             "--dbname=sgf_recovered", str(dump_root / "database.dump")], env=restore_env,
             capture_output=True, timeout=120)
         self.assertEqual(result.returncode, 0, result.stderr.decode()[-1500:])
