@@ -2,6 +2,7 @@
 import argparse
 from datetime import datetime, timezone
 import hashlib
+from importlib import metadata
 import io
 import json
 import os
@@ -29,6 +30,13 @@ def canonical_wheel(path, epoch):
             target.writestr(info, source.read(name))
     path.write_bytes(result.getvalue())
 
+
+def require_build_tools(expected):
+    """Reject backend version drift before creating a differently identified wheel."""
+    for name, version in expected.items():
+        if metadata.version(name) != version:
+            raise ValueError('Storage build tool version mismatch: ' + name + ' requires ' + version)
+
 def main():
     """Use declared existing build tools and require the reproducible artifact digest."""
     parser = argparse.ArgumentParser(description=__doc__)
@@ -36,6 +44,7 @@ def main():
     args = parser.parse_args()
     app = Path(__file__).resolve().parents[1]
     policy = json.loads((app / '.checks/storage-integration.json').read_text())
+    require_build_tools(policy['wheel']['build_tools'])
     source = provider(app, policy['importer'])
     destination = args.destination.resolve()
     destination.mkdir(parents=True, exist_ok=True)

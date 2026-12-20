@@ -3,6 +3,7 @@ import importlib.util
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 import zipfile
 
 SPEC = importlib.util.spec_from_file_location('storage_wheel_builder',
@@ -39,3 +40,15 @@ class StorageWheelTests(unittest.TestCase):
             before = first.read_bytes()
             BUILDER.canonical_wheel(first, '1797792283')
             self.assertEqual(first.read_bytes(), before)
+
+    def test_build_tool_drift_is_rejected(self):
+        """An alternate wheel backend must fail before producing another artifact identity."""
+        expected = {'setuptools': '75.1.0', 'wheel': '0.43.0'}
+        for selected, valid in [('0.43.0', True), ('0.48.0', False)]:
+            with self.subTest(wheel=selected), patch.object(BUILDER.metadata, 'version',
+                    side_effect=lambda name: selected if name == 'wheel' else '75.1.0'):
+                if valid:
+                    BUILDER.require_build_tools(expected)
+                else:
+                    with self.assertRaisesRegex(ValueError, 'version mismatch: wheel'):
+                        BUILDER.require_build_tools(expected)

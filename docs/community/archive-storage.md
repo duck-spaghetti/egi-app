@@ -115,3 +115,8 @@ Wheel ZIP metadata and member ordering are canonicalized after the build;
 members use ZIP_STORED so different host zlib versions cannot alter the artifact
 digest. Package members and RECORD bytes remain unchanged. The pinned digest is
 checked after canonicalization; no alternate digest or verification bypass exists.
+
+Build backend versions are pinned too: setuptools75.1.0 and wheel0.43.0, matching
+the declared CI tools. A different wheel version changes generated METADATA and RECORD
+bytes even when every packaged Python file is identical. The builder rejects this
+drift before building; select the existing matching build environment.
