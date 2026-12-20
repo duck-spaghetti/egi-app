@@ -254,3 +254,20 @@ class LibraryIntakeNativeTests(unittest.TestCase):
                     db.execute('SELECT preparation.actor()')
         finally:
             cluster.close()
+
+    def test_existing_preparation_sheet_reads_members_without_upload(self):
+        """Existing catalogue rows remain visible as a sheet even without a native file workspace."""
+        root = '96000000-0000-0000-0000-000000000001'
+        with psycopg.connect(DSN) as db:
+            before = db.execute('SELECT count(*) FROM editorial.library_workspaces WHERE preparation_id=%s', (root,)).fetchone()[0]
+        response = self.client.get('/community/preparazioni/' + root + '/foglio?limit=50')
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertIn('data-preparation-sheet data-total="1"', response.text)
+        self.assertIn('Context root', response.text)
+        self.assertIn('data-sheet-item="97000000-0000-0000-0000-000000000001"', response.text)
+        self.assertIn('File originali, importazione e mappatura', response.text)
+        self.assertEqual(self.client.get('/community/preparazioni/' + root + '/foglio?limit=201').status_code, 422)
+        missing = self.client.get('/community/preparazioni/' + str(uuid4()) + '/foglio')
+        self.assertEqual(missing.status_code, 404)
+        with psycopg.connect(DSN) as db:
+            self.assertEqual(db.execute('SELECT count(*) FROM editorial.library_workspaces WHERE preparation_id=%s', (root,)).fetchone()[0], before)

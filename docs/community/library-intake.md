@@ -43,3 +43,14 @@ creation, submission, upload and correction use only new owned synthetic targets
 Integration discovery groups. It exercises actual non-editorial DB-role access,
 revert/redeploy on a new empty fixture, scoped queues, original bytes, exact JSON
 numbers, replay/conflict, CSRF, read-only grants and native worksheet row CAS.
+
+## Existing preparation rows in Foglio
+
+The primary Foglio view reads existing preparation members through the existing
+scoped library reader, in pages of50/100/200 rows. No upload, workspace creation,
+reimport or data reassignment is needed to view an existing preparation such as
+Roma. The current saved name and retained organization/address/category summaries
+are shown separately from the native input-file worksheet. A row links to its
+actual preparation item for complete working data; summary fields are not claimed
+to include every unsaved or field-level edit. Files, mapping and row correction
+controls remain in a secondary, clearly named section. The main table is read-only.

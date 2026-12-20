@@ -1,11 +1,26 @@
 {% extends 'community/home.html' %}
-{% block head %}{{ super() }}<link rel="stylesheet" href="/static/css/moderation/worksheet.css"><script type="module" src="/static/js/features/preparations/worksheet.js"></script>{% endblock %}
+{% block head %}{{ super() }}<link rel="stylesheet" href="/static/css/moderation/worksheet.css"><link rel="stylesheet" href="/static/community/preparation-sheet.css"><script type="module" src="/static/js/features/preparations/worksheet.js"></script>{% endblock %}
 {% block workspace %}
-<p>Foglio della preparazione · Originali conservati, modifiche versionate. La mappatura non invia automaticamente righe alla moderazione.</p>
+<div class="pagehead"><div><div class="eyebrow">Foglio della preparazione</div><h1>{{ preparation.title }}</h1></div><a class="button" href="/community/preparazioni/{{ preparation.preparation_id }}">Torna alla preparazione</a></div>
+<section class="preparation-sheet" data-preparation-sheet data-total="{{ sheet.total }}" aria-labelledby="preparation-sheet-title">
+<h2 id="preparation-sheet-title">Schede della preparazione</h2>
+<p>{{ sheet.total }} schede · Sola lettura. Il nome include le modifiche salvate; gli altri campi sono riepiloghi conservati. Apri una scheda per consultarne i dati di lavoro completi.</p>
+<form method="get" class="preparation-sheet-size"><label>Righe per pagina <select name="limit">{% for size in [50,100,200] %}<option value="{{ size }}" {{ 'selected' if sheet_limit == size else '' }}>{{ size }}</option>{% endfor %}</select></label><button class="button" type="submit">Mostra</button></form>
+<div class="preparation-sheet-scroll" role="region" aria-label="Tabella delle schede" tabindex="0">
+<table><caption>{{ preparation.title }} · {{ sheet.total }} schede</caption><thead><tr><th scope="col">N.</th><th scope="col">Servizio</th><th scope="col">Ente</th><th scope="col">Indirizzo</th><th scope="col">Categoria</th><th scope="col">Stato della scheda</th></tr></thead><tbody>
+{% for row in sheet['items'] %}{% set summary = row.summary or {} %}<tr data-sheet-item="{{ row.item_id }}"><td>{{ sheet.offset+loop.index }}</td><th scope="row"><a href="/community/preparazioni/{{ preparation.preparation_id }}?item={{ row.item_id }}">{{ row.name or 'Nome non registrato' }}</a></th><td>{{ summary.organization or 'Non indicato' }}</td><td>{{ summary.address or 'Non indicato' }}</td><td>{{ (summary.get('category') or {}).get('label') or 'Non indicata' }}</td><td>{{ 'Ritirata · storico conservato' if row.get('item_state') == 'retired' else 'Attiva' }}</td></tr>
+{% else %}<tr><td colspan="6">{% if sheet.total %}Nessuna scheda in questa pagina.{% else %}Nessuna scheda presente in questa preparazione.{% endif %}</td></tr>{% endfor %}
+</tbody></table></div>
+<nav class="preparation-sheet-pages" aria-label="Pagine del Foglio">
+{% if sheet.offset %}<a class="button" rel="prev" href="?offset={{ [0,sheet.offset-sheet_limit]|max }}&amp;limit={{ sheet_limit }}">Precedenti</a>{% endif %}
+<span data-sheet-range>{% if sheet['items'] %}Righe {{ sheet.offset+1 }}–{{ [sheet.offset+sheet_limit,sheet.total]|min }} di {{ sheet.total }}{% else %}{{ sheet.total }} schede totali{% endif %}</span>
+{% if sheet.offset+sheet_limit < sheet.total %}<a class="button" rel="next" href="?offset={{ sheet.offset+sheet_limit }}&amp;limit={{ sheet_limit }}">Successive</a><a class="button" href="?offset={{ ((sheet.total-1)//sheet_limit)*sheet_limit }}&amp;limit={{ sheet_limit }}">Ultima pagina</a>{% endif %}
+</nav></section>
+<details class="preparation-sheet-files" data-sheet-files {{ 'open' if not sheet.total or request.query_params.get('edizione') else '' }}><summary>File originali, importazione e mappatura</summary>
+<p>Questa sezione riguarda i file caricati per il lavoro sulle righe. Le schede già presenti nella preparazione sono consultabili nella tabella sopra. La mappatura non invia automaticamente righe alla moderazione.</p>
 
 <section id="worksheet" data-workspace="{{ preparation.preparation_id }}" data-api="{{ intake_api }}" data-endpoint="{{ intake_api }}" data-token-header="X-EGI-Local-Token" data-token="{{ request.state.local_csrf }}" data-editable="{{ (preparation.capabilities.edit.available and not community_read_only|default(false))|tojson }}">
-  <a href="/community/preparazioni/{{ preparation.preparation_id }}">Torna alla preparazione</a>
-  <h1>{{ preparation.title }}</h1>
+  <h2>File originali</h2>
   {% if preparation.capabilities.edit.available and not community_read_only|default(false) %}
   <form class="desk-form desk-card" id="edition-upload">
     <a href="{{ intake_api }}/modello.csv" download>Scarica il modello CSV con un esempio</a>
@@ -47,4 +62,5 @@
   <script type="application/json" id="worksheet-fields">{{ worksheet_fields|tojson }}</script>
 </section>
 
+</details>
 {% endblock %}

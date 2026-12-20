@@ -128,9 +128,10 @@ def router(sessions):
         return call(request, preparation, 'queue', {'offset': offset, 'limit': limit})
 
     @routes.get(page + '/foglio')
-    def sheet(request: Request, preparation: UUID):
-        """Reuse the database-backed worksheet within the shared Community shell."""
-        return render(request, preparation, 'library-worksheet')
+    def sheet(request: Request, preparation: UUID, offset: int = Query(0, ge=0), limit: int = Query(50, ge=1, le=200)):
+        """Show existing library members as a read-only sheet, alongside retained input editions."""
+        rows = provider(request, preparation).items(preparation, offset, limit)
+        return render(request, preparation, 'library-worksheet', sheet=rows, sheet_limit=limit)
 
     @routes.get(api + '/foglio/modello.csv')
     def model(request: Request, preparation: UUID):
