@@ -12,7 +12,7 @@
       "name": "database",
       "environment": "EGI_DATABASE_PROVIDER",
       "path": "../egi_database",
-      "revision": "e770093776e4ad38f8d76389b561ea0bff73a9d2",
+      "revision": "9eadc421d051bcba8455b00d4d40245e6b7f4733",
       "devtools": {
         "name": "database accepted development tools",
         "environment": "EGI_DATABASE_DEVTOOLS_SOURCE",
@@ -53,6 +53,6 @@
     "name": "Integrated catalogue schema",
     "environment": "EGI_CATALOGUE_SCHEMA",
     "path": "../egi_database",
-    "revision": "e770093776e4ad38f8d76389b561ea0bff73a9d2"
+    "revision": "9eadc421d051bcba8455b00d4d40245e6b7f4733"
   }
 }
