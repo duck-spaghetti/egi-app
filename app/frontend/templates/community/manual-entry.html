@@ -1,0 +1,15 @@
+{% extends 'community/home.html' %}
+{% block head %}{{ super() }}<script type="module" src="/static/js/features/community/manual-entry.js"></script><link rel="stylesheet" href="/static/community/preparations.css">{% endblock %}
+{% block workspace %}
+<section id="manual-intake" data-endpoint="/api/community/preparazioni/{{ preparation.preparation_id }}/inserimenti" data-readonly="{{ (community_read_only|default(false) or not preparation.capabilities.edit.available)|tojson }}">
+<h1>Segnala un servizio</h1><p>Destinazione: <strong>{{ preparation.title }}</strong>. Il servizio sarà inviato alla moderazione di questa preparazione.</p>
+<p>I dati inseriti sono dichiarazioni da verificare. Fonte, contatti, organizzazione, categoria e orari restano conservati come forniti; non vengono normalizzati automaticamente.</p>
+<form id="manual-form" class="entry-fields"><fieldset><legend>Nuovo servizio</legend>
+{% for key,label in [('name','Nome del servizio'),('category','Categoria dichiarata'),('organization','Organizzazione'),('address','Indirizzo'),('description','Descrizione'),('hours','Orari'),('access','Indicazioni di accesso'),('contacts','Contatti'),('source','Fonte o URL'),('original_text','Testo originale')] %}
+<label>{{ label }}{{ ' *' if key in ['name','category','address'] else '' }}<textarea name="{{ key }}" rows="{{ 4 if key == 'original_text' else 2 }}" maxlength="{{ 16000 if key == 'original_text' else 4000 }}" {{ 'required' if key in ['name','category','address'] else '' }}></textarea></label>
+{% endfor %}</fieldset><button type="submit" class="button primary">Vedi anteprima</button></form>
+<section id="manual-preview" hidden><h2>Anteprima per {{ preparation.title }}</h2><dl></dl><button id="manual-edit" class="button" type="button">Modifica</button><button id="manual-confirm" class="button primary" type="button" {{ 'disabled' if community_read_only|default(false) or not preparation.capabilities.edit.available else '' }}>Invia alla moderazione</button></section>
+{% if community_read_only|default(false) %}<p>Anteprima in sola lettura: puoi compilare e controllare l’anteprima; l’invio è disabilitato.</p>{% endif %}
+<button type="button" class="button" id="manual-reconnect" hidden>Ricollega sessione</button><p id="manual-status" role="status"></p><a href="/community/preparazioni/{{ preparation.preparation_id }}/inserimenti">Inserimenti da moderare</a> · <a href="/community/preparazioni/{{ preparation.preparation_id }}/foglio">Apri il Foglio</a>
+</section>
+{% endblock %}

@@ -57,6 +57,10 @@
           {{ entry('Consulta', '/community/consulta' ~ scoped, active=route=='/community/consulta', symbol='book') }}
           <a href="/community/catalogo{{ scoped }}&amp;vista=coda" data-count-url="/api/community/moderazione{{ scoped }}" data-count-kind="moderation"{% if route in ['/community/catalogo','/community/contributi'] %} aria-current="page"{% endif %}>{{ icon('inbox') }}Moderazione<span class="egi-nav-count" data-nav-count hidden></span></a>
         {% endif %}
+        {% if community_intake_available|default(false) and ctx.state == 'working' %}
+          {{ entry('Foglio', '/community/preparazioni/' ~ pid ~ '/foglio', active=route.endswith('/foglio'), symbol='grid') }}
+          {{ entry('Inserimenti da moderare', '/community/preparazioni/' ~ pid ~ '/inserimenti', active=route.endswith('/inserimenti'), symbol='inbox') }}
+        {% endif %}
         {% if reports and not legacy %}
           <a href="{{ reports_path }}" data-count-url="/api/community/preparazioni/{{ pid|urlencode }}/segnalazioni/riepilogo" data-count-kind="reports"{% if route.startswith('/community/preparazioni/' ~ pid ~ '/segnalazioni') %} aria-current="page"{% endif %}>{{ icon('flag') }}Segnalazioni<span class="egi-nav-count" data-nav-count hidden></span></a>
         {% endif %}

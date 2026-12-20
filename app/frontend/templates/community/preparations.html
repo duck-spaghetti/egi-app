@@ -11,12 +11,20 @@
 {% else %}<div class="pagehead"><div><div class="eyebrow">Community</div><h1>Preparazioni</h1></div></div>{% endif %}
 {% if not preparation %}
 <p>Scegli una preparazione. Gli archivi restano consultabili in sola lettura.</p>
+<div class="preparation-card-list">
+{% for entry in library['items'] %}<article class="entry-card"><h2><a href="/community/preparazioni/{{ entry.preparation_id }}">{{ entry.title }}</a></h2><dl>
+<dt>Creazione nella libreria</dt><dd>{{ entry.created_at|default('Non registrata') }}</dd><dt>Ultimo aggiornamento</dt><dd>{{ entry.updated_at|default('Non registrato') }}</dd>
+<dt>Autore</dt><dd>{{ entry.author.name if entry.author|default(none) else 'Non registrato per questa preparazione' }}</dd>
+<dt>Stato</dt><dd>{{ 'Archivio · sola lettura' if entry.state == 'archived' else 'In lavorazione' }}</dd>
+<dt>Pipeline</dt><dd>{{ {'awaiting_moderation':'Inserimenti in attesa di moderazione','preparing':'Preparazione dei dati'}.get(entry.get('pipeline',{}).get('state'),'Fasi non tracciate per questa preparazione') }}</dd></dl>
+</article>{% else %}<p>Nessuna preparazione disponibile.</p>{% endfor %}</div>
+<details><summary>Unisci preparazioni compatibili</summary>
 <form id="preparation-union" data-offset="{{ library.offset }}" data-limit="{{ limit }}" data-total="{{ library.total }}"><fieldset><legend>Crea una preparazione derivata</legend><p>Scegli almeno due preparazioni di lavoro compatibili. Le origini restano conservate; gli archivi non vengono riaperti.</p><label>Nome della nuova preparazione<input name="title" maxlength="200" required></label>
 {% for entry in library['items'] %}
 {% if entry.state == 'working' and entry.capabilities.merge.available %}<label><input type="checkbox" name="parent" value="{{ entry.preparation_id }}" data-revision="{{ entry.metadata_revision }}" data-title="{{ entry.title }}"> Includi {{ entry.title }}</label>{% endif %}
 <a class="line" href="/community/preparazioni/{{ entry.preparation_id }}"><span><strong>{{ entry.title }}</strong><small>{% if entry.state == 'archived' %}Archivio · sola lettura{% else %}Preparazione di lavoro · {{ entry.counts['items'] }} {{ 'scheda' if entry.counts['items'] == 1 else 'schede' }}{% endif %}</small></span><span class="preparation-line-action">Apri →</span></a>
 {% else %}<p role="status">Nessuna preparazione disponibile per questo operatore.</p>{% endfor %}
-<div id="union-more-parents"></div><button type="button" id="union-more">Altre preparazioni di lavoro</button><button type="submit">Prepara anteprima</button><button type="button" id="union-cancel">Abbandona unione</button></fieldset></form><section id="union-preview" hidden aria-label="Anteprima unione"></section><p id="union-message" role="status"></p>
+<div id="union-more-parents"></div><button type="button" id="union-more">Altre preparazioni di lavoro</button><button type="submit">Prepara anteprima</button><button type="button" id="union-cancel">Abbandona unione</button></fieldset></form><section id="union-preview" hidden aria-label="Anteprima unione"></section><p id="union-message" role="status"></p></details>
 {% if library.offset %}<a class="button" href="?offset={{ [0,library.offset-limit]|max }}&amp;limit={{ limit }}">Precedenti</a>{% endif %}
 {% if library.offset + limit < library.total %}<a class="button" href="?offset={{ library.offset+limit }}&amp;limit={{ limit }}">Successive</a>{% endif %}
 {% elif chosen is defined %}
@@ -57,7 +65,7 @@
 {% set pid = preparation.preparation_id|string %}
 {% set scoped = '?preparation=' ~ (pid|urlencode) %}
 {% set legacy = preparation.state == 'working' and preparation.binding_kind == 'cm_catalogue' %}
-<div class="preparation-overview" data-preparation-brief="{{ pid }}">
+<div class="preparation-overview" data-preparation-brief="{{ pid }}"><section class="overview-panel"><h2>Inserimento e Foglio</h2><p><a class="button" href="/community/preparazioni/{{ pid }}/inserimento">Segnala un servizio</a> <a class="button" href="/community/preparazioni/{{ pid }}/foglio">Foglio</a> <a class="button" href="/community/preparazioni/{{ pid }}/inserimenti">Inserimenti da moderare{% if preparation.get('pipeline',{}).get('pending',0) %} · {{ preparation.pipeline.pending }}{% endif %}</a></p></section>
 <section class="overview-panel" aria-labelledby="brief-title"><h2 id="brief-title">In breve</h2>
 <div class="overview-row"><div><strong>{{ preparation.counts.active_items }} schede attive</strong><p data-brief="points">{{ preparation.counts['items'] }} schede conservate</p></div>{% if legacy %}<a href="/community/consulta{{ scoped }}">Consulta</a>{% endif %}</div>
 <div class="overview-row"><div><strong data-brief="proposals">Proposte</strong><p data-brief="proposals-detail">Conteggio non disponibile</p></div>{% if legacy %}<a href="/community/catalogo{{ scoped }}&amp;vista=coda">Moderazione</a>{% endif %}</div>

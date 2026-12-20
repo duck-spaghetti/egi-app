@@ -41,3 +41,14 @@ a.overview-row>span{flex:none;color:var(--rust,#b9361a);font-weight:600}
 .overview-row.is-unavailable>span{flex:none;font-size:.75rem;color:var(--muted,#6b655a)}
 .overview-columns .overview-row:first-of-type{border-top:1px solid var(--line,#ddd6c8)}
 @media(max-width:900px){.preparation-overview,.overview-columns{grid-template-columns:1fr}}
+
+/* Preparation inventory precedes composition; literal manual input remains readable. */
+.preparation-card-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:16px;margin:20px 0}
+.preparation-card-list article{margin:0;min-width:0}
+.preparation-card-list dl,#manual-preview dl{display:grid;grid-template-columns:minmax(0,150px) minmax(0,1fr);gap:8px 16px}
+.preparation-card-list dt,#manual-preview dt{font-weight:600}
+.preparation-card-list dd,#manual-preview dd{margin:0;overflow-wrap:anywhere}
+#manual-form fieldset{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px;border:0;padding:0;min-width:0}
+#manual-form label{display:grid;gap:6px;min-width:0}
+#manual-form textarea{box-sizing:border-box;width:100%;font:inherit}
+@media(max-width:599px){.preparation-card-list dl,#manual-preview dl{grid-template-columns:1fr;gap:4px}.preparation-card-list dd,#manual-preview dd{margin-bottom:8px}}

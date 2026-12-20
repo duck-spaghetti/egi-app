@@ -251,3 +251,9 @@ and action into separate flex lines when necessary. The action is an explicit
 nowrap span, so “Apri” is never split. The browser check measures one action text
 line, title/action vertical order and page width after dynamically loading more
 parents; screenshot `.local/egi_lane_b_context/library-320-text200.png` is retained.
+
+## Scoped manual intake and native Foglio — B140
+
+See [the scoped intake consumer](community/library-intake.md) for the real local
+manual form, per-preparation submission queue, metadata cards and reused native
+worksheet. The former unbound writers remain refused.

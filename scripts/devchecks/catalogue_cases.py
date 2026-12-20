@@ -16,7 +16,7 @@ GROUPS = {
     'library': {'test_preparation_legacy_scope_native', 'test_private_reports_native',
                 'test_preparation_history_http_native', 'test_local_preparation_session_native',
                 'test_map_projection_http_native', 'test_preparation_library_http_native',
-                'test_preparation_library_native', 'test_preparation_sites_http_native',
+                'test_library_intake_native', 'test_preparation_library_native', 'test_preparation_sites_http_native',
                 'test_report_management_http_native'},
 }
 

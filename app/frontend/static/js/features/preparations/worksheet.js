@@ -3,7 +3,7 @@ import {attachDrafts} from './worksheet-drafts.js';
 import {openWorksheet} from './worksheet-grid.js';
 
 const root = document.getElementById('worksheet');
-const endpoint = '/moderazione/contribuisci/api/preparazioni/' + root.dataset.workspace;
+const endpoint = root.dataset.endpoint || '/moderazione/contribuisci/api/preparazioni/' + root.dataset.workspace;
 const status = document.getElementById('edition-status');
 const upload = document.getElementById('edition-upload');
 attachDrafts(root);
@@ -20,14 +20,14 @@ upload?.addEventListener('submit', async event => {
   try {
     const options = json ? {record_path: JSON.parse(controls.record_path.value || '[]')} : {
       encoding: controls.encoding.value, delimiter: controls.delimiter.value === 'tab' ? '\t' : controls.delimiter.value};
-    if (controls.complete.checked) {
+    if (controls.complete?.checked) {
       if (!controls.scope.value.trim()) throw new Error('Indica l’ambito coperto dall’edizione.');
       Object.assign(options,{complete:true, source_id:root.dataset.source, scope:controls.scope.value.trim()});
     }
     delivery ??= crypto.randomUUID();
     const response = await fetch(endpoint + '/edizioni',{method:'POST',body:file,headers:{
       'Content-Type':json?'application/json':'text/csv', 'X-EGI-Request-Key':delivery,
-      'X-EGI-Form-Token':root.dataset.token, 'X-EGI-Edition-Options':encodeURIComponent(JSON.stringify(options))}});
+      [root.dataset.tokenHeader || 'X-EGI-Form-Token']:root.dataset.token, 'X-EGI-Edition-Options':encodeURIComponent(JSON.stringify(options))}});
     const value = await response.json();
     if (!response.ok && value.storage?.acquisition_id) {
       const acquisition = value.storage.acquisition_id;
@@ -45,7 +45,7 @@ upload?.addEventListener('submit', async event => {
           const workspace = await (await fetch(endpoint, {credentials:'same-origin'})).json();
           requestKey ??= crypto.randomUUID();
           const response = await fetch(endpoint + '/acquisizioni/' + acquisition + '/estrazioni', {
-            method:'POST', headers:{'Content-Type':'application/json','X-EGI-Form-Token':root.dataset.token},
+            method:'POST', headers:{'Content-Type':'application/json',[root.dataset.tokenHeader || 'X-EGI-Form-Token']:root.dataset.token},
             body:JSON.stringify({request_key:requestKey,expected_revision:workspace.metadata_revision})});
           const result = await response.json();
           if (!response.ok) {

@@ -59,7 +59,8 @@ def template_context(request):
     if callable(map_destination):
         destinations['map'] = map_destination(request, getattr(request.state, 'preparation_id', None))
     context = {'current_preparation_id': getattr(request.state, 'preparation_id', None),
-        'community_destinations': destinations}
+        'community_destinations': destinations,
+        'community_intake_available': getattr(request.app.state, 'community_intake_available', False)}
     # A page that rendered its own verified preparation keeps it when the request has none.
     descriptor = getattr(request.state, 'preparation', None)
     if descriptor:
@@ -150,11 +151,11 @@ def install(application, sessions, default_preparation):
         modern = modern or path == '/api/community/map-projections' or path.startswith('/api/community/map-projections/')
         geography = path.startswith(('/community/geografia/', '/api/community/geography/v1'))
         private = path.startswith(('/community', '/api/community/', '/api/queue', '/api/catalogue', '/api/service', '/api/source'))
-        if modern or not private:
-            return await call_next(request)
-        if not getattr(application.state, 'community_template_context_installed', False):
+        if private and not getattr(application.state, 'community_template_context_installed', False):
             application.state.resources.templates.context_processors.append(template_context)
             application.state.community_template_context_installed = True
+        if modern or not private:
+            return await call_next(request)
         binding = None
         try:
             if request.method in ('GET', 'HEAD') and path.startswith('/community'):
@@ -180,6 +181,13 @@ def install(application, sessions, default_preparation):
                 sessions.cookie(request, response)
                 return response
             pid = selection(request, default)
+            if path in ('/community/inserimento', '/community/foglio') and request.method in ('GET', 'HEAD'):
+                from .library import Library
+                await run_in_threadpool(Library(sessions.transactions(request, preparation_id=pid)).descriptor, pid)
+                target = 'inserimento' if path.endswith('inserimento') else 'foglio'
+                response = RedirectResponse(f'/community/preparazioni/{pid}/{target}', status_code=303)
+                sessions.cookie(request, response)
+                return response
             operation = Operation(request, sessions, pid, request.method not in ('GET', 'HEAD'))
             descriptor, response = await run_in_threadpool(legacy_check, operation)
             request.state.preparation_id = str(pid)

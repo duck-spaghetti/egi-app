@@ -226,3 +226,6 @@ def mount(application, sessions):
         sessions.cookie(request, response)
         return response
     application.include_router(router(sessions))
+    application.state.community_intake_available = True
+    from .intake import router as intake_router
+    application.include_router(intake_router(sessions))
