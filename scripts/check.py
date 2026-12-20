@@ -23,6 +23,7 @@ def checks(root, profile):
         try:
             context = prepare(root)
             os.environ['EGI_DATABASE_REPO'] = str(context['native_schema'])
+            os.environ['EGI_MAP_CONTRACT_DATABASE'] = str(context['sources']['database'])
             if context.get('importer_source'):
                 os.environ['EGI_IMPORTER_REPO'] = str(context['importer_source'])
             selection = {key: context[key] for key in ('excluded_files', 'optional_skips')}

@@ -214,11 +214,11 @@ export function mountConsulta(root=document){
 
  page.addEventListener('mousemove',event=>{const nav=event.target.closest('.consulta-index');if(!nav)return;lensNav=nav;lensY=event.clientY;if(!lensFrame)lensFrame=requestAnimationFrame(lens);});
  page.addEventListener('mouseout',event=>{const nav=event.target.closest('.consulta-index');if(!nav||nav.contains(event.relatedTarget))return;cancelAnimationFrame(lensFrame);lensFrame=0;[...nav.children].forEach(b=>b.style.transform='');});
- addEventListener('scroll',highlight,{passive:true});
+ window.addEventListener('scroll',highlight,{passive:true});
  const activate=event=>{
   const jump=event.target.closest('[data-letter-jump]');
   if(jump){root.getElementById(anchor(jump.dataset.letterJump))?.scrollIntoView({block:'start'});return;}
-  const view=event.target.closest('[data-view]');if(view){state.view=view.dataset.view;render();scrollTo({top:0});return;}
+  const view=event.target.closest('[data-view]');if(view){state.view=view.dataset.view;render();window.scrollTo({top:0});return;}
   const format=event.target.closest('[data-format]');if(format){state.format=format.dataset.format;render();return;}
   const open=event.target.closest('[data-open]');if(open)openDetail(open.dataset.open,open.dataset.id,Boolean(open.closest('dialog')));
  };

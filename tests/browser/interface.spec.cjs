@@ -168,10 +168,11 @@ test('new navigation and map identity remain usable at the existing 200 percent 
   await page.screenshot({path: testInfo.outputPath('community-320-text200.png')});
   await page.goto('/map');
   await expect(page.locator('.map-brand-caption')).toContainText('map');
-  await page.locator('#city-label').evaluate(node => { node.textContent = 'Roma e dintorni'; });
+  await page.locator('.map-brand-caption small').evaluate(node => {node.textContent = 'v0.2.0.dev0+g123456789abc.dirty · sviluppo';});
   const caption = await page.locator('.map-brand-caption').boundingBox();
-  const controls = await page.locator('.map-topbar-controls').boundingBox();
-  expect(caption.x + caption.width <= controls.x + 1 || caption.y + caption.height <= controls.y + 1).toBe(true);
+  expect(caption.x).toBeGreaterThanOrEqual(0);
+  expect(caption.x + caption.width).toBeLessThanOrEqual(320);
+  await expect(page.getByRole('button', {name: 'Filtri', exact: true})).toBeVisible();
   await page.screenshot({path: testInfo.outputPath('map-320-text200.png')});
 });
 
@@ -249,10 +250,13 @@ test('map caption fits a complete development identity at narrow widths', async 
     await page.locator('.map-brand-caption small').evaluate(element => {element.textContent = 'v0.2.0.dev0+g123456789abc.dirty · sviluppo';});
     const geometry = await page.locator('.map-topbar').evaluate(element => {
       const brand = element.querySelector('.map-wordmark').getBoundingClientRect();
-      const controls = element.querySelector('.map-topbar-controls').getBoundingClientRect();
-      return {right: brand.right, bottom: brand.bottom, controls: controls.left, controlsTop: controls.top, contentsHeight: brand.height + controls.height, overflow: element.scrollWidth > element.clientWidth, height: element.getBoundingClientRect().height};
+      const frame = element.getBoundingClientRect();
+      return {left: brand.left, right: brand.right, bottom: brand.bottom, frameBottom: frame.bottom,
+        contentsHeight: brand.height, overflow: element.scrollWidth > element.clientWidth, height: frame.height};
     });
-    expect(geometry.right <= geometry.controls || geometry.bottom <= geometry.controlsTop).toBe(true);
+    expect(geometry.left).toBeGreaterThanOrEqual(0);
+    expect(geometry.right).toBeLessThanOrEqual(width);
+    expect(geometry.bottom).toBeLessThanOrEqual(geometry.frameBottom);
     expect(geometry.overflow).toBe(false);
     expect(geometry.height).toBeLessThanOrEqual(geometry.contentsHeight + 24);
   }
@@ -283,7 +287,7 @@ test('synthetic selector distinguishes a single preparation and an empty publish
   await expect(page.locator('#local-catalogue-summary')).not.toContainText('Singola preparazione');
 });
 
-test('synthetic local card presents only the supplied Community handoff without a point', async ({page}) => {
+test('synthetic local card keeps the claim placeholder separate from Community and public reporting', async ({page}) => {
   await page.goto('/__fixtures/catalogue');
   await page.evaluate(async () => {
     const {createPresentation} = await import('/static/js/features/services/presentation.js');
@@ -295,8 +299,9 @@ test('synthetic local card presents only the supplied Community handoff without 
       available: true, label: 'Apri in Community', href: '/community/preparazioni/p-authorized?item=i-authorized&catalogue=trial%2Fp-authorized'}]}});
     document.body.append(region);
   });
-  await expect(page.locator('#handoff-proof').getByRole('link', {name: 'Apri in Community', exact: true}))
-    .toHaveAttribute('href', '/community/preparazioni/p-authorized?item=i-authorized&catalogue=trial%2Fp-authorized');
+  await expect(page.locator('#handoff-proof').getByRole('link', {name: 'Apri in Community', exact: true})).toHaveCount(0);
+  await expect(page.locator('#handoff-proof .claim-service')).toBeDisabled();
+  await expect(page.locator('#handoff-proof .claim-service')).toContainText('In arrivo');
   await expect(page.locator('#handoff-proof').getByRole('link', {name: /Segnala/})).toHaveCount(0);
 });
 
@@ -408,7 +413,7 @@ test('trial reporting displays only the private server descriptor without submit
       {key:'open_community',available:true,label:'Apri in Community',href:'/community/preparazioni/p?item=i&catalogue=trial%2Fp'},
       {key:'report_error',available:true,label:'Segnala un errore',href:'/community/preparazioni/p/segnalazioni/nuova?item=i&version=v-viewed&catalogue=trial%2Fp'}]}});document.body.append(region);
   });
-  const proof=page.locator('#trial-error-proof');await expect(proof.locator('a.open-community')).toBeVisible();
+  const proof=page.locator('#trial-error-proof');await expect(proof.locator('a.open-community')).toHaveCount(0);await expect(proof.locator('.claim-service')).toBeDisabled();
   await expect(proof.getByRole('button',{name:'Segnala un errore',exact:true})).toHaveAttribute('aria-haspopup','dialog');
   await expect(proof.locator('a[href*="/contribuisci"]')).toHaveCount(0);expect(mutations).toEqual([]);
 });
@@ -828,7 +833,7 @@ test('normal catalogue counts stay in Filters while warnings and expiry remain v
 
 
 for (const width of [1366, 320]) {
-  test(`trial header retains factual and missing summary cells at ${width}px`, async ({page},testInfo) => {
+  test(`trial header shows known facts and omits unavailable summary cells at ${width}px`, async ({page},testInfo) => {
     await page.setViewportSize({width,height:900});await page.goto('/map');
     await page.evaluate(async () => {
       const {createPresentation}=await import('/static/js/features/services/presentation.js');
@@ -836,7 +841,19 @@ for (const width of [1366, 320]) {
       const region=document.createElement('div');region.id='trial-header-proof';region.style.cssText='position:fixed;inset:100px 8px 8px;overflow:auto;z-index:20000;background:var(--paper)';
       region.innerHTML=model.renderServiceHeader({id:'serd',address:'Via dei Riari, 48',latitude:41.9,longitude:12.5,raw:{data_status:'egi_live_trial',name:'SERD ASL RM1 - Via dei Riari, 48',description:'ASL Roma 1',organization_raw:null,catalogue_details:{schedules:[]},geography:{state:'to_verify'}}});document.body.append(region);
     });
-    const header=page.locator('#trial-header-proof');await expect(header.locator('.service-organizers')).toContainText('Non indicato');await expect(header.locator('[data-opening-cell]')).toBeVisible();await expect(header.locator('[data-opening-cell]')).toContainText('Non disponibile');await expect(header).toContainText('Scegli un punto di riferimento');await expect(header).toContainText('Posizione da verificare');
+    const header=page.locator('#trial-header-proof');
+    await expect(header.locator('.service-organizers')).toHaveCount(0);
+    await expect(header.locator('[data-opening-cell]')).toBeHidden();
+    await expect(header).not.toContainText('Scegli un punto di riferimento');
+    await expect(header).toContainText('Posizione da verificare');
+    await page.evaluate(async () => {
+      const {createPresentation}=await import('/static/js/features/services/presentation.js');
+      const model=createPresentation({snapshot:()=>({categories:[],lang:'it'}),context:{profile:{timezone:'Europe/Rome'}},translate:(key,values,fallback)=>fallback||key});
+      document.querySelector('#trial-header-proof').innerHTML=model.renderServiceHeader({id:'known',raw:{data_status:'egi_live_trial',name:'Known service',organization_raw:'Explicit organization',hours_display:{canonical_opening:{status:'open'}},catalogue_details:{schedules:[]}}});
+    });
+    await expect(header.locator('.service-organizers')).toContainText('Explicit organization');
+    await expect(header.locator('[data-opening-cell]')).toBeVisible();
+    await expect(header.locator('[data-opening-cell]')).toContainText('Aperto');
     await page.screenshot({path:testInfo.outputPath(`trial-header-${width}.png`)});
   });
 }

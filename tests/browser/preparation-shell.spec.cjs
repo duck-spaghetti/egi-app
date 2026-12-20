@@ -4,10 +4,10 @@ const {test, expect} = require(process.env.EGI_PLAYWRIGHT_MODULE || '@playwright
 const LIBRARY = '/community/preparazioni';
 const ROOT = LIBRARY + '/96000000-0000-0000-0000-000000000001';
 const ARCHIVE = LIBRARY + '/96000000-0000-0000-0000-000000000003';
-test.beforeEach(async ({page}) => {
+test.beforeEach(async ({page, baseURL}) => {
   await page.route('**/*', route => {
     const url = new URL(route.request().url());
-    return url.hostname === '127.0.0.1' && url.port === '55134' ? route.continue() : route.abort();
+    return url.hostname === '127.0.0.1' && url.origin === new URL(baseURL).origin ? route.continue() : route.abort();
   });
 });
 test('real B detail and archive retain the preparation navigation selection', async ({page}) => {

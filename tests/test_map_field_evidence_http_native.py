@@ -3,6 +3,8 @@ import json
 import os
 import time
 import statistics
+import subprocess
+import sys
 from pathlib import Path
 import unittest
 import psycopg
@@ -11,6 +13,7 @@ import test_map_projection_http_native as projection
 PID = projection.PID
 ITEM = '99100000-0000-0000-0000-000000000020'
 DSN = os.getenv('EGI_MAP_FIELD_EVIDENCE_TEST_DSN')
+CONTRACT_DATABASE = os.getenv('EGI_MAP_CONTRACT_DATABASE')
 
 
 def exercise_field_evidence(test, connections):
@@ -99,10 +102,18 @@ def exercise_field_evidence(test, connections):
         owner.doCleanups()
 
 
-@unittest.skipUnless(DSN, 'requires an explicitly owned field-evidence SQL fixture')
+@unittest.skipUnless(DSN or CONTRACT_DATABASE, 'requires an explicitly owned field-evidence SQL fixture')
 class MapFieldEvidenceHTTPTests(unittest.TestCase):
     """Keep standalone invocation subject to the same owned-target guard."""
 
     def test_exact_card_sources_and_nonmutating_reads(self):
         """Exercise real SQL through production cookie, version and bounded read transport."""
-        exercise_field_evidence(self, lambda: psycopg.connect(DSN))
+        if DSN:
+            exercise_field_evidence(self, lambda: psycopg.connect(DSN))
+            return
+        # The provider fixture owns the exact retained field/source records and calls
+        # exercise_field_evidence through its real SQL-to-HTTP consumer boundary.
+        root = Path(__file__).resolve().parents[1]
+        result = subprocess.run([sys.executable, '-B', str(root/'checks/map_native_contract.py'),
+            '--database', CONTRACT_DATABASE], cwd=root, capture_output=True, text=True, timeout=180)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
