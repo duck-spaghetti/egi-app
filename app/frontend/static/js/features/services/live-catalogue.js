@@ -1,8 +1,9 @@
+import {bindingCards,bindingCard} from './binding-cards.js';
 import {loadMapProjection} from './map-projection.js';
 import {sourceScheduleDisplay} from './source-schedule.js';
 import {catalogueRuntime,catalogueSnapshot} from './local-catalogue.js';
 
-/** Adapt context.v1 compact pages; original evidence is never fetched by this loader. */
+/** Adapt context.v1 compact pages; bounded field references/fragments are separate from bulk catalogue reads. */
 export function createLiveCatalogue({context,http,scope,cleanup=(url,options)=>globalThis.fetch(url,options)}){
  const runtime=catalogueRuntime(context),selected=context.localCatalogue;
  const descriptor=runtime?.selected||selected;
@@ -16,12 +17,13 @@ export function createLiveCatalogue({context,http,scope,cleanup=(url,options)=>g
   void cleanup(`/api/community/map-projections/${encodeURIComponent(job)}`,{method:'DELETE',keepalive:true,credentials:'same-origin',headers:{'X-EGI-Local-Catalogue':selected.selected,'X-EGI-Catalogue-Snapshot':JSON.stringify(expected),'X-EGI-Local-Token':selected.local_token,'X-EGI-Map-Lease':lease}}).catch(()=>{});
  };
  abort.signal.addEventListener('abort',cancelProjection,{once:true});
+ const cards=new Map();
  const details=new Map();scope.own?.(()=>{abort.abort();details.clear();});
- async function request(path,options={}){
-  const response=await http.request(path,{...options,signal:abort.signal,headers:{'X-EGI-Local-Catalogue':selected.selected,'X-EGI-Catalogue-Snapshot':JSON.stringify(expected),...options.headers}});
+ async function request(path,options={},isolated=false){
+  const response=await http.request(path,{...options,signal:options.signal||abort.signal,headers:{'X-EGI-Local-Catalogue':selected.selected,'X-EGI-Catalogue-Snapshot':JSON.stringify(expected),...options.headers}});
   const value=await response.json();scope.check();
-  if(!response.ok){runtime?.error(value);throw Object.assign(Error(value.error||'context_unavailable'),value,{code:value.error||'context_unavailable'});}
-  if(value.context_key!==expected.context_key||value.catalogue_revision!==expected.catalogue_revision||value.row_schema_version!==1){const error={code:'catalogue_changed',actions:[{key:'reload_context',available:true}]};runtime?.error(error);throw Object.assign(Error(error.code),error);}
+  if(!response.ok){if(!isolated)runtime?.error(value);throw Object.assign(Error(value.error||'context_unavailable'),value,{code:value.error||'context_unavailable'});}
+  if(value.context_key!==expected.context_key||value.catalogue_revision!==expected.catalogue_revision||value.row_schema_version!==1){const error={code:'catalogue_changed',actions:[{key:'reload_context',available:true}]};if(!isolated)runtime?.error(error);throw Object.assign(Error(error.code),error);}
   return value;
  }
  function adapt(row,detail={},siteContext=null,canonicalDisplay=null){
@@ -82,7 +84,11 @@ export function createLiveCatalogue({context,http,scope,cleanup=(url,options)=>g
    }
    concepts=vocabulary.vocabulary.concepts||[];access=vocabulary.vocabulary.access||[];
    categories=vocabulary.vocabulary.categories.map((row,index)=>({id:index+1,area_id:null,slug:row.code,label:row.label||row.code,color:row.color||'#555',icon_path:row.icon_path,sort_order:row.sort_order||index+1}));
-   const adapted=rows.map(row=>adapt(row));
+   const adapted=bindingCards(rows.map(row=>adapt(row)));
+   cards.clear();for(const card of adapted)cards.set(String(card.id),card);
+   lastPage={...lastPage,source_result_counts:lastPage.result_counts,
+    result_counts:{...lastPage.result_counts,services_total:adapted.length},
+    card_coverage:{cards:adapted.length,source_rows:rows.length}};
    cancelProjection();runtime?.state(lastPage);
    const area=context.profile||{},bounds=area.bounds||[12,41,13,43],center=area.center||[12.5,41.9];
    return {categories,rows:adapted,languages:[{id:1,code:language,name:language}],categoryTranslations:[],
@@ -91,11 +97,30 @@ export function createLiveCatalogue({context,http,scope,cleanup=(url,options)=>g
   }catch(error){abort.abort();runtime?.error(error);throw error;}
  }
  async function detail(id,language){
-  const key=JSON.stringify([expected.context_key,expected.catalogue_revision,language,id]);
-  if(details.has(key))return details.get(key);
-  const promise=request(`${base}/${encodeURIComponent(id)}?language=${encodeURIComponent(language)}`).then(value=>adapt(value.item,value.details,value.site_context,value.canonical_display));
-  details.set(key,promise);try{return await promise;}catch(error){details.delete(key);throw error;}
+  const card=cards.get(String(id)),parent=card?.parent_item_id||id;
+  const key=JSON.stringify([expected.context_key,expected.catalogue_revision,language,parent]);
+  if(details.has(key)){const row=await details.get(key);return card?.selected_binding_id?bindingCard(row,card.selected_binding_id):row;}
+  const promise=request(`${base}/${encodeURIComponent(parent)}?language=${encodeURIComponent(language)}`).then(value=>adapt(value.item,value.details,value.site_context,value.canonical_display));
+  details.set(key,promise);try{const row=await promise;return card?.selected_binding_id?bindingCard(row,card.selected_binding_id):row;}catch(error){details.delete(key);throw error;}
  }
- return {load,services:async language=>(await load(language)).rows,detail,
-  state:()=>lastPage,clear:()=>{abort.abort();details.clear();lastPage=null;}};
+ /** Evidence failures stay local to their popup and never clear the readable card. */
+ async function evidence(id,language,reference=null,signal=null){
+  const card=cards.get(String(id));if(!card)throw Object.assign(Error('context_not_found'),{code:'context_not_found'});
+  const params=new URLSearchParams({version:card.item_version_id||card.service_revision_id,language});
+  if(card.selected_binding_id)params.set('binding',card.selected_binding_id);
+  if(reference)params.set('reference',reference);
+  return request(`${base}/${encodeURIComponent(card.parent_item_id||card.id)}/fonti?${params}`,{signal:signal?AbortSignal.any([signal,abort.signal]):abort.signal},true);
+ }
+ /** Reporting uses the same B101 identity, with local errors and no catalogue clearing. */
+ async function reportRequest(path,options={},signal=null){
+  const response=await http.request(path,{...options,signal:signal?AbortSignal.any([signal,abort.signal]):abort.signal,headers:{'Content-Type':'application/json','X-EGI-Local-Token':selected.local_token,...options.headers}});
+  const value=await response.json();scope.check();
+  if(!response.ok)throw Object.assign(Error(value.error||'report_unavailable'),{code:value.error,status:response.status});
+  return value;
+ }
+ function reportPath(){if(selected.mode!=='trial'||!selected.preparation_id)throw Error('report_unavailable');return `/api/community/preparazioni/${encodeURIComponent(selected.preparation_id)}/segnalazioni`;}
+ async function reportTargets(raw,signal){const params=new URLSearchParams({item:raw.parent_item_id||raw.id,version:raw.item_version_id||raw.service_revision_id});if(raw.selected_binding_id)params.set('binding',raw.selected_binding_id);return reportRequest(reportPath()+'/campi-mappa?'+params,{},signal);}
+ async function submitReport(body){return reportRequest(reportPath()+'/contestuali',{method:'POST',body:JSON.stringify(body)});}
+ return {load,evidence,reportTargets,submitReport,services:async language=>(await load(language)).rows,detail,
+  state:()=>lastPage,clear:()=>{abort.abort();details.clear();cards.clear();lastPage=null;}};
 }

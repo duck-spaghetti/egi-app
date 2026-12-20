@@ -77,7 +77,7 @@ export function createServiceDrawer({scope,onChange,translate}) {
   if(event.key==='Enter'){event.preventDefault();set('full');search.blur();}
  },{signal:scope.signal});
  // Upward content gestures reveal hidden results before scrolling the full drawer.
- function canReveal(){return snap==='half'&&list.scrollHeight>list.clientHeight+1;}
+ function canReveal(){return snap==='half'&&Boolean(list.querySelector('#poi-list .service-list-item'))&&list.scrollHeight>list.clientHeight+1;}
  list.addEventListener('wheel',event=>{
   if(event.ctrlKey||event.deltaY<=0||Math.abs(event.deltaX)>=Math.abs(event.deltaY)||!canReveal())return;
   event.preventDefault();set('full');

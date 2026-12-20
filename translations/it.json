@@ -29,6 +29,54 @@
     "open_map": "Apri la mappa"
   },
   "map": {
+    "group": {
+      "one": "{count} scheda nel gruppo",
+      "many": "{count} schede nel gruppo",
+      "selected": "Contiene la scheda selezionata",
+      "frame": "Inquadra il gruppo"
+    },
+    "controls": {
+      "title": "Controlli della mappa",
+      "zoom_in": "Avvicina",
+      "zoom_out": "Allontana",
+      "north": "Orienta a nord",
+      "bearing": "Orientamento {bearing}°",
+      "view2d": "Passa alla vista 2D",
+      "view3d": "Passa alla vista 3D"
+    },
+    "engine": {
+      "menu": "Menu della mappa",
+      "light": "Mappa leggera",
+      "full": "Torna alla mappa completa",
+      "unavailable": "Mappa completa non disponibile. Puoi usare la mappa leggera."
+    },
+    "browse": {
+      "hide": "Nascondi filtri",
+      "show": "Mostra filtri",
+      "top": "Torna su",
+      "all": "Tutte le categorie"
+    },
+    "refine": {
+      "active": "Filtri aggiuntivi attivi",
+      "title": "Affina la ricerca",
+      "audiences": "Destinatari",
+      "costs": "Costi",
+      "access": "Modalità di accesso",
+      "levels": "Livelli dei corsi",
+      "meals": "Tipo di pasto",
+      "free": "Gratuito",
+      "paid": "A pagamento",
+      "contribution": "Con contributo",
+      "variable": "Variabile",
+      "unknown": "Includi anche i non indicati",
+      "remove": "Rimuovi filtro",
+      "opening": "Apertura",
+      "now": "Aperto ora",
+      "at": "Data e ora locali del servizio",
+      "reset": "Azzera filtri aggiuntivi"
+    },
+    "filter_count": "{label}: {count} servizi",
+    "location_choices": "Scegli la scheda nella sede desiderata.",
     "remote_services": "Servizi a distanza",
     "title": "Mappa",
     "nearby_places": "Servizi",
@@ -46,7 +94,7 @@
     "select_all": "Seleziona tutto",
     "your_location": "La tua posizione",
     "current_status": "Stato attuale",
-    "position": "Posizione",
+    "position": "La mia posizione",
     "no_position_set": "Nessuna posizione impostata",
     "use_geolocation": "Usa la geolocalizzazione",
     "find_my_position": "Trova la mia posizione",
@@ -122,7 +170,7 @@
       "pace": "Velocità di camminata",
       "pace_description": "Usata per calcolare i tempi di percorrenza",
       "action": "Vai a piedi",
-      "reference": "Scegli prima un punto di riferimento.",
+      "reference": "Imposta prima la tua posizione.",
       "loading": "Calcolo il percorso indicativo…",
       "no_route": "Nessun percorso pedonale trovato.",
       "too_far": "Il percorso indicativo è disponibile entro 3 km in linea d’aria.",
@@ -168,11 +216,11 @@
       "recenter": "Torna alla mia posizione",
       "searching": "Cerco la tua posizione…",
       "denied": "Consenti la posizione nelle impostazioni del browser e del sistema, poi riprova. Puoi anche scegliere un indirizzo o un punto sulla mappa.",
-      "unavailable": "La posizione non è disponibile. Verifica che i servizi di localizzazione siano attivi, poi riprova oppure scegli un riferimento.",
+      "unavailable": "La posizione non è disponibile. Verifica che i servizi di localizzazione siano attivi, poi riprova oppure scegli la tua posizione sulla mappa.",
       "timeout": "Il rilevamento ha impiegato troppo tempo. Riprova oppure scegli un indirizzo o un punto sulla mappa.",
       "unsupported": "Questo browser non offre la geolocalizzazione. Scegli un indirizzo o un punto sulla mappa.",
       "insecure": "La geolocalizzazione richiede una connessione sicura. Scegli un indirizzo o un punto sulla mappa.",
-      "outside": "La posizione rilevata è fuori dall’area della mappa. Scegli un riferimento nell’area di Roma e dintorni."
+      "outside": "La posizione rilevata è fuori dall’area della mappa. Scegli la tua posizione nell’area di Roma e dintorni."
     },
     "credits": {
       "title": "Licenze e dati",
@@ -191,7 +239,7 @@
     "location_resize": "Espandi o riduci la scheda posizione",
     "location_search": "Cerca indirizzo o luogo pubblico",
     "pick_reference": "Scegli un punto sulla mappa",
-    "clear_reference": "Rimuovi riferimento",
+    "clear_reference": "Rimuovi la mia posizione",
     "transit_resize": "Espandi o riduci la scheda trasporti",
     "card": {
       "stops": "Fermate vicine",
@@ -219,7 +267,7 @@
       "distance": "Distanza",
       "category": "Categoria",
       "unknown": "Non disponibile",
-      "claim": "Gestisci questo servizio",
+      "claim": "Reclama gestione del servizio",
       "share": "Condividi la scheda",
       "copied": "Link copiato",
       "copy": "Copia questo link"
@@ -247,7 +295,74 @@
     "subcategory_browse": "Tipi di servizio",
     "reset_filters": "Azzera filtri",
     "community_entry": "EGI Community",
-    "community_description": "Preparazioni, contributi e catalogo"
+    "community_description": "Preparazioni, contributi e catalogo",
+    "evidence": {
+      "title": "Fonte",
+      "passage": "Passaggio della fonte",
+      "loading": "Caricamento della citazione…",
+      "no_date": "Data non indicata",
+      "original": "Apri la fonte originale",
+      "fragment_unavailable": "Il riferimento è conservato, ma il passaggio non è disponibile.",
+      "no_excerpt": "senza estratto",
+      "structured_unavailable": "L’estratto conservato non contiene un passaggio testuale leggibile. Consulta la fonte originale.",
+      "unavailable": "Fonte non disponibile per questa versione o per i permessi attuali.",
+      "stale": "La versione è cambiata. Ricarica il contesto per consultare le fonti.",
+      "kind": {
+        "assertion": "Asserzione della fonte",
+        "interpretation": "Interpretazione",
+        "alternative": "Alternativa"
+      },
+      "relation": {
+        "context": "Contesto",
+        "contradicting": "Evidenza discordante"
+      },
+      "fields": {
+        "name": "Nome",
+        "description": "Descrizione",
+        "contacts": "Contatti",
+        "schedules": "Orari",
+        "prestations": "Prestazioni",
+        "conditions": "Accesso e destinatari",
+        "costs": "Costi",
+        "organizations": "Ente",
+        "categories": "Categoria"
+      },
+      "characters": "Caratteri {start}–{end}",
+      "introduction": "I riferimenti accanto ai campi aprono le fonti disponibili per questa versione."
+    },
+    "report": {
+      "title": "Segnala un problema",
+      "no_site": "Scheda senza sede dichiarata",
+      "loading": "Caricamento dei campi della scheda…",
+      "missing": "Non indicato",
+      "structured": "Informazione strutturata presente nella scheda",
+      "kind": "Tipo di segnalazione",
+      "choose": "Seleziona uno o più campi, anche se mancanti. Per ciascuno descrivi il problema o proponi una correzione.",
+      "explanation": "Cosa non va",
+      "correction": "Correzione proposta",
+      "support": "Aggiungi una fonte (facoltativo)",
+      "source_text": "Testo della fonte",
+      "review": "Rivedi la segnalazione",
+      "edit": "Modifica",
+      "send": "Invia alla moderazione",
+      "retry": "Ripeti lo stesso invio",
+      "receipt": "Ricevuta",
+      "site_field": "Questa sede",
+      "common_field": "Comune del servizio",
+      "card_field": "Scheda",
+      "required": "Seleziona da 1 a 32 campi e indica per ciascuno il problema o una correzione.",
+      "source_url": "Usa un URL della fonte che inizi con http:// o https://.",
+      "review_hint": "Controlla la proposta. L’invio la aggiunge alla coda di moderazione e non modifica la scheda.",
+      "sending": "Invio della segnalazione…",
+      "received": "Segnalazione ricevuta nella coda di moderazione. La scheda non è stata modificata.",
+      "unavailable": "Segnalazione non disponibile per questa versione o con i permessi attuali. La scheda resta consultabile.",
+      "stale": "Il contesto della scheda è cambiato. La bozza resta visibile; riapri la scheda prima di un nuovo invio.",
+      "uncertain": "Invio non confermato. La proposta è conservata: ripeti manualmente lo stesso invio dopo aver ripristinato la connessione o i permessi.",
+      "invalid": "Invio rifiutato. Verifica e modifica i dati prima di riprovare.",
+      "too_large": "La segnalazione è troppo lunga. Riduci il testo prima di inviarla.",
+      "discard": "Vuoi scartare la segnalazione non inviata?",
+      "discard_uncertain": "L’invio potrebbe essere già registrato. Vuoi chiudere?"
+    }
   },
   "contribute": {
     "title": "Nuovo servizio",

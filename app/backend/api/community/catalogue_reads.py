@@ -174,11 +174,11 @@ class CatalogueReads:
     def display_details(value):
         """Keep Map display components separate from the retained evidence dossier."""
         result = {key:value[key] for key in ('name','description','address','operational_status') if key in value}
-        allowed = {'contacts': {'channel','value','display'},
+        allowed = {'contacts': {'channel','value','display','owner','purpose','scope_ref'},
                    'prestations': {'label','category','code','prestation_id'},
                    'conditions': {'type','text','scope','scope_ref','combination','scope_uncertain'},
                    'costs': {'state','amount','currency','scope','scope_ref','text'},
-                   'schedules': {'scope','text','scope_ref','prestation_refs','calendar_state','intervals','appointment_required','all_day','valid_from','valid_to','review_state'}}
+                   'schedules': {'timezone','scope','text','scope_ref','prestation_refs','calendar_state','intervals','appointment_required','all_day','valid_from','valid_to','review_state'}}
         for key, keys in allowed.items():
             rows = value.get(key, [])
             if not isinstance(rows, list) or any(not isinstance(row, dict) for row in rows):
@@ -188,6 +188,27 @@ class CatalogueReads:
             schedule['intervals'] = [{name:item for name,item in interval.items() if name in ('start','end','weekday','overnight')}
                                      for interval in schedule.get('intervals') or []]
         return result
+
+    def evidence(self, key, expected, entry, viewed, binding=None, reference=None, language='it'):
+        """Return compact exact-card source associations or one separately authorized fragment."""
+        try:
+            item, version = UUID(str(entry)), UUID(str(viewed))
+            selected_binding = UUID(str(binding)) if binding is not None else None
+        except (ValueError, TypeError, AttributeError):
+            raise LibraryFailure(422, 'invalid_request') from None
+        if not isinstance(expected, dict) or (reference is not None and (not isinstance(reference, str) or len(reference) != 64)):
+            raise LibraryFailure(422, 'invalid_request')
+
+        def select(db):
+            """Keep installation, current ACL and viewed snapshot checks in the same RR."""
+            current = self.snapshot(db, key)
+            if not db.execute("SELECT to_regprocedure('editorial.catalogue_field_evidence(text,uuid,uuid,uuid,uuid,jsonb,text,text)') IS NOT NULL").fetchone()[0]:
+                raise LibraryFailure(503, 'field_evidence_unavailable')
+            mode, pid = self.resolve(key)
+            value = db.execute('SELECT editorial.catalogue_field_evidence(%s,%s,%s,%s,%s,%s,%s,%s)',
+                (mode, pid, item, version, selected_binding, Jsonb(expected), language, reference)).fetchone()[0]
+            return Library.bounded({**current, **value})
+        return self.run(select)
 
     def read(self, kind, key, expected, *, filters=None, offset=0, limit=50, language='it', entry=None):
         """Read one page/secondary result with an exact expected snapshot in this RR."""

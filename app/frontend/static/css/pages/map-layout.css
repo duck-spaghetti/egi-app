@@ -514,3 +514,6 @@
  .map-brand-caption { max-width:calc(100vw - 110px); }
  .map-topbar-controls { flex:1 1 100%;max-width:100%;margin-inline-start:auto; }
 }
+
+/* Keep keyboard focus visible, without rings transferred by pointer-driven sheet focus. */
+:root[data-map-input="pointer"] :is(.place-target,.map-card-cluster,.sheet,.sheet button):focus {outline:none}

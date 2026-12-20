@@ -12,6 +12,7 @@ const assert=require('node:assert/strict');const {environment}=require('./module
  language='en';assert.equal(model.describe(poi,now).category.label,'Orientation');assert.match(model.describe(poi,now).categoryBadge,/Orientation/);
  state.categories=[Object.freeze({...category,label:'New revision',slug:'custom',icon_path:'/custom.svg'})];assert.equal(model.describe(poi,now).category.label,'New revision');assert.equal(model.describe(poi,now).category.icon_path,'/custom.svg');
  const unit=model.describe(Object.freeze({...poi,raw:Object.freeze({...raw,preview_unit:true,preview_categories:Object.freeze([])})}),now);assert.match(unit.categoryBadge,/Unità della fonte/);assert.doesNotMatch(unit.categoryBadge,/New revision/);
+ assert.match(model.displayCategory({slug:'beni_essenziali'}).icon_path,/vestiti_coperte.svg$/);
  state.categories=[];const embedded=Object.freeze({...poi,category:Object.freeze({id:2,slug:'salute',label:'Salute'})});assert.equal(model.describe(embedded,now).category.slug,'salute');assert.equal(model.describe(poi,now).category,null);
  assert.equal(category.label,'Source label');console.log('PASS: category language/revision/unknown/unit and output isolation');
 })().catch(error=>{console.error(error);process.exitCode=1;});

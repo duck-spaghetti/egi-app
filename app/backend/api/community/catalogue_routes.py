@@ -1,5 +1,6 @@
 """Mount only reviewed local catalogue read routes with existing B101 identity."""
 import json
+from uuid import UUID
 from urllib.parse import urlencode
 
 from psycopg.types.json import Jsonb
@@ -122,7 +123,7 @@ def create_catalogue_router(sessions, default_preparation, transitions=None, *, 
                     db.execute('SELECT editorial.catalogue_map_check(%s,%s,%s)',(source_mode,source_pid,Jsonb(source_expected)))
                 else:
                     source_vocabulary=reader.vocabulary(source_mode,db.execute('SELECT editorial.catalogue_taxonomy(%s,%s,%s)',(source_mode,source_pid,Jsonb(source_expected))).fetchone()[0]['vocabulary'])
-            return {**normalize_transition(data['state'], vocabulary, mode, source_vocabulary), 'vocabulary_revision':current['vocabulary_revision']}
+            return {**normalize_transition(data['state'], vocabulary, mode, source_vocabulary, same_context=source_key==target), 'vocabulary_revision':current['vocabulary_revision']}
         payload = await run_in_threadpool(reader.run, prepare)
         scope = await run_in_threadpool(sessions.quota_scope, request)
         receipt = transitions.put(scope, target, payload)
@@ -148,6 +149,13 @@ def create_catalogue_router(sessions, default_preparation, transitions=None, *, 
         """Read filter facets with the same revision and failure semantics as rows."""
         return response(provider(request).read('facets', selection(request), object_header(request, SNAPSHOT, 16384),
             filters=object_header(request, FILTERS, 4096, True), language=language))
+
+    @router.get('/api/community/catalogo/{entry}/fonti')
+    def evidence(request: Request, entry: UUID, version: UUID, binding: UUID | None = None,
+                 reference: str | None = Query(None, pattern='^[0-9a-f]{64}$'), language: str = 'it'):
+        """Read exact field references without exposing full retained inputs or changing the card."""
+        return response(provider(request).evidence(selection(request), object_header(request, SNAPSHOT, 16384),
+            entry, version, binding, reference, language))
 
     @router.get('/api/community/catalogo/{entry}')
     def detail(request: Request, entry: str, language: str = 'it'):

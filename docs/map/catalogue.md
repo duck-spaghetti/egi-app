@@ -151,7 +151,8 @@ When the private DB116 reader is installed, published detail carries a safe
 `site_context` using the same presentation grammar as private preparation sites.
 The server removes its internal `published_site_specifics` envelope after projecting
 common canonical display values and exact published binding overrides. Explicit
-empty arrays clear inherited values; selection stays explicit, including one site.
+empty arrays clear inherited values. Map cards identify a binding directly;
+the controlled site selector remains part of Community editing.
 No working body or current editorial geographic decision enters this projection.
 
 Published filter facts carry released semantic codes and access tags per binding.
@@ -220,3 +221,119 @@ unknown legacy row. Explicit `offersSelected` remains strict for `trial` and
 `published` local catalogue DTOs, including singleton choices and same-site
 conjunctions. The compatibility branch does not synthesize offers or change the
 private selection transport.
+
+
+## Map association cards — EGI-268
+
+The Map expands explicit reader binding IDs into separate in-memory result cards.
+The card ID is distinct from parent_item_id, which remains the HTTP/editorial item
+identity; source pagination and snapshot coverage still count logical source rows.
+Each card retains one binding and its point, including null geometry. An existing
+service without bindings stays one remote/unlocated card; no association is inferred.
+Parent details are shared between bindings, with no detail read during expansion.
+card_coverage reports card and source-row totals separately.
+
+
+### Binding navigation — EGI-269
+
+Map links use servizio=<parent item>&binding=<explicit binding ID>, retaining the
+catalogue context. Both values are checked against readable loaded cards. Parent-only
+links and old saved entries open a unique binding or the outer chooser; no first-site
+fallback is allowed. View switches preserve the same pair. Missing bindings remain
+unavailable. Favorites and collection memberships retain their parent UUID and existing
+storage format; displaying a saved parent on the map expands its readable bindings.
+The saved copy is not silently rewritten into a binding-specific storage record.
+
+
+### One effective Map detail — EGI-270
+
+The Map does not mount Community's site selector or editorial attribution panels.
+Its selected binding feeds one normal set of detail sections, opening/contact actions
+and directions from the reader's effective facts. Explicit empty overrides remain empty.
+The parent description and sources stay available; editorial common/specific comparison
+is still owned by Community. A binding card has no redundant single-site count.
+
+
+### Association counts — EGI-271
+
+Search, total results, facets and marker associations consume the same binding cards.
+Each facet value counts a card once, even if its facts repeat the value. Counts retain
+contextual facet behavior (other filters apply, its own selection is omitted). The
+Tutte value counts every category-matching card once, including retained category-only
+exception cards without typed offers, rather than summing overlapping offer buckets.
+The status envelope preserves source_result_counts and logical loaded_coverage while
+services_total reports derived Map cards. Site grouping still reports marker groups.
+
+
+### Counted subcategory choices — EGI-273
+
+Result-drawer subcategories, including Tutte, render one choice per row with an
+aligned numeric count. Long labels wrap; bounded vertical scrolling keeps the
+result list reachable on short/enlarged layouts. Categories show the same contextual
+counts in the drawer and full filter panel. Both surfaces use the shared facet model;
+new accessible count labels are translated in it/en/fr/ar/ca.
+
+
+### Milestone verification — EGI-274 (18 December 2026)
+
+Implemented on `ms/egi-map` from `17998ffee647c1af2e5934dcc31c66979fe8116a`,
+with local commits only. Human acceptance is pending. No source/catalogue data,
+Community editorial flows, HTTP contracts, dependencies or schema were changed.
+
+The configured `complete` profile passed all 306 check entries (including 493
+Python cases, 83 general browser cases, two offline cases and two PDF cases).
+After the final review fixes, schedule and binding-filter regressions, ESLint
+and `git diff --check` also passed. Two independent whole-branch reviews
+(Standards and Spec) have no remaining concrete findings on the final code.
+The task-specific Chromium acceptance suite passed nine cases against the owned
+Map server: 2D/3D binding identity, effective details, exact sharing round trips,
+legacy parent chooser, missing binding refusal, late-response isolation,
+vertical/keyboard layouts, 200% text and Arabic, and the live Rome inventory.
+
+The read-only Rome check found 1,785 source rows: 1,688 explicit binding cards
+and 97 retained zero-binding cards, giving 1,785 Map results. The live catalogue
+contains no multi-binding parent; the two-bindings/one-parent case is covered by
+controlled browser and loader fixtures. Antelao retains its declared organization
+and 18:00–19:30 hours; Riari retains its missing organization/hours. Those source
+omissions were not repaired by this presentation change. The report action remains
+available without submitting a report.
+
+Reproduce the additional acceptance suite with the existing Playwright dependency:
+`node_modules/.bin/playwright test --config checks/binding-map.playwright.cjs`.
+It requires the explicitly owned local server (default `127.0.0.1:55130`, override
+`EGI_MAP_ACCEPTANCE_URL`) and the retained Rome catalogue; it starts no server and
+performs no data writes. Its JSON report and screenshots are local ignored artifacts
+under `.local/binding-map/`.
+
+Performance was measured against an unchanged export of the starting commit with
+`node --experimental-vm-modules checks/binding-performance.cjs <base-export>`:
+30 warmed samples per scenario, Node v26.13.1 on Apple M4 / macOS arm64.
+The fixtures and operations are equal between revisions; the second scenario
+intentionally doubles the candidate's displayed cards.
+
+| Scenario / CPU operation | Base median / p95 ms | Candidate median / p95 ms |
+| --- | ---: | ---: |
+| Rome-shaped 1,785 rows/cards: adaptation | 2.51 / 5.82 | 6.03 / 9.04 |
+| Rome-shaped: filtering and fixture DOM refresh | 31.59 / 34.71 | 34.53 / 36.64 |
+| Rome-shaped: effective detail sections | 0.106 / 0.159 | 0.305 / 0.379 |
+| 1,000 parents, two sites: adaptation | 3.20 / 3.46 | 6.82 / 7.32 |
+| Two sites: filtering (1,000 vs 2,000 cards) | 21.98 / 22.76 | 40.18 / 44.22 |
+| Two sites: effective detail sections | 0.100 / 0.152 | 0.320 / 0.400 |
+
+These isolate CPU paths using fixture HTTP and a strict DOM fixture. They exclude
+real network, browser layout, map/GPU rendering and chooser mounting. The additional
+projection has a measurable cost; the two-site filtering increase also includes
+rendering twice as many result cards. This is not a full browser latency benchmark.
+
+The configured cross-repository `integration` profile remains **blocked**, not
+passed: its retained-preview contract preflight requires explicit
+`EGI_APP_BASE_URL` for the older integrated cohort selected by its existing
+manifest baseline. The new Rome browser suite does not replace that contract
+check. The manifest, acceptance criteria and separate Rome dev server were
+preserved. Full cross-repository acceptance therefore remains outstanding.
+
+
+## Refinement continuation
+
+The approved A/B/C continuation is maintained in [Map refinements](refinements.md).
+Earlier association-card scope and acceptance evidence above remain retained.

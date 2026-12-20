@@ -83,3 +83,9 @@ def static(path: str):
 def health():
     """Report readiness only for the owned C test server."""
     return {'ready': True, 'producer': B_REVISION, 'data': 'synthetic-read-only'}
+
+
+@app.get('/community/catalogo')
+def catalogue(request: Request):
+    """Render the production moderation layout without editorial API/database access."""
+    return templates.TemplateResponse(request=request, name='community/catalogue.html', context={})

@@ -4,10 +4,10 @@ const {test, expect} = require(process.env.EGI_PLAYWRIGHT_MODULE || '@playwright
 const LIBRARY = '/community/preparazioni';
 const ROOT = LIBRARY + '/96000000-0000-0000-0000-000000000001';
 const ARCHIVE = LIBRARY + '/96000000-0000-0000-0000-000000000003';
-test.beforeEach(async ({page}) => {
+test.beforeEach(async ({page, baseURL}) => {
   await page.route('**/*', route => {
     const url = new URL(route.request().url());
-    return url.hostname === '127.0.0.1' && url.port === '55134' ? route.continue() : route.abort();
+    return url.hostname === '127.0.0.1' && url.origin === new URL(baseURL).origin ? route.continue() : route.abort();
   });
 });
 test('real B detail and archive retain the preparation navigation selection', async ({page}) => {
@@ -17,7 +17,7 @@ test('real B detail and archive retain the preparation navigation selection', as
     const nav = page.locator('#community-navigation');
     await expect(nav.getByRole('link', {name: 'Preparazioni', exact: true})).toHaveAttribute('aria-current', 'page');
     await expect(nav.getByRole('link', {name: 'Pubblicazione', exact: true})).toHaveCount(0);
-    await expect(nav.locator('.egi-nav-unavailable').filter({hasText: 'Pubblicazione'})).toBeVisible();
+    await expect(nav.locator('.egi-nav-unavailable').filter({hasText: 'Amministrazione'})).toBeVisible();
     expect(await page.locator('#community-navigation').count()).toBe(1);
   }
 });
@@ -125,3 +125,37 @@ test('real B emitter closes after its successful asynchronous guard', async ({pa
   await page.reload();
   await expect(page.locator('#community-navigation')).toBeVisible();
 });
+
+for (const width of [390, 629, 700]) {
+  test(`stacked moderation panels do not overlap at ${width}px`, async ({page}) => {
+    await page.setViewportSize({width, height: 662});
+    // Keep real production markup and CSS; editorial reads are outside this fixture.
+    await page.route('**/static/community/app.js', route => route.fulfill({body: '', contentType: 'text/javascript'}));
+    await page.goto('/community/catalogo');
+    await page.evaluate(() => {
+      document.querySelector('#duplicates').hidden = true;
+      document.querySelector('#moderation').hidden = false;
+      document.querySelector('#empty').hidden = true;
+      document.querySelector('#desk').hidden = false;
+      document.querySelector('#selected-title').textContent = 'Scuola popolare di italiano — Casa dei Diritti Sociali';
+      const results = document.querySelector('#results');
+      for (let index = 0; index < 10; index++) {
+        const row = document.createElement('button');
+        row.className = 'result';
+        row.textContent = 'Servizio con una descrizione estesa e segnalazioni del revisore da valutare';
+        results.append(row);
+      }
+    });
+    await page.evaluate(() => document.fonts.ready);
+    const geometry = await page.evaluate(() => {
+      const catalogue = document.querySelector('#moderation > .catalogue');
+      const workspace = document.querySelector('#moderation > .workspace');
+      const footer = catalogue.querySelector('.pagination');
+      return {workspaceTop: workspace.getBoundingClientRect().top,
+        catalogueBottom: catalogue.getBoundingClientRect().bottom,
+        footerBottom: footer.getBoundingClientRect().bottom};
+    });
+    expect(geometry.workspaceTop).toBeGreaterThanOrEqual(geometry.footerBottom);
+    expect(geometry.workspaceTop).toBeGreaterThanOrEqual(geometry.catalogueBottom);
+  });
+}

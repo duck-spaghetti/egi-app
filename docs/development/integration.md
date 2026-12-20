@@ -106,3 +106,20 @@ anchor distances and errors against withheld source coordinates. It also verifie
 that a failed activation leaves subsequent HTTP results unchanged. This measures
 agreement with ANNCSU, not entrance ground truth, and does not change the 200 m
 anchor-separation threshold. The original source catalogue is benchmarked first.
+
+## Integrated Map field evidence
+
+Integration selects the exact database provider for the Map SQL/HTTP consumer test
+through `EGI_MAP_CONTRACT_DATABASE`. The existing `checks/map_native_contract.py`
+creates its own disposable provider copy and pinned tools, builds the actual
+field/source fixture, and calls the production HTTP assertions. No retained DSN is
+required or adopted. A missing provider or failed native assertion cannot become a
+successful skip. The historical Community native schema remains separate for its
+compatibility tests; `catalogue_schema` selects the integrated catalogue/geography
+suites.
+
+The Community/Consulta interface and preparation navigation suites are additional
+consumer acceptance checks, using `checks/interface.playwright.cjs` and
+`checks/preparation-shell.playwright.cjs`. Their synthetic origins must be free;
+preparation navigation's network guard follows the configured origin and rejects
+external requests. They are distinct from the Complete browser project.

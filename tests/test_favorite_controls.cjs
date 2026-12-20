@@ -84,6 +84,7 @@ let root;
   } finally {page.dispose();}
   // The exit must remain available in the menu even when the empty list is hidden by map view.
   const shellEnv=environment();const {createShell}=await shellEnv.load('pages/shell.js');
+  shellEnv.document.documentElement.dataset={};
   const shellQuery=shellEnv.document.querySelector.bind(shellEnv.document);
   const mapHeader={getBoundingClientRect:()=>({bottom:44})};
   shellEnv.document.querySelector=selector=>selector==='.map-topbar'?mapHeader:shellQuery(selector);

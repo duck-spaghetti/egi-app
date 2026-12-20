@@ -3,10 +3,61 @@
     "title": "Zoom del text"
   },
   "map": {
-    "preview": {"exit": "Torna al mapa"},
+    "group": {
+      "one": "{count} fitxa en aquest grup",
+      "many": "{count} fitxes en aquest grup",
+      "selected": "Conté la fitxa seleccionada",
+      "frame": "Enquadra el grup"
+    },
+    "controls": {
+      "title": "Controls del mapa",
+      "zoom_in": "Apropa",
+      "zoom_out": "Allunya",
+      "north": "Orienta al nord",
+      "bearing": "Orientació {bearing}°",
+      "view2d": "Canvia a la vista 2D",
+      "view3d": "Canvia a la vista 3D"
+    },
+    "engine": {
+      "menu": "Menú del mapa",
+      "light": "Mapa lleuger",
+      "full": "Torna al mapa complet",
+      "unavailable": "Mapa complet no disponible. Pots utilitzar el mapa lleuger."
+    },
+    "browse": {
+      "hide": "Amaga els filtres",
+      "show": "Mostra els filtres",
+      "top": "Torna a dalt",
+      "all": "Totes les categories"
+    },
+    "refine": {
+      "active": "Filtres addicionals actius",
+      "title": "Afina la cerca",
+      "audiences": "Persones destinatàries",
+      "costs": "Costos",
+      "access": "Condicions d’accés",
+      "levels": "Nivells dels cursos",
+      "meals": "Tipus d’àpat",
+      "free": "Gratuït",
+      "paid": "De pagament",
+      "contribution": "Amb aportació",
+      "variable": "Variable",
+      "unknown": "Inclou els valors no indicats",
+      "remove": "Treu el filtre",
+      "opening": "Obertura",
+      "now": "Obert ara",
+      "at": "Data i hora locals del servei",
+      "reset": "Restableix els filtres addicionals"
+    },
+    "filter_count": "{label}: {count} serveis",
+    "location_choices": "Tria la fitxa de la ubicació que vols.",
+    "preview": {
+      "exit": "Torna al mapa"
+    },
     "walk": {
       "pace": "Velocitat de caminada",
-      "pace_description": "S’utilitza per calcular els temps de trajecte a peu"
+      "pace_description": "S’utilitza per calcular els temps de trajecte a peu",
+      "reference": "Estableix primer la teva ubicació."
     },
     "emergency_numbers": "Telèfons d’emergència",
     "remote_services": "Serveis a distància",
@@ -57,7 +108,7 @@
     "location_resize": "Amplia o redueix la fitxa de posició",
     "location_search": "Cerca una adreça o un lloc públic",
     "pick_reference": "Tria un punt al mapa",
-    "clear_reference": "Elimina la referència",
+    "clear_reference": "Elimina la meva ubicació",
     "transit_resize": "Amplia o redueix la fitxa de transports",
     "card": {
       "stops": "Parades properes",
@@ -85,7 +136,7 @@
       "distance": "Distància",
       "category": "Categoria",
       "unknown": "No disponible",
-      "claim": "Gestiona aquest servei",
+      "claim": "Reclama la gestió del servei",
       "share": "Comparteix la fitxa",
       "copied": "Enllaç copiat",
       "copy": "Copia aquest enllaç"
@@ -111,7 +162,75 @@
     "category_browse": "Categories de serveis",
     "all_subcategories": "Totes",
     "subcategory_browse": "Tipus de servei",
-    "reset_filters": "Neteja els filtres"
+    "reset_filters": "Neteja els filtres",
+    "evidence": {
+      "title": "Font",
+      "passage": "Passatge de la font",
+      "loading": "S’està carregant la citació…",
+      "no_date": "Data no indicada",
+      "original": "Obre la font original",
+      "fragment_unavailable": "La referència es conserva, però aquest passatge no està disponible.",
+      "no_excerpt": "sense extracte",
+      "structured_unavailable": "L’extracte conservat no conté cap passatge textual llegible. Consulta la font original.",
+      "unavailable": "Font no disponible per a aquesta versió o amb els permisos actuals.",
+      "stale": "La versió ha canviat. Torna a carregar el context per consultar-ne les fonts.",
+      "kind": {
+        "assertion": "Afirmació de la font",
+        "interpretation": "Interpretació",
+        "alternative": "Alternativa"
+      },
+      "relation": {
+        "context": "Context",
+        "contradicting": "Evidència contradictòria"
+      },
+      "fields": {
+        "name": "Nom",
+        "description": "Descripció",
+        "contacts": "Contactes",
+        "schedules": "Horaris",
+        "prestations": "Prestacions",
+        "conditions": "Accés i destinataris",
+        "costs": "Costos",
+        "organizations": "Entitat",
+        "categories": "Categoria"
+      },
+      "characters": "Caràcters {start}–{end}",
+      "introduction": "Les referències al costat dels camps obren les fonts disponibles per a aquesta versió."
+    },
+    "report": {
+      "title": "Informa d’un problema",
+      "no_site": "Fitxa sense ubicació declarada",
+      "loading": "S’estan carregant els camps…",
+      "missing": "No indicat",
+      "structured": "Informació estructurada present a la fitxa",
+      "kind": "Tipus d’avís",
+      "choose": "Selecciona un o més camps, encara que faltin. Descriu el problema o proposa una correcció per a cadascun.",
+      "explanation": "Quin és el problema",
+      "correction": "Correcció proposada",
+      "support": "Afegeix una font (opcional)",
+      "source_text": "Text de la font",
+      "review": "Revisa l’avís",
+      "edit": "Modifica",
+      "send": "Envia a moderació",
+      "retry": "Torna a provar el mateix enviament",
+      "receipt": "Rebut",
+      "site_field": "Aquesta ubicació",
+      "common_field": "Comú al servei",
+      "card_field": "Fitxa",
+      "required": "Selecciona entre 1 i 32 camps i indica un problema o una correcció per a cadascun.",
+      "source_url": "Fes servir un URL que comenci amb http:// o https://.",
+      "review_hint": "Revisa la proposta. L’enviament l’afegeix a la cua de moderació sense modificar la fitxa.",
+      "sending": "S’està enviant l’avís…",
+      "received": "Avís rebut a la cua de moderació. La fitxa no s’ha modificat.",
+      "unavailable": "L’avís no està disponible per a aquesta versió o aquests permisos. La fitxa continua accessible.",
+      "stale": "El context de la fitxa ha canviat. L’esborrany continua visible; torna a obrir la fitxa abans d’un nou enviament.",
+      "uncertain": "Enviament no confirmat. La proposta es conserva: torna a provar el mateix enviament quan es restableixin la connexió o els permisos.",
+      "invalid": "Enviament rebutjat. Revisa i modifica les dades abans de tornar-ho a provar.",
+      "too_large": "L’avís és massa llarg. Redueix el text abans d’enviar-lo.",
+      "discard": "Vols descartar l’avís no enviat?",
+      "discard_uncertain": "L’enviament pot haver quedat registrat. Vols tancar?"
+    },
+    "position": "La meva ubicació"
   },
   "favorites": {
     "menuDescription": "Llistes i preferits",

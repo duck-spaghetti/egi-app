@@ -195,6 +195,8 @@ def build(*, testing=False, configuration=None, geography=None, catalogue=False,
     app.include_router(candidates)
     from .identity import router as identity
     app.include_router(identity)
+    from .consulta import router as consulta
+    app.include_router(consulta)
     from .preparations import mount
     from .operation import install
     mount(app, sessions)

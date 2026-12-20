@@ -10,7 +10,7 @@ import subprocess
 import sys
 
 from devchecks.python_tests import check as python_check
-from devchecks.report import Check, exit_code, report
+from devchecks.report import Check, exit_code, report, new_run
 from devchecks.resources import ResourceRun, preflight, PrerequisiteError, CleanupError, run_check as run
 from devchecks.integration import prepare
 
@@ -23,6 +23,7 @@ def checks(root, profile):
         try:
             context = prepare(root)
             os.environ['EGI_DATABASE_REPO'] = str(context['native_schema'])
+            os.environ['EGI_MAP_CONTRACT_DATABASE'] = str(context['sources']['database'])
             if context.get('importer_source'):
                 os.environ['EGI_IMPORTER_REPO'] = str(context['importer_source'])
             selection = {key: context[key] for key in ('excluded_files', 'optional_skips')}
@@ -58,10 +59,14 @@ def checks(root, profile):
         for path in sources:
             yield run("syntax:" + str(path.relative_to(root)), [node, "--check", path], root)
         eslint = root / "node_modules/.bin/eslint"
+        if not eslint.exists() and os.environ.get('EGI_NODE_TOOLS'):
+            eslint = Path(os.environ['EGI_NODE_TOOLS']) / '.bin/eslint'
         if not eslint.exists():
             yield Check("eslint", "blocked", "Approved dev dependency missing; run npm ci")
         else:
             yield run("eslint", [eslint, "app/frontend/static/js", "tests", "--max-warnings=0"], root)
+    if profile == "complete":
+        yield run("map-acceptance", [sys.executable, root / "checks/map_acceptance.py"], root, timeout=1800)
     stages = ["browser", "offline", "pdf"] if profile == "complete" else ["integration"] if profile == "integration" else []
     for stage in stages:
         script = root / "checks" / (stage + ".py")
@@ -69,6 +74,20 @@ def checks(root, profile):
             yield Check(stage, "blocked", "Required stage not implemented yet: " + stage)
         else:
             yield run(stage, [sys.executable, script], root)
+
+
+def retain_report(root, profile, result):
+    """Write an immutable invocation report and atomically replace the latest view."""
+    destination = Path(root) / '.local/checks'
+    run_dir = destination / 'runs' / result['run']['id']
+    run_dir.mkdir(parents=True, exist_ok=True, mode=0o700)
+    encoded = json.dumps(result, ensure_ascii=False, indent=2) + '\n'
+    with (run_dir / 'report.json').open('x') as stream:
+        stream.write(encoded)
+    latest = destination / ('.' + result['run']['id'] + '.tmp')
+    with latest.open('x') as stream:
+        stream.write(encoded)
+    latest.replace(destination / (profile + '.json'))
 
 
 def main(argv=None):
@@ -84,13 +103,16 @@ def main(argv=None):
     for name in tuple(os.environ):
         if name.startswith('GIT_'):
             del os.environ[name]
-    result = report("app", args.profile, root, checks(root, args.profile))
+    invocation = new_run()
+    os.environ['EGI_CHECK_RUN_ID'] = invocation['id']
+    run_dir = root / '.local/checks/runs' / invocation['id']
+    run_dir.mkdir(parents=True, exist_ok=False, mode=0o700)
+    result = report("app", args.profile, root, checks(root, args.profile), invocation=invocation)
     try:
-        destination = root / '.local/checks'
-        destination.mkdir(parents=True, exist_ok=True)
-        (destination / (args.profile + '.json')).write_text(json.dumps(result, ensure_ascii=False, indent=2) + '\n')
+        retain_report(root, args.profile, result)
     except OSError as error:
         print('Unable to retain check report: ' + type(error).__name__, file=sys.stderr)
+        return 2
     print(json.dumps(result, ensure_ascii=False, indent=2) if args.json else
           "\n".join([f"{item['status']}: {item['name']}" + (f" — {item['reason']}" if item['reason'] else "")
                       for item in result["checks"]] + [f"app {args.profile}: {result['status']} ({result['seconds']}s)"]))

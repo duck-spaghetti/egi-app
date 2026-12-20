@@ -32,34 +32,33 @@
 .place-marker { position:relative;width:44px;height:44px;direction:ltr;pointer-events:none; }
 .place-target { box-sizing:border-box;position:absolute;inset:0;width:44px;height:44px;margin:0;padding:0;display:grid;place-items:center;border:0;border-radius:50%;background:transparent;font:inherit;color:#17252c;cursor:pointer;pointer-events:auto; }
 .place-dot { position:relative;display:block;box-sizing:border-box;width:30px;height:30px;border:1.5px solid white;border-radius:50%;box-shadow:0 0 0 1px #263b4680,0 1px 3px #0004; }
-.place-marker[data-expanded="true"] .place-target { inset:auto;left:-16px;top:-72px;width:76px;height:76px; }
-.place-marker[data-expanded="true"] .place-dot { width:66px;height:66px;border:1.5px solid rgb(255 255 255 / .65);box-shadow:inset 0 1px 1px #fff5,inset 0 -2px 2px #0002,0 2px 6px #0003; }
 .place-glyph { position:relative;display:grid;place-items:center;width:100%;height:100%;color:#fff;font:700 12px/1 system-ui; }
 .place-glyph img { display:block;width:18px;height:18px;filter:brightness(0) invert(1) drop-shadow(0 1px 0 #0006); }
-.place-marker[data-expanded="true"] .place-glyph img { width:42px;height:42px; }
-.place-stem { position:absolute;left:21px;top:-2px;width:2px;height:24px;background:rgb(255 255 255 / .65); }
-.place-ground { position:absolute;box-sizing:border-box;left:16px;top:16px;width:12px;height:12px;border:1.5px solid rgb(255 255 255 / .65);border-radius:50%;background:var(--place-pin-color,#26343c); }
 .place-dot::before { content:"";position:absolute;inset:0;border-radius:inherit;background:linear-gradient(145deg,#fff4,transparent 48%,#0002);pointer-events:none; }
 .site-total { position:absolute;inset-inline-end:-8px;top:-7px;min-width:15px;height:15px;padding:0 2px;box-sizing:border-box;border:1px solid #fff;border-radius:10px;background:#26343c;color:#fff;font:700 10px/13px system-ui;text-align:center; }
 /* A fixed continuous frame means multiple services, independently of their categories. */
 .place-dot.multi {border:2.5px solid transparent;background:linear-gradient(#fbf9f2,#fbf9f2) padding-box,linear-gradient(135deg,#e53935,#ff9800,#fbc02d,#43a047,#1976d2,#7b1fa2) border-box}
-.place-marker[data-expanded="true"] .place-dot.multi {border:3px solid transparent}
 .place-dot.multi .place-glyph img {filter:none}
-.place-name { position:absolute;width:max-content;max-width:180px;color:var(--place-name-ink,var(--map-label-ink));font:700 15px/22px system-ui;text-align:start;overflow-wrap:anywhere;pointer-events:none;text-shadow:var(--map-label-halo); }
-.place-marker[data-expanded="true"] .place-name { text-align:center; }
+.place-name { position:absolute;width:max-content;max-width:180px;color:var(--place-name-ink,var(--map-label-ink));font:700 15px/22px system-ui;text-align:left;overflow-wrap:anywhere;pointer-events:none;text-shadow:var(--map-label-halo); }
 .place-target:focus-visible { outline:3px solid #0570b5;outline-offset:2px; }
 .place-marker [hidden] { display:none!important; }
 html[dir="rtl"] .place-name { direction:rtl; }
 .place-leaflet { background:none;border:0; }
 
-.place-marker.in-place-fan { visibility:hidden; }
-.place-fan { position:absolute;inset:0;z-index:var(--map-popup-z,640);pointer-events:none; }
-.place-fan-line { position:absolute;z-index:0;height:2px;box-shadow:0 0 0 1px #fff9;background:#34414b;transform-origin:0 50%; }
-.place-fan-foot { position:absolute;z-index:1;width:8px;height:8px;border:1px solid #fff;border-radius:50%;background:#34414b;translate:-50% -50%; }
-.place-fan .place-fan-pin { inset:auto;translate:-50% -50%;z-index:2;background:transparent;box-shadow:none; }
-.place-fan .place-fan-pin:is(:focus-visible,:hover) { z-index:3; }
-.place-fan-caption { display:block;position:absolute;inset-block-start:100%;margin-block-start:4px;left:50%;transform:translateX(-50%);
- max-width:140px;width:max-content;padding:3px 6px;border-radius:6px;background:var(--paper);color:var(--ink);
- font:600 12px/1.2 system-ui;text-align:center;overflow-wrap:anywhere;pointer-events:none; }
-.detail-overlap-hidden {visibility:hidden!important}
-.place-fan .place-fan-next { font:600 .75rem system-ui;background:var(--paper);box-shadow:0 1px 5px #0005; }
+.reference-dot {background:var(--paper);border-color:var(--accent);box-shadow:0 0 0 4px #a7682633}
+
+/* Normal clusters count readable cards; maximum-zoom activation exposes their site markers. */
+.map-card-cluster {box-sizing:border-box;display:grid;place-items:center;min-width:44px;min-height:44px;margin:0;padding:0;border:2px solid #fffe;border-radius:50%;font:700 14px/1 system-ui;box-shadow:0 2px 8px #0003;cursor:pointer;pointer-events:auto}
+.map-card-cluster:focus-visible {outline:3px solid #0570b5;outline-offset:3px}
+.map-card-cluster:focus:not(:focus-visible),.place-target:focus:not(:focus-visible) {outline:none}
+
+.place-leaflet>.map-card-cluster {position:absolute;left:50%;top:50%;translate:-50% -50%}
+
+.map-spider-leg {position:absolute;left:22px;top:22px;height:1px;background:#34454e99;transform-origin:0 50%;pointer-events:none;z-index:-1}
+.map-spider-member {z-index:30}
+
+.map-spider-member {animation:map-spider-open 240ms cubic-bezier(.2,.8,.2,1) both}
+.map-spider-member .map-spider-leg {animation:map-spider-leg-open 240ms cubic-bezier(.2,.8,.2,1) both}
+@keyframes map-spider-open {from{translate:var(--spider-from-x) var(--spider-from-y);opacity:.35}to{translate:0 0;opacity:1}}
+@keyframes map-spider-leg-open {from{scale:0 1}to{scale:1 1}}
+@media(prefers-reduced-motion:reduce){.map-spider-member,.map-spider-member .map-spider-leg {animation:none}}

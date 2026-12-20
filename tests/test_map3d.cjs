@@ -6,9 +6,9 @@ function fakeMapLibre(zoom=16){
   on(name,fn){(this.handlers[name]||=[]).push(fn);} once(name,fn){this.on(name,fn);} off(){}
   fire(name,event={}){(this.handlers[name]||[]).forEach(fn=>fn(event));}
   addControl(control,position){this.controls.push({control,position,element:control.onAdd?.(this)});}
-  getCenter(){const p=this.last?.center||this.options.center;return {lng:p[0],lat:p[1]};} getZoom(){return this.zoom;} getBearing(){return this.bearing;} getPitch(){return this.pitch;}
+  getCenter(){const p=this.last?.center||this.options.center;return {lng:p[0],lat:p[1]};} getZoom(){return this.zoom;} getMaxZoom(){return this.options.maxZoom;} getBearing(){return this.bearing;} getPitch(){return this.pitch;}
   setBearing(b){this.bearing=b;} rotateTo(b){this.bearing=b;} jumpTo(o){this.last=o;if(o.pitch!==undefined)this.pitch=o.pitch;} easeTo(o){this.jumpTo(o);}
-  addSource(){} project([lng,lat]){return {x:lng*1000,y:-lat*1000};} resize(){this.resized=true;} remove(){this.removed=true;}}
+  addSource(){} project([lng,lat]){return {x:lng*100000*2**(this.zoom-16),y:-lat*100000*2**(this.zoom-16)};} resize(){this.resized=true;} remove(){this.removed=true;}}
  class Marker{constructor(options){this.options=options;this.removed=false;created.markers.push(this);}
   setLngLat(ll){this.lngLat=ll;return this;} addTo(map){this.map=map;return this;} remove(){this.removed=true;} getElement(){return this.options.element;}}
  class NavigationControl{constructor(options){this.options=options;} onAdd(){return {};}}
@@ -30,15 +30,20 @@ const live=c=>c.markers.filter(m=>!m.removed&&m.options.element.children?.[0]);
  const sites={groups:list=>{const g=new Map();list.forEach(p=>{if(!g.has(key(p)))g.set(key(p),[]);g.get(key(p)).push(p);});return [...g.values()];},
   siblings:poi=>pois.filter(p=>key(p)===key(poi))};
  let status='open';const describe=p=>({category:p.cat,status:{kind:status,label:status}});
+ // Constructor success followed by a startup error still exposes explicit recovery.
+ const failedContext={...context,view:{mode:'3d'}},failure=fakeMapLibre(),failureEvents=[];
+ const failing=createMap3d({context:failedContext,sites,describe:()=>({}),emit:name=>failureEvents.push(name),maplibre:failure.lib});
+ failing.mount();failure.created.maps[0].fire('error',{sourceId:'basemap'});assert(failedContext.view.failed);assert.deepEqual(failureEvents,['engineFailed']);
+ failing.dispose();failure.created.maps[0].fire('error',{});assert.equal(failureEvents.length,1,'disposed engine never announces later failures');
  // Same sites and counts as the current module for the same list.
- const leafletMarkers=[];const L={latLngBounds:()=>({contains:()=>true}),latLng:()=>({}),divIcon:o=>o,
-  map:()=>({setView(){return this;},attributionControl:{setPrefix(){}},getBoundsZoom:()=>10,setMinZoom(){},on(){},setMaxBounds(){},panInsideBounds(){},hasLayer:()=>true,addLayer(){},remove(){}}),
-  tileLayer:()=>({addTo(){}}),layerGroup:()=>({clearLayers(){leafletMarkers.length=0;},addTo(){},addLayer(m){leafletMarkers.push(m);}}),
+ const leafletMarkers=[],flatEvents=[];let flatZoom=16;const flatCamera={};const L={latLngBounds:()=>({contains:()=>true}),latLng:()=>({}),divIcon:o=>o,
+  map:()=>({setView(center,zoom){flatCamera.center=center;flatCamera.zoom=zoom;return this;},attributionControl:{setPrefix(){}},getZoom:()=>flatZoom,getMaxZoom:()=>20,latLngToContainerPoint:([lat,lng])=>({x:lng*100000*2**(flatZoom-16),y:-lat*100000*2**(flatZoom-16)}),getBoundsZoom:()=>10,setMinZoom(){},on(){},setMaxBounds(){},panInsideBounds(){},hasLayer:()=>true,addLayer(){},remove(){}}),
+  tileLayer:()=>({addTo(){}}),layerGroup:()=>({clearLayers(){leafletMarkers.length=0;},addTo(){},addLayer(m){leafletMarkers.push(m);},removeLayer(m){leafletMarkers.splice(leafletMarkers.indexOf(m),1);}}),
   marker:(ll,o)=>({ll,o,on(){},setLatLng(value){this.ll=value;return this;},addTo(){return this;}})};
- const flat=createMap({context,sites,describe,emit(){},leaflet:L});flat.mount();flat.update({},pois);
+ const flat=createMap({context,sites,describe,emit:(...args)=>flatEvents.push(args),leaflet:L});flat.mount();flat.update({},pois);
  const events=[];const {lib,created}=fakeMapLibre(16);
  const map=createMap3d({context,sites,describe,emit:(type,payload)=>events.push([type,payload]),maplibre:lib,pmtiles:{Protocol:class{tile(){}}},origin:'http://localhost',reduceMotion:true});
- map.mount();const gl=created.maps[0];assert.equal(gl.pitch,45,"3D starts inclined");
+ map.mount();const gl=created.maps[0];assert.equal(gl.pitch,55,"3D starts at the fixed ON inclination");
  assert(gl.controls.every(c=>c.position==='top-left'),'camera tools stay on the left');
  same(created.protocols,['pmtiles']);
  assert.equal(gl.options.style.sources.basemap.url,'pmtiles://http://localhost/map3d/20261126T120000Z/basemap.pmtiles');
@@ -47,45 +52,53 @@ const live=c=>c.markers.filter(m=>!m.removed&&m.options.element.children?.[0]);
  map.update({},pois);
  const pins=live(created);
  assert.equal(pins.length,leafletMarkers.length);assert.equal(pins.length,3);
- same(pins.map(m=>m.getElement().querySelector('.place-target').title).sort(),leafletMarkers.map(m=>m.o.icon.html.querySelector('.place-target').title).sort());
- assert.match(pins[0].getElement().children[0].innerHTML,/site-pin/);
- // Selection opens the existing sheet: the same "choose" payload as the current map.
- const first=pins.find(m=>m.getElement().querySelector('.place-target').title.includes('Mangiare'));
- first.getElement().querySelector('.place-target').click();
- assert.equal(events.length,1,'first activation opens the preview');
- assert.equal(first.getElement().children[0].dataset.expanded,'true');
- assert.equal(events.at(-1)[0],'choose');assert.equal(events.at(-1)[1].items.length,2);same([...events.at(-1)[1].matched],[1,2,3,4]);
+ const first=pins.find(m=>m.getElement().querySelector('.site-total'));assert(first);assert.equal(first.getElement().children[0].className,'place-marker');
+ first.getElement().querySelector('.place-target').click();assert.equal(events.at(-1)[0],'choose');assert.equal(events.at(-1)[1].items.length,2);assert(first.getElement().querySelector('.place-target').innerHTML.includes('multiple-services.svg'));
  // Re-render keeps the same marker elements (focus survives moves).
  const before=pins.map(m=>m.getElement());gl.fire('moveend');same(live(created).map(m=>m.getElement()),before);
- // Clustering below z15: nearby sites merge into one button.
- gl.fire('click',{});gl.zoom=12;gl.fire('moveend');const clusters=live(created).filter(m=>m.getElement().children[0].className==='map3d-cluster');
- assert.equal(clusters.length,1);assert.equal(clusters[0].getElement().children[0].textContent,'2');
- map.update({selectedId:3},pois);assert.equal(live(created).filter(m=>m.getElement().children[0].className==='map3d-cluster').length,0,'selected site stays individually reachable');
- map.update({selectedId:2},pois.filter(p=>p.id!==2));assert.equal(live(created).filter(m=>m.getElement().children[0].className==='map3d-cluster').length,0,'selected filtered-out sibling preserves its site');
+ // Footprint clustering counts readable cards, including their selected member.
+ gl.fire('click',{});gl.zoom=12;gl.fire('moveend');const clusters=live(created).filter(m=>m.getElement().children[0].className==='map-card-cluster');
+ assert.equal(clusters.length,1);assert.equal(clusters[0].getElement().children[0].textContent,'3');
+ const choicesBefore=events.filter(([type])=>type==='choose').length;
+ clusters[0].getElement().children[0].click();
+ assert.equal(events.filter(([type])=>type==='choose').length,choicesBefore,'a geographic cluster must not open the group sheet');
+ assert.equal(gl.last.zoom,14,'a geographic cluster zooms in');assert.equal(clusters[0].getElement().children[0].getAttribute('aria-controls'),'map');
+ same(gl.last.center,clusters[0].lngLat,'zoom is centred on the geographic cluster');
+ leafletMarkers.find(m=>m.ll[0]===41.9&&m.ll[1]===12.5).o.icon.html.querySelector('.place-target').click();
+ assert.equal(flatEvents.at(-1)[0],'choose','a single place with several services still opens its group sheet');
+ flatZoom=12;flat.update({},pois);
+ const flatChoices=flatEvents.filter(([type])=>type==='choose').length;
+ leafletMarkers.find(m=>m.o.icon.html.className==='map-card-cluster').o.icon.html.click();
+ assert.equal(flatEvents.filter(([type])=>type==='choose').length,flatChoices,'Leaflet geographic clusters must not open a group sheet');
+ assert.equal(flatCamera.zoom,14,'Leaflet geographic clusters zoom in');
+ flatZoom=16;flat.update({},pois);
+ const flatCorrected=leafletMarkers.find(marker=>marker.ll[0]===41.9&&marker.ll[1]===12.5);
+
+ map.update({selectedId:3},pois);assert(live(created).some(m=>m.getElement().children[0].getAttribute('aria-current')==='true'),'selected member highlights its containing group');
+ map.update({selectedId:2},pois.filter(p=>p.id!==2));assert(live(created).some(m=>m.getElement().children[0].getAttribute('aria-current')==='true'),'selected filtered-out sibling remains in the readable group');
  gl.zoom=17;map.update({},pois);
  const suppressed=live(created).find(m=>/^B:/.test(m.getElement().querySelector('.place-target').title)).getElement().children[0];
- assert(suppressed.querySelector('.place-ground').hidden);
+ assert.equal(suppressed.querySelectorAll('.place-ground').length,0);
  status='closed';map.update({},pois);assert(suppressed.querySelector('.place-target').getAttribute('aria-label').includes('closed'),'accessible hours refresh even without visible label');
  gl.zoom=16;gl.fire('moveend');
  // Reference pick emits the same event as the current map, only while choosing.
  gl.fire('click',{lngLat:{lat:41.9,lng:12.5}});assert.notEqual(events.at(-1)[0],'pickedReference');
  map.update({choosingReference:true},pois);gl.fire('click',{lngLat:{lat:41.91,lng:12.52}});
- same(events.at(-1),['pickedReference',{lat:41.91,lng:12.52,label:'Punto scelto sulla mappa'}]);
+ same(events.at(-1),['pickedReference',{lat:41.91,lng:12.52,label:'La mia posizione'}]);
  map.update({userLoc:{lat:41.9,lng:12.5}},pois);assert(created.markers.some(m=>!m.removed&&/user-dot/.test(m.getElement().innerHTML)));
- // Controls: rotation and tilt only by explicit buttons.
- const box=gl.controls[1].element;assert.equal(box.children.length,3);
- box.children[1].click();assert.equal(gl.bearing,30);box.children[2].click();assert.equal(gl.pitch,0);box.children[2].click();assert.equal(gl.pitch,55);
+ assert.equal(gl.controls.length,0,'The shared camera fan owns every camera command');
+ gl.pitch=0;map.focusService(41.9,12.5);assert.equal(gl.last.pitch,0,'Opening a card retains the chosen flat perspective');
  // Interface parity.
  assert.equal(map.contains(41.9,12.5),true);assert.equal(map.contains(45,9),false);
  map.center(41.9,12.5);same(gl.last.center,[12.5,41.9]);
  map.servicesVisible(false);assert.equal(live(created).filter(m=>m.getElement().children[0]?.className==='place-marker').length,0);
  map.servicesVisible(true);assert.equal(map.attach(m=>m),gl);assert.equal(map.attach((m,e)=>e.maplibre),lib);
  map.invalidate();assert.equal(gl.resized,true);
- const corrected=live(created).find(m=>m.getElement().children[0].className==='place-marker'&&m.lngLat[0]===12.5&&m.lngLat[1]===41.9);
+ const corrected=live(created).find(m=>m.getElement().children[0]?.className==='place-marker'&&m.lngLat[0]===12.5&&m.lngLat[1]===41.9);
  pois[0].latitude=pois[1].latitude=41.91;pois[0].longitude=pois[1].longitude=12.51;
  map.update({},pois);flat.update({},pois);
  same(corrected.lngLat,[12.51,41.91],'3D reuses marker but accepts a corrected source coordinate');
- same(leafletMarkers[0].ll,[41.91,12.51],'2D reuses marker but accepts a corrected source coordinate');
+ same(flatCorrected.ll,[41.91,12.51],'2D reuses marker but accepts a corrected source coordinate');
  map.dispose();assert.equal(gl.removed,true);assert.equal(created.markers.filter(m=>!m.removed).length,0);
  // View choice: URL, device memory, WebGL2 and data availability.
  const store=new Map();const storage={getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)};

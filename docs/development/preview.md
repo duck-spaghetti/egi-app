@@ -38,7 +38,7 @@ before a signal is sent. macOS's Python launcher may exec Python.app, so identit
 uses creation time and exact script arguments rather than the launcher filename.
 Healthy owned servers are reused. Stale/reused PIDs, foreign listeners, changed
 origin/target and startup failures return nonzero; no automatic port change, foreign
-kill or deletion occurs. Logs persist in `.local/preview/server.log`. Stop affects
+kill or deletion occurs. Logs persist in `.local/preview/runs/<preview-id>/server.log`. A detached stream redactor sanitizes child output before persistence. Stop affects
 only the verified web process; it never removes browser storage or canonical data.
 
 ## Browser recovery
@@ -60,3 +60,29 @@ socket/process permissions and uses only temporary Git fixtures; no live DB is u
 Failed startup acquisition also terminates and reaps the just-created child when
 source/receipt persistence fails. A bounded terminate→kill fallback handles a slow
 child; cleanup errors remain blocked CLI results, never a claim of successful start.
+
+## Identity and private preflight
+
+Use `status` for read-only observation, `logs --lines 40` for bounded,
+redacted output, and `probe --probe-file PATH` for an explicitly selected
+read-only evidence request. The private probe JSON contains a local
+`/api/community/catalogo/<id>/fonti?... ` path and only the permitted
+catalogue/snapshot/cookie headers. Keep this file private. The result
+distinguishes an uninstalled route, denied permission, stale context and a
+missing fragment. An unprobed catalogue is never reported as verified.
+
+For a real app backend, start with `--config PATH`. The private JSON contains
+`schema_version: 1`, `target`, `port`, `canonical`, and optionally
+`required_environment` (EGI_ variable names) and `required_capabilities`
+(currently `source_evidence`). For this capability select
+`app.backend.api.community.local:build` and specify the exact `owned_database`.
+Preflight checks the configured Unix socket, database identity, SQL function
+and execute privilege in a read-only transaction before restart. Restart validates this plan before stopping
+anything. The receipt binds the running process, input fingerprint and
+configuration identity. Configuration values and probe headers are never printed.
+Reserved Map, database and other-session ports cannot be selected.
+
+The controller owns web processes only. It never restores or migrates a database,
+changes catalogue facts, requests GPS or dispatches a provider. Startup logs
+remain in the private preview run directory. Browser readiness remains unprobed
+until a browser journey has actually run.

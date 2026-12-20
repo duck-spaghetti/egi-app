@@ -6,6 +6,7 @@ import {DEFAULT_PACE,walkingMinutes} from "../walking/pace.js";
 /** createTransport owns its behavior; dependencies and snapshots are explicit. */
 export function createTransport({scope,http,sites,emit,getWalkingPace=()=>DEFAULT_PACE,translate=(key,params,fallback)=>fallback,preview,placeLookupAvailable=true}) {
 let state={pois:[],transitByPlace:{}};const runtime={transport:null,originRequest:null};const managedFetch=http.request,post=http.post;
+let groupsBound=false;
 const SUMMARY_MODES=MODES.filter(mode=>mode==='metro'||mode==='rail');
 const TRANSIT_NOTE = "Tempi a piedi stimati in linea d’aria (+30%) alla velocità impostata. Bus, metro e tram: Roma Servizi per la Mobilità; treni: Trenitalia (NeTEx, NAP nazionale); ferrovie senza orari: © OpenStreetMap contributors (ODbL 1.0), servizio odierno non verificato. Le corse soppresse non sono indicate. Accessibilità indicata solo dove la fonte la dichiara.";
 
@@ -241,7 +242,7 @@ async function loadOriginTransit() {
 }
 
 function mount(attach,openInfo){
- bindTransportGroups(scope);
+ if(!groupsBound){bindTransportGroups(scope);groupsBound=true;}
  for(const mode of MODES){
   const node=document.querySelector(`[data-transport-legend="${mode}"]`);
   if(node)node.innerHTML=transportGroup(mode,mode==='metro'?['A','B','B1','C'].map(code=>({code})):[],{collapse:false});

@@ -3,10 +3,10 @@ const assert=require('node:assert/strict');const {environment}=require('./module
  const {clusterSites,clusterAppearance,siteLabel}=await environment().load('features/map3d/sites.js');
  const project=([x,y])=>({x,y}),sites=[{lng:63,lat:10},{lng:65,lat:10},{lng:200,lat:10}];
  assert.deepEqual(Array.from(clusterSites(sites,project,14),g=>g.members.length).sort(),[1,2],'neighbours across grid boundary merge');
- assert.equal(clusterSites(sites,project,16).length,3,'close zoom preserves each site');
+ assert.equal(clusterSites(sites,project,19).length,2,'overlap stays grouped even at maximum zoom');
  const groups=clusterSites(Array.from({length:1000},(_,i)=>({lng:i%40*10,lat:Math.floor(i/40)*10})),project,12);
  assert.equal(groups.reduce((n,g)=>n+g.members.length,0),1000,'no site lost or duplicated');
- for(let a=0;a<groups.length;a++)for(let b=a+1;b<groups.length;b++)assert(Math.hypot(groups[a].point.x-groups[b].point.x,groups[a].point.y-groups[b].point.y)>=64);
+ for(let a=0;a<groups.length;a++)for(let b=a+1;b<groups.length;b++)assert(Math.hypot(groups[a].point.x-groups[b].point.x,groups[a].point.y-groups[b].point.y)>=(groups[a].members.length>1?clusterAppearance(groups[a].cards.size).size:44)/2+(groups[b].members.length>1?clusterAppearance(groups[b].cards.size).size:44)/2);
  assert(clusterAppearance(64).size>clusterAppearance(2).size);assert.notEqual(clusterAppearance(64).background,clusterAppearance(2).background);
  const t=(k,p,f)=>f,site={name:'<script>',label:'name',categories:[{label:'A&B'}],statuses:[{kind:'closing',label:'Chiude presto · da verificare',note:'<test>'}]};
  assert(!siteLabel(site,false,t).includes('A&amp;B'),'names before details');

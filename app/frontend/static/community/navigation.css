@@ -66,3 +66,14 @@ html:has(.egi-nav){font-size:calc(100% * var(--egi-text-scale,1))}
 .egi-nav nav{overflow:visible;flex:none}
 .egi-nav nav a{font-size:.875rem;white-space:normal}
 .egi-nav .egi-mark{flex-wrap:wrap;overflow-wrap:normal}
+
+/* Group the approved Community destinations without nested disclosure controls. */
+.egi-nav-group{margin-top:8px;padding-top:12px;border-top:1px solid #ddd6c9}
+.egi-nav-group h2{margin:0;padding:4px 10px 6px;font:600 .6875rem/1.5 'IBM Plex Sans',sans-serif;letter-spacing:.07em;text-transform:uppercase;color:#655f55}
+.egi-nav-toggle{display:inline-flex;align-items:center;justify-content:center;min-width:44px;padding:9px}
+.egi-nav-icon{display:block;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+
+/* Stacked moderation panels must include their content before the next panel. */
+@media(max-width:700px){
+ body #moderation .workspace,body #moderation .catalogue{height:auto;overflow:visible}
+}

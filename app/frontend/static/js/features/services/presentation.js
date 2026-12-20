@@ -17,7 +17,7 @@ function displayCategory(category) {
  if(!category)return category;
  return {...category,
   label:category.slug==='orientamento'?t('map.category_orientation',{},'Orientamento'):category.label,
-  icon_path:categoryIcons.has(category.slug)?`/static/assets/icons/categories/${category.slug}.svg`:category.icon_path};
+  icon_path:category.slug==='beni_essenziali'?'/static/assets/icons/categories/vestiti_coperte.svg':categoryIcons.has(category.slug)?`/static/assets/icons/categories/${category.slug}.svg`:category.icon_path};
 }
 
 function normalizeExternalHref(value) {
@@ -232,7 +232,6 @@ function renderServiceHeader(poi, {notice="",now=new Date()} = {}) {
   const unselectedSite=trial&&raw.site_context?.sites?.length>1&&!raw.selected_binding_id;
   const status=sourceOpeningStatus(unselectedSite?null:raw.hours_display,now);
   const distance=unselectedSite?'':serviceDistance(poi);
-  const distanceLabel=distance||(snapshot().userLoc?(raw.site_context?.sites?.length>1&&!raw.selected_binding_id?'Scegli una sede':'Non disponibile per questa sede'):'Scegli un punto di riferimento');
   const organisers=uniqueLabels([...(raw.organizers||[]).map(item=>item.name),trial?raw.organization_raw:'']);
   return `<header class="service-head">
     <div class="service-identity">${badges}${serviceKind(poi)!==serviceTitle(poi)&&folded(serviceKind(poi))!==folded(cat.label || '')?`<span class="service-kind service-subtitle"><span class="taxonomy-separator" aria-hidden="true">›</span> ${escapeHtml(serviceKind(poi))}</span>`:''}</div>
@@ -243,11 +242,11 @@ function renderServiceHeader(poi, {notice="",now=new Date()} = {}) {
     <div class="service-quick-actions">${renderQuickActions(poi)}</div>
     <div class="service-summary">
       ${poi.place_id?`<div class="service-summary-cell service-transit-summary" role="group" aria-label="${escapeHtml(t('map.card.stops',{},'Fermate vicine'))}" data-summary-transit-service="${escapeHtml(String(poi.id))}" hidden></div>`:''}
-      <div class="service-summary-cell" data-opening-cell${!trial&&status.kind==='unknown'?' hidden':''}><span class="service-summary-label">${raw.summary?.phone_h24?'Accesso in sede':escapeHtml(t('map.card.hours',{},'Orario'))}</span><p class="service-status ${status.kind}" data-opening-summary${trial?' data-opening-persistent':''} data-opening-service="${escapeHtml(poi.id)}"><strong title="${escapeHtml(status.label)}">${escapeHtml(openingSummary(status))}</strong><small hidden></small></p></div>
+      <div class="service-summary-cell" data-opening-cell${status.kind==='unknown'?' hidden':''}><span class="service-summary-label">${raw.summary?.phone_h24?'Accesso in sede':escapeHtml(t('map.card.hours',{},'Orario'))}</span><p class="service-status ${status.kind}" data-opening-summary data-opening-service="${escapeHtml(poi.id)}"><strong title="${escapeHtml(status.label)}">${escapeHtml(openingSummary(status))}</strong><small hidden></small></p></div>
       ${raw.summary?.phone_h24?`<div class="service-summary-cell"><span class="service-summary-label">Telefono</span><strong>H24</strong></div>`:''}
       ${raw.summary?.physical_note?`<div class="service-summary-cell"><span class="service-summary-label">Accesso in sede</span><strong>${escapeHtml(raw.summary.physical_note)}</strong></div>`:''}
-      ${trial||distance?`<div class="service-summary-cell"><span class="service-summary-label">${escapeHtml(t('map.card.distance',{},'Distanza'))}</span><span class="service-distance">${escapeHtml(trial?distanceLabel:distance)}</span></div>`:''}
-      ${trial||organisers.length?`<div class="service-summary-cell service-organizers"><span class="service-summary-label">${trial||raw.data_status==='egi_canonical_provisional'?'Ente':escapeHtml(t('map.card.organizer',{},'Organizzatore'))}</span><span>${organisers.length?organisers.map(escapeHtml).join(', '):'Non indicato'}</span></div>`:''}
+      ${distance?`<div class="service-summary-cell"><span class="service-summary-label">${escapeHtml(t('map.card.distance',{},'Distanza'))}</span><span class="service-distance">${escapeHtml(distance)}</span></div>`:''}
+      ${organisers.length?`<div class="service-summary-cell service-organizers"><span class="service-summary-label">${trial||raw.data_status==='egi_canonical_provisional'?'Ente':escapeHtml(t('map.card.organizer',{},'Organizzatore'))}</span><span>${organisers.length?organisers.map(escapeHtml).join(', '):'Non indicato'}</span></div>`:''}
     </div>
     ${notice}
   </header>`;
@@ -291,11 +290,11 @@ function liveTrialCard(poi) {
   if (typeof details.description === 'string') fields.description = details.description;
   else if (typeof details.description?.text === 'string') fields.description = details.description.text;
   else if (details.description != null) return null;
-  return {...raw, r2_detail: fields};
+  return {...raw, data_status:'egi_live_trial', r2_detail: fields};
 }
 
 function renderInfoSection(poi) {
-  if (poi.raw?.data_status === 'egi_live_trial') {
+  if (poi.raw?.data_status === 'egi_live_trial' || poi.raw?.map_binding_facts) {
     const card = liveTrialCard(poi);
     return card ? r2Info(card) : '<section class="detail-section service-section" id="sec-info"><p role="alert">Dettagli strutturati di questa versione non disponibili.</p></section>';
   }
@@ -331,11 +330,11 @@ function renderInfoSection(poi) {
 
 /** Name general canonical sections separately from the controlled site's effective facts. */
 function commonSectionTitle(poi, ordinary, common) {
-  return poi.raw?.data_status === 'approved_canonical_local' && poi.raw?.site_context?.common ? common : ordinary;
+  return poi.raw?.data_status === 'approved_canonical_local' && poi.raw?.site_context?.common && !poi.raw?.selected_binding_id ? common : ordinary;
 }
 
 function renderContactsSection(poi) {
-  if (poi.raw?.data_status === 'egi_live_trial') {
+  if (poi.raw?.data_status === 'egi_live_trial' || poi.raw?.map_binding_facts) {
     const card = liveTrialCard(poi);
     return card ? r2Contacts(card, (contact, websiteLabel) => renderContacts([contact], websiteLabel)) : '';
   }
@@ -343,7 +342,7 @@ function renderContactsSection(poi) {
   if(poi.raw?.preview_members)return renderSourceContacts(poi.raw,contact=>renderContacts([contact]));
   const contacts=[...(poi.contacts || []),...(poi.place_contacts || [])].filter(c=>c?.is_active!==false);
   if(poi.raw?.data_status==='unreviewed_operator_export')return `<section class="detail-section service-section" id="sec-contatti"><h3>Contatti delle fonti</h3>${contacts.length?contacts.map(c=>`<h4>${escapeHtml(c.source_note||'Contatto della fonte')}</h4>${contactActions([c]).length?renderContacts([c]):`<p class="source-contact-literal">${escapeHtml(c.value)}<small>Contatto testuale o composto: da verificare, nessun numero composto automaticamente.</small></p>`}`).join(''):'<p>Contatti non indicati.</p>'}</section>`;
-  return `<section class="detail-section service-section" id="sec-contatti"><h3>${escapeHtml(commonSectionTitle(poi, 'Contatti', 'Contatti comuni del servizio'))}</h3>
+  return `<section class="detail-section service-section" id="sec-contatti"><h3 data-map-field-group="contacts">${escapeHtml(commonSectionTitle(poi, 'Contatti', 'Contatti comuni del servizio'))}</h3>
     ${contactActions(contacts).length ? renderContacts(contacts) : "<p>La fonte non indica contatti.</p>"}
   </section>`;
 }
@@ -351,7 +350,7 @@ function renderContactsSection(poi) {
 function renderSourcesSection(poi) {
   if (poi.raw?.data_status === 'egi_live_trial') {
     const names = uniqueLabels((poi.raw.sources || []).map(source => source.source_name || source.name).filter(name => typeof name === 'string'));
-    return `<section class="detail-section service-section" id="sec-fonti"><h3>Fonti</h3>${names.length ? `<ul>${names.map(name => `<li>${escapeHtml(name)}</li>`).join('')}</ul>` : ''}<p>Provenienza e originali sono conservati nella scheda Community.</p></section>`;
+    return `<section class="detail-section service-section" id="sec-fonti"><h3>Fonti</h3><div class="source-badges" data-map-source-list>${names.map(name => `<span class="source-badge">${escapeHtml(name)}</span>`).join('')}</div><p>${escapeHtml(t('map.evidence.introduction',{},'I riferimenti accanto ai campi aprono le fonti disponibili per questa versione.'))}</p></section>`;
   }
   if(poi.raw?.data_status==='egi_canonical_provisional')return r2Sources(poi.raw);
   if (poi.raw?.data_status === "approved_canonical_local") return renderCanonicalSources(poi);
@@ -374,10 +373,15 @@ function renderSourcesSection(poi) {
   </details>`;
 }
 
-/** One usable contact per kind, with service contacts ahead of place fallbacks. */
-function preferredContacts(poi) {
+/** All actionable effective contacts; shortcut surfaces can retain one per kind. */
+function availableContacts(poi) {
  if(poi.raw?.data_status==='unreviewed_operator_export')return [];
- const actions=contactActions([...(poi.contacts || []),...(poi.place_contacts || [])].filter(c=>c?.is_active!==false));
+ return contactActions([...(poi.contacts || []),...(poi.place_contacts || [])].filter(c=>c?.is_active!==false));
+}
+
+/** One preferred contact per kind keeps compact shortcut surfaces focused. */
+function preferredContacts(poi) {
+ const actions=availableContacts(poi);
  return ['phone','email','website'].map(kind=>actions.find(a=>a.kind===kind)).filter(Boolean);
 }
 
@@ -387,7 +391,8 @@ function actionLabel(kind) {
 
 /** Render the same contact target wherever its action is offered. */
 function actionLink(action,{value=false}={}) {
- return `<a class="service-bar-btn ${action.kind}" href="${escapeHtml(action.href)}"${action.external?' target="_blank" rel="noopener noreferrer"':''}><span class="contact-action-icon">${contactActionIcon(action)}</span>${escapeHtml(value?contactValue(action):actionLabel(action.kind))}</a>`;
+ if(action.kind==='report-error')return `<button type="button" class="service-bar-btn report-error" data-map-report aria-haspopup="dialog"><span class="contact-action-icon">${contactActionIcon(action)}</span>${escapeHtml(action.label||actionLabel(action.kind))}</button>`;
+ return `<a class="service-bar-btn ${action.kind}" href="${escapeHtml(action.href)}"${action.external?' target="_blank" rel="noopener noreferrer"':''}><span class="contact-action-icon">${contactActionIcon(action)}</span>${escapeHtml(value?contactValue(action):actionLabel(action.kind))}${value&&action.note?`<small>${escapeHtml(action.note)}</small>`:''}</a>`;
 }
 
 /** Keep Google and in-app directions available from either action surface. */
@@ -403,7 +408,7 @@ function renderQuickActions(poi) {
 
 /** Collection choice, independent quick favorite and the complete action menu. */
 function renderServiceBar(poi, {favorite='',canSave=Boolean(favorite),compact=false} = {}) {
- return `<div class="service-toolbar${compact?' service-toolbar-compact':''}" data-action-service="${escapeHtml(poi.id)}">${canSave?`<button type="button" class="service-list-add" data-add-to-list="${escapeHtml(poi.id)}" aria-label="${escapeHtml(t('lists.add',{},'Aggiungi a una lista'))}"><span aria-hidden="true">＋</span></button>`:''}${favorite}${compact?'':`<button type="button" class="icon-action service-share" data-share-service aria-label="${escapeHtml(t('map.card.share',{},'Condividi la scheda'))}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M12 16V3m-4 4 4-4 4 4M6 10H4v11h16V10h-2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>`}
+ return `<div class="service-toolbar${compact?' service-toolbar-compact':''}" data-action-service="${escapeHtml(poi.id)}">${canSave?`<button type="button" class="service-list-add" data-add-to-list="${escapeHtml(poi.raw?.parent_item_id||poi.id)}" aria-label="${escapeHtml(t('lists.add',{},'Aggiungi a una lista'))}"><span aria-hidden="true">＋</span></button>`:''}${favorite}${compact?'':`<button type="button" class="icon-action service-share" data-share-service aria-label="${escapeHtml(t('map.card.share',{},'Condividi la scheda'))}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M12 16V3m-4 4 4-4 4 4M6 10H4v11h16V10h-2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>`}
  <button type="button" class="icon-action service-more" data-service-options aria-haspopup="dialog" aria-label="${escapeHtml(t('map.card.options',{},'Opzioni della scheda'))}"><span aria-hidden="true">•••</span></button></div>`;
 }
 
@@ -417,9 +422,10 @@ function contactValue(action){
 
 /** Detail and row dialogs share their actions, rendered only when opened. */
 function renderServiceOptions(poi){
- const contacts=preferredContacts(poi);
- return ` ${renderDirections(poi)}${contacts.map(action=>actionLink(action,{value:true})).join('')}
- <button type="button" disabled>${escapeHtml(t('map.card.claim',{},'Gestisci questo servizio'))}<small>${escapeHtml(t('map.card.coming',{},'In arrivo'))}</small></button><button type="button" disabled>${escapeHtml(t('map.card.photo',{},'Aggiungi foto'))}<small>${escapeHtml(t('map.card.coming',{},'In arrivo'))}</small></button>`;
+ const contacts=availableContacts(poi),report=reportErrorAction(poi);
+ return ` ${renderDirections(poi)}${contacts.map(action=>actionLink(action,{value:true})).join('')}${report?actionLink(report):''}
+ <button type="button" data-share-service>${escapeHtml(t('map.card.share',{},'Condividi la scheda'))}</button><button type="button" data-map-menu>${escapeHtml(t('map.engine.menu',{},'Menu della mappa'))}</button>
+ <button type="button" disabled>${escapeHtml(t('map.card.claim',{},'Reclama gestione del servizio'))}<small>${escapeHtml(t('map.card.coming',{},'In arrivo'))}</small></button><button type="button" disabled>${escapeHtml(t('map.card.photo',{},'Aggiungi foto'))}<small>${escapeHtml(t('map.card.coming',{},'In arrivo'))}</small></button>`;
 }
 
 /** Render only B's explicit local action; canonical/source IDs grant no destination. */
@@ -439,9 +445,8 @@ function communityAction(poi, key='open_community', kind='open-community') {
 
 /** Keep authorized local handoff and public reporting distinct at the card's end. */
 function renderServiceEnd(poi) {
-  const community = communityAction(poi), report = reportErrorAction(poi);
-  const links = (community ? actionLink(community, {value: true}) : '') + (report ? actionLink(report, {value: context.localCatalogue?.mode === 'trial'}) : '');
-  return links ? `<section class="service-end-actions">${links}</section>` : '';
+  const report = reportErrorAction(poi);
+  return `<section class="service-end-actions"><button type="button" class="service-bar-btn claim-service" disabled>${escapeHtml(t('map.card.claim',{},'Reclama gestione del servizio'))}<small>${escapeHtml(t('map.card.coming',{},'In arrivo'))}</small></button>${report?actionLink(report,{value:context.localCatalogue?.mode==='trial'}):''}</section>`;
 }
 
 /** Close, anchors, the header's data flag, and the compact header while scrolling. */
@@ -472,7 +477,7 @@ function renderContacts(contacts, websiteLabel) {
 function renderCost(poi) {
   const label = costLabel(poi.cost_tag);
   const note = poi.cost_note ? `<span style="display:block;color:var(--ink-soft);margin-top:4px">${escapeHtml(poi.cost_note)}</span>` : "";
-  return `<p style="margin:0;font-size:.875rem">${escapeHtml(label)}${note}</p>`;
+  return `<p data-map-field-group="costs" style="margin:0;font-size:.875rem">${escapeHtml(label)}${note}</p>`;
 }
 
 function contactActions(contacts) {
@@ -482,7 +487,9 @@ function contactActions(contacts) {
   contacts.forEach((contact) => {
     const action = contactAction(contact);
     if (!action) return;
-    const key = `${action.kind}:${action.href}`;
+    const label=contact.display||contact.label;
+    action.note=[...new Set([label&&label!==contact.value?label:null,contact.purpose,contact.owner,contact.scope_label||contact.scope_ref,contact.source_note].filter(value=>typeof value==='string'&&value.trim()))].join(' · ');
+    const key = JSON.stringify([action.kind,action.href,action.label,action.note,contact.scope,contact.scope_ref,contact.owner]);
     if (seen.has(key)) return;
     seen.add(key);
     actions.push(action);
@@ -634,10 +641,14 @@ function contactHref(contact) {
   if (!value) return null;
   if (["phone","fax","whatsapp"].includes(type) && value.includes("/")) return null;
   // Helpinet v0.3 gives a dialable number (`dial`); null means the value is not a number.
-  if ((type === "phone" || type === "fax") && "dial" in contact) return contact.dial ? `tel:${contact.dial}` : null;
-  if (type === "phone" || type === "fax") return `tel:${value.replace(/[^\d+]/g, "")}`;
+  if (['phone','fax','whatsapp'].includes(type)){
+    const number='dial' in contact?contact.dial:value;
+    if(typeof number!=='string'||!/^\+?[\d ().-]+$/.test(number)||number.replace(/\D/g,'').length<3||number.replace(/\D/g,'').length>15||/\s[-–]\s/.test(number))return null;
+    const dial=number.replace(/[^\d+]/g,'');
+    return type==='whatsapp'?`https://wa.me/${dial.replace(/\D/g,'')}`:`tel:${dial}`;
+  }
   if (type === "email") return `mailto:${value}`;
-  if (type === "whatsapp") return `https://wa.me/${value.replace(/\D/g, "")}`;
+
   if (type === "website" || type === "social" || type === "telegram") {
     return normalizeExternalHref(value);
   }
@@ -698,6 +709,8 @@ function serviceAccess(poi) {
 /** Summarize B's geographic facts on compact rows without inventing a point or permission. */
 /** Display the provider's included-site count without counting marker clones. */
 function renderSiteCount(poi) {
+  if(poi.raw?.selected_binding_id)return '';
+
  const count=poi.raw?.site_count??poi.site_count;
  return Number.isInteger(count)&&count>=0?`<span class="service-site-count">${escapeHtml(t('map.sites.count',{count},`${count} ${count===1?'sede':'sedi'}`))}</span>`:'';
 }
@@ -730,9 +743,9 @@ function renderCanonicalInfo(poi) {
   const raw=poi.raw;
   const conditions=(raw.conditions || []).filter(row=>row.text);
   return `<section class="detail-section service-section" id="sec-info"><h3>${escapeHtml(commonSectionTitle(poi, 'Informazioni', 'Informazioni comuni del servizio'))}</h3>
-    ${poi.notes ? `<p>${escapeHtml(poi.notes)}</p>` : "<p>Descrizione non disponibile.</p>"}
-    ${conditions.length ? `<h4>Accesso e indicazioni</h4><ul>${conditions.map(row=>`<li>${escapeHtml(row.text)}${row.source_name ? ` <small>(${escapeHtml(row.source_name)})</small>` : ""}${row.state==="unknown" ? " · da verificare" : ""}</li>`).join("")}</ul>` : ""}
-    ${(raw.offers || []).length ? `<h4>Prestazioni</h4>${chipList(raw.offers.map(row=>row.label))}` : ""}
+    ${poi.notes ? `<p data-map-field-group="description">${escapeHtml(poi.notes)}</p>` : "<p>Descrizione non disponibile.</p>"}
+    ${conditions.length ? `<h4 data-map-field-group="conditions">Accesso e indicazioni</h4><ul>${conditions.map(row=>`<li>${escapeHtml(row.text)}${row.source_name ? ` <small>(${escapeHtml(row.source_name)})</small>` : ""}${row.state==="unknown" ? " · da verificare" : ""}</li>`).join("")}</ul>` : ""}
+    ${(raw.offers || []).length ? `<h4 data-map-field-group="prestations">Prestazioni</h4>${chipList(raw.offers.map(row=>row.label))}` : ""}
     ${(raw.course_levels || []).length ? `<h4>Livelli dichiarati</h4>${chipList(raw.course_levels)}` : ""}
     ${renderCost(poi)}</section>`;
 }
@@ -807,9 +820,9 @@ function dailyHours(display, week, now) {
 }
 
 function renderHoursSection(poi, now=new Date()) {
-  if (poi.raw?.data_status === 'egi_live_trial') {
+  if (poi.raw?.data_status === 'egi_live_trial' || poi.raw?.map_binding_facts) {
     const card = liveTrialCard(poi);
-    return card ? r2Hours(card) : '';
+    return card ? r2Hours(card,{now,timezone:context.profile?.timezone||'Europe/Rome'}) : '';
   }
   if(poi.raw?.data_status==='egi_canonical_provisional')return r2Hours(poi.raw);
   if(poi.raw?.preview_members)return renderEgiSourceHours(poi.raw);
@@ -982,7 +995,7 @@ function renderCanonicalHours(poi, now) {
     return `<tr><th scope="row" data-calendar-day="${escapeHtml(day.day)}"${day.day===localDayKey(now)?' aria-current="date"':''}>${escapeHtml(day.label)}</th><td>${label}</td></tr>`;
   }).join("");
   const hours=dailyHours(display,`<table class="hours-table"><tbody>${rows}</tbody></table>`,now);
-  return `<section class="detail-section service-section" id="sec-orari"><h3>${escapeHtml(commonSectionTitle(poi, 'Orari dichiarati', 'Orari comuni del servizio'))}</h3>${hours}</section>`;
+  return `<section class="detail-section service-section" id="sec-orari"><h3 data-map-field-group="schedules">${escapeHtml(commonSectionTitle(poi, 'Orari dichiarati', 'Orari comuni del servizio'))}</h3>${hours}</section>`;
 }
 
 function resolveCategory(poi) {

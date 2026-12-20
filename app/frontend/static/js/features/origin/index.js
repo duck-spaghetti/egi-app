@@ -1,16 +1,18 @@
 import {escapeHtml} from "../../format.js";
 import {createAddressCatalogue} from './catalogue.js';
 /** createOrigin owns its behavior; dependencies and snapshots are explicit. */
-export function createOrigin({context,scope,http,contains,translate,emit}) {
+export function createOrigin({context,scope,http,contains,translate,emit,distanceFromCenter=()=>null}) {
 let state={};const runtime={addressRequest:null};const locStatus=document.getElementById("loc-status");const t=translate;const isWithinCityBounds=contains;const managedFetch=http.request;const toast=message=>emit("toast",{message});
-let detected=null, locating=false, generation=0, centered=false;
+let selectedPosition=null, locating=false, generation=0, centered=false, restored=false;
+const positionKey='egi.map.position.'+(context.cityId||context.cityName);
+try{const fix=JSON.parse(globalThis.sessionStorage?.getItem(positionKey)||'null');if(Number.isFinite(fix?.lat)&&Number.isFinite(fix?.lng)&&isWithinCityBounds(fix.lat,fix.lng))selectedPosition={lat:fix.lat,lng:fix.lng,label:String(fix.label||t('map.position'))};}catch{/* Optional tab storage never grants device access. */}
 const navigation=document.getElementById('recenter-map');
 const geoButton=document.getElementById('geo-btn');
 const catalogue=(context.canonical||context.localCatalogue?.addressCatalogue)?createAddressCatalogue({scope,http,translate,select:setUserLocation,onSelectIntent:cancelDevice}):null;
 
 /** Invalidate a device callback as soon as a newer explicit reference intent starts. */
 function cancelDevice(){
-  generation++;locating=false;geoButton.disabled=false;geoButton.removeAttribute('aria-busy');
+  generation++;locating=false;geoButton.disabled=false;geoButton.removeAttribute('aria-busy');navigationState();
 }
 
 /** A newer reference intent invalidates both catalogue replies and device-fix callbacks. */
@@ -18,13 +20,14 @@ function cancelPending(){
   cancelDevice();catalogue?.cancel();
 }
 
-/** Reflect an actual detected position, independently of a manually chosen reference. */
+/** GPS, address and map selection share one current position and centering target. */
 function navigationState(){
   if(!navigation)return;
+  const position=state.userLoc||selectedPosition,distance=position?distanceFromCenter(position):null;centered=Number.isFinite(distance)&&distance<=16;
   navigation.dataset.centered=String(centered);
   navigation.setAttribute('aria-pressed',String(centered));
   navigation.setAttribute('aria-busy',String(locating));
-  navigation.setAttribute('aria-label',t(detected?'map.geo.recenter':'map.find_my_position'));
+  navigation.setAttribute('aria-label',t(position?'map.geo.recenter':'map.find_my_position'));
 }
 
 /** Surface the browser's distinct failure without discarding the previous reference. */
@@ -50,8 +53,10 @@ function locateUser() {
     if(!Number.isFinite(lat)||!Number.isFinite(lng)){locationError('map.geo.unavailable');return;}
     if(!isWithinCityBounds(lat,lng)){locationError('map.geo.outside');return;}
     locating=false;geoButton.disabled=false;geoButton.removeAttribute('aria-busy');
-    detected={lat,lng,label:t('map.detected_position')};centered=true;
-    setUserLocation(lat,lng,detected.label);navigationState();
+    const label=t('map.position');
+    emit('deviceLocation',{lat,lng,label});
+    setUserLocation(lat,lng,label);
+    navigationState();
   };
   const failed=(error,retried)=>{
     if(!current())return;
@@ -66,31 +71,34 @@ function locateUser() {
   requestFix(true);
 }
 
-/** Return to the last device fix; choosing an address never overwrites that fix. */
+/** Return to the latest selected position without requesting GPS again. */
 function recenter(){
-  if(!detected){locateUser();return;}
-  centered=true;setUserLocation(detected.lat,detected.lng,detected.label);navigationState();
+  const position=state.userLoc||selectedPosition;
+  if(!position){locateUser();return;}
+  emit('center',{lat:position.lat,lng:position.lng});navigationState();
 }
 
 /** Camera comparisons also catch service focus, zoom gestures and programmatic pans. */
-function camera({lat,lng}){
-  centered=Boolean(detected&&Math.abs(lat-detected.lat)<.0001&&Math.abs(lng-detected.lng)<.0001);
-  navigationState();
-}
+function camera(){navigationState();}
 
 function setUserLocation(lat,lng,label) {
   cancelPending();
   if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat)>90 || Math.abs(lng)>180) return toast("Coordinate non valide");
   if (!isWithinCityBounds(lat,lng)) return toast(`Scegli un punto nell’area di ${context.cityName}`);
-  emit("reference",{lat,lng,label});
+  selectedPosition={lat,lng,label:label||t('map.position')};
+  try{globalThis.sessionStorage?.setItem(positionKey,JSON.stringify(selectedPosition));}catch{/* Selection still works without tab storage. */}
+  emit("reference",{...selectedPosition});
   document.getElementById("sort-services").value="distance";
-  const named = !/^(Punto|Posizione rilevata|Detected)/i.test(label);
-  const display = named ? label : `${label} · ${lat.toFixed(4)}, ${lng.toFixed(4)}`;
-  document.getElementById("reference-status").textContent=`Distanze in linea d’aria da ${display}`;
-  locStatus.className="loc-status ok";
-  locStatus.textContent=display;
+  showReference(selectedPosition);
   emit("center",{lat,lng});
   emit("closeSheets");
+}
+
+/** Keep the same chosen-reference description through device and filter refreshes. */
+function showReference({lat,lng,label=t('map.position')}){
+ const display=`${t('map.position')} · ${lat.toFixed(4)}, ${lng.toFixed(4)}`;
+ document.getElementById('reference-status').textContent=`Distanze in linea d’aria da ${display}`;
+ locStatus.className='loc-status ok';locStatus.textContent=display;
 }
 
 async function geocodeAddress(address) {
@@ -121,19 +129,19 @@ async function geocodeAddress(address) {
 function chooseReferencePoint() {
   cancelPending();
   emit("chooseReference");
-  document.getElementById("reference-status").textContent = "Tocca un punto sulla mappa come riferimento";
-  toast("Tocca la mappa per scegliere il riferimento");
+  document.getElementById("reference-status").textContent = "Tocca la mappa per impostare la tua posizione";
+  toast("Tocca la mappa per impostare la tua posizione");
 }
 
 function update(snapshot){
-  state=snapshot;navigationState();
+  state=snapshot;if(!restored){restored=true;if(!state.userLoc&&selectedPosition)emit('reference',{...selectedPosition});}navigationState();
   if(state.userLoc){
-    const label=state.userLoc.label||t('map.position');
-    locStatus.className='loc-status ok';locStatus.textContent=label;
-    document.getElementById('reference-status').textContent=label;
+    showReference(state.userLoc);
   }
 }
+/** Removing the position also removes its tab restoration value. */
+function clear(){cancelPending();selectedPosition=null;try{globalThis.sessionStorage?.removeItem(positionKey);}catch{/* Optional tab storage. */}}
 function dispose(){generation++;runtime.addressRequest?.abort();catalogue?.dispose();}
 
-return {update,recenter,camera,locate:locateUser,search:geocodeAddress,choose:chooseReferencePoint,set:setUserLocation,cancel:cancelPending,dispose};
+return {update,recenter,camera,locate:locateUser,search:geocodeAddress,choose:chooseReferencePoint,set:setUserLocation,cancel:cancelPending,clear,dispose};
 }
