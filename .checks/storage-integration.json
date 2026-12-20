@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "importer": {
+    "name": "storage importer",
+    "environment": "EGI_STORAGE_IMPORTER_SOURCE",
+    "path": "../egi-importer",
+    "revision": "4dcf8e64dd26e5d6f1fa34318e3b72c7657757e1"
+  },
+  "wheel": {
+    "environment": "EGI_STORAGE_IMPORTER_WHEEL",
+    "path": ".local/artifacts/egi_importer-0.6.0-py3-none-any.whl",
+    "sha256": "19544c6ae433d02806fd0ef51a9ceed514b5f7c3f6c3d5f57e47394bfe1771c2",
+    "source_date_epoch": "1797792283",
+    "build_tools": {
+      "setuptools": "75.1.0",
+      "wheel": "0.43.0"
+    }
+  }
+}

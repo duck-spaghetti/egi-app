@@ -56,6 +56,10 @@ async def register(request: Request, workspace: UUID):
         raise Failure(422,'invalid_edition_source')
     raw = await bounded_bytes(request,MAX_FILE)
     encoding = options.get('encoding','UTF8')
+    from .archive import selected, acquire_edition
+    if selected(request) is not None:
+        result, status = await acquire_edition(request, workspace, raw, delivery, options, fmt, meta)
+        return reply(result, status)
     try:
         index = await run_in_threadpool(index_file,raw,fmt,encoding,options.get('delimiter'),options.get('record_path'))
     except FileProblem as error:
@@ -77,4 +81,9 @@ async def register(request: Request, workspace: UUID):
 @router.get('/{workspace}/edizioni/ricevute/{delivery}')
 async def receipt(request: Request, workspace: UUID, delivery: UUID):
     """Read a previously committed delivery receipt under current workspace authority."""
+    from .archive import selected
+    if selected(request) is not None:
+        stored = await execute(request, 'SELECT preparation.read_archived_delivery(%s,%s) AS result', (workspace, delivery))
+        if stored and not stored.get('edition_member_id'):
+            return reply(stored)
     return reply(await execute(request,'SELECT preparation.read_edition_receipt(%s,%s) AS result',(workspace,delivery)))

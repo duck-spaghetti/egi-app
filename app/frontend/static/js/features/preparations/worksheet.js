@@ -29,8 +29,41 @@ upload?.addEventListener('submit', async event => {
       'Content-Type':json?'application/json':'text/csv', 'X-EGI-Request-Key':delivery,
       'X-EGI-Form-Token':root.dataset.token, 'X-EGI-Edition-Options':encodeURIComponent(JSON.stringify(options))}});
     const value = await response.json();
+    if (!response.ok && value.storage?.acquisition_id) {
+      const acquisition = value.storage.acquisition_id;
+      status.replaceChildren(document.createTextNode('Originale acquisito. Estrazione non riuscita. ' +
+        value.code + (Number.isInteger(value.record_no) ? ' · record ' + value.record_no : '') + ' '));
+      const original = document.createElement('a');
+      original.href = endpoint + '/acquisizioni/' + acquisition + '/originale';
+      original.textContent = 'Scarica originale';
+      const retry = document.createElement('button');
+      retry.type = 'button'; retry.textContent = 'Riprova estrazione';
+      let requestKey;
+      retry.addEventListener('click', async () => {
+        retry.disabled = true;
+        try {
+          const workspace = await (await fetch(endpoint, {credentials:'same-origin'})).json();
+          requestKey ??= crypto.randomUUID();
+          const response = await fetch(endpoint + '/acquisizioni/' + acquisition + '/estrazioni', {
+            method:'POST', headers:{'Content-Type':'application/json','X-EGI-Form-Token':root.dataset.token},
+            body:JSON.stringify({request_key:requestKey,expected_revision:workspace.metadata_revision})});
+          const result = await response.json();
+          if (!response.ok) {
+            if (result.storage?.extraction_status === 'failed') requestKey = undefined;
+            throw new Error(result.code);
+          }
+          status.textContent = 'Originale acquisito. Estrazione completata. Ricevuta ' + result.receipt_id;
+          root.dispatchEvent(new CustomEvent('edition-registered',{detail:result}));
+        } catch (error) {
+          status.append(document.createTextNode(' · ' + error.message));
+          retry.disabled = false;
+        }
+      });
+      status.append(original, document.createTextNode(' '), retry);
+      return;
+    }
     if (!response.ok) throw new Error(value.code + (Number.isInteger(value.record_no) ? ' · record '+value.record_no : ''));
-    status.textContent = 'File registrato. Ricevuta '+value.receipt_id;
+    status.textContent = (value.storage ? 'Originale acquisito. Estrazione completata. ' : 'File registrato. ') + 'Ricevuta ' + value.receipt_id;
     root.dispatchEvent(new CustomEvent('edition-registered',{detail:value}));
   } catch (error) {
     status.textContent = 'Caricamento non riuscito. '+error.message;

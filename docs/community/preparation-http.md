@@ -125,3 +125,14 @@ Preview a mapping at `/mappatura/anteprima`, then post it to `/mappatura` with
 the displayed mapping version, selected heads and a request key. Open a retained
 fact through `/moderazione/contribuisci/api/fatti/{locator}`. Every read rechecks
 current access and expiry. All edition and worksheet changes are private.
+
+## Preparation flows · SGF
+
+With the explicitly enabled ingest profile, text and edition uploads commit acquisition before extraction. GET `/preparazioni/{wid}/acquisizioni/{aid}/originale` returns the authorized exact original. POST `/preparazioni/{wid}/acquisizioni/{aid}/estrazioni` accepts a request key and expected revision for retry. GET `/preparazioni/{wid}/edizioni/ricevute/{delivery}` reports durable state. The storage block identifies acquisition and extraction separately. Semantic parser errors retain the original. Legacy composition remains the default.
+
+## Extraction replay and read authorization
+
+Original reads recheck authorization after verifying bytes and before returning
+them. A revocation or suppression during storage I/O prevents delivery.
+Successful extraction replay returns 200 with the same receipt. A repeated
+malformed upload returns the persisted safe parser diagnostic and 422.
