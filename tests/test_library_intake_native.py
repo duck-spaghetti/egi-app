@@ -148,6 +148,11 @@ class LibraryIntakeNativeTests(unittest.TestCase):
         self.assertEqual(self.client.get(self.api + suffix).content, raw)
         other = '/api/community/preparazioni/96000000-0000-0000-0000-000000000002'
         self.assertIn(self.client.get(other + suffix).status_code, (403, 404))
+        # Also enter an existing second native workspace: its bridge must still refuse A's edition.
+        second = self.client.post(other + '/foglio/edizioni', content=b'name,address\nOther synthetic row,Via Other 1\n',
+            headers={**self.headers, 'content-type': 'text/csv', 'x-egi-request-key': str(uuid4())})
+        self.assertEqual(second.status_code, 201, second.text)
+        self.assertEqual(self.client.get(other + suffix).status_code, 403)
         with psycopg.connect(DSN) as db:
             self.assertEqual(db.execute('SELECT count(*) FROM editorial.library_intake_context').fetchone()[0], 0)
             with self.assertRaises(psycopg.errors.InsufficientPrivilege):
