@@ -3,7 +3,9 @@
 {% block head %}{{ super() }}<link rel="stylesheet" href="/static/community/private-reports.css"><script type="module" src="/static/js/features/community/report-management.js"></script>{% endblock %}
 {% block workspace %}
 <div data-private-reports-preparation data-preparation="{{ preparation_id }}">
-<div class="pagehead"><div><div class="eyebrow">{{ title }}</div><h1>Segnalazione privata</h1></div></div>
+{% from 'community/context-title.html' import context_title with context %}
+{{ context_title() }}
+<h2 class="egi-section-title">Segnalazione</h2>
 <article><h2>Invio originale</h2><p data-report-original>{{ report.message }}</p><p>{{ report.submitted_at }}</p>{% if report.submitted_classification %}<p>Classificazione all’invio: {{ report.submitted_classification.display_label }}{% if report.submitted_classification.site_address %} · {{ report.submitted_classification.site_address }}{% endif %} · {{ report.submitted_classification.kind_label }} · Priorità {{ report.submitted_classification.priority_label }}</p>{% endif %}<p><a href="/community/preparazioni/{{ preparation_id }}?item={{ report.item_id }}&amp;version={{ report.viewed_version_id }}">Consulta la versione effettivamente segnalata</a></p></article>
 <section><h2>Stato attuale</h2><p data-report-state>{{ report.current.state_label }}</p>{% if report.current.classification %}<p>{{ report.current.classification.display_label }}{% if report.current.classification.site_address %} · {{ report.current.classification.site_address }}{% endif %} · {{ report.current.classification.kind_label }} · Priorità {{ report.current.classification.priority_label }}</p>{% else %}<p>La segnalazione precedente è ancora da classificare.</p>{% endif %}{% if report.current.resolution_version_id %}<p><a href="/community/preparazioni/{{ preparation_id }}?item={{ report.item_id }}&amp;version={{ report.current.resolution_version_id }}">Consulta la versione risolutiva registrata</a></p>{% endif %}</section>
 {% if can_manage %}

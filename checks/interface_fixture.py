@@ -67,7 +67,8 @@ CONSULTA = [
 def consulta_page_fixture(request: Request):
     """Render the real Consulta shell; its data comes from the synthetic read below."""
     return request.app.state.resources.templates.TemplateResponse(
-        request=request, name='community/consulta.html', context={})
+        request=request, name='community/consulta.html',
+        context={'current_preparation': PREPARATIONS.get(request.query_params.get('preparation'))})
 
 
 @app.get('/api/community/consulta')

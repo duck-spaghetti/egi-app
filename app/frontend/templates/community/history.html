@@ -1,8 +1,9 @@
 {% extends "community/home.html" %}
 {% block workspace %}
-<a href="/community">← Community</a>
-<a href="/community/contributi?storico=true">Salvataggi dei prototipi</a><h2>Storico delle proposte</h2>
-<nav><a href="?section=revisioni">Revisioni</a><a href="?section=identita">Identità</a><a href="?section=nuove">Nuove schede</a></nav>
+{% from 'community/context-title.html' import context_title with context %}
+{{ context_title() }}
+<h2 class="egi-section-title">Cronologia</h2>
+<nav class="egi-section-tabs" aria-label="Tipo di evento">{% for key,label in [('revisioni','Revisioni'),('identita','Identità'),('nuove','Nuove schede')] %}<a href="?section={{ key }}{% if current_preparation_id %}&amp;preparation={{ current_preparation_id|urlencode }}{% endif %}"{% if section==key %} aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}<a href="/community/contributi?storico=true">Salvataggi recuperati</a></nav>
 {% for key,item in rows %}
 <details><summary>{{ item.title or item.get('draft',{}).get('name') or key }}</summary>
 <small>{{ key }}</small><p>{{ item.reason or item.why_new }}</p>

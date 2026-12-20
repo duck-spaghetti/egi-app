@@ -11,6 +11,14 @@ const fold=value=>String(value||'').toLocaleLowerCase('it').normalize('NFD').rep
 const SECTIONS=['/community/consulta','/community/catalogo','/community/contributi','/community/storico'];
 const REASONS={publication_policy_unavailable:'Pubblicazione non ancora disponibile'};
 
+let allowlist=null;
+/** One request per page for the context allowlist; a failure lets the next caller retry. */
+export function loadContexts(){
+ allowlist??=localFetch('/api/community/contesti').then(response=>{if(!response.ok)throw Error('contexts');return response.json();})
+  .catch(error=>{allowlist=null;throw error;});
+ return allowlist;
+}
+
 /** Where a chosen preparation opens: the same context section, otherwise its overview. */
 export function contextHref(preparation,location){
  const current=new URL(location.href);
@@ -62,9 +70,7 @@ export function mountContextPicker(root=document,location=globalThis.location){
  async function load(){
   list.innerHTML='<p class="egi-context-empty">Caricamento…</p>';
   try{
-   const response=await localFetch('/api/community/contesti');
-   if(!response.ok)throw Error('contexts');
-   groups=contextGroups(await response.json());
+   groups=contextGroups(await loadContexts());
    render();
   }catch{
    loading=null;
@@ -105,17 +111,33 @@ export async function mountReportCount(root=document,fetcher=globalThis.fetch){
  }catch{/* The entry stays usable without its count. */}
 }
 
-/** Overview cards: every allowed context, catalogues first, with their own state. */
+/** Overview groups as in the structure prototype: catalogues, preparations, archive. */
 export function contextCards(groups,reports={}){
- const card=(item,href,kind)=>{
+ const card=(item,href,kind,state)=>{
   const label=href&&reportCountLabel(reports[item.id]);
-  const body=`<small>${escape(kind)}</small><strong>${escape(item.label)}</strong><span>${escape(item.reason||item.meta)}</span>`+
-   (label?`<span class="count">${escape(label.title)}</span>`:'');
-  return href?`<a class="tile" href="${escape(href)}">${body}</a>`:`<span class="tile" aria-disabled="true">${body}</span>`;
+  const body=`<span class="context-card-tags"><span class="kind kind-${kind[0]}">${escape(kind[1])}</span><span class="state">${escape(state)}</span></span>`+
+   `<h3>${escape(item.label)}</h3><p>${escape(item.reason||item.meta)}</p>`+(label?`<p class="count">${escape(label.title)}</p>`:'');
+  const name=` data-name="${escape(fold(item.label))}"`;
+  return href?`<a class="context-card" href="${escape(href)}"${name}>${body}</a>`:`<span class="context-card" aria-disabled="true"${name}>${body}</span>`;
  };
- return [...groups.catalogues.map(item=>card(item,null,'Catalogo')),
-  ...groups.preparations.map(item=>card(item,'/community/preparazioni/'+encodeURIComponent(item.id),'Preparazione')),
-  ...groups.archived.map(item=>card(item,'/community/preparazioni/'+encodeURIComponent(item.id),'Archivio'))].join('');
+ const open=id=>'/community/preparazioni/'+encodeURIComponent(id);
+ const sections=[
+  ['Cataloghi','Composti da una o più preparazioni pronte · la pubblicazione non è ancora disponibile',groups.catalogues.map(item=>card(item,null,['cat','Catalogo'],'Non pubblicato'))],
+  ['Preparazioni','Raccolte di lavoro: quando sono pronte entrano nei cataloghi',groups.preparations.map(item=>card(item,open(item.id),['prep','Preparazione'],'In lavorazione'))],
+  ['Archivio','Preparazioni archiviate, in sola lettura',groups.archived.map(item=>card(item,open(item.id),['archive','Archivio'],'Sola lettura'))]];
+ return sections.filter(([,,cards])=>cards.length).map(([title,note,cards])=>
+  `<section class="context-group"><div class="context-group-head"><h2>${title}</h2><small>${note}</small></div><div class="context-cards">${cards.join('')}</div></section>`).join('');
+}
+
+/** Show only the cards whose name matches; a group without matches disappears. */
+export function filterContextCards(host,query){
+ const q=fold(query.trim());let shown=0;
+ for(const group of host.querySelectorAll('.context-group')){
+  let visible=0;
+  for(const card of group.querySelectorAll('.context-card')){const match=!q||card.dataset.name.includes(q);card.hidden=!match;visible+=match;}
+  group.hidden=!visible;shown+=visible;
+ }
+ return shown;
 }
 
 /** Fill the general overview; without an allowlist the section stays hidden. */
@@ -123,16 +145,27 @@ export async function mountContextOverview(root=document,fetcher=globalThis.fetc
  const host=root.querySelector('[data-context-overview]');
  if(!host)return;
  try{
-  const response=await localFetch('/api/community/contesti');
-  if(!response.ok)return;
-  const groups=contextGroups(await response.json());
+  const groups=contextGroups(await loadContexts());
   const reports=Object.fromEntries(await Promise.all(groups.preparations.map(async item=>{
    try{const r=await fetcher(`/api/community/preparazioni/${encodeURIComponent(item.id)}/segnalazioni/riepilogo`,{credentials:'same-origin'});return [item.id,r.ok?await r.json():null];}
    catch{return [item.id,null];}})));
   const html=contextCards(groups,reports);
   if(!html)return;
-  host.querySelector('[data-context-cards]').innerHTML=html;host.hidden=false;
+  const cards=host.querySelector('[data-context-cards]'),none=host.querySelector('[data-context-none]');
+  cards.innerHTML=html;host.hidden=false;
+  host.querySelector('[data-context-filter]')?.addEventListener('input',event=>{none.hidden=filterContextCards(cards,event.target.value)>0;});
  }catch{/* The rest of the overview does not depend on this section. */}
 }
 
-if(typeof document!=='undefined'){mountContextPicker();mountReportCount();mountContextOverview();}
+/** The heading's subtitle: the counts of the verified preparation, never of another context. */
+export async function mountContextTitle(root=document){
+ const meta=root.querySelector('[data-context-title] [data-context-meta]');
+ if(!meta)return;
+ const id=meta.closest('[data-context-title]').dataset.preparation;
+ try{
+  const found=contextGroups(await loadContexts()).preparations.find(item=>item.id===id);
+  if(found)meta.textContent=found.meta;
+ }catch{/* The heading keeps its title and state. */}
+}
+
+if(typeof document!=='undefined'){mountContextPicker();mountReportCount();mountContextOverview();mountContextTitle();}

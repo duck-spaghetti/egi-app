@@ -1,0 +1,17 @@
+{# Shared heading of every page that works inside a verified preparation; import "with context". #}
+{% macro context_title() %}
+{% set ctx = none %}
+{% if preparation is defined and preparation is mapping and preparation.get('preparation_id') %}{% set ctx = preparation %}
+{% elif current_preparation is defined and current_preparation %}{% set ctx = current_preparation %}{% endif %}
+{% if ctx %}
+{% set states = {'working': 'In lavorazione', 'archived': 'Archivio · sola lettura'} %}
+<header class="egi-context-title" data-context-title data-preparation="{{ ctx.get('preparation_id') }}">
+  <div>
+    <p class="egi-context-tags"><span class="egi-kind-tag">Preparazione</span>{% if ctx.get('state') %}<span class="egi-state-tag">{{ states.get(ctx.get('state'), ctx.get('state')) }}</span>{% endif %}</p>
+    <h1>{{ ctx.get('title') or 'Preparazione senza titolo' }}</h1>
+    <p class="egi-context-meta" data-context-meta></p>
+  </div>
+  {% if caller is defined %}<div class="egi-context-actions">{{ caller() }}</div>{% endif %}
+</header>
+{% endif %}
+{% endmacro %}

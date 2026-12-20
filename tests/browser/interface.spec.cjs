@@ -56,13 +56,30 @@ test('Lavora su names the context, scopes its sections and switches preparation'
 
 test('the overview lists every allowed context with its state', async ({page}) => {
   await page.goto('/community');
-  const cards = page.locator('[data-context-overview] .tile');
+  await expect(page.getByRole('heading', {name: 'Su cosa vuoi lavorare?'})).toBeVisible();
+  const overview = page.locator('[data-context-overview]');
+  await expect(overview.locator('.context-group h2')).toHaveText(['Cataloghi', 'Preparazioni', 'Archivio']);
+  const cards = overview.locator('.context-card');
   await expect(cards).toHaveCount(4);
   await expect(cards.nth(0)).toHaveAttribute('aria-disabled', 'true');
   await expect(cards.nth(0)).toContainText('Pubblicazione non ancora disponibile');
   await expect(cards.filter({hasText: 'Roma · prova'})).toContainText('3 segnalazioni aperte');
   await expect(cards.filter({hasText: 'Lazio · prova'})).not.toContainText('segnalazion');
   await expect(cards.filter({hasText: 'Archivio vecchio'})).toHaveAttribute('href', '/community/preparazioni/p-old');
+  await overview.locator('[data-context-filter]').fill('lazio');
+  await expect(cards.filter({visible: true})).toHaveText([/Lazio · prova/]);
+  await expect(overview.locator('.context-group').filter({has: page.getByRole('heading', {name: 'Cataloghi', exact: true})})).toBeHidden();
+  await overview.locator('[data-context-filter]').fill('nessuno');
+  await expect(overview.locator('[data-context-none]')).toBeVisible();
+});
+
+test('context pages share the heading of their preparation', async ({page}) => {
+  await page.goto('/community/consulta?preparation=p-1');
+  const title = page.locator('[data-context-title]');
+  await expect(title.getByRole('heading', {level: 1})).toHaveText('Roma · prova');
+  await expect(title).toContainText('In lavorazione');
+  await expect(title.locator('[data-context-meta]')).toHaveText('3 schede · 2 proposte attive');
+  await expect(page.locator('#community-navigation nav[aria-label="Generale"] a')).toHaveText(['Home', 'Segnala un servizio', 'Tutte le fonti']);
 });
 
 test('mobile focus, escape, transient close and viewport preferences', async ({page}) => {

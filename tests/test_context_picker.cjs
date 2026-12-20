@@ -23,6 +23,7 @@ const {environment} = require('./module_fixture.cjs');
   assert.equal(reportCountLabel({open: 1}).title, '1 segnalazione aperta');
   const cards = contextCards(groups, {'p-1': {open: 2}});
   assert.equal((cards.match(/aria-disabled/g) || []).length, 2, 'catalogues are not links');
+  assert.deepEqual([...cards.matchAll(/<h2>([^<]+)/g)].map(m => m[1]), ['Cataloghi', 'Preparazioni', 'Archivio']);
   assert.ok(cards.includes('href="/community/preparazioni/p-1"') && cards.includes('2 segnalazioni aperte'));
   assert.ok(cards.includes('href="/community/preparazioni/p-old"'));
   assert.equal(contextCards(contextGroups({})), '');

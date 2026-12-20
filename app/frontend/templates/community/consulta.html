@@ -8,8 +8,10 @@
 <script type="module">import {mountConsulta} from '/static/js/features/community/consulta.js';mountConsulta();</script>
 {% endblock %}
 {% block workspace %}
+{% from 'community/context-title.html' import context_title with context %}
 <section class="consulta" data-consulta>
-<div class="pagehead"><div><div class="eyebrow">{% if current_preparation %}Preparazione / {{ current_preparation.title or "senza titolo" }}{% else %}Community / Consulta{% endif %}</div><h1>Consulta</h1><p data-note>Servizi, enti e luoghi del catalogo.</p></div></div>
+{{ context_title() }}
+<div class="pagehead"><div><h2 class="egi-section-title">Consulta</h2><p data-note>Servizi, enti e luoghi del catalogo.</p></div></div>
 <div class="consulta-tools">
   <div class="consulta-segments" role="group" aria-label="Cosa consultare">
     <button type="button" data-view="servizi" aria-pressed="true">Servizi <small></small></button>

@@ -3,7 +3,9 @@
 {% block head %}{{ super() }}<link rel="stylesheet" href="/static/community/private-reports.css"><script type="module" src="/static/js/features/community/private-reports.js"></script>{% endblock %}
 {% block workspace %}
 <div data-private-reports-preparation data-preparation="{{ preparation_id }}">
-<div class="pagehead"><div><div class="eyebrow">{{ title }}</div><h1>{{ 'Segnala un errore' if bootstrap is defined else 'Segnalazioni private' }}</h1></div></div>
+{% from 'community/context-title.html' import context_title with context %}
+{{ context_title() }}
+<h2 class="egi-section-title">{{ 'Segnala un errore' if bootstrap is defined else 'Segnalazioni' }}</h2>
 {% if bootstrap is defined %}
 <h2>{{ chosen_name }}</h2><p>La segnalazione riguarda la versione che hai consultato. Viene conservata in una coda privata della preparazione: la scheda, le sue revisioni e il catalogo pubblicato restano invariati.</p>
 <form id="private-report-form" method="post" action="{{ bootstrap.submit_path if bootstrap.management else '/api/community/preparazioni/' ~ preparation_id ~ '/segnalazioni' }}">

@@ -77,7 +77,27 @@ input{display:block;border:1px solid var(--line);border-radius:8px;padding:10px;
 #transfer button{cursor:pointer}
 #transfer .line:has(:checked){background:#edf3e8}
 #transfer .line{padding:10px}
-.context-overview .tile{min-height:0}
-.context-overview .tile small{display:block;color:var(--muted);font-size:12px}
-.context-overview .tile[aria-disabled]{opacity:.72;box-shadow:none;border-style:dashed}
-.context-overview .tile .count{color:var(--rust);font-weight:600}
+.context-overview{margin-bottom:34px}
+.context-filter{width:min(100%,380px);margin:0 0 22px;padding:9px 12px;border:1px solid var(--line);border-radius:10px;background:var(--paper);font:inherit}
+.context-group{margin-bottom:26px}
+.context-group-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:4px 12px;margin-bottom:12px}
+.context-group-head h2{flex:none}
+.context-group-head h2{margin:0;font-size:22px}
+.context-group-head small{font-size:12px;color:var(--muted)}
+.context-cards{display:grid;gap:16px;grid-template-columns:repeat(auto-fill,minmax(260px,1fr))}
+.context-card{display:grid;gap:6px;align-content:start;padding:18px 20px;background:var(--paper);border:1px solid var(--line);border-radius:14px;color:var(--ink);text-decoration:none}
+a.context-card:hover{border-color:var(--ink)}
+.context-card[aria-disabled]{opacity:.75}
+.context-card-tags{display:flex;justify-content:space-between;gap:8px}
+.context-card-tags span{padding:2px 7px;border-radius:4px;font-size:10px;font-weight:600;letter-spacing:.04em}
+.context-card .kind{text-transform:uppercase}
+.context-card .kind-cat{background:#e2ebe6;color:#2e5b48}
+.context-card .kind-prep{background:#efe5d2;color:#7a5521}
+.context-card .kind-archive{background:#e9e5dc;color:#5f594e}
+.context-card .state{background:#f1eee7;color:#5f594e}
+.context-card h3{margin:6px 0 0;font:600 22px/1.2 Fraunces,Georgia,serif;letter-spacing:-.02em}
+.context-card p{margin:0;font-size:13px;color:var(--muted)}
+.context-card .count{color:var(--rust);font-weight:600}
+.context-empty{color:var(--muted)}
+.home-tools>h2{margin:0 0 14px;font-size:22px}
+.context-card[hidden],.context-group[hidden]{display:none}

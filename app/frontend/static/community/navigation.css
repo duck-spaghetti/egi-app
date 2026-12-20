@@ -41,7 +41,7 @@ html[data-community-nav=closed] body:has(.egi-nav){--egi-nav-inset:0px}
 .egi-nav a:hover,.egi-nav a[aria-current]{background:#eee9de;color:#982f16}
 .egi-nav a[aria-current]{box-shadow:inset 3px 0 #b9361a}
 .egi-nav-secondary{margin-top:8px;padding-top:10px;border-top:1px solid #ddd6c9}
-.egi-nav-unavailable{display:block;color:#716b60}
+.egi-nav-unavailable{align-items:flex-start;color:#716b60}
 .egi-nav-unavailable small{display:block;font-size:.6875rem;font-weight:400;margin-top:3px}
 .egi-nav .map-return{margin-top:auto;border:1px solid #d5cdbc}
 .egi-nav-toggle,.egi-nav-close{min-height:44px;padding:9px 12px;border:1px solid #d5cdbc;border-radius:8px;background:#fffdf9;color:#24221e;font:600 .8125rem/1.3 'IBM Plex Sans',sans-serif;cursor:pointer}
@@ -87,7 +87,7 @@ html:has(.egi-nav){font-size:calc(100% * var(--egi-text-scale,1))}
 .egi-context-switch .egi-context-kind{grid-column:1;justify-self:start}
 .egi-context-switch[aria-expanded=true]{border-color:#b9361a}
 .egi-context-switch[aria-expanded=true] .egi-nav-icon{transform:rotate(180deg)}
-.egi-context-kind{padding:2px 7px;border-radius:5px;background:#e9e2d4;color:#5c4f3c;font-size:.6875rem;font-weight:600}
+.egi-context-kind{padding:2px 7px;border-radius:4px;background:#efe5d2;color:#7a5521;font-size:.6875rem;font-weight:600;letter-spacing:.04em;text-transform:uppercase}
 .egi-context-picker{display:grid;gap:6px;padding:8px;border:1px solid #d5cdbc;border-radius:10px;background:#fffdf9;box-shadow:0 6px 18px #2a211414}
 .egi-context-picker[hidden]{display:none}
 .egi-context-picker input{min-height:36px;padding:6px 10px;border:1px solid #d5cdbc;border-radius:8px;font:inherit;font-size:.8125rem}
@@ -102,3 +102,24 @@ span.egi-context-option{color:#8a8377}
 .egi-context-hint{margin:2px 4px;font-size:.75rem;line-height:1.45;color:#6d665c}
 .egi-nav-count{margin-left:auto;min-width:20px;padding:1px 7px;border-radius:10px;background:#b9361a;color:#fff;font-size:.6875rem;font-weight:600;text-align:center}
 .egi-nav-count[hidden]{display:none}
+/* Icons and context sections as in the structure prototype. */
+.egi-nav .icon{flex:none;width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.egi-nav-unavailable .icon{margin-top:1px}
+.egi-nav-context>nav{margin-left:12px;padding-left:4px;border-left:2px solid #e2dccf}
+.egi-nav-context>nav a{min-height:40px;padding:9px 12px}
+/* Shared heading of pages that work inside a preparation. */
+header.egi-context-title{display:flex;justify-content:space-between;align-items:end;gap:20px;height:auto;margin:0 0 22px;padding:0 0 20px;background:none;font-size:inherit;border-bottom:1px solid #ddd6c8;font-family:'IBM Plex Sans',sans-serif;color:#24221e}
+.egi-context-title h1{margin:8px 0 4px;font:600 clamp(1.75rem,3vw,2.5rem)/1.1 Fraunces,Georgia,serif;letter-spacing:-.03em}
+.egi-context-title p{margin:0}
+.egi-context-tags{display:flex;gap:8px;align-items:center}
+.egi-kind-tag,.egi-state-tag{display:inline-block;padding:2px 7px;border-radius:4px;font-size:.6875rem;font-weight:600;letter-spacing:.04em}
+.egi-kind-tag{background:#efe5d2;color:#7a5521;text-transform:uppercase}
+.egi-state-tag{background:#e2ebe6;color:#2e5b48}
+.egi-context-meta{font-size:.8125rem;color:#6b655a;min-height:1.2em}
+.egi-context-actions{display:flex;gap:8px;flex-wrap:wrap}
+.egi-section-title{margin:0 0 14px;font:600 1.375rem/1.2 Fraunces,Georgia,serif;letter-spacing:-.02em}
+@media(max-width:760px){header.egi-context-title{flex-direction:column;align-items:start}}
+.egi-section-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 18px;font-family:'IBM Plex Sans',sans-serif}
+.egi-section-tabs a{padding:6px 12px;border:1px solid #d5cdbc;border-radius:999px;color:inherit;text-decoration:none;font-size:.8125rem}
+.egi-section-tabs a[aria-current]{background:#24221e;border-color:#24221e;color:#fff}
+.egi-context-frame{padding:24px 24px 0}

@@ -535,3 +535,21 @@ serves a synthetic allowlist for `tests/browser/interface.spec.cjs`.
   members, so they cannot be filtered per preparation yet.
 - Composed catalogues, reports cascading from preparations to catalogues and
   publication belong to M2b and remain paused.
+
+## Shared frame and Home from the structure prototype — 20 December 2026
+
+- Every page that works inside a preparation (Panoramica, Consulta, Moderazione,
+  Segnalazioni, Cronologia) opens with the same heading,
+  `community/context-title.html`: kind and state tags, the preparation's title
+  and a subtitle with its counts from the context allowlist. Page titles below it
+  are section headings. The heading never names another context than the
+  verified one.
+- The menu follows the prototype: icons, general entries Home, Segnala un
+  servizio, Tutte le fonti and Preparazioni (kept because the library hosts
+  derived preparations), and the context sections under "Lavora su".
+- The Home is "Su cosa vuoi lavorare?": a name filter and one card per allowed
+  context grouped as Cataloghi, Preparazioni and Archivio. The working
+  preparation's counts and its moderation and maintenance links stay below,
+  until the preparation's own Panoramica takes them over.
+- The context allowlist is requested once per page and shared by the picker, the
+  heading and the Home.
