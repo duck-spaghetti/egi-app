@@ -133,6 +133,45 @@ def router(sessions):
         rows = provider(request, preparation).items(preparation, offset, limit)
         return render(request, preparation, 'library-worksheet', sheet=rows, sheet_limit=limit)
 
+    @routes.get(api + '/foglio/dati')
+    def complete_sheet_data(request: Request, preparation: UUID, offset: int = Query(0, ge=0), limit: int = Query(50, ge=1, le=100)):
+        """Batch the existing authorized item/version reader; never create a workspace or cache."""
+        library = Library(sessions.transactions(request, preparation_id=preparation, repeatable_read=True))
+
+        def read(db):
+            """Keep descriptor, membership and exact row versions coherent within this page."""
+            descriptor = db.execute('SELECT editorial.preparation_descriptor(%s)', (preparation,)).fetchone()[0]
+            listing = db.execute('SELECT editorial.list_preparation_items(%s,%s,%s)', (preparation, offset, limit)).fetchone()[0]
+            rows = []
+            for member in listing['items']:
+                raw = db.execute('SELECT editorial.read_preparation_item(%s,%s,%s)::text',
+                    (preparation, member['item_id'], member.get('item_version_id'))).fetchone()[0]
+                item = json.loads(raw, parse_float=Decimal)
+                original, draft = item.get('original') or {}, item.get('draft') or {}
+                detail = original.get('r2_detail') if isinstance(original.get('r2_detail'), dict) else {}
+                working = {**detail, 'name': member.get('name') or original.get('name', '')}
+                place = original.get('place')
+                if isinstance(place, dict):
+                    working['address'] = place.get('address', '')
+                edits = draft.get('edits')
+                if isinstance(edits, dict):
+                    working.update(edits)
+                cells = {}
+                def add(prefix, values):
+                    """Preserve complete structured values and exact numeric text in each source column."""
+                    for key, value in values.items():
+                        cells[prefix + key] = value if isinstance(value, str) else exact_json(value)
+                add('Lavoro · ', working)
+                add('Originale · ', original)
+                if isinstance(original.get('source_values'), dict):
+                    add('Fonte · ', original['source_values'])
+                add('Bozza · ', {key: value for key, value in draft.items() if key != 'edits'})
+                add('Riferimento · ', {key: item.get(key) for key in ('item_id', 'item_version_id', 'canonical_service_id', 'source_key')})
+                rows.append({'item_id': item['item_id'], 'version': item.get('item_version_id'), 'cells': cells})
+            return {'schema_version': 1, 'preparation_id': str(preparation), 'metadata_revision': descriptor['metadata_revision'],
+                'offset': offset, 'total': listing['total'], 'rows': rows}
+        return library.run(read)
+
     @routes.get(api + '/foglio/modello.csv')
     def model(request: Request, preparation: UUID):
         """Reuse the native versioned CSV model after authorization."""

@@ -271,3 +271,23 @@ class LibraryIntakeNativeTests(unittest.TestCase):
         self.assertEqual(missing.status_code, 404)
         with psycopg.connect(DSN) as db:
             self.assertEqual(db.execute('SELECT count(*) FROM editorial.library_workspaces WHERE preparation_id=%s', (root,)).fetchone()[0], before)
+
+    def test_complete_sheet_batches_full_authorized_values_without_writes(self):
+        """The recovered sheet receives originals, saved work and exact version identities, not summaries."""
+        root = '96000000-0000-0000-0000-000000000001'
+        url = '/api/community/preparazioni/' + root + '/foglio/dati'
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 200, response.text)
+        data = response.json()
+        self.assertEqual(data['total'], 1)
+        self.assertEqual(data['preparation_id'], root)
+        self.assertEqual(len(data['rows']), 1)
+        row = data['rows'][0]
+        self.assertEqual(row['cells']['Lavoro · name'], 'Context root')
+        self.assertIn('Originale · name', row['cells'])
+        self.assertIn('Riferimento · item_version_id', row['cells'])
+        self.assertTrue(all(isinstance(value, str) for value in row['cells'].values()))
+        self.assertEqual(self.client.get(url + '?limit=101').status_code, 422)
+        self.assertEqual(self.client.get('/api/community/preparazioni/' + str(uuid4()) + '/foglio/dati').status_code, 404)
+        with psycopg.connect(DSN) as db:
+            self.assertFalse(db.execute('SELECT 1 FROM editorial.library_workspaces WHERE preparation_id=%s', (root,)).fetchone())

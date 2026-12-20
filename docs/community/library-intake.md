@@ -46,11 +46,24 @@ numbers, replay/conflict, CSRF, read-only grants and native worksheet row CAS.
 
 ## Existing preparation rows in Foglio
 
-The primary Foglio view reads existing preparation members through the existing
-scoped library reader, in pages of50/100/200 rows. No upload, workspace creation,
-reimport or data reassignment is needed to view an existing preparation such as
-Roma. The current saved name and retained organization/address/category summaries
-are shown separately from the native input-file worksheet. A row links to its
-actual preparation item for complete working data; summary fields are not claimed
-to include every unsaved or field-level edit. Files, mapping and row correction
-controls remain in a secondary, clearly named section. The main table is read-only.
+The primary preparation viewer reuses the retained complete `sheet.mjs` controller,
+with its column manager, search, filters, sorting, selection, full-value inspection
+and processing toolbar. Processing actions that change data or invoke providers
+are visible but disabled. Read-only action dispatch is enforced before the legacy
+selection editor; row data is frozen. Presentation changes remain in memory.
+
+The host does not mount the prototype application, storage factory or live providers:
+there is no IndexedDB dataset, autosave, imported replacement or provider call.
+The scoped `/api/community/preparazioni/{id}/foglio/dati` reader batches at most100
+existing authorized item/version reads per request, in a repeatable-read transaction.
+It exposes the union of every retained original/source key, working detail plus saved
+edits, draft metadata and item references. Structured cells preserve complete JSON
+and decimal text. The client loads all pages before presenting the complete grid;
+load failures or changed totals/revisions do not present partial data as complete.
+Rows are virtualized using the existing worksheet implementation; no column cap
+or import-parser row limit is applied to an already registered preparation.
+
+The compact paginated summary remains an expandable fallback. Native input-file
+editions, mapping and row correction stay in their separately named section and
+retain their existing scoped write permissions outside read-only previews. Viewing
+Roma needs no upload, workspace creation, reimport or data reassignment.
