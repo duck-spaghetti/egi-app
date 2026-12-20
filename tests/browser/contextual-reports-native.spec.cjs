@@ -6,7 +6,17 @@ test('native field source to two-field proposal to one queue item and independen
  const errors=[];page.on('pageerror',error=>errors.push(error.message));await page.route('https://**/*',route=>route.abort());
  await page.goto('/map?lang=it&vista=2d&catalogue='+encodeURIComponent('trial/'+pid));
  await page.locator('#view-toggle').click();await page.locator('#service-query').fill('Citation fixture');await expect(page.locator('#list-count')).toHaveText('1');await page.locator('#poi-list .poi-item').click();
- const ref=page.locator('[data-map-field-group="description"] .map-field-reference');await ref.click();const option=page.locator('[data-evidence-passage] option').filter({hasText:'Asserzione della fonte'});await page.locator('[data-evidence-passage]').selectOption(await option.getAttribute('value'));await expect(page.locator('.map-evidence-dialog')).toContainText('Literal source fragment');await page.keyboard.press('Escape');
+ const ref=page.locator('[data-map-field-group="description"] .map-field-reference');await ref.click();
+ const passage=page.locator('[data-evidence-passage]');await expect(passage.locator('option')).toHaveCount(3);
+ const quote=page.locator('.map-evidence-dialog blockquote');await expect(quote).toBeVisible();
+ const excerpts=[await quote.innerText()],selected=await passage.inputValue();
+ for(const value of await passage.locator('option').evaluateAll(options=>options.map(option=>option.value))){
+  if(value===selected)continue;
+  const previous=await quote.innerText();await passage.selectOption({value});
+  await expect(quote).not.toHaveText(previous);await expect(quote).toBeVisible();excerpts.push(await quote.innerText());
+ }
+ expect(excerpts).toEqual(expect.arrayContaining(['Literal source fragment','Interpreted source quotation','Alternative source quotation']));
+ await page.keyboard.press('Escape');
  const popupTimes=[];for(let i=0;i<15;i++){const started=performance.now();await page.locator('#detail-content [data-map-report]').click();await expect(page.locator('.map-report-dialog [data-map-report-form]')).toBeVisible();popupTimes.push(performance.now()-started);await page.keyboard.press('Escape');}
  popupTimes.sort((a,b)=>a-b);fs.writeFileSync('/private/tmp/egi-map-c06-popup-performance.json',JSON.stringify({samples:15,median_ms:popupTimes[7],p95_ms:popupTimes[14],environment:'Apple M4; real Chromium, owned PostgreSQL18 and loopback HTTP; click-to-form with Playwright polling overhead; no equivalent popup in base; no physical phone/GPU claim'}));
  await page.locator('#detail-content [data-map-report]').click();const modal=page.locator('.map-report-dialog[open]');await expect(modal).toContainText('Citation fixture');

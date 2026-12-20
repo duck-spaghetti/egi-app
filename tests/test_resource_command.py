@@ -19,7 +19,7 @@ from unittest.mock import patch
 sys.path.insert(0,'scripts')
 from devchecks.resources import PrerequisiteError
 from check import main
-context = {'native_schema': Path.cwd(), 'excluded_files': {}, 'optional_skips': {}}
+context = {'native_schema': Path.cwd(), 'sources': {'database': Path.cwd()}, 'excluded_files': {}, 'optional_skips': {}}
 with patch('check.prepare', return_value=context), patch('check.preflight',side_effect=PrerequisiteError('controlled below15 GiB')), patch('check.python_check') as native:
     status = main(['--profile','integration','--json'])
     native.assert_not_called()
