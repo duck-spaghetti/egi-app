@@ -8,6 +8,8 @@ import sys
 from .integration import provider
 
 GROUPS = {
+    'storage': {'test_archive_cache_native', 'test_archive_integration_native',
+                'test_storage_backup_native', 'test_storage_sources_native', 'test_storage_flow_native'},
     'geography': {'test_catalogue_geocoder_native', 'test_geocoder_local_session_native',
                   'test_geocoder_sites_native', 'test_geographic_reaffirmation_native',
                   'test_geocoder_lifecycle_native'},
@@ -47,7 +49,8 @@ def run_groups(root, groups):
     for group, expected in groups.items():
         cmd = [sys.executable, '-B', str(root / 'checks' / f'ci_{group}.py'), str(source)]
         # Keep the pilot server, DSNs and private inputs out of the synthetic suites.
-        inherited = {'EGI_PG_BIN', 'EGI_SQITCH', 'EGI_RESOURCE_RUN', 'EGI_RESOURCE_CAPABILITY'}
+        inherited = {'EGI_PG_BIN', 'EGI_SQITCH', 'EGI_RESOURCE_RUN', 'EGI_RESOURCE_CAPABILITY',
+                     'EGI_STORAGE_IMPORTER_SOURCE', 'EGI_STORAGE_IMPORTER_WHEEL', 'EGI_ARCHIVE_RESTIC'}
         env = {k: v for k, v in os.environ.items()
                if k in inherited or not k.startswith(('EGI_', 'PG'))}
         env.update(PYTHONPATH=os.pathsep.join(map(str, (root, root / 'scripts'))),

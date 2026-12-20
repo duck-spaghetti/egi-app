@@ -87,3 +87,19 @@ it merely to make a historical run appear current. Committed provider revisions
 for the standard Integration profile are selected by `.checks/integration.json`;
 explicit tooling/runtime overrides identify the already accepted external inputs.
 The private execution record maps the reviewed content hashes to local commits.
+
+## Standard integration verification
+
+`python scripts/check.py --profile integration --json` includes the Storage group.
+`.checks/storage-integration.json` pins the clean importer source and its built
+wheel; `EGI_STORAGE_IMPORTER_SOURCE` and `EGI_STORAGE_IMPORTER_WHEEL` select their
+local paths. The loaded modules must match both wheel and source. Select the
+existing local Restic executable with `EGI_ARCHIVE_RESTIC`. These prerequisites
+are explicit; the runner installs nothing and creates no cloud client.
+
+The group deploys the current integrated database on a new socket-only cluster,
+executes the acquisition/extraction SQL contract, then runs the synthetic source,
+HTTP, cache and encrypted local backup/recovery suites with no permitted skips.
+Its resource owner closes only newly allocated fixtures. The pre-commit
+`.checks/storage-flow.json` remains historical evidence and is not reused as a
+current source identity.
