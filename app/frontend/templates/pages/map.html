@@ -4,8 +4,6 @@
 
 {% block head %}
   <link rel="stylesheet" href="/static/vendor/leaflet-1.9.4/leaflet.css" />
-  <link rel="stylesheet" href="/static/vendor/leaflet.markercluster-1.5.3/MarkerCluster.css" />
-  <link rel="stylesheet" href="/static/vendor/leaflet.markercluster-1.5.3/MarkerCluster.Default.css" />
   <link rel="stylesheet" href="/static/css/foundations/tokens.css" />
 <link rel="stylesheet" href="/static/css/pages/map.css" />
 {% endblock %}
@@ -13,15 +11,7 @@
 {% block data_status %}
 <header class="preview-banner map-topbar{{ ' local-catalogue-topbar' if local_catalogues else '' }}">
   <span class="map-wordmark"><img src="/static/assets/icons/egi-wordmark.svg" alt="EGI" class="brand-logo" /><span class="map-brand-caption"><span>map</span><small>v{{ app_version_label }}</small></span></span>
-  <div class="map-topbar-controls map-topbar-pill">
-    <details id="map-city-picker">
-      <summary><span id="city-label">{{ city.name if city else "Territorio" }}</span><span class="map-city-chevron" aria-hidden="true"></span></summary>
-      <div class="settings-list map-city-options" id="map-city-options"></div>
-    </details>
-    <button class="map-credits-button" id="map-credits" type="button" data-sheet-open="credits">
-      <span data-i18n="map.credits.title">Licenze e dati</span> <span aria-hidden="true">ⓘ</span>
-    </button>
-  </div>
+
 </header>
 {% endblock %}
 
@@ -31,6 +21,7 @@
 <div id="app">
   <div class="stage" id="stage">
     <div id="map"></div>
+    <div id="map-engine-status" class="map-engine-status" role="status" hidden><p data-i18n="map.engine.unavailable">Mappa completa non disponibile. Puoi usare la mappa leggera.</p><button type="button" id="map-engine-recover" data-i18n="map.engine.light">Mappa leggera</button></div>
     <div class="drawer-reset-slot"><button type="button" class="drawer-reset" data-reset-browse data-i18n="map.reset_filters" hidden>Azzera filtri</button></div>
     <section class="service-drawer" id="service-drawer" data-snap="compact" aria-label="Ricerca e lista servizi" data-i18n-aria-label="map.drawer.region">
       <button type="button" class="drawer-handle" id="view-toggle" aria-expanded="false" aria-controls="list-view" aria-label="Apri la lista servizi" data-i18n-aria-label="map.drawer.open">
@@ -51,18 +42,26 @@
         <button type="button" id="saved-list-back" class="favorites-show-all" hidden data-i18n="lists.back">Torna alle liste</button>
         <h2 class="sr-only" id="list-title" tabindex="-1" data-i18n="map.nearby_places">Luoghi vicini</h2>
         <button type="button" id="favorites-show-all" class="favorites-show-all" hidden data-i18n="favorites.showAll">Tutti i servizi</button>
-        <div class="sub"><span id="list-count">0</span> <span data-i18n="map.results_count_label">risultati</span></div>
+        <div class="browse-heading"><div class="sub"><span id="list-count">0</span> <span data-i18n="map.results_count_label">risultati</span></div><button type="button" id="browse-collapse" aria-expanded="true" aria-controls="list-categories list-offers refinement-disclosure" data-i18n="map.browse.hide">Nascondi filtri</button></div>
+        <div id="browse-current" class="browse-current"></div>
         <div id="list-categories" class="list-categories" role="group" aria-label="Categorie dei servizi" data-i18n-aria-label="map.category_browse"></div>
         <div id="list-offers" class="list-offers" role="group" aria-label="Tipi di servizio" data-i18n-aria-label="map.subcategory_browse" hidden></div>
+        <section id="refinement-search" class="refinement-search" hidden>
+          <details id="refinement-disclosure"><summary><span id="refinement-label">Affina la ricerca</span><span id="refinement-count"></span></summary><div id="refinement-controls"></div></details>
+          <div id="refinement-active" class="refinement-active" aria-label="Filtri aggiuntivi attivi" data-i18n-aria-label="map.refine.active"></div>
+        </section>
       </div>
       <div class="list-content"><div id="poi-list"></div></div>
     </div>
 
+      <button type="button" id="list-back-top" class="list-back-top" hidden data-i18n="map.browse.top">Torna su</button>
     </section>
 
     <div class="map-side-tools map-side-left" aria-label="Vista e filtri">
-    <button type="button" class="nav-btn view3d-trigger" id="view3d-toggle" aria-pressed="false"><span class="control-icon view3d-icon" aria-hidden="true"><span class="view3d-to-3d">3D</span><span class="view3d-to-2d">2D</span></span><span class="control-label view3d-to-3d" data-i18n="map.map3d.label_3d">vista 3D</span><span class="control-label view3d-to-2d" data-i18n="map.map3d.label_2d">mappa piana</span></button>
       <button type="button" class="nav-btn" data-sheet="filters" aria-label="Filtri" data-i18n-aria-label="map.filters"><span class="control-icon"><img src="/static/assets/icons/ui/filters.svg" alt="" aria-hidden="true"></span></button>
+      <button type="button" id="view3d-toggle" class="map-camera-control map-view-toggle" data-map-command="tilt" aria-pressed="true" aria-label="Passa alla vista 2D">2D</button>
+      <div id="map-rotation-controls" class="map-rotation-controls" role="group" aria-label="Rotazione della mappa"><button type="button" class="map-camera-control" data-map-command="rotate_left">↶</button><button type="button" class="map-camera-control" data-map-command="rotate_right">↷</button></div>
+      <button type="button" id="map-bearing-compass" class="map-camera-control map-bearing-compass" data-map-command="north" hidden aria-label="Orienta a nord"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="13" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray=".8 4.3" opacity=".5"/><path d="M16 1L13.5 6H18.5Z" fill="#c73636"/></svg><span class="compass-heading" aria-hidden="true">N</span></button>
     </div>
     <div class="map-side-tools map-side-right" aria-label="Livelli e posizione">
       <button type="button" class="nav-btn layers-trigger" data-sheet="layers" aria-label="Livelli della mappa"><span class="control-icon"><img src="/static/assets/icons/ui/layers.svg" alt="" aria-hidden="true"></span></button>
@@ -160,7 +159,7 @@
       <div id="address-results"></div>
     </form>
     <p id="address-search-status" role="status"></p>
-    <div class="location-reference-actions"><button class="btn" type="button" id="pick-reference-location" data-i18n="map.pick_reference">Scegli un punto sulla mappa</button><button class="btn" type="button" id="clear-reference" data-i18n="map.clear_reference">Rimuovi riferimento</button></div>
+    <div class="location-reference-actions"><button class="btn" type="button" id="pick-reference-location" data-i18n="map.pick_reference">Scegli un punto sulla mappa</button><button class="btn" type="button" id="clear-reference" data-i18n="map.clear_reference">Rimuovi la mia posizione</button></div>
     <div class="suggestions" id="suggestions"></div>
   </div>
 </div>
@@ -170,6 +169,7 @@
   <div class="sheet-head"><h2 id="settings-title" data-i18n="map.menu">Menu</h2></div>
   <div class="sheet-body">
     <div id="settings-main">
+      <button type="button" class="row" id="map-renderer-switch">Mappa leggera</button>
       <div class="settings-section-title">Rubrica</div>
       <div class="settings-list directory-menu">
         <button type="button" class="row" id="open-emergency">
@@ -302,7 +302,6 @@
   };
 </script>
 <script src="/static/vendor/leaflet-1.9.4/leaflet.js"></script>
-<script src="/static/vendor/leaflet.markercluster-1.5.3/leaflet.markercluster.js"></script>
 
 
 

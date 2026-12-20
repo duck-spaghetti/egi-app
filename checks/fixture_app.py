@@ -4,6 +4,7 @@ This test-only ASGI entrypoint never opens a database, constructs a worker or
 dispatches provider calls. Browser contexts supply their own synthetic API replies.
 """
 import hashlib
+import os
 from copy import copy
 from dataclasses import replace
 from pathlib import Path
@@ -72,13 +73,21 @@ REFERENCES = {'territories': [], 'classifications': [{'adoption_id': str(UUID(in
     {'organization_id': str(UUID(int=21)), 'name': 'Comune Beta'}]}
 catalog = Catalog(ROOT / 'translations')
 templates = Jinja2Templates(directory=ROOT / 'app/frontend/templates')
+from checks.map_fixture_assets import synthetic_map_root
+
+map_assets = synthetic_map_root() if os.environ.get('EGI_MAP_OWNED_FIXTURE') == '1' else None
 app = create_app(Configuration(profile(), canonical=True, error_dir=ROOT / '.local/browser/errors',
+    **({'map3d_root': map_assets} if map_assets else {}),
     directory=DirectorySettings(database_url='synthetic-never-opened')), {'reader': Reader()})
 
 
 def browser_page_owner(request: Request, source=Depends(subject_source)):
     """Render per-request test capability flags without mounting data providers."""
     module = page_owner(request, source)
+    if request.url.path == '/map' and request.query_params.get('map_fixture') == '1':
+        module = copy(module)
+        # Render the production catalogue controls without selecting a real provider.
+        module.local_catalogues = {'synthetic': True}
     if request.headers.get('X-EGI-Test-Local-Layers') == '1':
         module = copy(module)
         module.configuration = replace(module.configuration, local_layers=True)

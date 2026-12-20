@@ -13,9 +13,9 @@ site bindings and permissions; importer owns transport/cartographic artifacts.
 - Canonical, retained preview and opt-in local trial/published catalogue modes are
   distinct. A failed private read never becomes an empty successful map or a fallback
   to Rome/public. Missing geometry remains a readable list entry.
-- Site selection is explicit even with one site. A reusable site and its service
-  binding differ. Before selection, headers do not borrow the first site's hours,
-  point or contacts. Selected facts respect empty overrides and common attribution.
+- Map result cards identify one explicit service/site binding. Community keeps explicit
+  site selection, including singleton sites. A reusable site and its service binding
+  differ; selected facts respect empty overrides and common attribution.
 - Trial/public filters use explicit semantic codes and same-binding conjunctions;
   legacy unknown-offering behavior has its own compatibility branch. A label or
   address alone never proves identity. The selected site's facts must agree in
@@ -25,6 +25,7 @@ site bindings and permissions; importer owns transport/cartographic artifacts.
 
 | Need | Reference |
 | --- | --- |
+| Binding cards, evidence and contextual reports | [Map refinements](refinements.md) |
 | Coherent refresh, ordinary loading/language races and list lifecycle | [Refresh lifecycle](lifecycle.md) |
 | Current local reads, filters, actions, transitions and per-site facts | [Catalogue contract](catalogue.md) |
 | Complete bounded Map projection, revisions, leases and cache | [Projection contract](projections.md) |

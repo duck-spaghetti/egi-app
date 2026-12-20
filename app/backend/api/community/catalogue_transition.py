@@ -80,17 +80,50 @@ def transition_requires_vocabulary(state):
         ('cats','offersOff','offersSelected','access','audience','meal','level'))
 
 
-def normalize_transition(state, vocabulary, mode, source_vocabulary=None):
+def normalize_refinement(value):
+    """Validate bounded extra-filter preferences without assigning new meanings."""
+    axes = {'audiences', 'costs', 'access', 'levels', 'meals'}
+    if not isinstance(value, dict) or not value.keys() <= axes | {'unknown', 'openNow', 'at'}:
+        raise LibraryFailure(422, 'invalid_request')
+    for key, choices in value.items():
+        if key in axes:
+            if not isinstance(choices, list) or len(choices) > 200 or any(not isinstance(item, str) or not item or len(item) > 1000 for item in choices):
+                raise LibraryFailure(422, 'invalid_request')
+        elif key == 'unknown':
+            if not isinstance(choices, dict) or not choices.keys() <= axes | {'opening'} or any(type(item) is not bool for item in choices.values()):
+                raise LibraryFailure(422, 'invalid_request')
+        elif key == 'openNow' and type(choices) is not bool:
+            raise LibraryFailure(422, 'invalid_request')
+        elif key == 'at' and choices is not None:
+            from datetime import datetime
+            try:
+                if not isinstance(choices, str) or not re.fullmatch(r'\d{4}-\d{2}-\d{2}T\d{2}:\d{2}', choices):
+                    raise ValueError()
+                datetime.fromisoformat(choices)
+            except (ValueError, TypeError):
+                raise LibraryFailure(422, 'invalid_request') from None
+    if value.get('openNow') and value.get('at'):
+        raise LibraryFailure(422, 'invalid_request')
+    return deepcopy(value)
+
+
+def normalize_transition(state, vocabulary, mode, source_vocabulary=None, same_context=False):
     """Keep compatible preferences while explicitly reporting unsupported filters."""
     if not isinstance(state, dict) or not state.keys() <= {'filters','userLoc','center','zoom','view','language','city_id'}:
         raise LibraryFailure(422, 'invalid_request')
     filters = state.get('filters', {})
-    allowed = {'cats','offersOff','offersSelected','q','source','sourcePresence','issue','access','audience','meal','level','section','order','openNow','favoritesOnly','savedCollection'}
+    allowed = {'refinement','cats','offersOff','offersSelected','q','source','sourcePresence','issue','access','audience','meal','level','section','order','openNow','favoritesOnly','savedCollection'}
     if not isinstance(filters, dict) or not filters.keys() <= allowed:
         raise LibraryFailure(422, 'invalid_request')
     result, removed = {}, []
     for key, value in filters.items():
-        if key in ('cats','offersOff','offersSelected'):
+        if key == 'refinement':
+            clean_refinement = normalize_refinement(value)
+            active = any(clean_refinement.get(axis) for axis in ('audiences', 'costs', 'access', 'levels', 'meals', 'openNow', 'at'))
+            result[key] = clean_refinement if same_context else {}
+            if active and not same_context:
+                removed.append({'code': key, 'label': 'Filtri aggiuntivi', 'reason_code': 'target_context_changed'})
+        elif key in ('cats','offersOff','offersSelected'):
             if not isinstance(value, list) or len(value)>200 or any(not isinstance(item,str) or len(item)>200 for item in value):
                 raise LibraryFailure(422, 'invalid_request')
             result[key]=[]

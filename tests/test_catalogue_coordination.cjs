@@ -18,7 +18,7 @@ const deferred=()=>{let resolve,reject;const promise=new Promise((a,b)=>{resolve
  const {createMapPage}=await env.load('pages/map.js');let emit,loads=[],frames=[],searches=0,fail=false;
  const feature={update(){},mount(){},dispose(){},summaries(){},detail(){},origin(){},badge:()=>'',shell:()=>'',cancelOrigin(){},locate(){},search(){},choose(){},set(){}};
  const page=createMapPage({canonical:true,localLayers:false,languageCode:'it'}, {http:{request(){throw Error('unexpected')}},i18n:{setLanguage:async()=>{},prepareLanguage:async()=>({t:()=>'',commit:()=>true}),t:()=>''},factories:{
-  map:()=>({...feature,mount(){},update:view=>frames.push(view),contains:()=>true}),
+  map:()=>({...feature,attach:factory=>factory(null),mount(){},update:view=>frames.push(view),contains:()=>true}),
   services:options=>(emit=options.emit,{...feature,load:code=>{if(!loads.length){loads.push({code});return Promise.resolve({pois:[]})}const wait=deferred();loads.push({code,...wait});return wait.promise},beginRefresh(){},show(){},refreshHours(){},describe:()=>({})}),
   search:()=>({select:()=>[],update:()=>searches++,dispose(){}}),origin:()=>feature,transport:()=>feature,cycleways:()=>feature,shell:()=>({...feature,bind(){},layout(){},translate(){},languages(){},cities(){},close(){},toast(){}})}});
  await page.mount();assert.equal(searches,1,'one facet update per mount refresh');timers.at(-1)();timers.at(-1)();assert.equal(loads.length,2,'overlapping periodic refresh shares in-flight request');

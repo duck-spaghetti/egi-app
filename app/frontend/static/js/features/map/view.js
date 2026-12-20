@@ -1,11 +1,7 @@
-/** Choose between the current map and the optional 3D mode, and carry state across the switch.
- *
- * The mode is chosen when the page starts: `?vista=3d` (or `2d`) in the URL, else the
- * choice remembered on this device (localStorage), else the current map. The 3D mode is
- * available only with WebGL2 and an active 3D data set. Switching reloads the page; the
- * URL carries at most the view, the language and the selected service, while filters,
- * search text and the reference point cross the reload in sessionStorage (this tab only,
- * read once). Search text and position never enter the URL (ADR 0007).
+import {cardReference} from '../services/binding-cards.js';
+/** Select the initial complete/lightweight renderer from explicit legacy view keys or device choice.
+ * Regular engine changes keep the same page state. Handoff helpers remain for deliberate
+ * catalogue/version navigation, with private search/reference values in this tab only.
  */
 export const VIEW_KEY = "egi.map.view";
 export const HANDOFF_KEY = "egi.map.handoff";
@@ -56,7 +52,7 @@ export function applyHandoff(state, data) {
     state.filters[key] = key === "cats" || key === "offersOff" || key === "offersSelected" ? new Set(Array.isArray(value) ? value : []) : value;
   }
   if(typeof data.savedListName==='string'&&data.savedListName.length<=80)state.savedListName=data.savedListName;
-  if(typeof data.walkTo==="string"&&data.walkTo.length<100)state.pendingWalkId=data.walkTo;
+  if(typeof data.walkTo==="string"&&data.walkTo.length<300)state.pendingWalkId=data.walkTo;
   const loc = data.userLoc;
   if (loc && Number.isFinite(loc.lat) && Number.isFinite(loc.lng)) state.userLoc = {lat: loc.lat, lng: loc.lng, label: String(loc.label || "")};
 }
@@ -69,6 +65,6 @@ export function switchUrl(location, {view, lang, service, catalogue, catalogueKe
   if (lang) next.set("lang", lang);
   next.set("vista", view);
   if(catalogueKeys.includes(catalogue))next.set("catalogue",catalogue);
-  if (service !== null && service !== undefined && service !== "") next.set("servizio", String(service));
+  if (service !== null && service !== undefined && service !== "") {const reference=cardReference(service);next.set("servizio",reference.item);if(reference.binding)next.set("binding",reference.binding);}
   return `${location.pathname}?${next}`;
 }

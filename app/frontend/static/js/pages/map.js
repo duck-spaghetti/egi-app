@@ -1,3 +1,6 @@
+import {screenDistanceFromCenter} from '../features/map/camera.js';
+import {createCameraControls} from '../features/map/camera-controls.js';
+import {bindingCardId,cardReference,resolveBindingCards} from '../features/services/binding-cards.js';
 import {changeOfferSelection,clearOfferSelection} from '../features/services/site-filters.js';
 import {bindMapExits} from '../features/map/exit.js';
 import {hasMatchingPoint} from '../features/services/site-filters.js';
@@ -18,7 +21,7 @@ import {createTransport} from '../features/transport/index.js';
 import {createCycleways} from '../features/cycleways/index.js';
 import {createShell} from './shell.js';
 import {normalizePace,readPace,writePace} from '../features/walking/pace.js';
-import {saveHandoff,takeHandoff,applyHandoff,switchUrl,handoffState} from '../features/map/view.js';
+import {VIEW_KEY,saveHandoff,takeHandoff,applyHandoff,switchUrl,handoffState} from '../features/map/view.js';
 
 export function createMapPage(context, dependencies={}) {
  const scope=dependencies.scope||new Lifecycle();
@@ -35,11 +38,11 @@ export function createMapPage(context, dependencies={}) {
   cityOptions: [],
   filters: {
     cats: new Set(), offersOff: new Set(), offersSelected: new Set(),
-    q: "", source: "", sourcePresence: "", issue: "", access: "", audience: "", meal: "", level: "", section: "all", order: "name", openNow: false, favoritesOnly: false, savedCollection: null,
+    refinement:{},q: "", source: "", sourcePresence: "", issue: "", access: "", audience: "", meal: "", level: "", section: "all", order: "name", openNow: false, favoritesOnly: false, savedCollection: null,
   },
   taxonomy: {needs: [], offers: [], audiences: [], access: [], meal_times: [], paths: [], course_levels: []},
   view: "map",
-  userLoc: null,
+  userLoc: null,deviceLoc:null,
   city: context.cityName || "Territorio",
   lang: normalizeLang(context.languageCode || "it"),
 };
@@ -55,11 +58,11 @@ export function createMapPage(context, dependencies={}) {
  const transit=factories.transport({scope,http,sites,emit,getWalkingPace,translate:i18n.t,preview,placeLookupAvailable:!isLiveCatalogue(context)});
  const services=factories.services({context,scope,loader,sites,transit,translate:i18n.t,emit});
  const map=factories.map({context,sites,describe:services.describe,emit,leaflet:dependencies.leaflet||globalThis.L,translate:i18n.t});
- const search=factories.search({scope,describe:services.describe,emit,debug,translate:i18n.t});
- const origin=factories.origin({context,scope,http,contains:map.contains,translate:i18n.t,emit});
+ const search=factories.search({scope,describe:services.describe,emit,debug,timezone:context.profile?.timezone||'Europe/Rome',translate:i18n.t});
+ const origin=factories.origin({context,scope,http,contains:(...values)=>map.contains(...values),distanceFromCenter:position=>map.attach(instance=>screenDistanceFromCenter(instance,position)),translate:i18n.t,emit});
  const cycle=factories.cycleways();
- const walking=context.view?.mode==='3d'&&factories.walking?factories.walking({context,scope,translate:i18n.t,getWalkingPace,preview}):null;
- const buses=context.view?.mode==='3d'&&context.localLayers!==false&&factories.buses?factories.buses({scope,http,translate:i18n.t,container:document.getElementById("live-buses-controls")}):null;
+ let walking=context.view?.mode==='3d'&&factories.walking?factories.walking({context,scope,translate:i18n.t,getWalkingPace,preview}):null;
+ let buses=context.view?.mode==='3d'&&context.localLayers!==false&&factories.buses?factories.buses({scope,http,translate:i18n.t,container:document.getElementById("live-buses-controls")}):null;
  let mounted=false, loading=null, languageGeneration=0, rendering=false, refreshAgain=false;
  let serviceChooser=null;const serviceHistory=[];
  const openingRequests=new Map();scope.own(()=>openingRequests.clear());
@@ -67,6 +70,7 @@ export function createMapPage(context, dependencies={}) {
   renderFilters,resetFilters,
   chooseReferencePoint:origin.choose,geocodeAddress:origin.search,locateUser:origin.locate,recenter:origin.recenter,loadOriginTransit:transit.origin}});
 
+ const cameraControls=createCameraControls({scope,map,translate:i18n.t});
  const catalogue=catalogueRuntime(context);
  catalogue?.bind({
   clear(){languageGeneration++;loader.clear?.();walking?.clear();state.pois=[];state.selectedId=null;state.focusSiteKey=null;serviceHistory.length=0;services.clearDetail();shell.close();refresh();},
@@ -87,21 +91,26 @@ export function createMapPage(context, dependencies={}) {
   return view;
  }
  function storage(name){try{return globalThis[name]||null;}catch{return null;}}
- /** The 3D/current-map control: switch by reloading, carrying state in this tab only. */
+ /** Explicit renderer intent changes only the engine, never the shared discovery page. */
+ function renderEngineChoice(){
+  const button=document.getElementById('map-renderer-switch');if(!button)return;
+  const complete=context.view?.mode==='3d';
+  button.textContent=i18n.t(complete?'map.engine.light':'map.engine.full',{},complete?'Mappa leggera':'Torna alla mappa completa');
+  button.dataset.engine=complete?'3d':'2d';
+ }
  function bindView(){
-  const button=document.getElementById('view3d-toggle');if(!button)return;
-  const view=context.view||{mode:'2d',available:false,reason:'data'};
-  const other=view.mode==='3d'?'2d':'3d';
-  button.dataset.view=view.mode;button.setAttribute('aria-pressed',String(view.mode==='3d'));
-  const unavailable=other==='3d'&&!view.available;
-  const reason=i18n.t(`map.map3d.unavailable_${view.reason||'data'}`,{},'Vista 3D non disponibile.');
-  button.setAttribute('aria-disabled',String(unavailable));
-  button.title=unavailable?reason:i18n.t(other==='3d'?'map.map3d.open':'map.map3d.close',{},other==='3d'?'Apri la vista 3D':'Torna alla mappa piana');
-  button.addEventListener('click',()=>{
-   if(unavailable)return shell.toast(reason);
-   saveHandoff(browser,other,state,context.localCatalogue?.selected);
-   browser.location.assign(switchUrl(browser.location,{view:other,lang:state.lang,service:state.selectedId,catalogue:context.localCatalogue?.selected,catalogueKeys:catalogueKeys(context)}));
-  },{signal:scope.signal});
+  renderEngineChoice();
+  document.getElementById('map-engine-recover')?.addEventListener('click',()=>void map.switch?.('2d'),{signal:scope.signal});
+  document.getElementById('map-renderer-switch')?.addEventListener('click',()=>{if(shell.back)shell.back();else shell.close();void map.switch?.(context.view?.mode==='3d'?'2d':'3d');},{signal:scope.signal});
+ }
+ /** End map-specific previews before releasing their rendering resources. */
+ function detachEngine(){cameraControls.detach();preview.exit();walking?.dispose();walking=null;buses?.dispose();buses=null;transit.dispose();cycle.dispose();preview.detach();}
+ function attachEngine(definition={}){
+  if(context.view?.mode==='3d'){
+   if(definition.walking){walking=definition.walking({context,scope,translate:i18n.t,getWalkingPace,preview});walking.mount(map.attach);}
+   if(context.localLayers!==false&&definition.buses){buses=definition.buses({scope,http,translate:i18n.t,container:document.getElementById('live-buses-controls')});buses.mount(map.attach);}
+  }
+  if(context.localLayers!==false){transit.mount(map.attach,shell.info);cycle.mount(map.attach);}
  }
  /** One directions choice reuses the reference flow and the existing 3D walking owner. */
  function cancelReference(){
@@ -112,10 +121,9 @@ export function createMapPage(context, dependencies={}) {
   if(!Number.isFinite(poi?.latitude)||!Number.isFinite(poi?.longitude))return;
   if(!walking){
    if(!context.view?.available)return;
-   state.pendingWalkId=String(poi.id);saveHandoff(browser,'3d',state,context.localCatalogue?.selected);
-   browser.location.assign(switchUrl(browser.location,{view:'3d',lang:state.lang,service:poi.id,catalogue:context.localCatalogue?.selected,catalogueKeys:catalogueKeys(context)}));return;
+   state.pendingWalkId=String(poi.id);void map.switch?.('3d').then(ok=>{if(ok&&state.pendingWalkId===String(poi.id))walkTo(poi);});return;
   }
-  if(!state.userLoc){state.pendingWalkId=String(poi.id);shell.toast(i18n.t('map.walk.reference',{},'Scegli prima un punto di riferimento.'));origin.choose();return;}
+  if(!state.userLoc){state.pendingWalkId=String(poi.id);shell.toast(i18n.t('map.walk.reference',{},'Imposta prima la tua posizione.'));origin.choose();return;}
   state.pendingWalkId=null;shell.close();if(state.view!=='map')shell.toggle();
   void walking.walk([state.userLoc.lng,state.userLoc.lat],[poi.longitude,poi.latitude]);
  }
@@ -138,7 +146,9 @@ export function createMapPage(context, dependencies={}) {
    document.getElementById('section-filter').value=state.filters.section||'all';
    if(returned?.center)map.attach?.(instance=>{if(instance.jumpTo)instance.jumpTo({center:returned.center,zoom:returned.zoom});else instance.setView([returned.center[1],returned.center[0]],returned.zoom);});
   }
-  return new URLSearchParams(browser.location?.search||'').get('servizio');
+  const params=new URLSearchParams(browser.location?.search||'');
+  const item=params.get('servizio'),binding=params.get('binding');
+  return item&&binding?bindingCardId(item,binding):item;
  }
  /** Commit one snapshot/clock to every consumer; reentrant filter repair gets a fresh pass. */
  function refresh(){
@@ -153,18 +163,25 @@ export function createMapPage(context, dependencies={}) {
    transit.update(view);origin.update(view);services.update(view,list);search.update(view,now);
    map.update(view,state.focusSiteKey?view.pois.filter(row=>sites.key(row)===state.focusSiteKey):list);
    shell.update();
-   const loaded=loader.state?.();if(loaded?.loaded_coverage?.complete)catalogue?.state({...loaded,result_counts:{...loaded.result_counts,services_filtered:list.length,services_with_point:list.filter(row=>hasMatchingPoint(row,state)).length,services_without_point:list.filter(row=>!(hasMatchingPoint(row,state))).length,markers:sites.groups(list).length,active_proposals:list.reduce((total,row)=>total+(row.raw?.active_proposals||0),0),services_with_active_proposals:list.filter(row=>row.raw?.active_proposals>0).length}});
+   const loaded=loader.state?.();if(loaded?.loaded_coverage?.complete)catalogue?.state({...loaded,result_counts:{...loaded.result_counts,services_total:state.pois.length,services_filtered:list.length,services_with_point:list.filter(row=>hasMatchingPoint(row,state)).length,services_without_point:list.filter(row=>!(hasMatchingPoint(row,state))).length,markers:sites.groups(list).length,active_proposals:list.reduce((total,row)=>total+(row.raw?.active_proposals||0),0),services_with_active_proposals:list.filter(row=>row.raw?.active_proposals>0).length}});
   }while(refreshAgain&&!scope.signal.aborted);}finally{rendering=false;}
  }
  function renderFilters(){shell.languages();shell.cities();}
  function resetFilters(){
-  Object.assign(state.filters,{cats:new Set(),offersOff:new Set(),offersSelected:new Set(),q:'',sourcePresence:'',issue:'',access:'',audience:'',meal:'',level:'',section:'all',openNow:false,favoritesOnly:false,savedCollection:null});
+  Object.assign(state.filters,{cats:new Set(),offersOff:new Set(),offersSelected:new Set(),refinement:{},q:'',sourcePresence:'',issue:'',access:'',audience:'',meal:'',level:'',section:'all',openNow:false,favoritesOnly:false,savedCollection:null});
   state.savedEntries=null;state.savedListName=null;
   document.getElementById('service-query').value='';document.getElementById('open-now-filter').checked=false;
   document.getElementById('section-filter').value='all';refresh();
  }
  function select(id,remember=true,origin=null,bindingId=null){
   if(scope.signal.aborted)return;
+  if(isLiveCatalogue(context)){
+   const available=resolveBindingCards([...state.pois,...(state.catalogPois||[])],id,bindingId);
+   const unique=[...new Map(available.map(poi=>[poi.id,poi])).values()];
+   if(unique.length>1){emit('choose',{items:unique,matched:new Set(unique.map(poi=>poi.id)),origin});return;}
+   if(unique.length===1){id=unique[0].id;bindingId=unique[0].raw?.selected_binding_id||null;}
+   else {shell.toast('Servizio o sede non disponibile in questa versione. Ricarica il contesto.');return;}
+  }
   if(remember){
    const sheet=document.getElementById('sheet-detail');
    if(!sheet.classList.contains('shown')){serviceHistory.length=0;if(origin)serviceHistory.push({origin});}
@@ -186,7 +203,7 @@ export function createMapPage(context, dependencies={}) {
    if(!dictionary.commit())return;
    const chosen=new Set(state.filters.cats);Object.assign(state,data);state.lang=code;
    state.filters.cats=new Set(state.categories.map(row=>row.slug).filter(slug=>chosen.has(slug)));
-   refresh();renderFilters();shell.translate();walking?.clear();buses?.refreshLabels();shell.close();
+   refresh();renderFilters();shell.translate();cameraControls.translate();renderEngineChoice();walking?.clear();buses?.refreshLabels();shell.close();
    if(state.selectedId)select(state.selectedId);
   }catch(error){if(!scope.signal.aborted && generation===languageGeneration)shell.toast('Catalogo temporaneamente non disponibile. Riprova.');}
  }
@@ -210,8 +227,8 @@ export function createMapPage(context, dependencies={}) {
     walking?.refreshPace?.();transit.refreshPace?.();refresh();break;
    case 'favoritesChanged':{
     const unavailable=new Set(payload.unavailable || []);
-    const closeSelected=unavailable.has(String(state.selectedId));
-    if(unavailable.size)state.pois=state.pois.filter(poi=>!unavailable.has(String(poi.id)));
+    const closeSelected=unavailable.has(cardReference(state.selectedId).item);
+    if(unavailable.size)state.pois=state.pois.filter(poi=>!unavailable.has(String(poi.raw?.parent_item_id||poi.id)));
     if(mounted && (state.filters.favoritesOnly || unavailable.size))refresh();
     if(closeSelected){
       const shown=document.getElementById('sheet-detail').classList.contains('shown');
@@ -227,7 +244,7 @@ export function createMapPage(context, dependencies={}) {
     if(payload.selectId)select(payload.selectId,true,'saved');break;
    case 'allServices':shell.close();resetFilters();
     document.getElementById(state.view==='list' ? 'list-title' : 'view-toggle')?.focus();break;
-   case 'filter':state.filters[payload.key]=payload.value;refresh();break;
+   case 'filter':state.filters[payload.key]=payload.value;if(payload.key==='refinement'){state.filters.openNow=false;document.getElementById('open-now-filter').checked=false;}refresh();break;
    case 'clearNeeds':state.filters.cats.clear();state.filters.offersOff.clear();state.filters.offersSelected.clear();state.filters.meal='';state.filters.level='';refresh();break;
    case 'toggleNeed':{
     const slug=payload.slug;
@@ -245,11 +262,15 @@ export function createMapPage(context, dependencies={}) {
     changeOfferSelection(state.filters,state.taxonomy,payload.need,payload.code);
     refresh();break;}
    case 'select':{const associations=serviceChooser?.associations?.filter(row=>String(row.item_id)===String(payload.id))||[];select(payload.id,true,payload.origin,associations.length===1?associations[0].binding_id:null);break;}
-   case 'choose':serviceHistory.length=0;serviceChooser=payload;if(payload.items.length>1){const p=payload.anchor?{latitude:payload.anchor.lat,longitude:payload.anchor.lng}:payload.items[0];map.focusService?.(p.latitude,p.longitude);}services.choose(payload.items,payload.matched);break;
+   case 'choose':serviceHistory.length=0;if(payload.origin)serviceHistory.push({origin:payload.origin});state.selectedId=null;serviceChooser=payload;if(payload.items.length>1&&!payload.grouped){const p=payload.anchor?{latitude:payload.anchor.lat,longitude:payload.anchor.lng}:payload.items[0];map.focusService?.(p.latitude,p.longitude);}services.choose(payload.items,payload.matched,{frameGroup:Boolean(payload.frameGroup)});break;
+   case 'frameGroup':{
+    const points=serviceChooser?.points;if(!points?.length)break;
+    const west=Math.min(...points.map(p=>p.lng)),east=Math.max(...points.map(p=>p.lng)),south=Math.min(...points.map(p=>p.lat)),north=Math.max(...points.map(p=>p.lat));
+    map.attach(instance=>{if(instance?.getBearing)instance.fitBounds([[west,south],[east,north]],{padding:80,maxZoom:19,bearing:instance.getBearing(),pitch:instance.getPitch(),duration:globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches?0:400});else instance?.fitBounds?.([[south,west],[north,east]],{padding:[80,80],maxZoom:19,animate:false});});break;}
    case 'backService':{
     const previous=serviceHistory.pop();
     if(previous?.id)select(previous.id,false);
-    else if(previous?.chooser){state.selectedId=null;refresh();serviceChooser=previous.chooser;services.choose(serviceChooser.items,serviceChooser.matched);}
+    else if(previous?.chooser){state.selectedId=null;refresh();serviceChooser=previous.chooser;services.choose(serviceChooser.items,serviceChooser.matched,{frameGroup:Boolean(serviceChooser.frameGroup)});}
     else if(previous?.origin){state.selectedId=null;map.clearSelection?.();shell.close();refresh();if(previous.origin==='saved')void services.openSaved?.();}
     else if(!shell.collapseDetail?.()){state.selectedId=null;map.clearSelection?.();shell.close();refresh();}
     break;}
@@ -258,7 +279,7 @@ export function createMapPage(context, dependencies={}) {
     saveHandoff(browser,'3d',state,context.localCatalogue?.selected);
     browser.location.assign(switchUrl(browser.location,{view:'3d',lang:state.lang,service:state.selectedId,catalogue:context.localCatalogue?.selected,catalogueKeys:catalogueKeys(context)}));break;
    case 'map3dBudget':{
-    const button=document.getElementById('view3d-toggle');
+    const button=document.getElementById('map-renderer-switch');
     const text=i18n.t('map.map3d.slow',{},'La vista 3D è lenta su questo dispositivo: puoi tornare alla mappa piana.');
     if(button){button.dataset.warning='true';button.title=text;}
     shell.toast(text);break;}
@@ -274,12 +295,22 @@ export function createMapPage(context, dependencies={}) {
    case 'toast':shell.toast(payload.message);break;
    case 'invalidateMap':map.invalidate();break;
    case 'center':map.center(payload.lat,payload.lng);break;
+   case 'engineWillChange':detachEngine();break;
+   case 'engineLoading':{const button=document.getElementById('map-renderer-switch');if(button){button.disabled=payload.loading;button.setAttribute('aria-busy',String(payload.loading));}break;}
+   case 'engineFailed':{const recovery=document.getElementById('map-engine-status');if(recovery)recovery.hidden=!context.view?.failed;shell.toast(i18n.t('map.engine.unavailable',{},'Mappa completa non disponibile. Puoi usare la mappa leggera.'));break;}
+   case 'engineChanged':
+    {const recovery=document.getElementById('map-engine-status');if(recovery)recovery.hidden=true;}
+    attachEngine(payload.definition);renderEngineChoice();cameraControls.mount();
+    try{browser.local?.setItem(VIEW_KEY,payload.mode);}catch{/* Optional preference. */}
+    globalThis.history?.replaceState(null,'',switchUrl(browser.location,{view:payload.mode,lang:state.lang,service:state.selectedId,catalogue:context.localCatalogue?.selected,catalogueKeys:catalogueKeys(context)}));
+    refresh();if(payload.failure)shell.toast(i18n.t('map.engine.unavailable',{},'Mappa completa non disponibile. Puoi usare la mappa leggera.'));break;
    case 'cameraChanged':origin.camera?.(payload);break;
+   case 'deviceLocation':state.deviceLoc=payload;refresh();break;
    case 'pickedReference':origin.set(payload.lat,payload.lng,payload.label);break;
    case 'previewVisibility':map.servicesVisible(payload.visible);break;
    case 'reference':walking?.clear();state.choosingReference=false;state.userLoc=payload;state.filters.order='distance';refresh();transit.referenceChanged();map.center(payload.lat,payload.lng);{const poi=state.pendingWalkId&&state.pois.find(p=>String(p.id)===state.pendingWalkId);if(poi)walkTo(poi);}break;
    case 'chooseReference':state.choosingReference=true;refresh();shell.close();if(state.view!=='map')shell.toggle();break;
-   case 'referenceCleared':origin.cancel?.();walking?.clear();cancelReference();refresh();break;
+   case 'referenceCleared':origin.clear?.();state.deviceLoc=null;walking?.clear();cancelReference();refresh();break;
    case 'originTransit':void transit.origin();break;
    case 'transit':state.transitByPlace=payload.places;state.transitAvailability=payload.availability;refresh();break;
    case 'focus':state.focusSiteKey=payload.key;refresh();break;
@@ -293,12 +324,13 @@ export function createMapPage(context, dependencies={}) {
   loading=(async()=>{
    try{
     await i18n.setLanguage(state.lang);scope.check();
-    map.mount();mounted=true;scope.own(map.dispose);scope.own(sites.dispose);
+    map.mount();mounted=true;scope.own(()=>map.dispose());scope.own(sites.dispose);
     scope.own(search.dispose||(()=>{}));scope.own(services.dispose);scope.own(origin.dispose);scope.own(transit.dispose);scope.own(cycle.dispose);
-    shell.bind();shell.layout();shell.translate();bindView();
-    if(walking){walking.mount(map.attach);scope.own(walking.dispose);}
-    if(buses){buses.mount(map.attach);scope.own(buses.dispose);}
-    if(context.localLayers!==false){transit.mount(map.attach,shell.info);cycle.mount(map.attach);}
+    shell.bind();shell.layout();shell.translate();bindView();cameraControls.mount();
+    scope.own(()=>{walking?.dispose();buses?.dispose();});
+    if(walking&&!context.view?.failed){walking.mount(map.attach);}
+    if(buses&&!context.view?.failed){buses.mount(map.attach);}
+    if(context.localLayers!==false&&!context.view?.failed){transit.mount(map.attach,shell.info);cycle.mount(map.attach);}
     if(!context.canonical && debug && context.view?.mode!=='3d'){
      const {DebugSources}=await import('../features/preview/debug.js');scope.check();
      const debugPanel=map.attach(leafletMap=>DebugSources.create(leafletMap,{scope,http,setServicesVisible:visible=>emit('previewVisibility',{visible}),openDetail:id=>select(id)}));
@@ -308,8 +340,9 @@ export function createMapPage(context, dependencies={}) {
     const chosen=restore();
     refresh();renderFilters();
     if(state.userLoc)transit.referenceChanged();
-    const service=chosen&&state.pois.find(row=>String(row.id)===chosen);
-    if(service){select(service.id);if(state.pendingWalkId===String(service.id))walkTo(service);}
+    if(chosen)select(chosen);
+    const service=state.pois.find(row=>String(row.id)===String(state.selectedId));
+    if(service&&state.pendingWalkId===String(service.id))walkTo(service);
     if(context.localLayers!==false){void transit.summaries();scope.every(transit.summaries,300000);}
     scope.every(()=>{refresh();services.refreshHours();void refreshOpening();},30000);
     document.addEventListener('visibilitychange',()=>{if(!document.hidden){refresh();services.refreshHours();void refreshOpening();}},{signal:scope.signal});

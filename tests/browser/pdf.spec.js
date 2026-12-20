@@ -2,7 +2,7 @@
 import {test,expect} from '@playwright/test';
 import {execFileSync} from 'node:child_process';
 import fs from 'node:fs';
-import {seedCollection} from './helpers.js';
+import {seedCollection,SERVICE} from './helpers.js';
 
 function inspect(path, expected){
   if(!fs.existsSync(path) || fs.statSync(path).size<1000)throw Error('Missing/empty PDF artifact');
@@ -15,10 +15,11 @@ function inspect(path, expected){
 }
 
 for(const language of ['it','ar'])test('selected-list Unicode, sources, dates and pagination: '+language,async({page},info)=>{
+  // Protect copies before the initial page can refresh a partly seeded list.
+  // The exact fixture service remains readable only for the seeding request.
+  await page.route('**/api/public/services/**',route=>new URL(route.request().url()).pathname.endsWith('/'+SERVICE)?route.continue():route.abort());
   await page.goto('/preferiti/liste?lang='+language);
   const id=await seedCollection(page,language,8);
-  // Block automatic refresh so the fixed dated print input stays unchanged.
-  await page.route('**/api/public/services/**',route=>route.abort());
   await page.goto('/preferiti/liste?lang='+language+'#'+id);
   await page.reload();
   await expect(page.locator('#collection-cards article')).toHaveCount(8);

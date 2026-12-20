@@ -29,6 +29,54 @@
     "open_map": "Open the map"
   },
   "map": {
+    "group": {
+      "one": "{count} card in this group",
+      "many": "{count} cards in this group",
+      "selected": "Contains the selected card",
+      "frame": "Frame this group"
+    },
+    "controls": {
+      "title": "Map controls",
+      "zoom_in": "Zoom in",
+      "zoom_out": "Zoom out",
+      "north": "Orient north",
+      "bearing": "Bearing {bearing}°",
+      "view2d": "Switch to 2D view",
+      "view3d": "Switch to 3D view"
+    },
+    "engine": {
+      "menu": "Map menu",
+      "light": "Lightweight map",
+      "full": "Return to complete map",
+      "unavailable": "Complete map unavailable. You can use the lightweight map."
+    },
+    "browse": {
+      "hide": "Hide filters",
+      "show": "Show filters",
+      "top": "Back to top",
+      "all": "All categories"
+    },
+    "refine": {
+      "active": "Extra filters active",
+      "title": "Refine search",
+      "audiences": "Who it is for",
+      "costs": "Cost",
+      "access": "Access requirements",
+      "levels": "Course levels",
+      "meals": "Meal type",
+      "free": "Free",
+      "paid": "Paid",
+      "contribution": "Contribution",
+      "variable": "Variable",
+      "unknown": "Include unspecified values",
+      "remove": "Remove filter",
+      "opening": "Opening hours",
+      "now": "Open now",
+      "at": "Service local date and time",
+      "reset": "Reset extra filters"
+    },
+    "filter_count": "{label}: {count} services",
+    "location_choices": "Choose the card at the location you want.",
     "remote_services": "Remote services",
     "title": "Map",
     "nearby_places": "Services",
@@ -46,7 +94,7 @@
     "select_all": "Select all",
     "your_location": "Your location",
     "current_status": "Current status",
-    "position": "Position",
+    "position": "My location",
     "no_position_set": "No position set",
     "use_geolocation": "Use geolocation",
     "find_my_position": "Find my position",
@@ -122,7 +170,7 @@
       "pace": "Walking speed",
       "pace_description": "Used to calculate walking times",
       "action": "Walk there",
-      "reference": "Choose a reference point first.",
+      "reference": "Set your location first.",
       "loading": "Finding an indicative route…",
       "no_route": "No walking route found.",
       "too_far": "Indicative routes are available within 3 km in a straight line.",
@@ -190,7 +238,7 @@
     "location_resize": "Expand or collapse the location card",
     "location_search": "Search address or public place",
     "pick_reference": "Choose a point on the map",
-    "clear_reference": "Remove reference",
+    "clear_reference": "Remove my location",
     "transit_resize": "Expand or collapse the transport card",
     "card": {
       "stops": "Nearby stops",
@@ -218,7 +266,7 @@
       "distance": "Distance",
       "category": "Category",
       "unknown": "Unavailable",
-      "claim": "Manage this service",
+      "claim": "Claim service management",
       "share": "Share service",
       "copied": "Link copied",
       "copy": "Copy this link"
@@ -244,7 +292,74 @@
     "category_browse": "Service categories",
     "all_subcategories": "All",
     "subcategory_browse": "Service types",
-    "reset_filters": "Clear filters"
+    "reset_filters": "Clear filters",
+    "evidence": {
+      "title": "Source",
+      "passage": "Source passage",
+      "loading": "Loading quotation…",
+      "no_date": "Date not provided",
+      "original": "Open original source",
+      "fragment_unavailable": "The reference is retained, but this passage is unavailable.",
+      "no_excerpt": "no excerpt",
+      "structured_unavailable": "The retained excerpt contains no readable text passage. Consult the original source.",
+      "unavailable": "Source unavailable for this version or your current permissions.",
+      "stale": "The version has changed. Reload the context to inspect its sources.",
+      "kind": {
+        "assertion": "Source assertion",
+        "interpretation": "Interpretation",
+        "alternative": "Alternative"
+      },
+      "relation": {
+        "context": "Context",
+        "contradicting": "Contradicting evidence"
+      },
+      "fields": {
+        "name": "Name",
+        "description": "Description",
+        "contacts": "Contacts",
+        "schedules": "Hours",
+        "prestations": "Services offered",
+        "conditions": "Access and recipients",
+        "costs": "Costs",
+        "organizations": "Provider",
+        "categories": "Category"
+      },
+      "characters": "Characters {start}–{end}",
+      "introduction": "References beside fields open the sources available for this version."
+    },
+    "report": {
+      "title": "Report a problem",
+      "no_site": "Card without a declared site",
+      "loading": "Loading card fields…",
+      "missing": "Not provided",
+      "structured": "Structured information shown on the card",
+      "kind": "Report type",
+      "choose": "Select one or more fields, including missing ones. For each, describe the problem or suggest a correction.",
+      "explanation": "What is wrong",
+      "correction": "Suggested correction",
+      "support": "Add a source (optional)",
+      "source_text": "Source text",
+      "review": "Review report",
+      "edit": "Edit",
+      "send": "Send for moderation",
+      "retry": "Retry the same submission",
+      "receipt": "Receipt",
+      "site_field": "This site",
+      "common_field": "Shared service information",
+      "card_field": "Card",
+      "required": "Select 1–32 fields and give a problem or correction for each.",
+      "source_url": "Use a source URL starting with http:// or https://.",
+      "review_hint": "Check your proposal. Sending adds it to the moderation queue without changing the card.",
+      "sending": "Sending report…",
+      "received": "Report received in the moderation queue. The card has not changed.",
+      "unavailable": "Reporting is unavailable for this version or current permissions. The card remains readable.",
+      "stale": "The card context has changed. Your draft remains visible; reopen the card before a new submission.",
+      "uncertain": "Submission not confirmed. Your proposal is retained: manually retry the same submission after restoring connectivity or permissions.",
+      "invalid": "Submission refused. Check and edit the details before retrying.",
+      "too_large": "The report is too long. Shorten it before sending.",
+      "discard": "Discard the unsent report?",
+      "discard_uncertain": "This submission may already be recorded. Close anyway?"
+    }
   },
   "contribute": {
     "title": "New service",

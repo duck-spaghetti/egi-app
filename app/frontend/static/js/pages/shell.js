@@ -1,3 +1,4 @@
+import {bindListBrowse} from './list-browse.js';
 import {bindSheetGestures} from './sheet-gestures.js';
 import {createTransportSheet} from './transport-sheet.js';
 import {createServiceDrawer} from './service-drawer.js';
@@ -20,6 +21,13 @@ const locStatus=document.getElementById("loc-status");
 const suggestions=document.getElementById("suggestions");
 const toast=document.getElementById("toast");
 const t=i18n.t;
+// Programmatic focus still enters the sheet; pointer activation needs no keyboard ring.
+const inputRoot=document.documentElement;
+inputRoot.dataset.mapInput='pointer';
+document.addEventListener('pointerdown',()=>{inputRoot.dataset.mapInput='pointer';},{capture:true,signal:scope.signal});
+document.addEventListener('keydown',event=>{if(!['Shift','Control','Alt','Meta'].includes(event.key))inputRoot.dataset.mapInput='keyboard';},{capture:true,signal:scope.signal});
+scope.own(()=>{delete inputRoot.dataset.mapInput;});
+const browse=bindListBrowse({scope,translate:t});
 const {refresh,renderFilters,resetFilters,chooseReferencePoint,geocodeAddress,locateUser}=actions;
 const drawer=createServiceDrawer({scope,translate:t,onChange(open){
   state.view=open?'list':'map';
@@ -108,7 +116,7 @@ function bindUi() {
     state.filters.favoritesOnly=false;
     state.filters.section="directory";
     state.filters.q=""; state.filters.source=""; state.filters.issue=""; state.filters.access=""; state.filters.audience=""; state.filters.meal=""; state.filters.level="";
-    state.filters.openNow=false; state.filters.cats=new Set(); state.filters.offersOff=new Set(); state.filters.offersSelected=new Set();
+    state.filters.refinement={};state.filters.openNow=false; state.filters.cats=new Set(); state.filters.offersOff=new Set(); state.filters.offersSelected=new Set();
     document.getElementById("section-filter").value="directory";
     document.getElementById("service-query").value="";
     document.getElementById("open-now-filter").checked=false;
@@ -145,7 +153,6 @@ function bindUi() {
   });
   backdrop.addEventListener("click", dismissSheets, {signal: scope.signal});
 
-  scope.later(()=>document.getElementById('map').classList.add('credits-collapsed'),5000);
   updateViewToggle();
   document.querySelectorAll('[data-reset-browse]').forEach(button=>button.addEventListener('click',()=>{resetFilters();viewToggle.focus({preventScroll:true});},{signal:scope.signal}));
   document.getElementById("reset-filters").addEventListener("click", resetFilters, {signal: scope.signal});
@@ -259,6 +266,7 @@ function renderLanguageList() {
 function renderCityList() {
   const wrap = document.getElementById("city-list");
   wrap.innerHTML = "";
+  if(!state.cityOptions.length){const note=document.createElement('p');note.textContent=state.city;wrap.append(note);}
 
   state.cityOptions.forEach((city) => {
     const row = document.createElement("a");
@@ -294,7 +302,7 @@ function renderSettings() {
     menu.classList.toggle('selected',!!state.filters.favoritesOnly);
     menu.setAttribute('aria-current',state.filters.favoritesOnly ? 'page' : 'false');}
 
-  cityLabel.textContent = state.city;
+  if(cityLabel)cityLabel.textContent = state.city;
   cityValue.textContent = state.city;
   langValue.textContent = state.lang.toUpperCase();
 }
@@ -302,7 +310,7 @@ function renderSettings() {
 function applyShellTranslations() {
   i18n.translatePage();
   document.title = `EGI — ${state.city}`;
-  drawer.translate();
+  drawer.translate();browse.translate();
   viewToggleLabel.textContent = state.view === "list" ? t("map.map_view") : t("map.list");
 
   if (!state.userLoc) {
@@ -328,5 +336,5 @@ function showToast(message) {
   }, 1800);
 }
 
-return {collapseDetail(){const panel=document.getElementById('sheet-detail');if(!panel.classList.contains('detail-expanded'))return false;detailGestures.setExpanded(false);return true;},info:transportSheet.open,expandDetail:()=>detailGestures.setExpanded(true),bind:bindUi,open:openSheet,close:closeSheets,toggle:toggleView,layout:syncFilterLayout,update(){clearServiceQuery.hidden=!serviceQuery.value;renderSettings();},translate:applyShellTranslations,languages:renderLanguageList,cities:renderCityList,toast:showToast};
+return {collapseDetail(){const panel=document.getElementById('sheet-detail');if(!panel.classList.contains('detail-expanded'))return false;detailGestures.setExpanded(false);return true;},info:transportSheet.open,expandDetail:()=>detailGestures.setExpanded(true),bind:bindUi,open:openSheet,close:closeSheets,back:backPanel,toggle:toggleView,layout:syncFilterLayout,update(){clearServiceQuery.hidden=!serviceQuery.value;renderSettings();},translate:applyShellTranslations,languages:renderLanguageList,cities:renderCityList,toast:showToast};
 }

@@ -16,9 +16,7 @@ const assert=require('node:assert/strict');const {performance}=require('node:per
  if(!process.argv.includes('--baseline')){assert(map.markerCount()<30,'only viewport service markers should be mounted');assert.equal(described,0,'camera moves reuse formatted service data');}
  const adjacent=[{id:'near-a',title:'Via Uno 10',longitude:12.5,latitude:41.9},{id:'near-b',title:'Via Uno 12',longitude:12.50001,latitude:41.9},{id:'near-c',title:'Via Uno 14',longitude:12.50002,latitude:41.9}];
  state.pois=adjacent;map.update(state,adjacent);
- const live=markers.filter(m=>!m.removed);assert.equal(live.length,3);
- live.forEach((m,i)=>assert.equal(m.getElement().querySelector('.place-target').title.includes(adjacent[i].title),true));
- assert.equal(adjacent[1].longitude,12.50001,'dots preserve exact source coordinates');
- const names=live.map(m=>m.getElement().querySelector('.place-name'));assert(names.some(n=>n.hidden),'dense views suppress labels instead of displacing dots');
+ const live=markers.filter(m=>!m.removed);assert.equal(live.length,1);assert.equal(live[0].getElement().children[0].textContent,'3','dense symbols count cards, not sites');
+ assert.equal(adjacent[1].longitude,12.50001,'display grouping preserves source coordinates');
  map.dispose();
 })().catch(e=>{console.error(e);process.exitCode=1;});

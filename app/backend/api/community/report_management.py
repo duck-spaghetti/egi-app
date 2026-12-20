@@ -1,6 +1,7 @@
 """Keep private report acts separate from item recovery and publication writers."""
 import json
 from uuid import UUID
+from urllib.parse import urlsplit
 
 from fastapi import APIRouter, Query, Request
 from fastapi.responses import JSONResponse
@@ -17,6 +18,13 @@ PRIORITIES={'low':'Bassa','normal':'Normale','high':'Alta'}
 STATES={'received':'Da classificare','open':'Aperta','in_progress':'In carico','resolved':'Risolta','dismissed':'Archiviata'}
 ACTIONS={'classify':'Classifica o aggiorna priorità','take':'Prendi in carico','release':'Rilascia la presa in carico','resolve':'Risolvi','dismiss':'Archivia','reopen':'Riapri'}
 
+MAP_KINDS={'card_error':'Errore nei dati della scheda','ceased':'Servizio cessato o sospeso','moved':'Sede trasferita',
+           'duplicate':'Scheda duplicata','wrong_site':'Associazione con una sede errata','technical':'Problema tecnico della mappa'}
+ENTRY_OUTCOMES={'pending':'Da valutare','accepted':'Proposta accolta','rejected':'Proposta non accolta','needs_information':'Informazioni da integrare'}
+# Library's byte guard uses 512 KiB per 50 units. A grouped report has at most
+# 32 entries/five recent acts plus the existing bounded overall history: cap4MiB.
+CONTEXTUAL_DETAIL_UNITS=400
+
 
 class ReportManagement(Library):
     """Use the existing B101 transaction; no new identity, permission or item writer."""
@@ -30,7 +38,8 @@ class ReportManagement(Library):
         def execute(db):
             """Keep installation and operation in the same verified transaction."""
             if not self.installed(db):raise LibraryFailure(503,'report_management_unavailable')
-            return Library.bounded(action(db),limit)
+            value=action(db)
+            return Library.bounded(value,CONTEXTUAL_DETAIL_UNITS if value.get('contextual') is not None else limit)
         return self.run(execute)
 
     @staticmethod
@@ -54,18 +63,75 @@ class ReportManagement(Library):
         return self.checked(lambda db:db.execute('SELECT editorial.submit_classified_private_report(%s,%s,%s,%s,%s,%s)',
             (preparation,item,viewed,message,Jsonb(classification),key)).fetchone()[0])
 
+    @staticmethod
+    def contextual_installed(db):
+        """Detect the optional additive contract without installing it on older targets."""
+        return db.execute("SELECT to_regprocedure('editorial.submit_contextual_private_report(uuid,uuid,uuid,jsonb,uuid)') IS NOT NULL").fetchone()[0]
+
+    def contextual(self, action, limit=50):
+        """Keep optional installation and the operation within one existing verified scope."""
+        def execute(db):
+            """An absent124 never silently falls back to single-field submission."""
+            if not self.contextual_installed(db):raise LibraryFailure(503,'contextual_reports_unavailable')
+            return action(db)
+        return self.checked(execute,limit)
+
+    def map_targets(self, preparation, item, viewed, binding):
+        """Read exact effective fields and current send capability without a write."""
+        def read(db):
+            """Keep target revision and capability assessment in the same transaction."""
+            value=db.execute('SELECT editorial.map_report_targets(%s,%s,%s,%s)',(preparation,item,viewed,binding)).fetchone()[0]
+            descriptor=db.execute('SELECT editorial.preparation_descriptor(%s)',(preparation,)).fetchone()[0]
+            return {**value,'can_submit':descriptor['state']=='working' and descriptor['capabilities']['edit']['available'],'kinds':MAP_KINDS}
+        return self.contextual(read)
+
+    def submit_contextual(self, preparation, item, viewed, payload, key):
+        """Create exactly one original queue item and its coherent multi-field receipt."""
+        return self.contextual(lambda db:db.execute('SELECT editorial.submit_contextual_private_report(%s,%s,%s,%s,%s)',
+            (preparation,item,viewed,Jsonb(payload),key)).fetchone()[0])
+
     def detail(self, preparation, report, offset=0, limit=50):
-        """Return the immutable original and a bounded current/event history."""
-        return self.checked(lambda db:db.execute('SELECT editorial.read_private_report_management(%s,%s,%s,%s)',
-            (preparation,report,offset,limit)).fetchone()[0],limit)
+        """Return old/new originals and bounded report/entry history from the same queue."""
+        def read(db):
+            """Select only the reviewed optional reader, preserving119 when absent."""
+            function='read_contextual_private_report' if self.contextual_installed(db) else 'read_private_report_management'
+            value=db.execute(f'SELECT editorial.{function}(%s,%s,%s,%s)',(preparation,report,offset,limit)).fetchone()[0]
+            if value.get('contextual'):
+                value['contextual']['kind_label']=MAP_KINDS.get(value['contextual']['kind'],'Segnalazione sulla scheda')
+                for entry in value['contextual']['entries']:
+                    url=entry.get('source_url','')
+                    try:
+                        parsed=urlsplit(url)
+                        entry['source_href']=url if parsed.scheme in ('http','https') and parsed.hostname and not parsed.username and not parsed.password else None
+                    except ValueError:entry['source_href']=None
+                    entry['current']['outcome_label']=ENTRY_OUTCOMES.get(entry['current']['outcome'],'Da valutare')
+                    for event in entry.get('history',[]):event['outcome_label']=ENTRY_OUTCOMES.get(event['outcome'],'Da valutare')
+            return value
+        return self.checked(read,limit)
+
+    def entry_history(self, preparation, report, entry, offset, limit):
+        """Page one authorized immutable entry history without loading every other entry."""
+        def read(db):
+            """Keep readable labels with the exact returned acts."""
+            value=db.execute('SELECT editorial.list_private_report_entry_events(%s,%s,%s,%s,%s)',(preparation,report,entry,offset,limit)).fetchone()[0]
+            for row in value['items']:row['outcome_label']=ENTRY_OUTCOMES.get(row['outcome'],'Da valutare')
+            return value
+        return self.contextual(read,limit)
+
+    def decide_entry(self, preparation, report, entry, expected, outcome, reason, key):
+        """Append an entry-local moderation act; do not call any service/public writer."""
+        return self.contextual(lambda db:db.execute('SELECT editorial.decide_private_report_entry(%s,%s,%s,%s,%s,%s,%s)',
+            (preparation,report,entry,expected,outcome,reason,key)).fetchone()[0])
 
     def listing(self, preparation, item=None, offset=0, limit=50):
         """Add current workflow to114 summaries while preserving the original row."""
         def read(db):
             """Use the existing scoped queue and only the report's own latest state."""
-            value=db.execute('SELECT editorial.list_managed_private_reports(%s,%s,%s,%s)',(preparation,item,offset,limit)).fetchone()[0]
+            function='list_contextual_private_reports' if self.contextual_installed(db) else 'list_managed_private_reports'
+            value=db.execute(f'SELECT editorial.{function}(%s,%s,%s,%s)',(preparation,item,offset,limit)).fetchone()[0]
             for row in value['items']:
                 row['current']['state_label']=STATES.get(row['current']['state'],'Stato non disponibile')
+                if row.get('contextual'):row['contextual']['kind_label']=MAP_KINDS.get(row['contextual']['kind'],'Segnalazione sulla scheda')
                 row['management_href']=f'/community/preparazioni/{preparation}/segnalazioni/'+row['report_id']
             return value
         return self.checked(read,limit)
@@ -85,11 +151,11 @@ def classification_view(value):
             'priority_label':PRIORITIES.get(value.get('priority'),'Priorità non disponibile')}
 
 
-async def report_body(request, keys):
-    """Bound and close classified/report-event input before any writer is selected."""
+async def report_body(request, keys, maximum=16384):
+    """Bound each approved report protocol and close input keys before selecting a writer."""
     raw=bytearray()
     async for chunk in request.stream():
-        if len(raw)+len(chunk)>16384:raise LibraryFailure(413,'request_too_large')
+        if len(raw)+len(chunk)>maximum:raise LibraryFailure(413,'request_too_large')
         raw.extend(chunk)
     try:value=json.loads(raw)
     except (ValueError,TypeError):raise LibraryFailure(422,'invalid_request') from None
@@ -127,6 +193,34 @@ def mount_report_management(application,sessions):
         return current.listing(preparation,item,offset,limit)
     application.state.private_reports_targets=targets_hook
     application.state.private_reports_listing=list_hook
+
+    @routes.get(BASE+'/campi-mappa')
+    def map_targets(request:Request,preparation:UUID,item:UUID,version:UUID,binding:UUID|None=None):
+        """Offer present/missing fields for exactly the selected Map card."""
+        return response(provider(request,preparation,item).map_targets(preparation,item,version,binding))
+
+    @routes.post(BASE+'/contestuali')
+    async def contextual_submit(request:Request,preparation:UUID):
+        """Preserve one explicit multi-field intent rather than fan out old submissions."""
+        data=await report_body(request,('item_id','viewed_version_id','payload','request_key'),131072)
+        if not isinstance(data['payload'],dict):raise LibraryFailure(422,'invalid_request')
+        item,viewed,key=(identifier(data[name]) for name in ('item_id','viewed_version_id','request_key'))
+        result=await run_in_threadpool(provider(request,preparation,item,True).submit_contextual,preparation,item,viewed,data['payload'],key)
+        return response({**result,'management_href':f'/community/preparazioni/{preparation}/segnalazioni/'+result['report_id']})
+
+    @routes.get(BASE+'/{report}/voci/{entry}/eventi')
+    def entry_history(request:Request,preparation:UUID,report:UUID,entry:int,offset:int=Query(0,ge=0),limit:int=Query(50,ge=1,le=100)):
+        """Read one bounded entry history through the existing report permission boundary."""
+        return response(provider(request,preparation).entry_history(preparation,report,entry,offset,limit))
+
+    @routes.post(BASE+'/{report}/voci/{entry}/eventi')
+    async def entry_decision(request:Request,preparation:UUID,report:UUID,entry:int):
+        """Record an independent outcome without closing or editing the underlying card."""
+        data=await report_body(request,('expected_event_seq','outcome','reason','request_key'))
+        if type(data['expected_event_seq']) is not int or not 0<=data['expected_event_seq']<2147483647 or not isinstance(data['outcome'],str) or data['outcome'] not in ENTRY_OUTCOMES or not isinstance(data['reason'],str) or not 1<=len(data['reason'].strip())<=1000:
+            raise LibraryFailure(422,'invalid_request')
+        result=await run_in_threadpool(provider(request,preparation,mutation=True).decide_entry,preparation,report,entry,data['expected_event_seq'],data['outcome'],data['reason'],identifier(data['request_key']))
+        return response(result)
 
     @routes.post(BASE+'/classificate')
     async def submit(request:Request,preparation:UUID):
@@ -170,6 +264,7 @@ def mount_report_management(application,sessions):
         return render(request,preparation,template='community/private-report-management.html',title=descriptor['title'],report=value,
             bootstrap={'preparation_id':str(preparation),'report_id':str(report),'item_id':str(item),'viewed_version_id':str(viewed),
               'event_seq':value['current']['event_seq'],'current':value['current'],'targets':targets,'actions':ACTIONS,'can_manage':can_manage,
+              'entry_outcomes':ENTRY_OUTCOMES,'entry_path':f'/api/community/preparazioni/{preparation}/segnalazioni/{report}/voci',
               'event_path':f'/api/community/preparazioni/{preparation}/segnalazioni/{report}/eventi',
               'versions_path':f'/api/community/preparazioni/{preparation}/schede/{item}/versioni'},versions=versions,can_manage=can_manage)
     application.include_router(routes)

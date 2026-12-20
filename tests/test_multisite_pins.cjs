@@ -48,11 +48,11 @@ const {environment} = require('./module_fixture.cjs');
     ...clone('a', 'binding-' + index, 'site-' + index), address, raw: {facility_name: 'Trial source 1'},
   }));
   const named = siteMarkers(colocated, {sites: {groups: () => colocated.map(row => [row]), siblings: row => [row]}, describe});
-  assert.equal(new Set(named.map(marker => marker.name)).size, 3, 'colocated bindings remain distinguishable in the fan');
+  assert.equal(new Set(named.map(marker => marker.label)).size, 3, 'accessible captions retain distinct addresses');
   for (let index = 0; index < named.length; index++) {
-    assert.equal(named[index].name, 'Trial source 1 · ' + colocated[index].address);
+    assert.equal(named[index].name, 'Trial source 1', 'visible place labels omit the address');
     assert(named[index].label.includes(colocated[index].address));
-    assert.equal(named[index].compactName, named[index].name, 'compact/fan captions retain the site address');
+    assert.equal(named[index].compactName, named[index].name, 'visible compact captions keep only the place name');
     assert.equal(named[index].lat, colocated[index].latitude);
     assert.equal(named[index].lng, colocated[index].longitude);
     assert.equal(named[index].serviceCount, 1);

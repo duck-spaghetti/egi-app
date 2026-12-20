@@ -1,20 +1,18 @@
 /** Shared grounded pin selection and screen-space name placement for both map engines. */
-export const PLACE_NAME_ZOOM=16, PLACE_CLUSTER_ZOOM=15, PLACE_EXPANDED_DIAMETER=66;
+export const PLACE_NAME_ZOOM=16;
 
-/** A single button selects a place; its raised head leaves the exact source foot untouched. */
-export function createPlaceMarker({onExpand,onChoose,fan}) {
+/** A grounded button opens its existing card; selection highlights without displacement. */
+export function createPlaceMarker({onExpand,onChoose}) {
  const el=document.createElement('div');el.className='place-marker';
- const stem=document.createElement('span');stem.className='place-stem';stem.hidden=true;stem.setAttribute('aria-hidden','true');
- const ground=document.createElement('span');ground.className='place-ground';ground.hidden=true;ground.setAttribute('aria-hidden','true');
  const dot=document.createElement('button');dot.type='button';dot.className='place-target';
  const name=document.createElement('span');name.className='place-name';name.setAttribute('aria-hidden','true');
- el.append(stem,ground,dot,name);
+ const leg=document.createElement('span');leg.className='map-spider-leg';leg.setAttribute('aria-hidden','true');leg.hidden=true;
+ el.append(leg,dot,name);
  let site=null,metrics=null,nameKey='';
  const choose=()=>{onExpand();onChoose(site.choose());};
- fan?.bind(dot,{site:()=>site,choose});
- dot.addEventListener('click',event=>{event?.stopPropagation?.();if(!fan?.open(dot))choose();});
- el.addEventListener('keydown',event=>{if(event.key==='Escape'){event.stopPropagation?.();onExpand(false);dot.focus();}});
- return {el,dot,name,stem,ground,
+ dot.addEventListener('click',event=>{event?.stopPropagation?.();choose();});
+ el.addEventListener('keydown',event=>{if(event.key==='Escape'){event.stopPropagation?.();onExpand(false);if(dot.isConnected)dot.focus();}});
+ return {el,dot,name,
   update(value){
    site=value;
    const ink=!(site.serviceCount>1)&&site.categories?.length===1?(site.categories[0].color||'#555'):'#17252c';
@@ -29,12 +27,18 @@ export function createPlaceMarker({onExpand,onChoose,fan}) {
    if(metrics)return metrics;
    name.style.visibility='hidden';name.hidden=false;name.textContent=site.name;
    if((name.offsetHeight||Math.ceil(site.name.length*8/180)*22)>44&&site.compactName!==site.name)name.textContent=site.compactName;
-   metrics={width:Math.min(180,name.offsetWidth||Math.max(50,name.textContent.length*8)),height:name.offsetHeight||Math.min(44,Math.ceil(name.textContent.length*8/180)*22)};
+   // Width:max-content may include unused wrapping space; place the actual text ink.
+   const range=document.createRange?.();range?.selectNodeContents(name);const rects=range?[...range.getClientRects()].filter(r=>r.width>0):[];
+   const inkWidth=rects.length?Math.max(...rects.map(r=>r.right))-Math.min(...rects.map(r=>r.left)):0;
+   metrics={width:Math.ceil(inkWidth||Math.min(180,name.offsetWidth||Math.max(50,name.textContent.length*8))),height:name.offsetHeight||Math.min(44,Math.ceil(name.textContent.length*8/180)*22)};
    name.hidden=true;name.style.visibility='';return metrics;
   },
+  spider(offset){
+   el.classList.toggle('map-spider-member',Boolean(offset));leg.hidden=!offset;
+   if(offset){el.style.setProperty?.('--spider-from-x',offset.x+'px');el.style.setProperty?.('--spider-from-y',offset.y+'px');leg.style.width=Math.hypot(offset.x,offset.y)+'px';leg.style.transform=`rotate(${Math.atan2(offset.y,offset.x)}rad)`;}
+  },
   expanded(value){
-   el.dataset.expanded=String(value);dot.setAttribute('aria-expanded',String(value));
-   stem.hidden=ground.hidden=!value;
+   el.dataset.selected=String(value);dot.setAttribute('aria-expanded',String(value));dot.setAttribute('aria-controls','sheet-detail');
   },
  };
 }

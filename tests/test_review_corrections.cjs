@@ -29,7 +29,7 @@ const settle=()=>new Promise(setImmediate);
  const page=createMapPage({canonical:true,languageCode:'it',localLayers:false,cityName:'Roma'},
   {i18n:{setLanguage:async()=>{},t:()=>''},http:{post:(url,body,signal)=>{
     const wait=deferred();calls.push({url,body,signal,wait});return wait.promise;},request(){throw Error('unexpected request');}},
-   factories:{map:options=>{emit=options.emit;return {mount(){},dispose(){},update(){},contains:()=>true,center(){},invalidate(){}};},
+   factories:{map:options=>{emit=options.emit;return {mount(){},dispose(){},update(){},attach:factory=>factory(null),contains:()=>true,center(){},invalidate(){}};},
     services:()=>({load:async()=>({}),update(){},dispose(){},refreshHours(){},describe(){}}),
     search:()=>({select:()=>[],update(){}}),cycleways:()=>({dispose(){}}),
     shell:()=>({bind(){},layout(){},translate(){},update(){},languages(){},cities(){},close(){}})}});

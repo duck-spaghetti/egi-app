@@ -1,0 +1,497 @@
+{
+  "schema_version": 1,
+  "quotes": [
+    {
+      "id": "literal",
+      "value": "Sportello aperto su appuntamento.",
+      "expected": {
+        "it": [
+          "Sportello aperto su appuntamento."
+        ]
+      }
+    },
+    {
+      "id": "structured",
+      "value": {
+        "id": "SYNTHETIC-ID",
+        "nome": {
+          "it": "Migranti",
+          "ar": "مهاجرون"
+        },
+        "descrizione": {
+          "it": "Accesso riservato a persone migranti",
+          "ar": "الدخول مخصص للمهاجرين"
+        }
+      },
+      "expected": {
+        "it": [
+          "Migranti",
+          "Accesso riservato a persone migranti"
+        ],
+        "ar": [
+          "مهاجرون",
+          "الدخول مخصص للمهاجرين"
+        ]
+      }
+    },
+    {
+      "id": "language-map",
+      "value": {
+        "it": "Orientamento",
+        "en": "Guidance"
+      },
+      "expected": {
+        "it": [
+          "Orientamento"
+        ],
+        "en": [
+          "Guidance"
+        ]
+      }
+    },
+    {
+      "id": "native-literal",
+      "value": "Literal source fragment",
+      "expected": {
+        "it": [
+          "Literal source fragment"
+        ]
+      }
+    },
+    {
+      "id": "alternative-passage",
+      "value": "Una formulazione alternativa conservata",
+      "expected": {
+        "it": [
+          "Una formulazione alternativa conservata"
+        ]
+      }
+    },
+    {
+      "id": "description-passage",
+      "value": "Passaggio originale della descrizione",
+      "expected": {
+        "it": [
+          "Passaggio originale della descrizione"
+        ]
+      }
+    }
+  ],
+  "schedules": [
+    {
+      "id": "normalized",
+      "value": {
+        "scope": "service",
+        "text": "Lun: 09:00–12:00",
+        "intervals": [
+          {
+            "weekday": 1,
+            "start": "09:00",
+            "end": "12:00"
+          }
+        ]
+      },
+      "expected": "Lun: 09:00–12:00"
+    },
+    {
+      "id": "abbreviated",
+      "value": {
+        "scope": "service",
+        "text": "Lun 9–12",
+        "intervals": [
+          {
+            "weekday": 1,
+            "start": "09:00",
+            "end": "12:00"
+          }
+        ]
+      },
+      "expected": "Lun 9–12"
+    },
+    {
+      "id": "overnight",
+      "value": {
+        "scope": "service",
+        "intervals": [
+          {
+            "weekday": 3,
+            "start": "22:00",
+            "end": "02:00",
+            "overnight": true
+          }
+        ]
+      },
+      "expected": "overnight"
+    },
+    {
+      "id": "partial",
+      "value": {
+        "scope": "unknown",
+        "text": "Mercoledì sera, da confermare",
+        "partial_time": {
+          "weekday": 3,
+          "day_part": "sera"
+        }
+      },
+      "expected": "unknown"
+    }
+  ],
+  "sites": [
+    {
+      "id": "shared-site",
+      "service": "service-a",
+      "site": "site-a",
+      "coordinates": [
+        12.49,
+        41.9
+      ],
+      "expected": "same-site"
+    },
+    {
+      "id": "shared-site-other-service",
+      "service": "service-b",
+      "site": "site-a",
+      "coordinates": [
+        12.49,
+        41.9
+      ],
+      "expected": "same-site"
+    },
+    {
+      "id": "coincident-site",
+      "service": "service-c",
+      "site": "site-b",
+      "coordinates": [
+        12.49,
+        41.9
+      ],
+      "expected": "distinct-site"
+    },
+    {
+      "id": "geographic-cluster",
+      "service": "service-d",
+      "site": "site-c",
+      "coordinates": [
+        12.4902,
+        41.9
+      ],
+      "expected": "separable"
+    }
+  ],
+  "position": {
+    "manual": [
+      12.49,
+      41.9
+    ],
+    "gps": [
+      12.49,
+      41.9
+    ],
+    "expected": "equivalent"
+  },
+  "references": [
+    {
+      "id": "available",
+      "source": "source-a",
+      "availability": "available",
+      "quote_id": "structured",
+      "expected": "prefer-available"
+    },
+    {
+      "id": "missing",
+      "source": "source-a",
+      "availability": "fragment_unavailable",
+      "expected": "explicit-unavailable"
+    },
+    {
+      "id": "repeat",
+      "source": "source-a",
+      "availability": "available",
+      "quote_id": "literal",
+      "expected": "same-source-number"
+    },
+    {
+      "id": "other",
+      "source": "source-b",
+      "availability": "available",
+      "quote_id": "language-map",
+      "expected": "distinct-source-number"
+    }
+  ],
+  "catalogue_rows": [
+    {
+      "schema_version": 1,
+      "row_schema_version": 1,
+      "context_key": "trial/00000000-0000-0000-0000-000000000099",
+      "catalogue_revision": "binding-map-fixture",
+      "mode": "trial",
+      "access_scope": "local",
+      "preparation_id": "00000000-0000-0000-0000-000000000099",
+      "id": "00000000-0000-0000-0000-000000000001",
+      "item_id": "00000000-0000-0000-0000-000000000001",
+      "item_version_id": "00000000-0000-0000-0000-000000000051",
+      "name": "Service A",
+      "categories": [
+        "cibo"
+      ],
+      "site_count": 2,
+      "places": [
+        {
+          "binding_id": "00000000-0000-0000-0000-000000000011",
+          "id": "00000000-0000-0000-0000-000000000021",
+          "site_id": "00000000-0000-0000-0000-000000000021",
+          "site_namespace": "canonical",
+          "address": "Via X",
+          "geometry": {
+            "type": "Point",
+            "coordinates": [
+              12.49,
+              41.9
+            ]
+          },
+          "filter_facts": {
+            "prestations": [
+              {
+                "code": "P",
+                "label": "Pasti pronti",
+                "category": "cibo"
+              }
+            ],
+            "access": []
+          },
+          "actions": [
+            {
+              "key": "open_community",
+              "available": true,
+              "label": "Apri in Community",
+              "href": "/community/preparazioni/00000000-0000-0000-0000-000000000099?item=00000000-0000-0000-0000-000000000001&binding=00000000-0000-0000-0000-000000000011"
+            }
+          ]
+        },
+        {
+          "binding_id": "00000000-0000-0000-0000-000000000012",
+          "id": "00000000-0000-0000-0000-000000000022",
+          "site_id": "00000000-0000-0000-0000-000000000022",
+          "site_namespace": "canonical",
+          "address": "Via Y",
+          "geometry": {
+            "type": "Point",
+            "coordinates": [
+              12.51,
+              41.91
+            ]
+          },
+          "filter_facts": {
+            "prestations": [
+              {
+                "code": "Q",
+                "label": "Generi alimentari",
+                "category": "cibo"
+              }
+            ],
+            "access": []
+          },
+          "actions": [
+            {
+              "key": "open_community",
+              "available": true,
+              "label": "Apri in Community",
+              "href": "/community/preparazioni/00000000-0000-0000-0000-000000000099?item=00000000-0000-0000-0000-000000000001&binding=00000000-0000-0000-0000-000000000012"
+            }
+          ]
+        }
+      ],
+      "display_fields": {
+        "delivery_mode": "in_person",
+        "primary_category_code": "cibo"
+      },
+      "actions": [
+        {
+          "key": "report_error",
+          "available": true,
+          "label": "Segnala un errore",
+          "href": "/community/preparazioni/00000000-0000-0000-0000-000000000099/segnalazioni/nuova?item=00000000-0000-0000-0000-000000000001&version=00000000-0000-0000-0000-000000000051"
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "row_schema_version": 1,
+      "context_key": "trial/00000000-0000-0000-0000-000000000099",
+      "catalogue_revision": "binding-map-fixture",
+      "mode": "trial",
+      "access_scope": "local",
+      "preparation_id": "00000000-0000-0000-0000-000000000099",
+      "id": "00000000-0000-0000-0000-000000000002",
+      "item_id": "00000000-0000-0000-0000-000000000002",
+      "item_version_id": "00000000-0000-0000-0000-000000000052",
+      "name": "Service B",
+      "categories": [
+        "cibo"
+      ],
+      "site_count": 1,
+      "places": [
+        {
+          "binding_id": "00000000-0000-0000-0000-000000000013",
+          "id": "00000000-0000-0000-0000-000000000021",
+          "site_id": "00000000-0000-0000-0000-000000000021",
+          "site_namespace": "canonical",
+          "address": "Via X",
+          "geometry": {
+            "type": "Point",
+            "coordinates": [
+              12.49,
+              41.9
+            ]
+          },
+          "filter_facts": {
+            "prestations": [
+              {
+                "code": "P",
+                "label": "Pasti pronti",
+                "category": "cibo"
+              }
+            ],
+            "access": []
+          },
+          "actions": [
+            {
+              "key": "open_community",
+              "available": true,
+              "label": "Apri in Community",
+              "href": "/community/preparazioni/00000000-0000-0000-0000-000000000099?item=00000000-0000-0000-0000-000000000001&binding=00000000-0000-0000-0000-000000000013"
+            }
+          ]
+        }
+      ],
+      "display_fields": {
+        "delivery_mode": "in_person",
+        "primary_category_code": "cibo"
+      }
+    }
+  ],
+  "reference_fields": {
+    "field_key": "common/description",
+    "field": "description",
+    "occurrence": null,
+    "source_id": "https://example.invalid/original",
+    "source_name": "Fonte del servizio",
+    "source_url": "https://example.invalid/original",
+    "date": "2026-12-18",
+    "kind": "assertion",
+    "relation": "supporting",
+    "availability": "available"
+  },
+  "weekday_restatements": [
+    {
+      "scope": "service",
+      "text": "lun: 09:00–12:00",
+      "intervals": [
+        {
+          "weekday": 1,
+          "start": "09:00",
+          "end": "12:00"
+        }
+      ]
+    },
+    {
+      "scope": "service",
+      "text": "lun: 13:00–16:00",
+      "intervals": [
+        {
+          "weekday": 1,
+          "start": "13:00",
+          "end": "16:00"
+        }
+      ]
+    },
+    {
+      "scope": "service",
+      "text": "mar: 09:00–12:00",
+      "intervals": [
+        {
+          "weekday": 2,
+          "start": "09:00",
+          "end": "12:00"
+        }
+      ]
+    },
+    {
+      "scope": "service",
+      "text": "mar: 13:00–16:00",
+      "intervals": [
+        {
+          "weekday": 2,
+          "start": "13:00",
+          "end": "16:00"
+        }
+      ]
+    },
+    {
+      "scope": "service",
+      "text": "mer: 09:00–12:00",
+      "intervals": [
+        {
+          "weekday": 3,
+          "start": "09:00",
+          "end": "12:00"
+        }
+      ]
+    },
+    {
+      "scope": "service",
+      "text": "mer: 13:00–16:00",
+      "intervals": [
+        {
+          "weekday": 3,
+          "start": "13:00",
+          "end": "16:00"
+        }
+      ]
+    },
+    {
+      "scope": "service",
+      "text": "gio: 09:00–12:00",
+      "intervals": [
+        {
+          "weekday": 4,
+          "start": "09:00",
+          "end": "12:00"
+        }
+      ]
+    },
+    {
+      "scope": "service",
+      "text": "gio: 13:00–16:00",
+      "intervals": [
+        {
+          "weekday": 4,
+          "start": "13:00",
+          "end": "16:00"
+        }
+      ]
+    },
+    {
+      "scope": "service",
+      "text": "ven: 09:00–12:00",
+      "intervals": [
+        {
+          "weekday": 5,
+          "start": "09:00",
+          "end": "12:00"
+        }
+      ]
+    },
+    {
+      "scope": "service",
+      "text": "ven: 13:00–16:00",
+      "intervals": [
+        {
+          "weekday": 5,
+          "start": "13:00",
+          "end": "16:00"
+        }
+      ]
+    }
+  ]
+}

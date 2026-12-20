@@ -18,8 +18,9 @@ const {environment}=require('./module_fixture.cjs');
   constructor(){gl=this;this.zoom=17;this.handlers={};}
   on(k,f){(this.handlers[k]||=[]).push(f);}off(k,f){this.handlers[k]=(this.handlers[k]||[]).filter(h=>h!==f);}
   fire(k){for(const f of this.handlers[k]||[])f();}addControl(c){c.onAdd?.(this);}
-  getCenter(){return {lat:41.9,lng:12.5};}getPitch(){return 45;}getZoom(){return this.zoom;}
+  getCenter(){return {lat:41.9,lng:12.5};}getPitch(){return 45;}getZoom(){return this.zoom;}getMaxZoom(){return 19;}jumpTo(options){this.last=options;}
   project([x,y]){return {x:600+(x-12.5)*30000+panX,y:400+(y-41.9)*30000+panY};}
+  unproject([x,y]){return {lng:12.5+(x-600-panX)/30000,lat:41.9+(y-400-panY)/30000};}
   getContainer(){return container;}remove(){}
  }
  class Marker{
@@ -48,13 +49,14 @@ const {environment}=require('./module_fixture.cjs');
  assert.equal(writes,htmlWrites,'rotation placement must not replace pin content');
  gl.zoom=17;gl.fire('move');flush();
  assert.equal(writes,htmlWrites,'zoom must not replace labels or pin content');assert.equal(described,descriptions,'zoom must not reformat services');
- original.forEach((m,i)=>assert.deepEqual(Array.from(m.ll),[rows[i].longitude,rows[i].latitude],'feet preserve exact source anchors'));
- assert.deepEqual(markers.filter(m=>!m.removed),original,'gesture keeps the same focusable marker nodes');
- gl.zoom=13.9;gl.fire('move');flush();assert(buttons.filter(b=>b.dataset.expanded!=='true').every(b=>b.querySelector('.place-name').hidden),'unselected names disappear at overview zoom');assert(!buttons[0].querySelector('.place-name').hidden,'selected name stays below its ground foot');
+ assert.equal(original.length,1,'nearby source anchors form one compact group');assert.deepEqual(Array.from(original[0].ll),[12.500009999999998,41.9],'only the aggregate display anchor is averaged');
+ assert.equal(rows[0].longitude,12.5);assert.equal(rows[1].longitude,12.50001);assert.equal(rows[2].longitude,12.50002,'authoritative anchors remain unchanged');
+ assert.deepEqual(markers.filter(m=>!m.removed),original,'gesture keeps the same focusable group node');
+ gl.zoom=13.9;gl.fire('move');flush();assert.equal(buttons[0].textContent,'3');assert.equal(buttons[0].getAttribute('aria-current'),'true','selected member stays identifiable in the group');
  gl.zoom=17;gl.fire('move');gl.fire('moveend');assert.equal(frames.size,0,'settled layout cancels pending gesture work');
  assert(events.some(([type])=>type==='cameraChanged'),'settled movements report the camera for the recenter control');
- buttons[0].querySelector('.place-target').click();assert.equal(events.at(-1)[0],'choose','one activation opens the bottom preview');
- for(let i=0;i<20;i++){gl.fire('move');assert.equal(frames.size,0,'layout uses the map render frame, not a second RAF');map.servicesVisible(false);assert.equal(frames.size,0);map.servicesVisible(true);assert.equal(map.markerCount(),3);}
+ gl.zoom=18.5;const choices=events.filter(([type])=>type==='choose').length;const camera=gl.last;buttons[0].click();assert.equal(events.filter(([type])=>type==='choose').length,choices,'fan does not open a group sheet');assert.equal(gl.last,camera,'service-scale clusters expand without camera zoom');assert.equal(gl.zoom,18.5);gl.fire('movestart');gl.fire('moveend');assert.equal(map.markerCount(),1,'manual movement dismisses the fan');
+ for(let i=0;i<20;i++){gl.fire('move');assert.equal(frames.size,0,'layout uses the map render frame, not a second RAF');map.servicesVisible(false);assert.equal(frames.size,0);map.servicesVisible(true);assert.equal(map.markerCount(),1);}
  gl.fire('move');assert.equal(frames.size,0,'layout uses the map render frame, not a second RAF');map.dispose();assert.equal(frames.size,0);
  gl.fire('move');assert.equal(frames.size,0,'disposed map never schedules late work');
  console.log('PASS: camera layout preserves dot anchors, markup, identity and lifecycle ownership');

@@ -11,6 +11,7 @@ reorganization starts no services, builds, databases or checks that invoke provi
 | Check profiles, selected suites, blocked prerequisites and CI boundary | [Checks](checks.md), [Integration](integration.md) |
 | Browser, offline, generated PDF and actual provider journeys | [Browser](browser.md), [native print](../saved/print.md) |
 | Ownership of shared UI files and seams | [UI ownership](ui-ownership.md) |
+| Map journeys and effective input identity | [Map environment checks](../map-environment-checks.md) |
 | Owned disposable resources and disk thresholds | [Resources](resources.md) |
 | Read-only environment observation and crash limits | [Inventory](inventory.md) |
 | Explicit owned preview lifecycle | [Preview](preview.md) |

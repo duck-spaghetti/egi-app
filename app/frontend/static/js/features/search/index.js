@@ -1,8 +1,9 @@
+import {refinementAxes,refinementFacts,matchesRefinement} from './refinement.js';
 import {offerSelection,matchingLiveSites,liveSiteFacetValues,hasMatchingPoint} from '../services/site-filters.js';
 import {reconcileMarkup,forgetMarkup} from '../../reconcile.js';
 import {escapeHtml,categoryCaption,folded,distanceKm} from "../../format.js";
 /** createSearch owns its behavior; dependencies and snapshots are explicit. */
-export function createSearch({scope,describe,emit,debug=false,translate=(_key,_params,fallback)=>fallback}) {
+export function createSearch({scope,describe,emit,debug=false,timezone='Europe/Rome',translate=(_key,_params,fallback)=>fallback}) {
 let state={pois:[],categories:[],filters:{cats:new Set(),offersOff:new Set()},taxonomy:{}};
 let facets=null;
 const DEBUG_MODE=debug;
@@ -18,6 +19,7 @@ function activeFilterLabels(withSource = true) {
     f.offersOff.size ? `${f.offersOff.size} ${f.offersOff.size === 1 ? "prestazione esclusa" : "prestazioni escluse"}` : "",
     f.q?.trim() ? `“${f.q.trim()}”` : "",
     f.openNow ? "Aperti ora" : "",
+    refinementAxes.some(axis=>f.refinement?.[axis]?.length)||f.refinement?.openNow||f.refinement?.at?translate('map.refine.active',{},'Filtri aggiuntivi attivi'):'',
     f.source && withSource ? selectedLabel("source-filter", f.source) : "",
     f.issue ? selectedLabel("issue-filter", f.issue) : "",
     f.audience ? selectedLabel("audience-filter", f.audience) : "",
@@ -28,16 +30,26 @@ function activeFilterLabels(withSource = true) {
   ].filter(Boolean);
 }
 
+/** Choose black or white against an explicit hexadecimal taxonomy color. */
+function categoryInk(color){
+ const value=String(color||'#555').replace(/^#/,'');
+ const hex=value.length===3?[...value].map(c=>c+c).join(''):value;
+ if(!/^[a-f0-9]{6}$/i.test(hex))return '#000';
+ const rgb=[0,2,4].map(i=>parseInt(hex.slice(i,i+2),16)/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);
+ const light=rgb[0]*.2126+rgb[1]*.7152+rgb[2]*.0722;
+ return 1.05/(light+.05)>=(light+.05)/.05?'#fff':'#000';
+}
+
 /** Both category surfaces use the same badges and selected filter state. */
 function categoryChoice(category,count=false){
   const slug=category.slug,n=facets?.cats.get(slug)||0,on=state.filters.cats.has(slug);
-  return `<button type="button" class="cat-tile${on?' active':''}${n?'':' empty'}" data-need="${escapeHtml(slug)}" style="--category-color:${escapeHtml(category.color||'#555')}" aria-pressed="${on}">${describe({category,category_id:category.id,raw:{}}).categoryBadge}${count?`<span class="cat-count" aria-label="${n} servizi">${n}</span>`:''}</button>`;
+  return `<button type="button" class="cat-tile${on?' active':''}${n?'':' empty'}" data-need="${escapeHtml(slug)}" style="--category-color:${escapeHtml(category.color||'#555')};--category-ink:${categoryInk(category.color)}" aria-pressed="${on}">${describe({category,category_id:category.id,raw:{}}).categoryBadge}${count?`<span class="cat-count" aria-label="${escapeHtml(translate('map.filter_count',{label:category.label||slug,count:n},`${category.label||slug}: ${n} servizi`))}">${n}</span>`:''}</button>`;
 }
 function renderCatGrid() {
   const wrap = document.getElementById("cat-grid");
   reconcileMarkup(wrap,state.categories.map(category=>categoryChoice(category,true)).join(''),{fallback:()=>document.querySelector('#sheet-filters.shown [data-close]')||document.getElementById('view-toggle')});
   const browse=document.getElementById('list-categories');
-  if(browse)reconcileMarkup(browse,`<button type="button" class="category-explore" id="explore-categories" aria-pressed="${!state.filters.cats.size}">${escapeHtml(translate('map.explore',{},'Esplora'))}</button>${state.categories.map(category=>categoryChoice(category)).join('')}`);
+  if(browse)reconcileMarkup(browse,`<button type="button" class="category-explore" id="explore-categories" aria-pressed="${!state.filters.cats.size}">${escapeHtml(translate('map.explore',{},'Esplora'))}</button>${state.categories.map(category=>categoryChoice(category,true)).join('')}`);
   renderOfferGroups();
   renderOfferBrowse();
 }
@@ -47,9 +59,12 @@ function renderOfferBrowse(){
  const host=document.getElementById('list-offers');if(!host)return;
  const category=state.filters.cats.size===1?state.categories.find(c=>state.filters.cats.has(c.slug)):null;
  const offers=category?(state.taxonomy.offers||[]).filter(o=>o.need===category.slug&&(facets?.offer.get(o.code)||state.filters.offersOff.has(o.code)||state.filters.offersSelected?.has(o.code))):[];
+ const collator=new Intl.Collator(state.lang||'it');
+ offers.sort((a,b)=>(facets?.offer.get(b.code)||0)-(facets?.offer.get(a.code)||0)||collator.compare(a.label,b.label)||String(a.code).localeCompare(String(b.code)));
  const selected=category?offerSelection(state.filters,state.taxonomy,category.slug):null,all=selected&&!selected.narrowed;
- const button=(code,label,on)=>`<button type="button" id="browse-offer-${escapeHtml(category.slug)}-${escapeHtml(code||'all')}" class="offer-chip" data-browse-offer="${escapeHtml(code)}" data-need="${escapeHtml(category.slug)}" aria-pressed="${on}">${escapeHtml(label)}</button>`;
+ const button=(code,label,on)=>{const count=code?facets?.offer.get(code)||0:facets?.allOffers.get(category.slug)||0;return `<button type="button" id="browse-offer-${escapeHtml(category.slug)}-${escapeHtml(code||'all')}" class="offer-chip" data-browse-offer="${escapeHtml(code)}" data-need="${escapeHtml(category.slug)}" aria-pressed="${on}" aria-label="${escapeHtml(translate('map.filter_count',{label,count},`${label}: ${count} servizi`))}"><span class="offer-label">${escapeHtml(label)}</span><span aria-hidden="true"> - </span><span class="offer-count" aria-hidden="true">${count}</span></button>`;};
  host.style.setProperty('--category-color',category?.color||'#555');
+ host.style.setProperty('--category-ink',categoryInk(category?.color));
  reconcileMarkup(host,offers.length?button('',translate('map.all_subcategories',{},'Tutte'),all)+offers.map(o=>button(o.code,o.label,!all&&selected.includes(o.code))).join(''):'',{fallback:()=>document.querySelector('#list-categories [aria-pressed="true"]')||document.getElementById('explore-categories')});
  host.hidden=!offers.length;
 }
@@ -116,6 +131,7 @@ function sourceFacets(poi){
 
 function facetValues(poi, facet) {
   const raw = poi.raw || {};
+  if (facet === "cats" && raw.selected_binding_id && Array.isArray(raw.needs)) return raw.needs;
   if (facet === "cats") return raw.needs?.length ? raw.needs : [describe(poi).category?.slug || "other"];
   if (facet === "source") return sourceFacets(poi).map(source=>source.code);
   if (facet === "offer") return (raw.offers || []).map(o => o.code);
@@ -131,6 +147,7 @@ function facetValues(poi, facet) {
 
 function passesFilters(p, skip = null, now = new Date(), terms = searchTerms()) {
   const f = state.filters;
+  if(!matchesRefinement(p,f.refinement,skip,now,timezone))return false;
   if(f.sourcePresence==='multiple'&&!(p.raw?.preview_source_count>1))return false;
   if(f.sourcePresence==='address'&&!(p.raw?.preview_address_source_count>1))return false;
   // Need first (filters r4): no need chosen = every service; within a chosen need the
@@ -166,12 +183,16 @@ function passesFilters(p, skip = null, now = new Date(), terms = searchTerms()) 
 
 function facetCounts(now = new Date()) {
   const terms = searchTerms();
-  const counts = {cats: new Map(), source: new Map(), issue: new Map(), offer: new Map(), access: new Map(), audience: new Map(), meal: new Map(), level: new Map(), shown: 0};
+  const counts = {cats: new Map(), source: new Map(), issue: new Map(), offer: new Map(), access: new Map(), audience: new Map(), meal: new Map(), level: new Map(), allOffers: new Map(), shown: 0};
   for (const p of state.pois) {
     if (passesFilters(p, null, now, terms)) counts.shown++;
     for (const facet of ["cats", "source", "issue", "offer", "access", "audience", "meal", "level"]) {
       if (!passesFilters(p, facet, now, terms)) continue;
-      for (const v of liveSiteFacetValues(p,state,facet)||facetValues(p, facet)) counts[facet].set(v, (counts[facet].get(v) || 0) + 1);
+      const values=new Set(liveSiteFacetValues(p,state,facet)||facetValues(p,facet));
+      for(const v of values)counts[facet].set(v,(counts[facet].get(v)||0)+1);
+      if(facet==="offer")for(const need of new Set(facetValues(p,"cats"))){
+       counts.allOffers.set(need,(counts.allOffers.get(need)||0)+1);
+      }
     }
   }
   return counts;
@@ -252,7 +273,69 @@ function renderFacets(now=new Date()) {
   }
   renderCatGrid();
   renderSearchOptions();
+  renderRefinements(now);
+  renderCompactBrowse();
 }
+
+/** Active category and prestation choices stay removable when the header is hidden. */
+function renderCompactBrowse(){
+ const host=document.getElementById('browse-current');if(!host)return;
+ const f=state.filters,remove=translate('map.refine.remove',{},'Rimuovi filtro');
+ let html=[...f.cats].map(slug=>{const category=state.categories.find(value=>value.slug===slug);return `<button type="button" class="filter-chip" data-compact-need="${escapeHtml(slug)}" aria-label="${escapeHtml(remove)}: ${escapeHtml(category?.label||slug)}">${escapeHtml(category?.label||slug)} ×</button>`;}).join('');
+ for(const category of state.categories){if(!f.cats.has(category.slug))continue;const selection=offerSelection(f,state.taxonomy,category.slug);if(!selection.narrowed)continue;
+  for(const offer of state.taxonomy.offers||[])if(offer.need===category.slug&&selection.includes(offer.code))html+=`<button type="button" class="filter-chip" data-compact-offer="${escapeHtml(offer.code)}" aria-label="${escapeHtml(remove)}: ${escapeHtml(offer.label)}">${escapeHtml(offer.label)} ×</button>`;
+ }
+ reconcileMarkup(host,html||`<span>${escapeHtml(translate('map.browse.all',{},'Tutte le categorie'))}</span>`,{fallback:()=>document.getElementById('browse-collapse')});
+}
+document.getElementById('browse-current')?.addEventListener('click',event=>{const category=event.target.closest('[data-compact-need]'),offer=event.target.closest('[data-compact-offer]');if(category)emit('toggleNeed',{slug:category.dataset.compactNeed});if(offer)emit('toggleOffer',{code:offer.dataset.compactOffer});},{signal:scope.signal});
+
+/** Render one category-aware refinement surface from the same matching model as counts. */
+function renderRefinements(now){
+ const host=document.getElementById('refinement-controls'),wrap=document.getElementById('refinement-search');if(!host||!wrap)return;
+ const filter=state.filters.refinement||{},candidates=state.pois.filter(p=>!state.filters.cats.size||facetValues(p,'cats').some(code=>state.filters.cats.has(code)));
+ const candidateFacts=new Map(candidates.map(p=>[p,refinementFacts(p)]));
+ const title=(key,fallback)=>escapeHtml(translate('map.refine.'+key,{},fallback));
+ const labels={audiences:title('audiences','Destinatari'),costs:title('costs','Costi'),access:title('access','Modalità di accesso'),levels:title('levels','Livelli dei corsi'),meals:title('meals','Tipo di pasto')};
+ const costLabels={free:translate('map.refine.free',{},'Gratuito'),paid:translate('map.refine.paid',{},'A pagamento'),contribution:translate('map.refine.contribution',{},'Con contributo'),variable:translate('map.refine.variable',{},'Variabile')};
+ let active=0,sections='',chips='';
+ for(const axis of refinementAxes){
+  const selected=filter[axis]||[],values=new Map(),counts=new Map();
+  for(const p of candidates){const choices=candidateFacts.get(p)[axis]||[];if(!choices.length)continue;for(const value of choices)values.set(value.code,axis==='costs'?costLabels[value.code]||value.label:value.label||value.code);if(!passesFilters(p,'extra-'+axis,now))continue;for(const code of new Set(choices.map(value=>value.code)))counts.set(code,(counts.get(code)||0)+1);}
+  for(const code of selected)if(!values.has(code))values.set(code,code.replace(/^literal:/,''));
+  if(!values.size)continue;
+  const choices=[...values].sort((a,b)=>String(a[1]).localeCompare(String(b[1]),state.lang||'it'));
+  sections+=`<fieldset><legend>${labels[axis]}</legend>${choices.map(([code,label])=>`<label class="refinement-option"><input id="extra-${axis}-${escapeHtml(encodeURIComponent(code))}" type="checkbox" data-extra-axis="${axis}" value="${escapeHtml(code)}"${selected.includes(code)?' checked':''}><span>${escapeHtml(label)} - ${counts.get(code)||0}</span></label>`).join('')}<label class="refinement-unknown"><input type="checkbox" data-extra-unknown="${axis}"${filter.unknown?.[axis]?' checked':''}${selected.length?'':' disabled'}>${title('unknown','Includi anche i non indicati')}</label></fieldset>`;
+  for(const code of selected){active++;chips+=`<button type="button" class="filter-chip" data-extra-remove="${axis}" data-extra-value="${escapeHtml(code)}" aria-label="${title('remove','Rimuovi filtro')}: ${escapeHtml(values.get(code))}">${escapeHtml(values.get(code))} ×</button>`;}
+ }
+ const opening=candidates.some(p=>{const facts=candidateFacts.get(p);return facts.schedules?.length||facts.canonical_hours?.length||['temporarily_closed','defunct'].includes(facts.operational_status);});
+ if(opening||filter.openNow||filter.at){
+  sections+=`<fieldset><legend>${title('opening','Apertura')}</legend><label class="refinement-option"><input type="checkbox" data-extra-now${filter.openNow?' checked':''}>${title('now','Aperto ora')}</label><label>${title('at','Data e ora locali del servizio')}<input type="datetime-local" data-extra-at value="${escapeHtml(filter.at||'')}"></label><label class="refinement-unknown"><input type="checkbox" data-extra-unknown="opening"${filter.unknown?.opening?' checked':''}${filter.openNow||filter.at?'':' disabled'}>${title('unknown','Includi anche i non indicati')}</label></fieldset>`;
+  if(filter.openNow||filter.at){active++;chips+=`<button type="button" class="filter-chip" data-extra-remove="opening">${filter.openNow?title('now','Aperto ora'):escapeHtml(filter.at.replace('T',' '))} ×</button>`;}
+ }
+ const count=document.getElementById('refinement-count');if(count)count.textContent=active?String(active):'';
+ wrap.hidden=!sections&&!active;
+ const label=document.getElementById('refinement-label');if(label)label.textContent=translate('map.refine.title',{},'Affina la ricerca');
+ reconcileMarkup(host,sections+`<button type="button" data-extra-reset${active?'':' hidden'}>${title('reset','Azzera filtri aggiuntivi')}</button>`,{fallback:()=>document.querySelector('#refinement-disclosure>summary')});
+ reconcileMarkup(document.getElementById('refinement-active'),chips,{fallback:()=>document.querySelector('#refinement-disclosure>summary')});
+}
+
+/** A single delegated handler retains group alternatives and explicit unknown inclusion. */
+function changeRefinement(event){
+ const node=event.target,prior=state.filters.refinement||{},next={...prior,unknown:{...prior.unknown}};
+ if(node.matches('[data-extra-axis]')){const axis=node.dataset.extraAxis,values=new Set(prior[axis]||[]);if(node.checked)values.add(node.value);else values.delete(node.value);next[axis]=[...values];if(!values.size)next.unknown[axis]=false;}
+ else if(node.matches('[data-extra-unknown]'))next.unknown[node.dataset.extraUnknown]=node.checked;
+ else if(node.matches('[data-extra-now]')){next.openNow=node.checked;if(node.checked)next.at=null;}
+ else if(node.matches('[data-extra-at]')){next.at=node.value||null;if(node.value)next.openNow=false;}
+ else return;
+ emit('filter',{key:'refinement',value:next});
+}
+document.getElementById('refinement-search')?.addEventListener('change',changeRefinement,{signal:scope.signal});
+document.getElementById('refinement-search')?.addEventListener('click',event=>{
+ const reset=event.target.closest('[data-extra-reset]'),remove=event.target.closest('[data-extra-remove]');if(!reset&&!remove)return;
+ const prior=state.filters.refinement||{},next=reset?{}:{...prior,unknown:{...prior.unknown}};
+ if(remove){const axis=remove.dataset.extraRemove;if(axis==='opening'){next.openNow=false;next.at=null;}else{next[axis]=(prior[axis]||[]).filter(code=>code!==remove.dataset.extraValue);if(!next[axis].length)next.unknown[axis]=false;}}
+ emit('filter',{key:'refinement',value:next});
+},{signal:scope.signal});
 
 /** Source of a service row: Helpinet or one of the map exports (see app/backend/preview.py). */
 
@@ -265,5 +348,5 @@ offers?.addEventListener('change',event=>{if(event.target.matches('[data-meal]')
 function update(snapshot,now=new Date()){state=snapshot;renderFacets(now);renderActiveFilters();}
 function select(snapshot,now=new Date()){state=snapshot;return filteredPois(now);}
 
-return {update,select,matches:(poi,now)=>passesFilters(poi,null,now),dispose(){state={pois:[],categories:[],filters:{cats:new Set(),offersOff:new Set()},taxonomy:{}};facets=null;for(const id of ['list-categories','list-offers','cat-grid','offer-groups','access-filter','audience-filter','source-filter','issue-filter'])forgetMarkup(document.getElementById(id));}};
+return {update,select,matches:(poi,now)=>passesFilters(poi,null,now),dispose(){state={pois:[],categories:[],filters:{cats:new Set(),offersOff:new Set()},taxonomy:{}};facets=null;for(const id of ['list-categories','list-offers','cat-grid','offer-groups','access-filter','audience-filter','source-filter','issue-filter','refinement-controls','refinement-active','browse-current'])forgetMarkup(document.getElementById(id));}};
 }

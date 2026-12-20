@@ -29,8 +29,8 @@ test('ANNCSU literal completion waits for submission and preserves qualified civ
  await expect(page.locator('#sheet-location')).not.toHaveClass(/shown/);
  expect(calls.at(-1)).toMatchObject({street_id:'1',civic:'12/A',allow_approximate_coordinates:false});
  await page.locator('[data-sheet="location"]').click();
- await expect(page.locator('#loc-status')).toContainText('Via Ostiense 12/A');
- await expect(page.locator('#loc-status')).toContainText('Coordinate ANNCSU');
+ await expect(page.locator('#loc-status')).toContainText('41.9000, 12.5000');
+ await expect(page.locator('#loc-status')).toContainText('La mia posizione');
 });
 
 test('ANNCSU street point is explicit and suggestions remain attached on narrow Arabic sheets',async({page})=>{
@@ -221,7 +221,7 @@ test('authenticated Community views retain organizations, roles and selective su
   await page.screenshot({path:info.outputPath('moderation-1440.png'),fullPage:true});
 });
 
-test('one place activation raises its pin and opens a nonmodal half preview',async({page})=>{
+test('one grounded place activation opens a nonmodal half preview',async({page})=>{
  await page.setViewportSize({width:725,height:741});await page.route('https://**/*',route=>route.abort());await page.goto('/map?lang=it&vista=2d');
  const dot=page.locator('.place-target').first(),sheet=page.locator('#sheet-detail');await expect(dot).toBeVisible();
  const bounds=await dot.boundingBox();expect(bounds.width).toBeGreaterThanOrEqual(44);expect(bounds.height).toBeGreaterThanOrEqual(44);
@@ -238,21 +238,16 @@ test('selected pin and half preview retain Arabic and RTL',async({page})=>{
  await page.route('https://**/*',route=>route.abort());await page.goto('/map?lang=ar&vista=2d');
  const dot=page.locator('.place-target').first();await expect(dot).toBeVisible();await dot.click();
  await expect(page.locator('#sheet-detail')).toHaveClass(/shown/);await expect(page.locator('html')).toHaveAttribute('dir','rtl');
- await expect(dot).toHaveAttribute('aria-label',/خدمات/);await expect(page.locator('.place-ground:visible')).toHaveCount(1);
+ await expect(dot).toHaveAttribute('aria-label',/خدمات/);await expect(dot.locator('..')).toHaveAttribute('data-selected','true');await expect(page.locator('.place-ground')).toHaveCount(0);
  expect(await page.locator('.place-name:visible').first().evaluate(el=>window.getComputedStyle(el).direction)).toBe('rtl');
 });
 
-test('raised head and stem end on the original source anchor',async({page})=>{
+test('selected category glyph stays centered on the source anchor',async({page})=>{
  await page.route('https://**/*',route=>route.abort());await page.goto('/map?lang=it&vista=2d');
  const dot=page.locator('.place-target').first();await expect(dot).toBeVisible();await dot.click();
- const root=dot.locator('..'),ground=root.locator('.place-ground'),stem=root.locator('.place-stem');await expect(ground).toBeVisible();
- const {anchor,foot,head,shaft}=await root.evaluate(el=>{
-  const box=node=>{const b=node.getBoundingClientRect();return {x:b.x,y:b.y,width:b.width,height:b.height};};
-  return {anchor:box(el),foot:box(el.querySelector('.place-ground')),head:box(el.querySelector('.place-dot')),shaft:box(el.querySelector('.place-stem'))};
- });
- expect(Math.abs(anchor.x+22-foot.x-foot.width/2)).toBeLessThan(1);expect(Math.abs(anchor.y+22-foot.y-foot.height/2)).toBeLessThan(1);
- expect(head.height).toBe(66);expect(head.y+head.height).toBeLessThan(foot.y);expect(Math.abs(shaft.x+shaft.width/2-foot.x-foot.width/2)).toBeLessThan(1);
- expect(Math.abs(shaft.y+shaft.height-foot.y-foot.height/2)).toBeLessThan(1);
+ const root=dot.locator('..');await expect(root).toHaveAttribute('data-selected','true');await expect(root.locator('.place-stem,.place-ground')).toHaveCount(0);
+ const geometry=await root.evaluate(el=>{const box=node=>{const b=node.getBoundingClientRect();return {x:b.x,y:b.y,width:b.width,height:b.height};};return {anchor:box(el),head:box(el.querySelector('.place-dot'))};});
+ expect(Math.abs(geometry.anchor.x+22-geometry.head.x-geometry.head.width/2)).toBeLessThan(1);expect(Math.abs(geometry.anchor.y+22-geometry.head.y-geometry.head.height/2)).toBeLessThan(1);expect(geometry.head.height).toBe(30);
 });
 
 for(const dir of ['ltr','rtl'])test(`vehicle details stay inside a narrow viewport in ${dir}`,async({page})=>{
@@ -305,7 +300,7 @@ test('device recenter fills the arrow, map movement empties it and clicking retu
  const arrow=page.locator('#recenter-map');await arrow.click();await expect(arrow).toHaveAttribute('data-centered','true');
  await page.mouse.move(700,200);await page.mouse.down();await page.mouse.move(800,260,{steps:10});await page.mouse.up();
  await expect(arrow).toHaveAttribute('data-centered','false');await arrow.click();await expect(arrow).toHaveAttribute('data-centered','true');
- await expect(page.locator('#loc-status')).toContainText('Posizione rilevata');
+ await expect(page.locator('#loc-status')).toContainText('La mia posizione');
 });
 
 test('location denial gives a visible explanation and leaves retry available',async({page})=>{
@@ -342,8 +337,8 @@ test('minimal bar uses little space and desktop tools follow the landscape layou
    expect(bar.x).toBeLessThan(30);expect(bar.width).toBeLessThanOrEqual(422);
    const filters=await page.locator('.map-side-left > [data-sheet="filters"]').boundingBox();
    expect(filters.x).toBeGreaterThan(bar.x+bar.width);expect(Math.abs(filters.y+filters.height/2-bar.y-bar.height/2)).toBeLessThan(6);
-   const levels=await page.locator('[data-sheet="layers"]').boundingBox(),mode=await page.locator('#view3d-toggle').boundingBox();
-   expect(levels.x).toBeGreaterThan(1300);expect(mode.y).toBeGreaterThan(levels.y+levels.height);
+   const levels=await page.locator('[data-sheet="layers"]').boundingBox(),brand=await page.locator('.map-topbar').boundingBox();
+   expect(levels.x).toBeGreaterThan(1300);expect(levels.y).toBeGreaterThanOrEqual(brand.y+brand.height);
   }
   await page.screenshot({path:info.outputPath(`minimal-bar-${width}.png`)});
  }
@@ -418,7 +413,7 @@ test('service back restores the previous service and place chooser; X dismisses'
  });
  await page.setViewportSize({width:675,height:662});
  await page.route('https://**/*',route=>route.abort());await page.goto('/map?vista=2d&lang=it');
- await page.locator('.place-target').first().click();
+ await page.locator('#map .place-target').filter({has:page.locator('.site-total')}).first().click();
  const chooser=page.locator('#sheet-detail');
  await expect(chooser).toHaveClass(/detail-expanded/);
  await expect(chooser.locator('.sheet-head h2')).toHaveText('Sede di esempio');
@@ -449,16 +444,16 @@ test('open header keeps search and menu left of adjacent Back/X on one line',asy
  }
 });
 
-test('credits collapse after startup and stay accessible through info and menu',async({page})=>{
+test('basemap attribution stays visible and full credits remain accessible in the menu',async({page})=>{
  await page.clock.install();
  await page.route('https://**/*',route=>route.abort());await page.goto('/map?vista=2d&lang=it');
- await expect(page.locator('.leaflet-control-attribution')).toBeVisible();await expect(page.locator('#map-credits')).toBeVisible({timeout:7000});
+ await expect(page.locator('.leaflet-control-attribution')).toBeVisible();await expect(page.locator('#map-credits')).toHaveCount(0);
  // The shell timer is installed before the catalogue finishes loading. Advance its
  // five-second deadline explicitly instead of racing Playwright's five-second timeout.
  await expect(page.locator('#list-count')).not.toHaveText('0');
  await page.clock.runFor(5000);
- await expect(page.locator('.leaflet-control-attribution')).not.toBeVisible();
- await page.locator('#map-credits').click();await expect(page.locator('#sheet-credits')).toHaveClass(/shown/);
+ await expect(page.locator('.leaflet-control-attribution')).toBeVisible();
+ await page.locator('.drawer-menu').click();await page.locator('.credits-menu').click();await expect(page.locator('#sheet-credits')).toHaveClass(/shown/);
  await expect(page.locator('#credits-active')).toContainText('OpenStreetMap');await expect(page.locator('#sheet-credits')).toContainText('CTRN Regione Lazio');await expect(page.locator('#sheet-credits')).toContainText('CC BY 4.0');
  await page.locator('#sheet-credits [data-close]').click();await page.locator('.drawer-menu').click();await page.locator('.credits-menu').click();await expect(page.locator('#sheet-credits')).toHaveClass(/shown/);
 });
@@ -604,28 +599,12 @@ test('scrolling over quick actions expands a narrow service sheet and keeps the 
  await expect(directions).toBeVisible();
 });
 
-test('credits sit beside the city name and mobile position tools share one surface',async({page})=>{
+test('territory and credits live in the general menu without a top-right pill',async({page})=>{
  await page.route('https://**/*',route=>route.abort());await page.goto('/map?vista=2d&lang=it');
- await expect(page.locator('#map-credits')).toBeVisible({timeout:7000});
- for(const width of [390,816,996]){
-  await page.setViewportSize({width,height:741});
-  const city=await page.locator('.map-topbar').evaluate(el=>{
-   const box=n=>{const b=n.getBoundingClientRect();return {x:b.x,y:b.y,width:b.width,height:b.height};};
-   return {frame:box(el),name:box(el.querySelector('#city-label')),info:box(el.querySelector('#map-credits'))};
-  });
-  expect(Math.abs(city.info.y+city.info.height/2-city.name.y-city.name.height/2)).toBeLessThan(1);
-  expect(city.info.x).toBeGreaterThanOrEqual(city.name.x+city.name.width);expect(city.info.y).toBeLessThan(150);
-  const group=await page.locator('.map-side-right').evaluate(el=>({background:window.getComputedStyle(el).backgroundColor,children:[...el.querySelectorAll('.control-icon,.recenter-btn')].map(n=>window.getComputedStyle(n).backgroundColor)}));
-  expect(group.background).not.toBe('rgba(0, 0, 0, 0)');expect(group.children.every(c=>c==='rgba(0, 0, 0, 0)')).toBe(true);
- }
- await page.locator('#map-city-picker summary').click();
- await expect(page.locator('#map-city-options .row').first()).toBeVisible();
- await page.locator('#map-city-picker summary').press('Escape');
- await expect(page.locator('#map-city-picker')).not.toHaveAttribute('open','');
- await page.locator('#map-credits').click();await expect(page.locator('#sheet-credits')).toHaveClass(/shown/);
- await page.locator('#sheet-credits [data-close]').click();
- await page.locator('[data-sheet="settings"]').click();
- await expect(page.getByRole('link',{name:'duck-spaghetti'})).toHaveAttribute('href','https://github.com/duck-spaghetti');
+ await expect(page.locator('#list-count')).not.toHaveText('0');
+ await expect(page.locator('.map-topbar-pill')).toHaveCount(0);
+ await page.locator('.drawer-menu').click();await page.locator('[data-sub="city"]').click();
+ await expect(page.locator('#sub-city')).toHaveClass(/shown/);await expect(page.locator('#city-list')).toContainText('Roma');
 });
 
 test('sheet grips match the service list while navigation stays usable and desktop detail opens at the side',async({page},info)=>{
@@ -683,9 +662,9 @@ test('service preview prioritizes contacts and footer separates lists from quick
  const popup=await page.locator('.service-options-dialog').boundingBox();expect(popup.y).toBeGreaterThanOrEqual(0);expect(popup.y+popup.height).toBeLessThanOrEqual(page.viewportSize().height);
  await menu.locator('.service-directions > summary').click();
  await expect(menu.locator('.website')).toHaveAttribute('href','https://example.org');
- await expect(menu.locator('.phone')).toContainText('06123456');await expect(menu.locator('.email')).toContainText('help@example.org');await expect(menu.locator('.website')).toContainText('https://example.org');
- await expect(panel.locator('.service-end-actions .report-error')).toHaveAttribute('href',/issue=error/);
- await expect(menu.getByRole('button',{name:'Gestisci questo servizio In arrivo'})).toBeDisabled();
+ await expect(menu.locator('.phone')).toHaveText(['06123456','06999999']);await expect(menu.locator('.email')).toContainText('help@example.org');await expect(menu.locator('.website')).toContainText('https://example.org');
+ await expect(panel.locator('.service-end-actions .report-error')).toHaveAttribute('aria-haspopup','dialog');
+ await expect(menu.getByRole('button',{name:'Reclama gestione del servizio In arrivo'})).toBeDisabled();
  await expect(panel.locator('.service-summary-label')).toHaveText(['Orario']);
  await expect(menu.getByRole('button',{name:'Aggiungi foto In arrivo'})).toBeDisabled();
  await page.screenshot({path:info.outputPath('service-options-mobile.png')});
@@ -777,52 +756,39 @@ test('short mobile preview shows centered summary and scroll pins sections befor
   await expect(panel.locator('.service-quick-actions')).toBeInViewport();await expect(summary).toBeInViewport();
  }
  await page.locator('#sheet-detail [data-close-service]').click();await page.locator('#recenter-map').click();
- await expect(page.locator('#loc-status')).toContainText('Posizione rilevata');
+ await expect(page.locator('#loc-status')).toContainText('La mia posizione');
  await page.locator('#poi-list [data-id="'+SERVICE+'"] .poi-item').click();
  await expect(page.locator('#sheet-detail')).toHaveCSS('transform','matrix(1, 0, 0, 1, 0, 0)');
  const centered=await page.locator('#detail-top .service-distance').evaluate(el=>{const a=el.getBoundingClientRect(),b=el.parentElement.getBoundingClientRect();return Math.abs(a.x+a.width/2-b.x-b.width/2);});expect(centered).toBeLessThan(1);
  await page.screenshot({path:info.outputPath('summary-with-distance.png')});
 });
 
-test('overlapping Leaflet pins keep the second service open after the fan closes',async({page},info)=>{
+test('overlapping Leaflet group keeps the exact second service selected',async({page},info)=>{
+ await page.addInitScript(()=>{let leaflet;Object.defineProperty(window,'L',{configurable:true,get:()=>leaflet,set(value){leaflet=value;const initialize=value.Map.prototype.initialize;value.Map.prototype.initialize=function(...args){window.__actualLeaflet=this;return initialize.apply(this,args);};}});});
  const second='00000000-0000-0000-0000-000000000009';
  await page.route(/\/api\/public\/services\?/,async route=>{
   const response=await route.fetch(),rows=await response.json(),extra=structuredClone(rows[0]);
   Object.assign(extra,{id:second,name:'Secondo sportello sovrapposto',service_title:'Secondo sportello sovrapposto',place_id:'second-place'});
-  extra.place={...extra.place,id:'second-place',address:'Via distinta, 2, Roma'};
+  extra.place={...extra.place,id:'second-place',name:'Secondo sportello sovrapposto',address:'Via distinta, 2, Roma'};
   const separate=structuredClone(extra);Object.assign(separate,{id:'00000000-0000-0000-0000-000000000010',name:'Sede distinta vicina',service_title:'Sede distinta vicina',place_id:'separate-place'});
   separate.place={...separate.place,id:'separate-place',address:'Via distinta, 3, Roma',geometry:structuredClone(separate.place.geometry)};separate.place.geometry.coordinates[0]+=.0007;
   await route.fulfill({response,json:[rows[0],extra,separate]});
  });
  await page.route('https://**/*',route=>route.abort());
  await page.goto('/map?lang=it&vista=2d');
- // Focus through the service drawer to reach the individual-pin zoom using real controls.
- await page.locator('#view-toggle').click();
- await page.locator('#poi-list [data-id="'+SERVICE+'"] .poi-item').click();
- const sheet=page.locator('#sheet-detail');await expect(sheet).toHaveClass(/shown/);
- await sheet.locator('[data-close-service]').click();
- await page.locator('#view-toggle').press('Home');
- await expect(page.locator('.leaflet-marker-pane .place-target')).toHaveCount(3);
- await page.locator('.leaflet-marker-pane .place-target').last().click();
- const fan=page.locator('.place-fan');await expect(fan).toBeVisible();
- await expect(fan.locator('.place-fan-pin')).toHaveCount(2);
- await expect(fan.locator('.place-fan-caption').first()).toBeVisible();
- const fanPin=fan.locator('.place-fan-pin').first();
- await expect(fanPin).toHaveCSS('background-color','rgba(0, 0, 0, 0)');await expect(fanPin).toHaveCSS('box-shadow','none');
- await expect(fanPin).toHaveCSS('width','44px');await expect(fanPin.locator('.place-dot')).toHaveCSS('width','30px');
- await expect(fan).not.toContainText('Sede distinta vicina');
- await fan.getByRole('button',{name:/Secondo sportello sovrapposto/}).click();
- await expect(fan).toHaveCount(0);
- await expect(sheet).toHaveClass(/shown/);
- await expect(sheet.locator('.service-title')).toHaveText('Secondo sportello sovrapposto');
- // Allow the selection render and subsequent browser frames to finish before checking persistence.
- await sheet.evaluate(()=>new Promise(resolve=>window.requestAnimationFrame(()=>window.requestAnimationFrame(resolve))));
- await expect(sheet).toHaveClass(/shown/);
+ const sheet=page.locator('#sheet-detail');
+ const group=page.locator('.leaflet-marker-pane .map-card-cluster');await expect(group).toHaveText('3');
+ await page.evaluate(()=>window.__actualLeaflet.setView([41.9,12.5],17.5,{animate:false}));
+ await expect(group).toHaveText('2');
+ await group.click();
+ const fan=page.locator('#map .map-spider-member');
+ await expect(fan).toHaveCount(2);
+ await fan.locator('.place-target[aria-label*="Secondo sportello sovrapposto"]').click();
+ await expect(sheet).toHaveClass(/shown/);await expect(sheet.locator('.service-title')).toHaveText('Secondo sportello sovrapposto');
  await expect(sheet.locator('[data-add-to-list]')).toHaveAttribute('data-add-to-list',second);
- await expect(page.locator('.detail-overlap-hidden')).toHaveCount(1);
- await expect(page.getByRole('button',{name:/Sede distinta vicina:/})).toBeVisible();
- await expect(page.locator('.detail-overlap-hidden .place-target')).toHaveJSProperty('inert',true);
- await sheet.locator('[data-close-service]').click();await expect(page.locator('.detail-overlap-hidden')).toHaveCount(0);
+ await expect(fan.first()).toBeVisible();await page.keyboard.press('Escape');
+ await expect(fan).toHaveCount(0);
+ await expect(sheet).not.toHaveClass(/shown/);
  await page.screenshot({path:info.outputPath('overlapping-second-service.png')});
 });
 
@@ -920,7 +886,7 @@ test('different canonical IDs with identical fixed-site evidence reuse service l
   extra.place={...first.place,id:'different-site-id'};await route.fulfill({response,json:[first,extra]});
  });
  await page.route('https://**/*',route=>route.abort());await page.goto('/map?vista=2d&lang=it');
- await page.locator('.place-target').first().click();await expect(page.locator('.place-service-count')).toHaveText('2 servizi');
+ await page.locator('#map .place-target').filter({has:page.locator('.site-total')}).first().click();await expect(page.locator('.place-service-count')).toHaveText('2 servizi');
   await expect(page.locator('.place-service-list').first()).toContainText('Orientamento al lavoro');await expect(page.locator('.place-service-list').first()).not.toContainText('Accesso libero');await expect(page.locator('.place-service-list .service-status')).toHaveCount(2);
  const choices=page.locator('.place-service-list');await expect(choices.locator('.poi-item')).toHaveCount(2);await expect(choices.locator('.service-toolbar')).toHaveCount(0);
  await expect(choices.locator('.poi-item').first()).toHaveCSS('display','flex');await expect(choices.locator('.poi-item .info').first()).toHaveCSS('display','flex');
@@ -1182,9 +1148,9 @@ for(const [width,language] of [[320,'ar'],[675,'it'],[1024,'en']]){
   expect((await page.locator('.list-header').boundingBox()).height).toBeLessThan(110);
   expect(await bar.evaluate(el=>el.scrollWidth>el.clientWidth)).toBe(true);
   const selected=bar.locator('[data-need="salute"]');await selected.press('Enter');await expect(selected).toBeFocused();await expect(selected).toHaveAttribute('aria-pressed','true');await expect(explore).toHaveAttribute('aria-pressed','false');await expect(page.locator('#list-count')).toHaveText('1');
-  const excluded=bar.locator('[data-need="dormire"]');await expect(excluded).toHaveCSS('background-color','rgb(255, 255, 255)');await expect(excluded).toHaveCSS('color','rgb(36, 89, 135)');await expect(excluded).toHaveCSS('border-top-color','rgb(36, 89, 135)');
+  const excluded=bar.locator('[data-need="dormire"]');await expect(excluded).toHaveCSS('background-color','rgb(255, 255, 255)');await expect(excluded).toHaveCSS('color','rgb(26, 26, 26)');await expect(excluded).toHaveCSS('border-top-color','rgb(36, 89, 135)');
   await expect(selected).toHaveCSS('background-color','rgb(181, 25, 71)');await expect(selected).toHaveCSS('color','rgb(255, 255, 255)');
-  expect(await excluded.locator('.category-badge').evaluate(el=>window.getComputedStyle(el,'::before').backgroundColor)).toBe('rgb(36, 89, 135)');
+  expect(await excluded.locator('.category-badge').evaluate(el=>window.getComputedStyle(el,'::before').backgroundColor)).toBe('rgb(26, 26, 26)');
   await bar.locator('[data-need="mangiare"]').press('Space');await expect(page.locator('#list-count')).toHaveText('2');
   await expect(page.locator('#cat-grid [data-need="salute"]')).toHaveAttribute('aria-pressed','true');await expect(page.locator('#cat-grid [data-need="mangiare"]')).toHaveAttribute('aria-pressed','true');
   await tags.last().press('Enter');await expect(page.locator('#list-count')).toHaveText('3');expect(Math.abs(await bar.evaluate(el=>el.scrollLeft))).toBeGreaterThan(0);
@@ -1224,7 +1190,7 @@ test('retained named-list copies resolve row options and quick favorites refresh
 
 
 for(const [width,language] of [[320,'ar'],[675,'it'],[1024,'en']]){
- test('single-category subcategories share filters and remain horizontally contained '+language,async({page},info)=>{
+ test('single-category subcategories share counts and form readable wrapping pills '+language,async({page},info)=>{
   await page.setViewportSize({width,height:662});
   const offers=[{code:'mensa',need:'mangiare',label:'Pasto sul posto (mensa)'},{code:'asporto',need:'mangiare',label:'Pasto da asporto o in strada'},{code:'viveri',need:'mangiare',label:'Cibo da cucinare: viveri, pacchi, spesa'}];
   await page.route('**/api/public/taxonomy',route=>route.fulfill({json:{needs:[],offers,meal_times:[],course_levels:[]}}));
@@ -1235,11 +1201,12 @@ for(const [width,language] of [[320,'ar'],[675,'it'],[1024,'en']]){
   });
   await openMap(page,language);await page.locator('#view-toggle').press('End');const bar=page.locator('#list-offers');await expect(bar).not.toBeVisible();
   await page.locator('#list-categories [data-need="mangiare"]').press('Enter');await expect(page.locator('#list-count')).toHaveText('5');await expect(bar).toBeVisible();
-  const all=bar.locator('[data-browse-offer=""]'),mensa=bar.locator('[data-browse-offer="mensa"]');await expect(all).toHaveAttribute('aria-pressed','true');await expect(all).toHaveCSS('text-decoration-line','none');await expect(mensa).toHaveCSS('text-decoration-line','none');
+  const all=bar.locator('[data-browse-offer=""]'),mensa=bar.locator('[data-browse-offer="mensa"]');await expect(all).toHaveAttribute('aria-pressed','true');await expect(all.locator('.offer-count')).toHaveText('5');await expect(all).toHaveCSS('text-decoration-line','none');await expect(mensa).toHaveCSS('text-decoration-line','none');
   await mensa.press('Enter');await expect(mensa).toBeFocused();await expect(mensa).toHaveAttribute('aria-pressed','true');await expect(page.locator('#list-count')).toHaveText('3');
   await bar.locator('[data-browse-offer="asporto"]').press('Space');await expect(page.locator('#list-count')).toHaveText('4');
   await expect(page.locator('#offer-groups [data-offer="viveri"]')).toHaveAttribute('aria-pressed','false');
-  const box=await bar.boundingBox();expect(box.x).toBeGreaterThanOrEqual(0);expect(box.x+box.width).toBeLessThanOrEqual(width);if(width===320)expect(await bar.evaluate(el=>el.scrollWidth>el.clientWidth)).toBe(true);
+  const box=await bar.boundingBox();expect(box.x).toBeGreaterThanOrEqual(0);expect(box.x+box.width).toBeLessThanOrEqual(width);expect(await bar.evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
+  const rows=await bar.locator('.offer-chip').evaluateAll(nodes=>nodes.map(node=>{const box=node.getBoundingClientRect();return {top:box.top,bottom:box.bottom,left:box.left,right:box.right};}));for(let i=0;i<rows.length;i++)for(let j=i+1;j<rows.length;j++){const a=rows[i],b=rows[j];expect(Math.max(0,Math.min(a.right,b.right)-Math.max(a.left,b.left))*Math.max(0,Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top))).toBe(0);}
   await page.locator('#list-categories [data-need="dormire"]').press('Enter');await expect(bar).not.toBeVisible();await page.locator('#list-categories [data-need="dormire"]').press('Enter');await expect(mensa).toHaveAttribute('aria-pressed','true');
   await all.press('Enter');await expect(page.locator('#list-count')).toHaveText('5');await expect(all).toBeFocused();
   await page.locator('#view-toggle').press('Home');await page.locator('.map-side-left [data-sheet="filters"]').click();await page.locator('#offer-groups [data-offer="viveri"]').click();await page.locator('#filters-search').click();await page.locator('#view-toggle').press('End');
@@ -1248,12 +1215,14 @@ for(const [width,language] of [[320,'ar'],[675,'it'],[1024,'en']]){
  });
 }
 
-test('multi-service place icon and total stay stable with one filtered category',async({page})=>{
+test('multi-service group count stays stable with one filtered category',async({page})=>{
  await page.route(/\/api\/public\/services\?/,async route=>{const response=await route.fetch(),first=(await response.json())[0];await route.fulfill({response,json:['mangiare','dormire'].map((slug,i)=>({...structuredClone(first),id:'00000000-0000-0000-0000-'+String(i+1).padStart(12,'0'),needs:[slug],category:{...first.category,id:i+101,slug,label:slug,color:i?'#2d5f3f':'#d4691a'}}))});});
- await openMap(page);const pin=page.locator('.place-dot.multi');await expect(pin).toHaveCount(1);await expect(pin.locator('.site-total')).toHaveText('2');await expect(pin.locator('img')).toHaveAttribute('src','/static/assets/icons/ui/multiple-services.svg');
- const before=await pin.evaluate(el=>window.getComputedStyle(el).backgroundImage);expect(before).toContain('linear-gradient');expect(before).not.toContain('conic-gradient');expect(await pin.evaluate(el=>window.getComputedStyle(el,'::before').backgroundImage)).toContain('linear-gradient');await expect(pin).not.toHaveCSS('box-shadow','none');
- await page.locator('#list-categories [data-need="mangiare"]').click();await expect(page.locator('#list-count')).toHaveText('1');await expect(pin).toHaveCount(1);await expect(pin.locator('.site-total')).toHaveText('2');expect(await pin.evaluate(el=>window.getComputedStyle(el).backgroundImage)).toBe(before);
- await page.locator('#view-toggle').press('Home');await page.locator('.place-target').click();await expect(page.locator('#detail-content .place-service-list .service-list-item')).toHaveCount(2);
+ await openMap(page);const pin=page.locator('#map .place-target').filter({has:page.locator('.site-total')});
+ await expect(pin).toHaveCount(1);await expect(pin.locator('.site-total')).toHaveText('2');
+ await page.locator('#list-categories [data-need="mangiare"]').click();await expect(page.locator('#list-count')).toHaveText('1');
+ await expect(pin).toHaveCount(1);await expect(pin.locator('.site-total')).toHaveText('2');
+ await page.locator('#view-toggle').press('Home');await pin.click();
+ await expect(page.locator('#detail-content .place-service-list .service-list-item')).toHaveCount(2);
 });
 
 test('internal card options retain modal keyboard return on narrow RTL',async({page},info)=>{
@@ -1277,8 +1246,9 @@ test('shared-address place uses address heading, adjacent count and one transpor
  await page.route('**/api/preview/transit/places',route=>route.fulfill({json:{availability:'available',places:{'mazzini-0':{mode_groups:[rail]}}}}));
  await page.route('**/api/preview/transit/places/*',route=>route.fulfill({json:{availability:'available',stops:[{...rail,modes:['rail']}],lines:[],alerts:[]}}));
  await page.route('https://**/*',route=>route.abort());await page.goto('/map?vista=2d&lang=it');
- await expect(page.locator('.place-target')).toHaveCount(1);const pin=page.locator('.place-dot');await expect(pin.locator('.site-total')).toHaveText('4');await expect(pin).toHaveClass(/single/);await expect(pin.locator('img')).not.toHaveAttribute('src',/multiple-services/);
- await page.locator('.place-target').press('Enter');await expect(page.locator('.place-heading h2')).toHaveText(address);await expect(page.locator('.place-service-address')).toHaveCount(0);await expect(page.locator('.place-service-count')).toHaveText('4 servizi');
+ const site=page.locator('#map .place-target').filter({has:page.locator('.site-total')});
+ await expect(site).toHaveCount(1);await expect(site.locator('.site-total')).toHaveText('4');await expect(page.locator('.place-fan,.place-stem,.place-ground')).toHaveCount(0);
+ await site.press('Enter');await expect(page.locator('.place-heading h2')).toHaveText(address);await expect(page.locator('.place-service-address')).toHaveCount(0);await expect(page.locator('.place-service-count')).toHaveText('4 servizi');
  await expect(page.locator('.place-transit-summary .summary-stop')).toHaveCount(1);await expect(page.locator('.place-service-list .transit-badge')).toHaveCount(0);await expect(page.locator('.place-service-list .poi-item')).toHaveCount(4);
  const count=await page.locator('.place-service-count').boundingBox(),title=await page.locator('.place-heading h2').boundingBox();expect(count.x-title.x-title.width).toBeLessThan(14);
  await page.screenshot({path:info.outputPath('shared-address-mazzini.png')});

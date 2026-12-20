@@ -168,6 +168,8 @@ jobs:
             .local/ci-integration.json
             .local/integration/
             .local/browser/
+            .local/checks/browser/
+            .local/checks/runs/*/report.json
             .local/native-last.log
             .local/resource-last-failure.json
           if-no-files-found: error
