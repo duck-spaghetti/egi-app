@@ -2,7 +2,7 @@
 const assert = require('node:assert/strict');
 const {environment} = require('./module_fixture.cjs');
 (async () => {
-  const {contextHref, contextGroups} = await environment({document: undefined}).load('features/community/context-picker.js');
+  const {contextHref, contextGroups, contextCards, reportCountLabel} = await environment({document: undefined}).load('features/community/context-picker.js');
   const at = href => ({href});
   assert.equal(contextHref('p-2', at('http://x/community/consulta?vista=enti&formato=tabella&q=mensa&preparation=p-1')),
     '/community/consulta?vista=enti&formato=tabella&preparation=p-2', 'same section and view, search dropped');
@@ -18,5 +18,13 @@ const {environment} = require('./module_fixture.cjs');
   assert.deepEqual(JSON.parse(JSON.stringify(groups.preparations)), [{id: 'p-1', label: 'Roma', meta: (1785).toLocaleString('it-IT') + ' schede · 16 proposte attive'}]);
   assert.equal(groups.archived[0].id, 'p-old');
   assert.equal(JSON.stringify(contextGroups({})), JSON.stringify({catalogues: [], preparations: [], archived: []}));
+  assert.equal(reportCountLabel({open: 0, total: 4}), null, 'no badge without open reports');
+  assert.equal(reportCountLabel(null), null);
+  assert.equal(reportCountLabel({open: 1}).title, '1 segnalazione aperta');
+  const cards = contextCards(groups, {'p-1': {open: 2}});
+  assert.equal((cards.match(/aria-disabled/g) || []).length, 2, 'catalogues are not links');
+  assert.ok(cards.includes('href="/community/preparazioni/p-1"') && cards.includes('2 segnalazioni aperte'));
+  assert.ok(cards.includes('href="/community/preparazioni/p-old"'));
+  assert.equal(contextCards(contextGroups({})), '');
   console.log('PASS: context section kept, overview fallback, catalogues unavailable with reason, archive separate');
 })().catch(error => { console.error(error); process.exit(1); });

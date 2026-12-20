@@ -49,12 +49,21 @@
       {% set scoped = '?preparation=' ~ (pid|urlencode) %}
       <nav aria-label="Sezioni di {{ ctx.get('title') or 'questa preparazione' }}">
         {{ entry('Panoramica', '/community/preparazioni/' ~ (pid|urlencode), active=route=='/community/preparazioni/' ~ pid) }}
-        {% if ctx.get('state') == 'working' and ctx.get('binding_kind') == 'cm_catalogue' %}
+        {% set working = ctx.get('state') == 'working' %}
+        {% set legacy = working and ctx.get('binding_kind') == 'cm_catalogue' %}
+        {% set reports = working and ctx.get('binding_kind') in ['cm_catalogue', 'derived'] and destinations.get('reports', {}).get('available', true) %}
+        {% set reports_path = '/community/preparazioni/' ~ (pid|urlencode) ~ '/segnalazioni' %}
+        {% if legacy %}
           {{ entry('Consulta', '/community/consulta' ~ scoped, active=route=='/community/consulta') }}
           {{ entry('Moderazione', '/community/catalogo' ~ scoped, active=route in ['/community/catalogo','/community/contributi']) }}
+        {% endif %}
+        {% if reports %}
+          <a href="{{ reports_path }}" data-report-count-for="{{ pid }}"{% if route.startswith('/community/preparazioni/' ~ pid ~ '/segnalazioni') %} aria-current="page"{% endif %}>Segnalazioni<span class="egi-nav-count" data-report-count hidden></span></a>
+        {% endif %}
+        {% if legacy %}
           {{ entry('Cronologia', '/community/storico' ~ scoped, active=route=='/community/storico') }}
         {% else %}
-          <span class="egi-nav-unavailable" aria-disabled="true">Consulta e moderazione<small>Solo per una preparazione in lavorazione legata al catalogo</small></span>
+          <span class="egi-nav-unavailable" aria-disabled="true">Consulta, moderazione e cronologia<small>Solo per una preparazione in lavorazione legata al catalogo</small></span>
         {% endif %}
       </nav>
     {% else %}

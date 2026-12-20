@@ -515,3 +515,23 @@ The block carries no capability; handlers still enforce access.
 
 `tests/test_context_picker.cjs` covers the destination and grouping; the interface fixture
 serves a synthetic allowlist for `tests/browser/interface.spec.cjs`.
+
+## Reports, history and overview by context — 20 December 2026
+
+- **Segnalazioni** appears among a working preparation's sections (bound to the
+  catalogue or derived). It opens the existing private queue
+  `/community/preparazioni/<id>/segnalazioni`; the number of open reports
+  (received, open, in progress) comes from
+  `GET /api/community/preparazioni/<id>/segnalazioni/riepilogo`, read through the
+  scoped management queue. Without management installed or with no open reports
+  the entry has no number. Report pages name their preparation in "Lavora su".
+- **Cronologia** (`/community/storico`) shows only revisions and identity
+  proposals whose cards belong to the verified preparation. New cards (`nuove`)
+  are not yet cards of any preparation and stay unfiltered.
+- The general **Panoramica** opens with a card for each allowed context:
+  catalogues (unavailable with their reason until publication exists),
+  working preparations with their counts and open reports, archived ones.
+- Sources stay "Tutte le fonti": source captures are not linked to preparation
+  members, so they cannot be filtered per preparation yet.
+- Composed catalogues, reports cascading from preparations to catalogues and
+  publication belong to M2b and remain paused.

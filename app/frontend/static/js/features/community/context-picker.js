@@ -86,4 +86,53 @@ export function mountContextPicker(root=document,location=globalThis.location){
  return {toggle};
 }
 
-if(typeof document!=='undefined')mountContextPicker();
+/** Open reports of a preparation: a count label, or nothing when there are none. */
+export function reportCountLabel(summary){
+ const open=Number(summary?.open)||0;
+ return open>0?{text:open.toLocaleString('it-IT'),title:open===1?'1 segnalazione aperta':`${open.toLocaleString('it-IT')} segnalazioni aperte`}:null;
+}
+
+/** Fill the navigation count; an unavailable queue leaves the entry without a number. */
+export async function mountReportCount(root=document,fetcher=globalThis.fetch){
+ const link=root.querySelector('[data-report-count-for]');
+ const badge=link?.querySelector('[data-report-count]');
+ if(!badge)return;
+ try{
+  const response=await fetcher(`/api/community/preparazioni/${encodeURIComponent(link.dataset.reportCountFor)}/segnalazioni/riepilogo`,{credentials:'same-origin'});
+  const label=response.ok?reportCountLabel(await response.json()):null;
+  if(!label)return;
+  badge.textContent=label.text;badge.title=label.title;badge.setAttribute('aria-label',label.title);badge.hidden=false;
+ }catch{/* The entry stays usable without its count. */}
+}
+
+/** Overview cards: every allowed context, catalogues first, with their own state. */
+export function contextCards(groups,reports={}){
+ const card=(item,href,kind)=>{
+  const label=href&&reportCountLabel(reports[item.id]);
+  const body=`<small>${escape(kind)}</small><strong>${escape(item.label)}</strong><span>${escape(item.reason||item.meta)}</span>`+
+   (label?`<span class="count">${escape(label.title)}</span>`:'');
+  return href?`<a class="tile" href="${escape(href)}">${body}</a>`:`<span class="tile" aria-disabled="true">${body}</span>`;
+ };
+ return [...groups.catalogues.map(item=>card(item,null,'Catalogo')),
+  ...groups.preparations.map(item=>card(item,'/community/preparazioni/'+encodeURIComponent(item.id),'Preparazione')),
+  ...groups.archived.map(item=>card(item,'/community/preparazioni/'+encodeURIComponent(item.id),'Archivio'))].join('');
+}
+
+/** Fill the general overview; without an allowlist the section stays hidden. */
+export async function mountContextOverview(root=document,fetcher=globalThis.fetch){
+ const host=root.querySelector('[data-context-overview]');
+ if(!host)return;
+ try{
+  const response=await localFetch('/api/community/contesti');
+  if(!response.ok)return;
+  const groups=contextGroups(await response.json());
+  const reports=Object.fromEntries(await Promise.all(groups.preparations.map(async item=>{
+   try{const r=await fetcher(`/api/community/preparazioni/${encodeURIComponent(item.id)}/segnalazioni/riepilogo`,{credentials:'same-origin'});return [item.id,r.ok?await r.json():null];}
+   catch{return [item.id,null];}})));
+  const html=contextCards(groups,reports);
+  if(!html)return;
+  host.querySelector('[data-context-cards]').innerHTML=html;host.hidden=false;
+ }catch{/* The rest of the overview does not depend on this section. */}
+}
+
+if(typeof document!=='undefined'){mountContextPicker();mountReportCount();mountContextOverview();}

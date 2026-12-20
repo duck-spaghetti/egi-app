@@ -34,7 +34,9 @@ test('Lavora su names the context, scopes its sections and switches preparation'
   const panel = page.locator('#community-navigation');
   const context = panel.locator('.egi-nav-context');
   await expect(context.locator('[data-context-switch]')).toHaveText(/Preparazione\s*Roma · prova/);
-  await expect(context.locator('nav a')).toHaveText(['Panoramica', 'Consulta', 'Moderazione', 'Cronologia']);
+  await expect(context.locator('nav a')).toHaveText(['Panoramica', 'Consulta', 'Moderazione', 'Segnalazioni3', 'Cronologia']);
+  await expect(context.locator('[data-report-count]')).toHaveAttribute('aria-label', '3 segnalazioni aperte');
+  await expect(context.getByRole('link', {name: /Segnalazioni/})).toHaveAttribute('href', '/community/preparazioni/p-1/segnalazioni');
   await expect(context.getByRole('link', {name: 'Consulta', exact: true})).toHaveAttribute('href', '/community/consulta?preparation=p-1');
   await expect(context.getByRole('link', {name: 'Panoramica', exact: true})).toHaveAttribute('href', '/community/preparazioni/p-1');
   await context.locator('[data-context-switch]').click();
@@ -49,7 +51,18 @@ test('Lavora su names the context, scopes its sections and switches preparation'
   await expect(context.locator('[data-context-picker]')).toBeHidden();
   await page.goto('/community?preparation=p-old');
   await expect(context.locator('nav a')).toHaveText(['Panoramica']);
-  await expect(context.locator('.egi-nav-unavailable')).toContainText('Consulta e moderazione');
+  await expect(context.locator('.egi-nav-unavailable')).toContainText('Consulta, moderazione e cronologia');
+});
+
+test('the overview lists every allowed context with its state', async ({page}) => {
+  await page.goto('/community');
+  const cards = page.locator('[data-context-overview] .tile');
+  await expect(cards).toHaveCount(4);
+  await expect(cards.nth(0)).toHaveAttribute('aria-disabled', 'true');
+  await expect(cards.nth(0)).toContainText('Pubblicazione non ancora disponibile');
+  await expect(cards.filter({hasText: 'Roma · prova'})).toContainText('3 segnalazioni aperte');
+  await expect(cards.filter({hasText: 'Lazio · prova'})).not.toContainText('segnalazion');
+  await expect(cards.filter({hasText: 'Archivio vecchio'})).toHaveAttribute('href', '/community/preparazioni/p-old');
 });
 
 test('mobile focus, escape, transient close and viewport preferences', async ({page}) => {

@@ -100,3 +100,5 @@ span.egi-context-option{color:#8a8377}
 .egi-nav .egi-context-option[aria-current]{background:#eee9de;box-shadow:inset 3px 0 #b9361a}
 .egi-context-empty{margin:6px;font-size:.75rem;color:#6d665c}
 .egi-context-hint{margin:2px 4px;font-size:.75rem;line-height:1.45;color:#6d665c}
+.egi-nav-count{margin-left:auto;min-width:20px;padding:1px 7px;border-radius:10px;background:#b9361a;color:#fff;font-size:.6875rem;font-weight:600;text-align:center}
+.egi-nav-count[hidden]{display:none}

@@ -12,6 +12,7 @@ from starlette.concurrency import run_in_threadpool
 
 from .catalogue_routes import CatalogueRoute
 from .library import Library, LibraryFailure
+from .operation import context_summary
 
 BASE='/api/community/preparazioni/{preparation}/segnalazioni'
 PAGE='/community/preparazioni/{preparation}/segnalazioni'
@@ -36,7 +37,7 @@ def mount_private_reports(application,sessions):
         """Never cache a private message, its queue or receipt in shared caches."""
         return JSONResponse(value,headers={'Cache-Control':'no-store','X-EGI-Data-Status':'private-item-report'})
 
-    def render(request,preparation,template='community/private-reports.html',**context):
+    def render(request,preparation,template='community/private-reports.html',descriptor=None,**context):
         """Reuse the shared shell with real contextual destinations only."""
         validate=getattr(request.app.state,'catalogue_validate_context',None)
         if 'catalogue' in request.query_params:
@@ -46,7 +47,8 @@ def mount_private_reports(application,sessions):
         destinations={'preparations':{'available':True},'publication':{'available':False,'reason':'Pubblicazione non disponibile'}}
         if callable(destination):destinations['map']=destination(request,preparation)
         result=request.app.state.resources.templates.TemplateResponse(request=request,name=template,
-            context={**context,'preparation_id':str(preparation),'current_preparation_id':str(preparation),'community_destinations':destinations})
+            context={**context,'preparation_id':str(preparation),'current_preparation_id':str(preparation),'community_destinations':destinations,
+                **({'current_preparation':context_summary(descriptor)} if descriptor else {})})
         result.headers['Cache-Control']='no-store'
         return result
 
@@ -89,7 +91,7 @@ def mount_private_reports(application,sessions):
         offered=targets(request,preparation,item,version) if callable(targets) else None
         bootstrap={'preparation_id':str(preparation),'item_id':str(item),'viewed_version_id':str(version)}
         if offered is not None:bootstrap.update(management=True,targets=offered,submit_path=f'/api/community/preparazioni/{preparation}/segnalazioni/classificate')
-        return render(request,preparation,title=descriptor['title'],chosen_name=chosen['draft'].get('edits',{}).get('name') or chosen['original'].get('name','Scheda'),
+        return render(request,preparation,descriptor=descriptor,title=descriptor['title'],chosen_name=chosen['draft'].get('edits',{}).get('name') or chosen['original'].get('name','Scheda'),
             bootstrap=bootstrap)
 
     @routes.get(PAGE)
@@ -101,7 +103,7 @@ def mount_private_reports(application,sessions):
         value=extended(request,preparation,item,offset,limit) if callable(extended) else None
         if value is None:
             value=current.run(lambda db:Library.bounded(db.execute('SELECT editorial.list_private_item_reports(%s,%s,%s,%s)',(preparation,item,offset,limit)).fetchone()[0],limit))
-        return render(request,preparation,title=descriptor['title'],reports=value,item_filter=item)
+        return render(request,preparation,descriptor=descriptor,title=descriptor['title'],reports=value,item_filter=item)
 
     application.include_router(routes)
     return routes

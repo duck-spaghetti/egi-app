@@ -15,6 +15,7 @@ from .private_reports import BASE, PAGE
 KINDS={'data':'Dati della scheda','location':'Posizione o indirizzo','hours':'Orari','contacts':'Contatti','other':'Altro'}
 PRIORITIES={'low':'Bassa','normal':'Normale','high':'Alta'}
 STATES={'received':'Da classificare','open':'Aperta','in_progress':'In carico','resolved':'Risolta','dismissed':'Archiviata'}
+OPEN_STATES={'received','open','in_progress'}
 ACTIONS={'classify':'Classifica o aggiorna priorità','take':'Prendi in carico','release':'Rilascia la presa in carico','resolve':'Risolvi','dismiss':'Archivia','reopen':'Riapri'}
 
 
@@ -69,6 +70,20 @@ class ReportManagement(Library):
                 row['management_href']=f'/community/preparazioni/{preparation}/segnalazioni/'+row['report_id']
             return value
         return self.checked(read,limit)
+
+    def summary(self, preparation):
+        """Open (received, open, in progress) and total reports, read through the scoped queue."""
+        def read(db):
+            total, open_, offset = 0, 0, 0
+            while True:
+                page = db.execute('SELECT editorial.list_managed_private_reports(%s,%s,%s,%s)', (preparation, None, offset, 200)).fetchone()[0]
+                items = page['items']
+                total += len(items)
+                open_ += sum(row['current']['state'] in OPEN_STATES for row in items)
+                offset += len(items)
+                if not items or offset >= page.get('total', offset):
+                    return {'open': open_, 'total': total}
+        return self.checked(read)
 
     def manage(self, preparation, report, expected, action, classification, resolution, reason, key):
         """Call only the append-only report-event writer; never an item or public writer."""
@@ -137,6 +152,11 @@ def mount_report_management(application,sessions):
         result=await run_in_threadpool(provider(request,preparation,item,True).submit,preparation,item,viewed,data['message'],data['classification'],key)
         return response({**result,'management_href':f'/community/preparazioni/{preparation}/segnalazioni/'+result['report_id']})
 
+    @routes.get(BASE+'/riepilogo')
+    def summary(request:Request,preparation:UUID):
+        """Count open and all reports of one preparation; declared before the report route."""
+        return response(provider(request,preparation).summary(preparation))
+
     @routes.get(BASE+'/{report}')
     def detail(request:Request,preparation:UUID,report:UUID,offset:int=Query(0,ge=0),limit:int=Query(50,ge=1,le=200)):
         """Expose only an authorized original and its own bounded report events."""
@@ -167,7 +187,7 @@ def mount_report_management(application,sessions):
         value['current']['classification']=classification_view(value['current'].get('classification'))
         value['submitted_classification']=classification_view(value.get('submitted_classification'))
         render=application.state.private_reports_render
-        return render(request,preparation,template='community/private-report-management.html',title=descriptor['title'],report=value,
+        return render(request,preparation,template='community/private-report-management.html',descriptor=descriptor,title=descriptor['title'],report=value,
             bootstrap={'preparation_id':str(preparation),'report_id':str(report),'item_id':str(item),'viewed_version_id':str(viewed),
               'event_seq':value['current']['event_seq'],'current':value['current'],'targets':targets,'actions':ACTIONS,'can_manage':can_manage,
               'event_path':f'/api/community/preparazioni/{preparation}/segnalazioni/{report}/eventi',

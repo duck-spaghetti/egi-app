@@ -18,6 +18,10 @@
 <div class="community" id="home" data-preparation="{{ preparation.preparation_id if preparation is defined else current_preparation_id|default('',true) }}" data-preparation-state="{{ preparation.state if preparation is defined else 'working' }}">
 {% block workspace scoped %}
 <div class="pagehead"><div><div class="eyebrow">Community / Roma</div><h1>Panoramica</h1><p>Catalogo, contributi e attività della community a Roma.</p></div><a class="button primary" href="{{ editor }}singolo">{{ icon('plus') }} Inserisci un servizio</a></div>
+<section class="context-overview" data-context-overview aria-labelledby="context-overview-title" hidden>
+<h2 id="context-overview-title">Lavora su</h2>
+<div class="tiles" data-context-cards></div>
+</section>
 <section class="intro">
 <div><div class="eyebrow">Spazio di contribuzione · Roma</div><h2>Dalle informazioni<br>ai servizi sul territorio.</h2><p>Prepara una proposta, verifica le fonti e segui la revisione fino al catalogo.</p>
 <div class="actions"><a class="button" href="/community/catalogo?vista=dati#catalogo">{{ icon('catalog') }} Apri catalogo</a><a href="{{ review }}">{{ icon('review') }} Proposte da moderare · {{ stats[2] }}</a></div></div>

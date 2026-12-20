@@ -100,3 +100,9 @@ def contexts_fixture():
         dict(mode='trial', context_key='trial/p-1', label='Prova · Roma · prova', preparation_id='p-1', scope_counts=counts(3)),
         dict(mode='trial', context_key='trial/p-2', label='Prova · Lazio · prova', preparation_id='p-2', scope_counts=counts(5)),
     ], library_only_entries=[dict(preparation_id='p-old', label='Archivio vecchio', href='/community/preparazioni/p-old')])
+
+
+@app.get('/api/community/preparazioni/{preparation}/segnalazioni/riepilogo')
+def report_summary_fixture(preparation: str):
+    """Synthetic report counts: open reports only in the first preparation."""
+    return {'p-1': dict(open=3, total=5)}.get(preparation, dict(open=0, total=0))

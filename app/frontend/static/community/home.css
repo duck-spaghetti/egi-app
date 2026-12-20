@@ -77,3 +77,7 @@ input{display:block;border:1px solid var(--line);border-radius:8px;padding:10px;
 #transfer button{cursor:pointer}
 #transfer .line:has(:checked){background:#edf3e8}
 #transfer .line{padding:10px}
+.context-overview .tile{min-height:0}
+.context-overview .tile small{display:block;color:var(--muted);font-size:12px}
+.context-overview .tile[aria-disabled]{opacity:.72;box-shadow:none;border-style:dashed}
+.context-overview .tile .count{color:var(--rust);font-weight:600}
