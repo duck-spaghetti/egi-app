@@ -99,7 +99,6 @@ a.context-card:hover{border-color:var(--ink)}
 .context-card p{margin:0;font-size:13px;color:var(--muted)}
 .context-card .count{color:var(--rust);font-weight:600}
 .context-empty{color:var(--muted)}
-.home-tools>h2{margin:0 0 14px;font-size:22px}
 .context-card[hidden],.context-group[hidden]{display:none}
 .history-intro{margin:0 0 12px;color:var(--muted)}
 .history-kinds{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 16px}

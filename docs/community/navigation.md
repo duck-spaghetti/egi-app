@@ -548,9 +548,8 @@ serves a synthetic allowlist for `tests/browser/interface.spec.cjs`.
   servizio, Tutte le fonti and Preparazioni (kept because the library hosts
   derived preparations), and the context sections under "Lavora su".
 - The Home is "Su cosa vuoi lavorare?": a name filter and one card per allowed
-  context grouped as Cataloghi, Preparazioni and Archivio. The working
-  preparation's counts and its moderation and maintenance links stay below,
-  until the preparation's own Panoramica takes them over.
+  context grouped as Cataloghi, Preparazioni and Archivio. Nothing else: the
+  work tools moved to the preparation's Panoramica (see Preparation overview).
 - The context allowlist is requested once per page and shared by the picker, the
   heading and the Home.
 
@@ -566,9 +565,22 @@ The first page of a working preparation opens with two panels before its cards:
 - **Cataloghi che la contengono**: empty until catalogues can be composed from
   ready preparations at publication.
 
-The prototype's Pipeline panel is not shown: phases are not recorded. The working
-preparation's moderation and maintenance links stay on the Home, where the local
-Rome smoke check (`tests/community_local_check.py`) reads them.
+The prototype's Pipeline panel is not shown: phases are not recorded.
+
+The preparation bound to the working catalogue (working, `cm_catalogue`) adds a
+third panel, **Strumenti di lavoro**, formerly on the Home:
+
+- Gestisci le informazioni: Deduplicazione, Geocoding (jobs waiting) and
+  Organizzazioni (names present), linked within this preparation.
+- Contributi: contributions to moderate, recovered drafts and group entry. Their
+  pages stay blocked in a verified context (`operation.BLOCKED`, 503), so they are
+  named as "Non ancora disponibile" instead of linked.
+
+The counts come from `app.state.preparation_workbench` (mounted by `local.build`)
+and cover the whole working catalogue, which is this preparation's scope. The
+local Rome smoke check (`tests/community_local_check.py`) reads the panel from the
+preparation page and checks that the Home only chooses the context. In breve's
+Moderazione link opens the moderation queue.
 
 ## History as events — 20 December 2026
 

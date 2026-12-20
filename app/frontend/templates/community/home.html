@@ -24,23 +24,6 @@
 <div data-context-cards></div>
 <p class="context-empty" data-context-none hidden>Nessun catalogo o preparazione con questo nome.</p>
 </section>
-<section class="home-tools" aria-labelledby="home-tools-title">
-<h2 id="home-tools-title">Preparazione di lavoro{% if current_preparation %} · {{ current_preparation.title }}{% endif %}</h2>
-<div class="metrics">
-{% for label,count,desc,symbol,url in [('Servizi nel catalogo',stats[0],'Tutte le schede','catalog','/community/catalogo?vista=dati#catalogo'),('Proposte aperte',stats[2],'Da valutare','review',review),('Fonti',stats[3],'Copie acquisite','source','/community/acquisizioni'),('Organizzazioni',stats[1],'Denominazioni presenti','org','/community/organizzazioni')] %}
-<a href="{{ url }}"><span>{{ label }}{{ icon(symbol) }}</span><strong>{{ '{:,}'.format(count).replace(',', '.') }}</strong><small>{{ desc }}</small></a>
-{% endfor %}
-</div>
-<div class="bottom">
-<section><h2>Da moderare</h2>
-{% for name,info,url in [('Proposte da moderare · ' ~ stats[2],'Confronta le proposte con i dati in scheda',review),('Contributi da moderare · ' ~ incoming,'Inserimenti singoli e di gruppo','/community/contributi'),('Salvataggi recuperati','Bozze conservate nel browser','/community/contributi?storico=true')] %}
-<a class="line" href="{{ url }}"><span>{{ name }}<small>{{ info }}</small></span>{{ icon('arrow') }}</a>{% endfor %}
-</section>
-<section><h2>Gestisci le informazioni</h2>
-{% for name,info,url in [('Deduplicazione','Confronta luoghi, enti e servizi','/community/catalogo?vista=dedup#dedup'),('Geocoding',stats[4] ~ ' in attesa','/community/geocoding'),('Inserimento di gruppo','Crea un foglio o riprendi una preparazione salvata',editor ~ 'gruppo')] %}
-<a class="line" href="{{ url }}"><span>{{ name }}<small>{{ info }}</small></span>{{ icon('arrow') }}</a>{% endfor %}
-</section></div>
-</section>
 {% endblock %}
 </div></main></div>
 {% endblock %}

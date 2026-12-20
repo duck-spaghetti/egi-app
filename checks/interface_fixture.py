@@ -22,7 +22,6 @@ def community_fixture(request: Request):
     """Render the real shell with explicit synthetic destination capabilities."""
     return request.app.state.resources.templates.TemplateResponse(
         request=request, name='community/home.html', context={
-            'stats': [2, 1, 0, 1, 0], 'incoming': 0, 'recent': [],
             'current_preparation': PREPARATIONS.get(request.query_params.get('preparation')),
             'community_destinations': {
                 'preparations': {'available': True},
