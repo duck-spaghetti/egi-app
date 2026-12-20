@@ -103,6 +103,24 @@ def contexts_fixture():
     ], library_only_entries=[dict(preparation_id='p-old', label='Archivio vecchio', href='/community/preparazioni/p-old')])
 
 
+MODERATION = dict(
+    services={'s-1': dict(name='Mensa serale', organization="Comunità di Sant'Egidio", address='Via Uno 1',
+                          places=[dict(key='p-1', name='Centro Uno', address='Via Uno 1')]),
+              's-2': dict(name='Ascolto', organization="Comunità di Sant'Egidio", address='Via Due 2',
+                          places=[dict(key='p-2', name='Centro Due', address='Via Due 2')])},
+    items=[dict(kind='agent', id='f-1', service='s-1', title='Precisare gli orari', text='', producer='Astra',
+                at='2026-12-16T10:00:00+00:00', priority='high', state='pending'),
+           dict(kind='report', id='r-1', service='s-2', title='Chiuso il lunedì', text='Chiuso il lunedì da novembre.',
+                producer='Segnalazione privata', at='2026-12-18T10:00:00+00:00', priority=None, state='received',
+                href='/community/preparazioni/p-1/segnalazioni/r-1')])
+
+
+@app.get('/api/community/moderazione')
+def moderation_fixture():
+    """Synthetic queue: one agent proposal and one private report on two services of one entity."""
+    return MODERATION
+
+
 @app.get('/api/community/preparazioni/{preparation}/segnalazioni/riepilogo')
 def report_summary_fixture(preparation: str):
     """Synthetic report counts: open reports only in the first preparation."""

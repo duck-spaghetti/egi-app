@@ -56,10 +56,10 @@
         {% set reports_path = '/community/preparazioni/' ~ (pid|urlencode) ~ '/segnalazioni' %}
         {% if legacy %}
           {{ entry('Consulta', '/community/consulta' ~ scoped, active=route=='/community/consulta', symbol='book') }}
-          {{ entry('Moderazione', '/community/catalogo' ~ scoped, active=route in ['/community/catalogo','/community/contributi'], symbol='inbox') }}
+          <a href="/community/catalogo{{ scoped }}&amp;vista=coda" data-count-url="/api/community/moderazione{{ scoped }}" data-count-kind="moderation"{% if route in ['/community/catalogo','/community/contributi'] %} aria-current="page"{% endif %}>{{ icon('inbox') }}Moderazione<span class="egi-nav-count" data-nav-count hidden></span></a>
         {% endif %}
-        {% if reports %}
-          <a href="{{ reports_path }}" data-report-count-for="{{ pid }}"{% if route.startswith('/community/preparazioni/' ~ pid ~ '/segnalazioni') %} aria-current="page"{% endif %}>{{ icon('flag') }}Segnalazioni<span class="egi-nav-count" data-report-count hidden></span></a>
+        {% if reports and not legacy %}
+          <a href="{{ reports_path }}" data-count-url="/api/community/preparazioni/{{ pid|urlencode }}/segnalazioni/riepilogo" data-count-kind="reports"{% if route.startswith('/community/preparazioni/' ~ pid ~ '/segnalazioni') %} aria-current="page"{% endif %}>{{ icon('flag') }}Segnalazioni<span class="egi-nav-count" data-nav-count hidden></span></a>
         {% endif %}
         {% if legacy %}
           {{ entry('Cronologia', '/community/storico' ~ scoped, active=route=='/community/storico', symbol='clock') }}

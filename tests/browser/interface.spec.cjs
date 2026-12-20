@@ -34,9 +34,9 @@ test('Lavora su names the context, scopes its sections and switches preparation'
   const panel = page.locator('#community-navigation');
   const context = panel.locator('.egi-nav-context');
   await expect(context.locator('[data-context-switch]')).toHaveText(/Preparazione\s*Roma · prova/);
-  await expect(context.locator('nav a')).toHaveText(['Panoramica', 'Consulta', 'Moderazione', 'Segnalazioni3', 'Cronologia']);
-  await expect(context.locator('[data-report-count]')).toHaveAttribute('aria-label', '3 segnalazioni aperte');
-  await expect(context.getByRole('link', {name: /Segnalazioni/})).toHaveAttribute('href', '/community/preparazioni/p-1/segnalazioni');
+  await expect(context.locator('nav a')).toHaveText(['Panoramica', 'Consulta', 'Moderazione2', 'Cronologia']);
+  await expect(context.locator('[data-nav-count]')).toHaveAttribute('aria-label', '2 segnalazioni da valutare');
+  await expect(context.getByRole('link', {name: /Moderazione/})).toHaveAttribute('href', '/community/catalogo?preparation=p-1&vista=coda');
   await expect(context.getByRole('link', {name: 'Consulta', exact: true})).toHaveAttribute('href', '/community/consulta?preparation=p-1');
   await expect(context.getByRole('link', {name: 'Panoramica', exact: true})).toHaveAttribute('href', '/community/preparazioni/p-1');
   await context.locator('[data-context-switch]').click();
@@ -244,6 +244,45 @@ test('record synthetic shell render costs independently from provider latency', 
     median_ms: samples[Math.floor(samples.length / 2)], p95_ms: samples[Math.ceil(samples.length * .95) - 1],
   }, null, 2), contentType: 'application/json'});
   expect(samples).toHaveLength(20);
+});
+
+test('moderation lists what to evaluate grouped by service, entity or place', async ({page}) => {
+  const opened = [];
+  await page.exposeFunction('recordOpen', id => opened.push(id));
+  await page.addInitScript(() => document.addEventListener('egi:open-service', e => window.recordOpen(e.detail.id)));
+  await page.goto('/community/catalogo?vista=coda');
+  // The fixture mounts no catalogue, so app.js never reveals the desk nor enables the view switch.
+  await page.evaluate(() => {
+    document.getElementById('moderation').hidden = false;
+    document.querySelectorAll('#kinds [data-kind]').forEach(button => { button.disabled = false; });
+  });
+  const queue = page.locator('[data-moderation-queue]');
+  await expect(queue).toBeVisible();
+  await expect(page.locator('#moderation > section.catalogue')).toBeHidden();
+  await expect(queue.locator('[data-mq-total]')).toHaveText('2 da valutare');
+  await expect(queue.locator('.mq-group-head strong')).toHaveText(['Ascolto', 'Mensa serale']);
+  await page.locator('#kinds [data-kind="organization"]').click();
+  await expect(page.locator('#moderation')).toBeVisible();
+  await expect(queue.locator('.mq-group-head strong')).toHaveText(["Comunità di Sant'Egidio"]);
+  await expect(queue.locator('.mq-service')).toHaveText(['Ascolto', 'Mensa serale']);
+  await page.locator('#kinds [data-kind="address"]').click();
+  await expect(queue.locator('.mq-group-head strong')).toHaveText(['Centro Due', 'Centro Uno']);
+  await queue.locator('[data-mq-kind="agent"]').click();
+  await expect(queue.locator('.mq-group')).toHaveCount(1);
+  await queue.locator('[data-mq-kind="all"]').click();
+  await queue.getByRole('button', {name: /Chiuso il lunedì/}).click();
+  await expect(queue.locator('[aria-current="true"]')).toContainText('Chiuso il lunedì');
+  await expect.poll(() => opened).toEqual(['s-2']);
+  const banner = page.locator('[data-mq-banner]');
+  await expect(banner).toContainText('Chiuso il lunedì da novembre.');
+  await expect(banner.getByRole('link', {name: 'Gestisci segnalazione'})).toHaveAttribute('href', '/community/preparazioni/p-1/segnalazioni/r-1');
+  await queue.locator('[data-mq-search]').fill('mensa');
+  await expect(queue.locator('.mq-group-head strong')).toHaveText(['Centro Uno']);
+  await queue.getByRole('button', {name: 'Catalogo e filtri avanzati'}).click();
+  await expect(queue).toBeHidden();
+  await expect(page.locator('#moderation > section.catalogue')).toBeVisible();
+  await page.getByRole('button', {name: '← Segnalazioni da valutare'}).click();
+  await expect(queue).toBeVisible();
 });
 
 for (const route of ['/community/catalogo', '/community/foglio']) {

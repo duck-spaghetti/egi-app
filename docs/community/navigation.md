@@ -580,3 +580,24 @@ agent findings (`payload.created_at`), dated moderation decisions
 private report submissions and the preparation's creation. Decisions recorded
 only inside a finding's payload carry no date and are not shown. The former lists
 stay as the tabs Rilievi, Identità and Nuove schede.
+
+## Moderation queue — 20 December 2026
+
+**Moderazione** opens `/community/catalogo?vista=coda`: on the left, what is left
+to evaluate in the verified preparation; on the right, the existing card editor,
+unchanged. Decisions are still taken and saved in the editor (`/api/queue/draft`).
+
+- `/api/community/moderazione` returns open agent proposals (`catalogue_queue`,
+  pending or deferred) and open private reports (received, open, in progress) of
+  the preparation's member cards, with each card's name, entity and places.
+- Servizi / Enti / Luoghi regroup the list while it is shown: one group per
+  service, per entity (`consulta.organization`) or per place; a service at two
+  places appears under both. Filters: all, agent proposals, private reports.
+- Choosing an item opens its card; a private report also shows its text above the
+  card with a link to its management page.
+- The navigation counts the queue on Moderazione. Segnalazioni stays as its own
+  entry only where Moderazione is not available (derived preparations).
+- **Catalogo e filtri avanzati** shows the former catalogue column with presets,
+  subsets and the problem index; the table stays behind "Torna alla tabella".
+- Reports reach catalogues only once catalogues are composed from preparations
+  (M2b); today the queue reads preparations.

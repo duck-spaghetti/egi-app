@@ -98,17 +98,26 @@ export function reportCountLabel(summary){
  return open>0?{text:open.toLocaleString('it-IT'),title:open===1?'1 segnalazione aperta':`${open.toLocaleString('it-IT')} segnalazioni aperte`}:null;
 }
 
-/** Fill the navigation count; an unavailable queue leaves the entry without a number. */
+/** Items left to evaluate in the moderation queue: a count label, or nothing when the queue is empty. */
+export function moderationCountLabel(payload){
+ const n=(payload?.items||[]).length;
+ return n?{text:n.toLocaleString('it-IT'),title:n===1?'1 segnalazione da valutare':`${n.toLocaleString('it-IT')} segnalazioni da valutare`}:null;
+}
+
+/** Fill each counted navigation entry; an unavailable read leaves the entry without a number. */
 export async function mountReportCount(root=document,fetcher=globalThis.fetch){
- const link=root.querySelector('[data-report-count-for]');
- const badge=link?.querySelector('[data-report-count]');
- if(!badge)return;
- try{
-  const response=await fetcher(`/api/community/preparazioni/${encodeURIComponent(link.dataset.reportCountFor)}/segnalazioni/riepilogo`,{credentials:'same-origin'});
-  const label=response.ok?reportCountLabel(await response.json()):null;
-  if(!label)return;
-  badge.textContent=label.text;badge.title=label.title;badge.setAttribute('aria-label',label.title);badge.hidden=false;
- }catch{/* The entry stays usable without its count. */}
+ await Promise.all([...root.querySelectorAll('[data-count-url]')].map(async link=>{
+  const badge=link.querySelector('[data-nav-count]');
+  if(!badge)return;
+  try{
+   const response=await fetcher(link.dataset.countUrl,{credentials:'same-origin'});
+   if(!response.ok)return;
+   const value=await response.json();
+   const label=link.dataset.countKind==='moderation'?moderationCountLabel(value):reportCountLabel(value);
+   if(!label)return;
+   badge.textContent=label.text;badge.title=label.title;badge.setAttribute('aria-label',label.title);badge.hidden=false;
+  }catch{/* The entry stays usable without its count. */}
+ }));
 }
 
 /** Overview groups as in the structure prototype: catalogues, preparations, archive. */
