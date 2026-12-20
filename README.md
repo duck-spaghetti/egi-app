@@ -61,3 +61,5 @@ Performance acceptance on 10,000 synthetic cards remains deferred (D08); device,
 accessibility and live-provider claims retain the limits of their recorded checks.
 M2b remains paused. See the [transition guide](docs/documentation-transition.md)
 for the status and retained evidence behind the current documentation.
+
+Optional object storage: [private original/extraction reads](docs/community/archive-storage.md).

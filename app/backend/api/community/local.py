@@ -119,7 +119,7 @@ def public_card(sid, original, draft, location, lon, lat, web, categories=()):
     return result
 
 
-def build(*, testing=False, configuration=None, geography=None, catalogue=False, sites=False, history=False, report_management=False, map_projection=False):
+def build(*, testing=False, configuration=None, geography=None, catalogue=False, sites=False, history=False, report_management=False, map_projection=False, archive_reader=None):
     """Install the community only in this explicit loopback composition."""
     policy = configuration.policy if configuration is not None else profile()
     actor = os.environ.get('EGI_LOCAL_OPERATOR_ACTOR')
@@ -136,6 +136,7 @@ def build(*, testing=False, configuration=None, geography=None, catalogue=False,
     cfg = configuration or Configuration(policy=policy,canonical=True,map3d_root=Path(os.environ['EGI_MAP3D_ROOT']) if os.getenv('EGI_MAP3D_ROOT') else Configuration.map3d_root)
     app = create_app(cfg,overrides={'reader':reader,'directory':reader})
     app.state.community = True
+    app.state.object_archive = archive_reader
     from starlette.middleware.trustedhost import TrustedHostMiddleware
     app.add_middleware(TrustedHostMiddleware,allowed_hosts=['localhost','127.0.0.1','testserver'])
 

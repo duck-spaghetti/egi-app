@@ -230,3 +230,13 @@ Open the printed moderator URL for the seeded preparation and the visitor URL fo
 the anonymous form. Ctrl-C closes the disposable fixture. Add `--check` to exercise
 both file formats and the visitor journey in Chromium, using the project's installed
 Playwright and browser. Every invocation starts a fresh database.
+
+## Preparation flows · SGF
+
+For archived inputs the HTTP layer reads verified original bytes after authorization and supplies them transiently to the SQL eligibility operation. Existing worker leases and dispatch recheck the current policy digest. No provider is called by the synthetic SGF tests.
+
+## Current archive availability
+
+An archived input must remain available at request, dispatch and result
+application. Suppression after claim prevents dispatch. Suppression after
+dispatch cancels application of the result while preserving usage settlement.

@@ -29,6 +29,15 @@ def create_app(configuration=None, overrides=None):
         cfg = configuration or Configuration.load()
         resources = Resources.create(cfg, overrides)
         application.state.resources = resources
+        application.state.preparation_policy_channel = (overrides or {}).get("preparation_policy_channel")
+        application.state.preparation_storage = (overrides or {}).get("preparation_storage")
+        if cfg.editorial and application.state.preparation_storage is None:
+            import os
+            if os.environ.get("EGI_STORAGE_ENABLED", "0") != "0":
+                from egi_archive.resources import StorageResources
+                application.state.preparation_storage = StorageResources.from_env()
+                if application.state.preparation_storage.profile not in ("read", "ingest"):
+                    raise RuntimeError("invalid_editorial_storage_profile")
         logging.getLogger('uvicorn.access').disabled = True
         resources.diagnostics.prune()
         cleanup = asyncio.create_task(resources.diagnostics.cleanup(resources.geocoder.expire_cache))
