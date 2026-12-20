@@ -11,9 +11,10 @@
 {% else %}<div class="pagehead"><div><div class="eyebrow">Community</div><h1>Preparazioni</h1></div></div>{% endif %}
 {% if not preparation %}
 <p>Scegli una preparazione. Gli archivi restano consultabili in sola lettura.</p>
+{% macro stamp(value) %}{% if value %}{% set raw = value|string %}<time datetime="{{ raw }}">{{ raw[8:10] }}/{{ raw[5:7] }}/{{ raw[:4] }} {{ raw[11:16] }}</time>{% else %}Non registrata{% endif %}{% endmacro %}
 <div class="preparation-card-list">
-{% for entry in library['items'] %}<article class="entry-card"><h2><a href="/community/preparazioni/{{ entry.preparation_id }}">{{ entry.title }}</a></h2><dl>
-<dt>Creazione nella libreria</dt><dd>{{ entry.created_at|default('Non registrata') }}</dd><dt>Ultimo aggiornamento</dt><dd>{{ entry.updated_at|default('Non registrato') }}</dd>
+{% for entry in library['items']|sort(attribute='state',reverse=true) %}<article class="entry-card"><h2><a href="/community/preparazioni/{{ entry.preparation_id }}">{{ entry.title }}</a></h2><dl>
+<dt>Creazione nella libreria</dt><dd>{{ stamp(entry.get('created_at')) }}</dd><dt>Ultimo aggiornamento</dt><dd>{{ stamp(entry.get('updated_at')) }}</dd>
 <dt>Autore</dt><dd>{{ entry.author.name if entry.author|default(none) else 'Non registrato per questa preparazione' }}</dd>
 <dt>Stato</dt><dd>{{ 'Archivio · sola lettura' if entry.state == 'archived' else 'In lavorazione' }}</dd>
 <dt>Pipeline</dt><dd>{{ {'awaiting_moderation':'Inserimenti in attesa di moderazione','preparing':'Preparazione dei dati'}.get(entry.get('pipeline',{}).get('state'),'Fasi non tracciate per questa preparazione') }}</dd></dl>

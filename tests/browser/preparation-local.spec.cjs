@@ -67,6 +67,7 @@ test('denied preference storage leaves explicit preparation usable',async({page}
 });
 test('explicit union creates one derived preparation and retains historical origin links',async({page})=>{
  await page.goto('/community/preparazioni');
+ await page.getByText('Unisci preparazioni compatibili', {exact:true}).click();
  await expect(page).toHaveTitle('Preparazioni · EGI');
  await page.locator('[name="title"]').fill('Browser derived');
  await page.locator('[name="parent"][value="'+PID+'"]').check();
@@ -104,6 +105,7 @@ test('explicit union creates one derived preparation and retains historical orig
 });
 test('canonical overlap stays explicit until a private kept and retired decision',async({page})=>{
  await page.goto('/community/preparazioni');
+ await page.getByText('Unisci preparazioni compatibili', {exact:true}).click();
  await expect(page).toHaveTitle('Preparazioni · EGI');
  await page.locator('[name="title"]').fill('Browser overlap');
  await page.locator('[name="parent"][value="'+PID+'"]').check();
@@ -142,6 +144,7 @@ test('library union controls remain readable in a narrow viewport',async({page})
 });
 test('union keeps parent selection beyond the displayed library page',async({page})=>{
  await page.goto('/community/preparazioni?limit=1');
+ await page.getByText('Unisci preparazioni compatibili', {exact:true}).click();
  await page.getByRole('textbox',{name:'Nome della nuova preparazione',exact:true}).fill('Across pages');
  await page.getByRole('button',{name:'Altre preparazioni di lavoro',exact:true}).click();
  await page.getByLabel('Includi Context aggregate',{exact:true}).check();
@@ -155,6 +158,7 @@ test('library actions stack without broken labels at 320px and 200 percent text'
  await page.addInitScript(()=>globalThis.localStorage.setItem('egi-text-zoom','200'));
  await page.setViewportSize({width:320,height:844});
  await page.goto('/community/preparazioni?limit=1');
+ await page.getByText('Unisci preparazioni compatibili', {exact:true}).click();
  const action=page.locator('.preparation-line-action').first();
  await expect(action).toHaveText('Apri →');
  const boxes=await action.evaluate(node=>{

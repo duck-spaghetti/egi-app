@@ -39,6 +39,7 @@ test('desktop visibility persists through actual library detail and archive', as
 test('mobile keeps the drawer and focus when B refuses leaving an unfinished union', async ({page}) => {
   await page.setViewportSize({width: 390, height: 844});
   await page.goto(LIBRARY);
+  await page.getByText('Unisci preparazioni compatibili', {exact:true}).click();
   await page.locator('[name="title"]').fill('Intenzione non confermata');
   await page.locator('[data-nav-toggle]').click();
   const link = page.locator('#community-navigation').getByRole('link', {name: 'Home', exact: true});
