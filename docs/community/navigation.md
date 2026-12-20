@@ -613,3 +613,11 @@ unchanged. Decisions are still taken and saved in the editor (`/api/queue/draft`
   subsets and the problem index; the table stays behind "Torna alla tabella".
 - Reports reach catalogues only once catalogues are composed from preparations
   (M2b); today the queue reads preparations.
+
+## Shared navigation bar — 20 December2026
+
+The full EGI Community brand is placed next to the menu toggle in one full-width
+sticky toolbar. The sidebar begins below that toolbar on desktop and mobile;
+its offset follows the measured toolbar bottom after text resizing, wrapping
+and scrolling. Mobile focus starts on the panel close button and remains trapped
+in the panel until closing.

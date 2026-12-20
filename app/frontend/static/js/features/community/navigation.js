@@ -6,6 +6,19 @@ export function mountCommunityNavigation(root = document, view = window) {
   const backdrop = root.querySelector('[data-nav-backdrop]');
   if (!panel || !toggle || !close || !backdrop) return null;
   const html = root.documentElement;
+  const toolbar = root.querySelector('.egi-workspace-toolbar');
+  /** Keep the menu below the actual shared bar, including zoom, wrapping and scroll. */
+  function toolbarOffset() {
+    if (!toolbar?.getBoundingClientRect || !root.documentElement.style?.setProperty) return;
+    root.documentElement.style.setProperty('--egi-toolbar-bottom', Math.max(0, Math.ceil(toolbar.getBoundingClientRect().bottom)) + 'px');
+  }
+  if (toolbar) {
+    if (typeof view.ResizeObserver === 'function') new view.ResizeObserver(toolbarOffset).observe(toolbar);
+    view.addEventListener('resize', toolbarOffset);
+    view.addEventListener('scroll', toolbarOffset, {passive: true});
+    toolbarOffset();
+  }
+
   if (view.location.pathname === '/community/catalogo' && new URLSearchParams(view.location.search).get('vista') === 'dati') {
     const fragment = view.location.hash.slice(1) || 'catalogo';
     for (const link of panel.querySelectorAll('[data-nav-fragment]')) {

@@ -6,11 +6,10 @@
 <link rel="stylesheet" href="/static/community/navigation.css">
 <div class="egi-workspace-toolbar">
   <button type="button" class="egi-nav-toggle" aria-controls="community-navigation" aria-expanded="true" data-nav-toggle data-open-label="Apri navigazione" data-close-label="Chiudi navigazione" aria-label="Apri navigazione" title="Apri navigazione"><svg class="egi-nav-icon" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
-  <span>EGI Community</span>
+  <a class="egi-mark" href="/community{{ follow }}"><img src="/static/assets/icons/egi-wordmark.svg" alt="EGI">Community</a>
 </div>
 <div class="egi-nav-backdrop" data-nav-backdrop hidden></div>
 <aside class="egi-nav" id="community-navigation" aria-label="Navigazione EGI Community" tabindex="-1">
-  <a class="egi-mark" href="/community{{ follow }}"><img src="/static/assets/icons/egi-wordmark.svg" alt="EGI">Community</a>
   <button type="button" class="egi-nav-close" data-nav-close>Chiudi navigazione</button>
   {% macro entry(label, url, key='', active=false, fragment='', symbol='') %}
     {% set destination = destinations.get(key, {}) if key else {} %}

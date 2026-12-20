@@ -91,11 +91,11 @@ test('mobile focus, escape, transient close and viewport preferences', async ({p
   await expect(panel).not.toBeVisible();
   await toggle.click();
   await expect(panel).toHaveAttribute('role', 'dialog');
-  await expect(panel.locator('.egi-mark')).toBeFocused();
+  await expect(panel.locator('[data-nav-close]')).toBeFocused();
   await page.keyboard.press('Shift+Tab');
   await expect(panel.locator('.map-return')).toBeFocused();
   await page.keyboard.press('Tab');
-  await expect(panel.locator('.egi-mark')).toBeFocused();
+  await expect(panel.locator('[data-nav-close]')).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(panel).not.toBeVisible();
   await expect(toggle).toBeFocused();
@@ -296,7 +296,9 @@ for (const route of ['/community/catalogo', '/community/foglio']) {
     await expect(page.locator('#community-navigation')).toBeVisible();
     const panel = await page.locator('#community-navigation').boundingBox();
     const toolbar = await page.locator('.egi-workspace-toolbar').boundingBox();
-    expect(toolbar.x).toBeGreaterThanOrEqual(panel.x + panel.width - 1);
+    expect(toolbar.x).toBeGreaterThanOrEqual(-1);
+    expect(toolbar.x).toBeLessThanOrEqual(1);
+    expect(panel.y).toBeGreaterThanOrEqual(toolbar.y + toolbar.height - 1);
     await page.setViewportSize({width: 390, height: 844});
     await page.locator('[data-nav-toggle]').click();
     await expect(page.locator('#community-navigation')).toHaveAttribute('aria-modal', 'true');
@@ -1053,3 +1055,29 @@ test('Consulta switches views, jumps by letter and opens details', async ({page}
   await page.locator('[data-search]').fill('biblioteca');
   await expect(results.locator('tbody tr[role=button]')).toHaveCount(1);
 });
+
+for (const width of [1280, 390]) {
+  test(`Community brand shares the full-width bar and the menu starts below it at ${width}px`, async ({page}) => {
+    await page.setViewportSize({width, height: 900});
+    await page.goto('/community');
+    const toolbar = page.locator('.egi-workspace-toolbar');
+    const panel = page.locator('#community-navigation');
+    const toggle = page.locator('[data-nav-toggle]');
+    await expect(toolbar.locator('.egi-mark img')).toHaveAttribute('alt', 'EGI');
+    await expect(panel.locator('.egi-mark')).toHaveCount(0);
+    if (await toggle.getAttribute('aria-expanded') === 'false') await toggle.click();
+    await expect(panel).toBeVisible();
+    const buttonBox = await toggle.boundingBox();
+    const brandBox = await toolbar.locator('.egi-mark').boundingBox();
+    expect(brandBox.x).toBeGreaterThanOrEqual(buttonBox.x + buttonBox.width);
+    const bar = await toolbar.boundingBox();
+    expect(Math.abs(bar.x)).toBeLessThanOrEqual(1);
+    const documentWidth = await page.evaluate(() => document.documentElement.clientWidth);
+    expect(Math.abs(bar.width - documentWidth)).toBeLessThanOrEqual(1);
+    await expect.poll(async () => {
+      const a = await panel.boundingBox(), b = await toolbar.boundingBox();
+      return a.y >= b.y + b.height - 1;
+    }).toBe(true);
+    await page.keyboard.press('Escape');
+  });
+}
