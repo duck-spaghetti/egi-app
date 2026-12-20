@@ -105,7 +105,7 @@ export function openWorksheet(root, status) {
     const data = await request(workspace + '/edizioni');
     if (generation !== epoch) return;
     editions = data.editions;
-    status.textContent = editions.length ? '' : 'Nessun file associato a questo Foglio.';
+    if (!editions.length) status.textContent = 'Nessun file associato a questo Foglio.';
     list.replaceChildren(...editions.map(item => new Option(
       new Date(item.received_at).toLocaleString('it-IT') + ' · ' + item.edition_id.slice(0, 8), item.edition_id)));
     if (editions.some(item => item.edition_id === id)) list.value = id;
