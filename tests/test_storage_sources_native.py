@@ -11,7 +11,7 @@ import psycopg
 
 from egi_archive.objects import S3Objects, ArchiveError
 from sync.archive_flows import ArchiveFlows, ArchiveScope
-from sync.source_archive import SourceArchive
+from importers.source_archive import SourceArchive
 from test_storage_flow_native import SyntheticSDK
 
 

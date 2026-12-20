@@ -4,11 +4,11 @@
     "name": "storage importer",
     "environment": "EGI_STORAGE_IMPORTER_SOURCE",
     "path": "../egi-importer",
-    "revision": "95517d290eba56a6d0f1c1ac53e40d2f3a0ac821"
+    "revision": "4dcf8e64dd26e5d6f1fa34318e3b72c7657757e1"
   },
   "wheel": {
     "environment": "EGI_STORAGE_IMPORTER_WHEEL",
     "path": ".local/artifacts/egi_importer-0.6.0-py3-none-any.whl",
-    "sha256": "f0f0c724c29aa4456d56b4747364342bf263ee060d7ee3cb3a8d2ca54edf4706"
+    "sha256": "e122bb4fc8404763ccee44b98762c07a88b1624931c939f44231d5f04d0bd8c6"
   }
 }
