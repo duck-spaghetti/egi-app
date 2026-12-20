@@ -1,5 +1,6 @@
 """Build and verify the pinned Storage importer wheel from a clean Git archive."""
 import argparse
+from datetime import datetime, timezone
 import hashlib
 import io
 import json
@@ -9,10 +10,24 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import zipfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
 from devchecks.integration import provider
 
+
+
+def canonical_wheel(path, epoch):
+    """Keep package bytes while fixing ZIP metadata and avoiding host zlib variation."""
+    stamp = datetime.fromtimestamp(int(epoch), timezone.utc).timetuple()[:6]
+    result = io.BytesIO()
+    with zipfile.ZipFile(path) as source, zipfile.ZipFile(result, 'w', compression=zipfile.ZIP_STORED) as target:
+        for name in sorted(source.namelist()):
+            info = zipfile.ZipInfo(name, date_time=stamp)
+            info.create_system = 3
+            info.external_attr = (0o40755 if name.endswith('/') else 0o100644) << 16
+            target.writestr(info, source.read(name))
+    path.write_bytes(result.getvalue())
 
 def main():
     """Use declared existing build tools and require the reproducible artifact digest."""
@@ -33,6 +48,7 @@ def main():
                         '--wheel-dir', str(destination), str(staging)],
                        env=dict(os.environ, SOURCE_DATE_EPOCH=policy['wheel']['source_date_epoch']), check=True)
     wheel = destination / Path(policy['wheel']['path']).name
+    canonical_wheel(wheel, policy['wheel']['source_date_epoch'])
     digest = hashlib.sha256(wheel.read_bytes()).hexdigest()
     if digest != policy['wheel']['sha256']:
         raise ValueError('Rebuilt Storage wheel digest mismatch: ' + digest)

@@ -110,3 +110,8 @@ The CI composition checks out Storage separately from the historical transport
 fixture, installs its declared storage extra and local Restic, and selects PG tools
 through EGI_PG_BIN. Remote CI execution requires separately authorized publication
 of all pinned source revisions.
+
+Wheel ZIP metadata and member ordering are canonicalized after the build;
+members use ZIP_STORED so different host zlib versions cannot alter the artifact
+digest. Package members and RECORD bytes remain unchanged. The pinned digest is
+checked after canonicalization; no alternate digest or verification bypass exists.
