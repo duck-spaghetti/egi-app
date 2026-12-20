@@ -1142,6 +1142,8 @@ for(const [width,language] of [[320,'ar'],[675,'it'],[1024,'en']]){
    await route.fulfill({response,json:choices.map(([slug,label,color],i)=>({...structuredClone(first),id:'00000000-0000-0000-0000-'+String(i+1).padStart(12,'0'),service_title:'Servizio '+i,needs:[slug],offers:[],category:{...first.category,id:i+1,slug,label,color}}))});
   });
   await openMap(page,language);await page.locator('#view-toggle').press('End');
+  // Measure the fully expanded drawer, not its temporary max-height during motion.
+  await page.locator('#service-drawer').evaluate(el=>Promise.all(el.getAnimations().map(animation=>animation.finished)));
   const bar=page.locator('#list-categories'),explore=bar.locator('#explore-categories'),tags=bar.locator('[data-need]');
   await expect(explore).toHaveAttribute('aria-pressed','true');await expect(tags).toHaveCount(7);await expect(page.locator('#list-count')).toHaveText('7');
   await expect(page.locator('#list-title')).toHaveClass(/sr-only/);await expect(page.locator('.list-header .list-toolbar,.list-header .list-filter-btn,.list-header #reference-status')).toHaveCount(0);
