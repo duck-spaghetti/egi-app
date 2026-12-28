@@ -16,3 +16,13 @@ test('both values survive substitutions, whitespace, repetitions and long fields
   assert.equal(without('del'),b)
  }
 })
+
+test('prestations are compared as whole labels',()=>{
+ assert.deepEqual(changes(['Cure mediche e farmaci','Ginecologia'],['Salute mentale','Ginecologia']),[
+  {kind:'del',text:'Cure mediche e farmaci'},{kind:'ins',text:'Salute mentale'},{kind:'same',text:'Ginecologia'}])
+})
+test('each schedule stays separate, including adjacent additions and internal dots',()=>{
+ const kept='Psicologia · lunedì 15:30', old='Consultorio aperto lunedì 15:30', added=['Apertura lunedì 9–19','Apertura venerdì 15–19']
+ assert.deepEqual(changes([kept,old],[kept,...added]),[
+  {kind:'same',text:kept},{kind:'del',text:old},...added.map(text=>({kind:'ins',text}))])
+})

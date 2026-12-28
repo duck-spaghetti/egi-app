@@ -56,6 +56,11 @@ body:not([data-page=preparazioni]) .box p{color:#4e4b47}
 .byline{display:flex;align-items:center;gap:8px;margin-bottom:8px;line-height:1.35}
 .avatar{display:grid;place-items:center;flex:none;width:26px;height:26px;border-radius:50%;background:hsl(var(--hue) 40% 32%);color:white;font:650 13px "IBM Plex Sans",sans-serif}
 .diffText{white-space:pre-wrap;line-height:1.65}
+.diffLabels{display:flex;flex-wrap:wrap;gap:6px}
+.diffSchedules{display:grid;gap:6px}
+.diffText:is(.diffLabels,.diffSchedules)>*{padding:3px 8px;border-radius:6px;overflow-wrap:anywhere;line-height:1.45}
+.diffLabels span{background:#eeeae0}
+.diffText:not(.diffLabels,.diffSchedules) del+ins{margin-inline-start:.25em}
 .delta del,.delta ins{display:inline;background:#fbe2e2;color:#772627;border-radius:3px;box-decoration-break:clone}
 .delta ins{background:#def4e5;color:#194930;text-decoration:none}
 .decision{position:sticky;bottom:0;background:white;display:flex;align-items:center;justify-content:flex-end;gap:9px;padding:12px 0;border-top:1px solid var(--line);margin-top:16px}
@@ -67,7 +72,7 @@ body{--side:58px}
 body.expanded{--side:207px}
 body>header.topbar{position:sticky;top:0;z-index:1100;gap:14px;padding:0 20px 0 11px;background:var(--paper);height:60px;white-space:nowrap;font-size:14px}
 .topbar .brand img{width:42px}
-.topbar .brand span{font-size:17px}
+.topbar .brand span{font:700 12px/1.2 "IBM Plex Sans",sans-serif;text-transform:uppercase;letter-spacing:.1em;color:var(--green)}
 .topbar .crumb{color:#958e80}
 .topbar strong{overflow:hidden;text-overflow:ellipsis}
 .topbar small{margin-left:auto;color:var(--muted);font-size:13px}

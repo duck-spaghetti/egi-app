@@ -2,15 +2,20 @@
 const tokens = text => String(text ?? '').match(/[\p{L}\p{M}\p{N}]+|\s+|./gu) || []
 
 export function changes(before, after) {
- const a=tokens(before), b=tokens(after), parts=[]
+ const rows=Array.isArray(before) && Array.isArray(after)
+ const a=rows?before:tokens(before), b=rows?after:tokens(after), parts=[]
  function push(kind,text){
   if(!text)return
-  if(parts.at(-1)?.kind===kind)parts.at(-1).text+=text
+  if(!rows && parts.at(-1)?.kind===kind)parts.at(-1).text+=text
   else parts.push({kind,text})
+ }
+ function range(kind,values){
+  if(rows)values.forEach(value=>push(kind,value))
+  else push(kind,values.join(''))
  }
  let i=0,m=a.length,n=b.length
  while(i<m && i<n && a[i]===b[i])i++
- push('same',a.slice(0,i).join(''))
+ range('same',a.slice(0,i))
  while(m>i && n>i && a[m-1]===b[n-1]){m--;n--}
  let j=i
  // Bound memory for long unrelated fields, retaining the shared prefix and suffix.
@@ -29,8 +34,8 @@ export function changes(before, after) {
    else push('ins',b[j++])
   }
  }
- push('del',a.slice(i,m).join(''))
- push('ins',b.slice(j,n).join(''))
- push('same',a.slice(m).join(''))
+ range('del',a.slice(i,m))
+ range('ins',b.slice(j,n))
+ range('same',a.slice(m))
  return parts
 }

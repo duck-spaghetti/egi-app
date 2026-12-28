@@ -17,6 +17,10 @@ python -m uvicorn community.main:app --host 127.0.0.1 --port 56426 --no-proxy-he
 python -m uvicorn community.main:desk --host 127.0.0.1 --port 56425 --no-proxy-headers
 ```
 
+- The sidebar links to /map. In standalone mode this redirects to the canonical
+  Map at http://127.0.0.1:4348/map by default. Set COMMUNITY_MAP_URL for a different origin.
+- Moderation compares whole labels for prestations and whole rows for schedules.
+  Free text retains word-level highlighting.
 - Visitors can browse active releases selected by public_version at
   /community/cataloghi and submit at /community/segnala. PostGIS assigns reports
   to covering inboxes or the general inbox.

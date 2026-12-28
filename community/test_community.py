@@ -14,6 +14,13 @@ route="/api/community/segnalazioni"
 
 
 class Visibility(unittest.TestCase):
+    def test_map_return(self):
+        for client in (public, private):
+            self.assertIn('href="/map"', client.get("/community/segnala").text)
+            response = client.get("/map", follow_redirects=False)
+            self.assertEqual(response.status_code, 307)
+            self.assertEqual(response.headers["location"], os.getenv("COMMUNITY_MAP_URL", "http://127.0.0.1:4348/map"))
+
     def test_shared_service_icons(self):
         for client in (public, private):
             for icon in ("categories/istruzione", "categories/multiservizi",
