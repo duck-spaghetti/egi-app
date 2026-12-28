@@ -1,0 +1,151 @@
+/* Worksheet controls share the native type and palette. */
+.recent{margin:18px 0;padding:10px 16px;border:1px solid var(--line);border-radius:11px;background:var(--paper)}
+.local{background:#eee9df;padding:4px 10px;border-radius:20px;font-weight:550}
+.sheet{--sage:#205e50;--wash:#e7f2eb;--edge:#e5e1d9;--ochre:#865000}
+.sheet .sheetTop{padding:11px 20px 9px}
+.sheet .sheetTop h1{font-size:24px}
+.sheet .sheetTop small{display:block;margin:3px 0 0 42px;font-size:13px}
+.sheet .sheetTop .guided{background:var(--wash);color:var(--sage);border-color:#b3cec4}
+.sheet .guide{margin:0 20px 8px;padding:9px 14px;border:1px solid #e8ddcb;border-left:3px solid #a3492d;background:#f4efe5}
+.sheet .guide small{margin-top:2px;font-size:13px}
+.sheet .tools{padding:7px 18px;background:white;border-top:1px solid var(--edge)}
+.sheet .tools input[type=search]{flex:1;max-width:290px;min-width:100px}
+.sheet .tools .tabs{background:#f4f2ee}
+.sheet .tools .tabs button{font-weight:550}
+.sheet .filters{padding:8px 10px;width:210px;background:#fcfbf8}
+.sheet .filters h3{margin:0 0 0 8px;font-size:14px}
+.sheet .filters button{padding:8px 9px;font-size:13px;align-items:center;min-height:34px}
+.sheet .filters .close{width:30px;justify-content:center;min-height:28px;padding:2px;font-size:18px}
+.sheet .filters button.on{background:var(--wash);color:var(--sage);box-shadow:none;font-weight:650}
+.sheet .filters button i{display:inline-block;width:19px;color:#865000;font-style:normal;font-weight:600}
+.sheet .filters button[data-action="group:ready"] i{color:var(--sage)}
+.sheet .filters .eyebrow{margin:12px 6px 5px;padding-top:13px;border-top:1px solid var(--edge);text-transform:uppercase;letter-spacing:1.2px;font-size:10px;color:var(--muted);font-weight:650}
+.sheet .filters b{font-size:13px;font-weight:550}
+.sheet .filters .lastCheck{font-size:12px;margin:3px 4px;padding-block:6px;border:0}
+.sheet .grid :is(td,th){border-color:var(--edge);font-size:13px}
+.sheet .grid th,.sheet .grid th button{background:#f5f4f0;color:#363a35;font-weight:600}
+.sheet .grid th button{min-height:24px;padding:2px;display:block;text-align:left}
+.grid .quality{display:block;font-weight:450;font-size:11px;color:var(--ochre)}
+.sheet .grid .pairBar td{background:#f2efe9;border-color:var(--edge)}
+.sheet .pairBar td>div{color:#594734}
+.sheet .pairBar button{background:white;border:1px solid #c8bfb0}
+.sheet .grid td.attention{background:#fff5df;box-shadow:inset 3px 0 #e7b958}
+.sheet .grid tr.focus td{background:var(--wash)}
+.sheet .grid tr.focus td.name{box-shadow:inset 0 0 0 2px var(--sage)}
+.sheet .grid .valueTag{overflow:hidden;white-space:nowrap;max-width:100%;margin:0;background:transparent;padding:0 2px;line-height:1.55}
+.sheet .grid .valueTag span{overflow:hidden;text-overflow:ellipsis}
+.sheet .grid .tags{gap:0}
+.sheet .grid .tags small{font-size:11px;color:#865000}
+
+.sheet .grid .peek:focus-visible{outline:2px solid var(--sage);outline-offset:1px}
+.sheet .grid td.followUp,.grid small.followUp{color:#793704}
+.sheet .detail{width:clamp(312px,28vw,406px);background:#fff}
+.sheet .detail .editTop{background:white;margin-bottom:0;border-bottom:0;color:#665d52;font-size:12px}
+.panelTabs{display:flex;gap:14px;border-bottom:1px solid var(--edge);margin:0 -16px 14px;padding:0 16px}
+.panelTabs button{border:0;border-bottom:3px solid transparent;border-radius:0;padding:5px 3px;font-size:13px;color:var(--muted)}
+.panelTabs button.on{color:var(--sage);border-color:var(--sage)}
+.sheetPanel h2{font-size:19px;line-height:1.2;margin:7px 0 11px}
+.sheetPanel h3{font-size:15px;margin-top:16px}
+.shortWhy,.residual{background:#fff5df;border-radius:8px;font-size:13px;color:#754712;padding:9px 10px}
+.sheetPanel button{font-size:13px;min-height:32px;padding:6px 10px}
+.sheetPanel .panelActions{margin:12px 0 6px;gap:5px}
+.sheetPanel .uncertain{padding:3px 0 7px;font-size:12px;color:#7a4129}
+.sheetPanel button.fact{display:block;border-radius:0;white-space:normal;text-align:left;padding:9px 4px;width:100%;border:0;border-top:1px solid var(--edge);font-weight:500;overflow-wrap:anywhere}
+.fact.current{background:var(--wash)}
+.fact small,.quote small,.matrixBox small,.historyLine small{display:block;color:#71695d;font-weight:450;margin-bottom:3px}
+.fact small span{float:right;font-size:16px}
+.sheetPanel .quote{padding:10px;background:#eef4f9;color:#26435b;margin:10px 0;border-radius:7px;font-size:13px}
+.sheetPanel blockquote,.matrixBox blockquote{margin:5px 0;padding:4px 0;white-space:pre-line}
+.sheetPanel .peerLink{display:block;padding:4px 0;font-weight:550}
+.sheetPanel .shareSummary{margin-bottom:15px}
+.sheetPanel .actions{background:white}
+.matrixDialog{width:min(96vw,1060px)}
+.matrixBox{overflow:auto;max-height:65vh}
+.matrixBox :is(th,td){min-width:175px;max-width:300px;white-space:normal;overflow-wrap:anywhere;vertical-align:top}
+.matrixBox td:first-child{background:#f6f4ee;font-weight:550}
+.matrixBox td b{font-size:12px;color:#865000}
+.matrixBox tbody td:not(:first-child){color:#26435b}
+.pairFacts h3{font-size:14px;margin:14px 0 6px}
+.nativeService button.fieldRef,.detail button.fieldRef,.pairDialog button.fieldRef{background:transparent;font-weight:400;vertical-align:super;padding:1px 3px;margin:0;font-size:11px;color:#684933;min-height:20px}
+@media(max-width:1100px){
+ .sheet .filters{width:188px;padding-inline:6px}
+ .sheet .filters button{padding-inline:6px}
+ .sheet .filters button i{width:15px}
+ .sheet .sheetTop small{margin-left:0}
+}
+@media(max-width:899px){
+ .sheet .workspace{position:relative}
+ .sheet .filters,.sheet .detail{position:absolute;inset:0 auto 0 0;width:min(100%,345px);z-index:8;box-shadow:0 3px 14px #231d1622}
+ .sheet .detail{left:auto;right:0}
+ .sheet .filters{width:min(90%,265px);z-index:9}
+ .sheet .guide{gap:5px;margin:0 8px 4px;padding:6px 8px}
+ .sheet .sheetTop,.sheet .tools{padding:6px 9px;gap:5px}
+ .sheet .sheetTop h1{font-size:19px}
+ .sheet .sheetTop button{min-height:30px;font-size:12px;padding:4px 7px}
+}
+@media(max-width:650px){
+ .sheet .tools{flex-wrap:nowrap;overflow-x:auto}
+ .sheet .tools>*{flex-shrink:0}
+ .sheet .tools input[type=search]{min-width:125px}
+ .sheet .sheetTop .row{gap:4px}
+ .sheet .sheetTop small{font-size:12px}
+ .sheet .guide{font-size:12px;flex-wrap:nowrap}
+ .sheet .guide button.plain,.foot span:last-child{display:none}
+ .sheet .guide .primary{padding:6px;white-space:normal;max-width:125px}
+ .sheet .detail,.sheet .filters{position:fixed;inset:60px 0 0 auto;width:100%;max-width:none;z-index:10}
+ .sheet .filters{right:auto;left:0}
+ .foot{padding:4px 10px}
+ .sheet .grid .release .name{position:sticky;left:var(--pin);z-index:2}
+ .sheet .grid table.release .name{max-width:115px}
+ .sheet .grid .release .name .cut{font-size:12px}
+ .sheet .grid table.release td.name{padding-right:32px}
+ .sheet .tools .tabs button{padding-inline:6px;font-size:12px}
+ .sheet .filters button{min-height:40px}
+}
+.taskLine{padding:7px;border-top:1px solid var(--edge,#e5e1d9);flex-wrap:wrap}
+.taskLine a{font-size:14px}
+.mappingRow{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.mappingRow small{display:block;color:var(--muted);font-weight:400}
+#mappingPreview{padding:12px 14px;background:#e8f2ed;border-radius:8px;margin:12px 0;overflow-wrap:anywhere}
+.geoPlan .catalogMap{height:245px;position:relative;overflow:hidden;border-radius:9px}
+.geoPlan .catalogDot{width:13px;height:13px;min-height:0;border-radius:50%;border:2px solid white;padding:0;background:#79746b;box-shadow:0 1px 5px #0004}
+.geoPlan .catalogDot[data-changed=true]{background:#ae4224;z-index:1}
+.geoPlan p span{color:#943619;font-weight:600}
+.geoPlan .maplibregl-popup-content{white-space:pre-line;max-height:160px;overflow:auto;padding-right:25px}
+.geoPlan .maplibregl-popup{z-index:2}
+.geoPlan .maplibregl-popup-close-button{padding:2px;width:22px;min-height:22px}
+@media(max-width:650px){.geoPlan .catalogMap{height:205px}.taskLine{gap:4px}.sheet .guide{max-height:70px;overflow:auto}}
+@media(max-width:650px){
+ body>header{gap:7px;overflow:hidden;padding-inline:6px}
+ body>header nav{flex:1;min-width:0;gap:12px;overflow-x:auto}
+ body>header nav a{font-size:12px;flex-shrink:0}
+ .sheet .sheetTop{display:block}
+ .sheet .sheetTop>div:first-child{width:100%}
+ .sheet .sheetTop>.row{margin-top:7px;justify-content:space-between}
+ .sheet .sheetTop small{display:block;white-space:normal;margin:3px 0}
+ .sheet .sheetTop .close{min-width:30px}
+ .sheet .sheetTop h1{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+ dialog.pairDialog label.pairSelect{display:block;white-space:normal}
+ dialog.pairDialog label.pairSelect select{display:block;max-width:100%;margin-top:4px;text-overflow:ellipsis}
+ dialog.pairDialog .actions{gap:4px}
+ dialog.pairDialog .actions button{font-size:12px;padding:6px}
+ .sheet .tools{flex-wrap:wrap}
+ .sheet .tools .tabs{flex:1}
+ .sheet .tools .tabs button{flex:1}
+ .sheet .tools input[type=search]{max-width:none;flex-basis:128px}
+ .sheet .tools .grow{display:none}
+}
+
+.sheet .guide[hidden]{display:none}
+.shortcuts{margin:18px 0;padding:12px 18px;display:flex;align-items:baseline;gap:14px;justify-content:space-between;background:#fff;border:1px solid var(--line);border-radius:12px}
+.shortcuts details{flex:1;margin:0;padding:0;border:none}
+.shortcuts summary{font-weight:600}
+.shortcuts p,.sourceJump small{display:block;color:var(--muted);font-size:13px}
+.shortcuts .sourceJump{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:12px 4px;margin-top:8px;border-top:1px solid var(--line)}
+.sourceJump span+span{flex-shrink:0;color:var(--green)}
+.sheet .filters>div:first-child{position:sticky;top:-8px;background:#fcfbf8;z-index:1}
+@media(max-width:720px){.shortcuts{display:block}.shortcuts>a{display:block;margin-top:10px}.recent{flex-wrap:wrap}}
+
+/* Contain resize handles in their scrolling header below the frozen columns. */
+.sheet .grid thead th:not(.fixed){isolation:isolate}
+.sheet .grid thead th.fixed{z-index:5}

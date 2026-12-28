@@ -26,6 +26,9 @@ These features have different runtime and database prerequisites. The opt-in loc
 Community workspace and the ordinary application have different access boundaries;
 their availability here does not mean they are enabled on a public service.
 
+The [standalone Community r0.22 preview](community/README.md) has its own local
+entrypoints and a [proposed integration roadmap](docs/community/roadmap-r022.md).
+
 ## How the project fits together
 
 | Component | Responsibility |

@@ -1,0 +1,219 @@
+{
+  "edition": "2026-12-24.4",
+  "profiles": [
+    {
+      "requires": [
+        "extended_data",
+        "acquisition",
+        "site_page",
+        "address",
+        "name",
+        "kml_path"
+      ],
+      "adapter": "course_directory",
+      "source": "Scuole Migranti",
+      "edition": "22/12/2026",
+      "hash": "0d41a67c230c390ab0b17af3741d31d815dfd1d1e445c50aef7e29825d40bffd"
+    },
+    {
+      "requires": [
+        "sezione",
+        "indice",
+        "address",
+        "Contatti",
+        "name",
+        "Link"
+      ],
+      "adapter": "course_directory",
+      "source": "Scuole Migranti",
+      "edition": "12/12/2026",
+      "hash": "ba0a4ea795770c46255eb9f81b4d7f87f58e035addf660e1330f006a82459de8"
+    },
+    {
+      "requires": [
+        "posizione",
+        "identifier",
+        "nome",
+        "tipologia",
+        "prestazioni",
+        "bisogno"
+      ],
+      "adapter": "service_directory",
+      "source": "Helpinet",
+      "edition": "12/12/2026",
+      "hash": "6c557b388ed33559bae6b72b6cefe1d5e266e8a54b2607c730c4272a96269054",
+      "companion": "6530043f39eff7cc4e0df7523cd3dbcbfe420791d9bdd10940e022b3193ab98f"
+    }
+  ],
+  "aliases": {
+    "Corsi di italiano": "Italiano",
+    "Doccia": "Docce",
+    "Pranzo": "Pasti pronti",
+    "Cena": "Pasti pronti",
+    "Colazione": "Pasti pronti",
+    "Pasto da asporto": "Pasti pronti",
+    "Pacchi alimentari": "Generi alimentari",
+    "Kit igienico": "Prodotti per l’igiene",
+    "Vestiti": "Abbigliamento e scarpe",
+    "Sostegno scolastico": "Sostegno allo studio",
+    "Consulenza legale": "Consulenza e assistenza legale",
+    "Servizio legale": "Consulenza e assistenza legale",
+    "Curriculum Vitae": "CV e candidature",
+    "Ascolto": "Ascolto e primo contatto",
+    "Supporto lavoro": "Supporto al lavoro",
+    "Medicina generale": "Visita di medicina generale",
+    "Pediatria": "Visita pediatrica",
+    "Ginecologia": "Visita ginecologica",
+    "Dentista": "Visita dentistica",
+    "Cardiologia": "Visita cardiologica",
+    "Medicina specialistica": "Visita specialistica",
+    "Ostetricia": "Visita ostetrica",
+    "Psichiatria": "Visita psichiatrica",
+    "Distribuzione profilattici": "Distribuzione di profilattici",
+    "Distribuzione materiale sterile": "Distribuzione di materiale sterile",
+    "Rimpatrio Volontario Assistito": "Ritorno volontario assistito"
+  },
+  "suggest": {
+    "Distribuzione generi alimentari": "Generi alimentari",
+    "Mensa sociale": "Pasti pronti",
+    "Supporto richiesta documenti": "Documenti e pratiche amministrative",
+    "Supporto Permesso di Soggiorno": "Permessi di soggiorno e protezione internazionale",
+    "Avvocato": "Consulenza e assistenza legale",
+    "Colloquio di primo contatto": "Ascolto e primo contatto",
+    "Corsi Formazione Lavoro": "Formazione professionale",
+    "Accoglienza notturna": "Accoglienza",
+    "Accoglienza h24": "Accoglienza"
+  },
+  "fields": {
+    "name": [
+      "servizio",
+      "offerta",
+      "nome servizio",
+      "service",
+      "name",
+      "nome"
+    ],
+    "organization": [
+      "organizzazione",
+      "ente",
+      "organization"
+    ],
+    "address": [
+      "indirizzo",
+      "address",
+      "indirizzo_fonte"
+    ],
+    "street": [
+      "via",
+      "street"
+    ],
+    "number": [
+      "civico",
+      "civic"
+    ],
+    "city": [
+      "comune",
+      "city",
+      "citta"
+    ],
+    "phone": [
+      "telefono",
+      "phone"
+    ],
+    "email": [
+      "email"
+    ],
+    "site": [
+      "sito",
+      "url"
+    ],
+    "place": [
+      "luogo",
+      "place"
+    ],
+    "hours": [
+      "orari",
+      "hours"
+    ],
+    "access": [
+      "accesso",
+      "access"
+    ],
+    "labels": [
+      "prestazione",
+      "prestazioni",
+      "performance"
+    ],
+    "description": [
+      "descrizione",
+      "description"
+    ],
+    "identity": [
+      "id",
+      "identifier"
+    ],
+    "cost": [
+      "costi"
+    ],
+    "audience": [
+      "destinatari"
+    ]
+  },
+  "streets": {
+    "Via Vittorio Amedeo II": "Via Vittorio Amedeo Secondo",
+    "Via Conteverde": "Via Conte Verde"
+  },
+  "guide": {
+    "editions": {
+      "f6e04761f8f01580ddcfe95bc9e605b04269783d79183fc6bf3d6cdabd5e7b98": "dormire",
+      "38a53554b53ce01c3fc9e9ad7445f505f0bbb6985cf635403335b231dc0d11af": "mangiare",
+      "86fe8f46987042d61c7e66f486d944f5a06808be74d389900e03aa81467e36a3": "lavarsi",
+      "9f36e4a668991b79f066443dc35a0c8ce1c2185d68835aa4eb7a2a1bf24c9ec8": "trasporti",
+      "1bdac2470ca232b630fe37ad7f196e548a1608a88eb1e74cb9248219bed47eb1": "casa",
+      "bc8c1e18ce6a0b874037cba10d03ebe85fef757ffaac9d2adf4567180e667ea8": "giudiziari",
+      "92b2833cbf71645a0aecf6b33686612c972e236578798b9f1776f71d8dd56af2": "curarsi",
+      "f93dc32e81f20fa89c07411e996d55adb643868ee117a0b13a60a71575437641": "pensioni",
+      "74cbc0dc85c12a79040f30bd430e7bcb549d4d38d31890c2173c3d88f67da551": "lavoro",
+      "dc381d7a4811d10127712df5374f2da4872e8b6005ea65e30210bd8ee5288b70": "ascolto",
+      "af63697686fa8b40d8c83fc7f763076d8c99b637c056a386b39a442f9c87466d": "documenti",
+      "b42566237a05d8340b788e6b1102d44c86bf98eaf2641475a6b0b0e3239adbe4": "sanita",
+      "fd690ef645fa78c55f9c6a96df23326c031d2a9b6a4f0f298bb8eefbf2b12c8f": "immigrati"
+    },
+    "service": {
+      "doccia": "Docce",
+      "vestiti": "Abbigliamento e scarpe",
+      "dentista": "Visita dentistica",
+      "lavanderia": "Lavanderia",
+      "barbiere": "Barbiere",
+      "specialistiche": "Visita specialistica",
+      "legale": "Consulenza e assistenza legale"
+    },
+    "tag": {
+      "lavarsi": {
+        "doccia": "Docce",
+        "barbiere": "Barbiere",
+        "lavanderia": "Lavanderia",
+        "vestiti": "Abbigliamento e scarpe",
+        "colazione": "Pasti pronti"
+      },
+      "mangiare": {
+        "mensa": "Pasti pronti",
+        "colazione": "Pasti pronti"
+      },
+      "pensioni": {
+        "patronato": "CAF e patronato"
+      },
+      "ascolto": {
+        "centro ascolto": "Ascolto e primo contatto",
+        "ascolto": "Ascolto e primo contatto"
+      },
+      "immigrati": {
+        "corsi di italiano": "Italiano",
+        "scuola italiano": "Italiano"
+      },
+      "dormire": {
+        "dormitorio": "Accoglienza"
+      }
+    }
+  }
+}

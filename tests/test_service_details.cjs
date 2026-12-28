@@ -5,7 +5,7 @@ const assert=require('node:assert/strict');const {environment}=require('./module
  const {createPresentation}=await environment({Date:FrozenDate}).load('features/services/presentation.js');
  const days=['lun','mar','mer','gio','ven','sab','dom'].map(day=>({day,label:day,intervals:[],state:'closed'}));
  const poi={id:'test',latitude:41.9,longitude:12.5,contacts:[],raw:{data_status:'approved_canonical_local',hours_display:{days}}};
- const model=createPresentation({snapshot:()=>({categories:[]}),context:{view:{mode:'3d',available:true},profile:{timezone:'Europe/Rome'}},translate:(k,p,f)=>f||k});
+ const model=createPresentation({quickActions:true,snapshot:()=>({categories:[]}),context:{view:{mode:'3d',available:true},profile:{timezone:'Europe/Rome'}},translate:(k,p,f)=>f||k});
  const html=model.renderHoursSection(poi);assert.equal((html.match(/aria-current="date"/g)||[]).length,1);assert(html.includes('<th scope="row" data-calendar-day="ven" aria-current="date">ven</th>'),'Rome Friday highlighted while UTC is still Thursday');
  const scoped={...poi,notes:'Common source description',raw:{...poi.raw,site_context:{common:{},sites:[]},selected_binding_id:'school'}};
  const scopedBefore=JSON.stringify(scoped);
@@ -47,6 +47,10 @@ const assert=require('node:assert/strict');const {environment}=require('./module
  const purposes=model.renderServiceOptions({...poi,contacts:[{type:'phone',value:'06123',label:'Segreteria',purpose:'Informazioni',source_note:'Fonte'},{type:'phone',value:'06123',label:'Prenotazioni',purpose:'Prenotazioni',source_note:'Fonte'}]});
  assert.equal((purposes.match(/href="tel:06123"/g)||[]).length,2);assert(purposes.includes('Segreteria')&&purposes.includes('Prenotazioni')&&purposes.includes('Informazioni'));
  const unsafe=model.renderServiceOptions({...poi,contacts:[{type:'phone',value:'telefonare in sede'},{type:'phone',value:'06123 oppure 06456'},{type:'phone',value:'06 12345678 - 06 87654321'}]});assert(!unsafe.includes('href="tel:'));
+ const community=createPresentation({snapshot:()=>({categories:[]}),context:{},translate:(k,p,f)=>f||k});
+ const plain=community.renderServiceHeader({...poi,contacts});
+ assert(!plain.includes('service-quick-actions')&&!plain.includes('service-directions')&&!plain.includes('tel:'),'Community omits Map actions');
+ assert(community.renderContactsSection({...poi,contacts}).includes('tel:06123'),'Community keeps contact details');
  const preview=model.renderServiceHeader({...poi,contacts});
  const quick=preview.split('<div class="service-quick-actions">')[1].split('<p class="service-status')[0];
  assert(quick.includes('tel:06123'));assert(!quick.includes('mailto:a@example.org'));assert(!quick.includes('06456'));assert(!quick.includes('https://example.org'));

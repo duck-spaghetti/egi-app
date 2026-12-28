@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ name or {'moderazione':'Coda','segnala':'Segnala un servizio','ia':'IA'}.get(section,section|capitalize) }} · EGI Community</title>
+{% for css in ['egi/leaflet/leaflet','egi/map-markers','egi/maplibre/maplibre-gl','operator','operator-native','operator-sheet','community'] %}
+<link rel="stylesheet" href="/static/{{css}}.css?v=22.6">{% endfor %}
+<script defer src="/static/egi/leaflet/leaflet.js"></script><script defer src="/static/egi/pmtiles/pmtiles.js"></script>
+<script type="module" src="/static/{{ 'operator' if section=='preparazioni' else 'community' }}.mjs?v=22.6"></script>
+</head><body data-page="{{section}}">
+{% set sections = [('segnala','Segnala un servizio','M12 4v16M4 12h16'),('cataloghi','Cataloghi','M4 3h16v18H4z M8 8h8M8 12h8M8 16h4'),('preparazioni','Preparazioni','M3 5h7l2 2h9v13H3z'),('moderazione','Coda','M9 5H5v16h14V5h-4 M9 3h6v4H9z M9 14l2 2 4-5'),('ia','IA','M4 3v17h17 M9 15v-4 M14 15V5 M19 15V8')] %}
+{% macro icon(path) %}<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{path}}"/></svg>{% endmacro %}
+<header class="topbar"><button id="menuToggle" aria-expanded="false" aria-controls="sections" aria-label="Apri menu">{{icon("M4 6h16M4 12h16M4 18h16")}}</button><a href="/community/cataloghi" class="brand"><img alt="EGI" src="/static/assets/icons/egi-wordmark.svg"><span>Community</span></a>
+<span class="crumb">/</span><a href="/community/{{section}}">{{(sections|selectattr('0','equalto',section)|first)[1]}}</a>
+{% if name %}<span class="crumb">/</span><strong>{{name}}</strong>{% endif %}
+<small>{{'Operatore' if desk else 'Visitatore'}} · Locale</small></header>
+<aside class="sidebar">
+<nav id="sections" aria-label="Community">
+<button disabled aria-label="Home" title="Home">{{icon("M3 10l9-7 9 7v11H3z M9 21v-8h6v8")}}<span>Home</span></button>
+{% for key,label,path in sections %}
+{% if desk or loop.index<=2 %}
+{% if loop.index==3 %}<small><span>Moderazione</span></small>{% endif %}
+<a href="/community/{{key}}" aria-label="{{label}}" title="{{label}}" {% if section==key %}class="on" aria-current="page"{% endif %}>{{icon(path)}}<span>{{label}}</span></a>
+{% endif %}{% endfor %}</nav></aside>
+<script src="/static/sidebar.js"></script>
+<main>
+{% if section=='preparazioni' %}<p>Caricamento…</p>
+{% elif section=='segnala' %}
+<article class="page report"><h1>Segnala un servizio</h1>
+<div class="columns"><form class="box" id="report">
+<label>Nome del servizio<input name="name" required minlength="2" maxlength="180" placeholder="Es. Mensa del quartiere"></label>
+<label>Indirizzo e comune<input name="address" required minlength="3" maxlength="350" placeholder="Via, numero civico e comune"></label>
+<label>Descrizione<textarea name="description" rows="5" minlength="3" maxlength="3000" required placeholder="Quali prestazioni offre e a chi si rivolge?"></textarea></label>
+<label>Modalità di accesso<select name="access"><option value="">Scegli una modalità</option>{% for s in ['Accesso diretto','Su appuntamento','Su invio','A distanza','Da verificare'] %}<option>{{s}}</option>{% endfor %}</select></label>
+<details><summary>Conosci le coordinate?</summary><div class="row"><label>Latitudine<input type="number" step="any" min="-90" max="90" name="lat"></label><label>Longitudine<input type="number" step="any" min="-180" max="180" name="lng"></label></div></details>
+<button class="primary">Controlla la segnalazione →</button></form>
+<div><h3>Dove arriva?</h3><p>Invia il servizio una volta sola. La posizione lo assegna ai cataloghi che comprendono la sede.</p><p>Senza coordinate resta nella preparazione generale finché un operatore lo localizza.</p><p>Inserisci solo informazioni pubbliche sul servizio. Evita dati personali e indirizzi protetti.</p></div></div></article>
+{% elif section=='ia' %}
+<section class="page"><h1>Intelligenza artificiale</h1><div class="box"><p class="note">IA disattivata. Nessun dato inviato.</p><p>Le regole locali continuano a funzionare. Puoi controllare la fonte e modificare le schede a mano.</p>
+<div class="stats">{% for k,l in [('spent','Consumo'),('pending','In sospeso'),('limit','Limite mensile')] %}<div><b>{{ ('%.2f'|format(ledger[k]/1000000000))|replace('.',',') }} USD</b>{{l}}</div>{% endfor %}</div></div></section>
+{% elif section=='moderazione' %}
+<section class="work"><div class="row between"><h1>Coda di moderazione</h1><select aria-label="Filtra coda per catalogo" id="queueScope">{% for value,label in choices %}<option value="{{value}}" {% if request.query_params.get('inbox','')==value %}selected{% endif %}>{{label}}</option>{% endfor %}</select></div>
+<div class="split"><div class="rail"><h2 id="total">Da valutare</h2><input id="query" type="search" placeholder="Cerca servizio, ente o luogo" aria-label="Cerca nella coda"><div id="kinds" class="tools"></div><div id="groups"></div></div>
+<article id="review" class="paper"></article></div></section>
+{% elif not cid %}
+<section class="page"><div class="row between"><h1>Cataloghi</h1>{% if desk %}<a class="btn primary" href="/community/preparazioni?aggiungi=">＋ Aggiungi pronte</a>{% endif %}</div>
+{% for c in catalogues %}<article class="box row between"><div class="grow"><h2>{{c.name}}</h2>
+{% if c.version %}<p>{{c.count}} schede · {{'Roma · Revisione privata' if c.id=='prova' else 'Versione '+c.version|string}}</p></div>
+{% if desk and c.id!='prova' %}<a class="plain" href="/community/preparazioni?aggiungi={{c.id}}">Aggiungi pronte</a>{% endif %}
+<a class="btn" href="/community/cataloghi/{{c.id}}/erogazioni.csv" download>Esporta CSV</a>
+<a class="btn" href="/community/cataloghi/{{c.id}}/mappa">Mappa</a>
+<a class="btn primary" href="/community/cataloghi/{{c.id}}">Consulta →</a>
+{% else %}</div><span class="muted">In arrivo</span>{% endif %}</article>{% endfor %}</section>
+{% else %}
+<section class="work" id="directory" data-id="{{cid}}" data-map="{{1 if mapping else 0}}">
+<div class="row between"><div class="catalogue-title"><h1><button id="chooseCatalogue" popovertarget="catalogueList" aria-label="Cambia catalogo, {{name}}">{{name}} {{icon("M6 9l6 6 6-6")}}</button></h1>
+<div popover id="catalogueList">{% for c in catalogues %}
+{% if c.version %}<a href="/community/cataloghi/{{c.id}}{{'/mappa' if mapping else ''}}" {% if c.id==cid %}aria-current="page"{% endif %}>{{c.name}}</a>
+{% else %}<span>{{c.name}} · In arrivo</span>{% endif %}{% endfor %}</div></div>
+<div class="row"><button id="export" disabled>Esporta erogazioni ↓</button><a class="btn primary" id="switch" href="/community/cataloghi/{{cid}}{{'' if mapping else '/mappa'}}">{{'Consulta' if mapping else 'Mappa'}}</a></div></div>
+<div class="tools"><div id="kinds"></div>{% if not mapping %}<div id="views"></div>{% endif %}<button id="filterToggle" aria-expanded="false" aria-controls="filters">Filtri</button><input type="search" id="query" placeholder="Cerca nome, ente, indirizzo o prestazione" aria-label="Cerca nel catalogo"></div>
+<div id="filters" hidden>
+{% for key,label in [('category','Categoria'),('offer','Prestazione'),('organization','Ente'),('source','Fonte')] %}
+<label>{{label}}<select name="{{key}}"><option value="">Tutti</option></select></label>
+{% endfor %}<button id="resetFilters">Azzera filtri</button></div>
+<p class="muted" id="total">Caricamento…</p><div class="{{'cartography' if mapping else 'listing'}}"><div class="catalogue-panel"><nav id="letters" aria-label="Indice alfabetico"></nav><div id="results"></div></div>
+{% if mapping %}<div class="canvas"><div id="map"></div><small id="credit"></small></div>{% endif %}</div></section>
+{% endif %}
+</main><dialog id="service-detail"></dialog><div role="status" hidden id="toast"></div></body></html>
