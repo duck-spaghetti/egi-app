@@ -63,35 +63,46 @@ function stats(p){
  const {total,ready,left}=counts(p)
  return `<div><div class="stats">${[[total,'Schede EGI'],[ready,'Pronte'],[left,'Da lavorare']].map(([n,l],i)=>`<div><b class="${i===1?'good':''}">${n}</b><span>${l}</span></div>`).join('')}</div><div class="bar"><div style="width:${100*ready/(total||1)}%"></div></div></div>`
 }
+const prepName=p=>p.displayName||p.source
+function prepMenu(p){
+ const id='menu-'+p.id
+ return `<button class="prepMore" type="button" aria-label="Azioni per ${esc(prepName(p))}" popovertarget="${esc(id)}" style="anchor-name:--${esc(id)}">•••</button>
+ <div popover id="${esc(id)}" class="prepMenu" style="position-anchor:--${esc(id)}">
+ ${b('Rinomina','rename:'+p.id,'plain')}${b('Elimina','trash:'+p.id,'plain danger')}</div>`
+}
 function card(p){
  const k=next(p),n=included(p).size
- return `<article class="card"><div class="row">${icon}<div class="grow"><h2>${link(p.source,route(p),'')}</h2><small>${p.rows.length} righe originali ${p.edition?' · '+esc(p.edition):''}</small></div><span class="badge ${p.pending?'pending':n?'ready':''}">${p.pending?'Analisi':n?n+' nei cataloghi':'In lavorazione'}</span></div>${stats(p)}
+ return `<article class="card"><div class="row">${icon}<div class="grow"><h2>${link(prepName(p),route(p),'')}</h2><small>${p.rows.length} righe originali ${p.edition?' · '+esc(p.edition):''}</small></div><span class="badge ${p.pending?'pending':n?'ready':''}">${p.pending?'Analisi':n?n+' nei cataloghi':'In lavorazione'}</span>${prepMenu(p)}</div>${stats(p)}
  <div class="row between"><span>${p.pending?'Controllo degli indirizzi in corso…':k?esc(data.actions[k]):'Tutto pronto'}</span>${!p.pending&&k?link(p.counts[k]+' →',sheet(p)+'?group='+k,'plain'):''}</div>
  <footer class="row between">${link('Consulta',route(p),'plain')}${link('Apri foglio →',sheet(p),'btn primary')}</footer></article>`
 }
 function home(){
- const last=data.preps.find(x=>x.id===localStorage.getItem('lastSheet'))
- const shared=data.preps.flatMap(x=>x.rows.filter(r=>r.sharedWith&&!r.protected&&!r.restrictedSite).map(r=>({x,r})))
- const reviewCount=data.preps.reduce((n,x)=>n+x.rows.filter(r=>r.state==='classify'&&r.lastCheck).length,0)
- const count=data.preps.reduce((a,x)=>a+counts(x).ready,0)
- const original=data.preps.reduce((a,x)=>a+x.rows.length,0)
- const stage=data.preps.filter(x=>x.pending).length
- const guides=data.preps.filter(x=>x.recipe==='guide')
- const sources=data.preps.filter(x=>x.recipe!=='guide')
- const progress=stage?'Analisi di '+stage+' fogli ancora in corso':count+' pronte su '+data.preps.reduce((a,x)=>a+counts(x).total,0)+' schede · '+original.toLocaleString('it')+' righe originali'
+ const active=data.preps.filter(x=>!x.trashed)
+ const trash=data.preps.filter(x=>x.trashed)
+ const last=active.find(x=>x.id===localStorage.getItem('lastSheet'))
+ const shared=active.flatMap(x=>x.rows.filter(r=>r.sharedWith&&!r.protected&&!r.restrictedSite).map(r=>({x,r})))
+ const reviewCount=active.reduce((n,x)=>n+x.rows.filter(r=>r.state==='classify'&&r.lastCheck).length,0)
+ const count=active.reduce((a,x)=>a+counts(x).ready,0)
+ const original=active.reduce((a,x)=>a+x.rows.length,0)
+ const stage=active.filter(x=>x.pending).length
+ const guides=active.filter(x=>x.recipe==='guide')
+ const sources=active.filter(x=>x.recipe!=='guide')
+ const progress=stage?'Analisi di '+stage+' fogli ancora in corso':count+' pronte su '+active.reduce((a,x)=>a+counts(x).total,0)+' schede · '+original.toLocaleString('it')+' righe originali'
  const menu=guides.length?`<section class="guideShelf"><div class="row between"><div class="grow"><h2>DOVE 2027</h2><small>${guides.length} capitoli · ${guides.reduce((a,x)=>a+x.rows.length,0).toLocaleString('it')} righe originali</small></div></div>
- ${guides.map(x=>`<div class="chapterRow">${link(x.source.split(' · ').at(-1),route(x),'plain')}<span>${counts(x).total} schede</span><strong>${x.pending?'Analisi…':counts(x).ready+(counts(x).ready===1?' pronta':' pronte')}</strong><span>${counts(x).left} da lavorare</span>${link('Apri foglio →',sheet(x),'plain')}</div>`).join('')}</section>`:''
- main.innerHTML=`<div class="page"><div class="row between"><div><h1>Preparazioni</h1><p class="intro">${data.preps.length?progress:'Carica il primo file per iniziare.'}</p></div>${data.preps.length?b('＋ Nuova preparazione','upload','primary'):''}</div>
+ ${guides.map(x=>`<div class="chapterRow">${link(x.displayName||x.source.split(' · ').at(-1),route(x),'plain')}<span>${counts(x).total} schede</span><strong>${x.pending?'Analisi…':counts(x).ready+(counts(x).ready===1?' pronta':' pronte')}</strong><span>${counts(x).left} da lavorare</span>${link('Apri foglio →',sheet(x),'plain')}${prepMenu(x)}</div>`).join('')}</section>`:''
+ main.innerHTML=`<div class="page"><div class="row between"><div><h1>Preparazioni</h1><p class="intro">${active.length?progress:'Carica il primo file per iniziare.'}</p></div>${active.length?b('＋ Nuova preparazione','upload','primary'):''}</div>
  <details class="recent"><summary>Segnalazioni individuali · ${data.inboxes.reduce((n,x)=>n+x.count,0)} assegnazioni in attesa</summary>
  ${data.inboxes.map(x=>link(x.label+' · '+x.count,'/community/moderazione?inbox='+encodeURIComponent(x.id),'btn')).join(' ')}</details>
- ${last?`<div class="recent row between"><span>Ultimo foglio · <b>${esc(last.source)}</b></span>${link('Continua →',sheet(last),'plain')}</div>`:''}
- ${data.preps.length?`<div class="cards">${sources.map(card).join('')}</div>`:`<div class="box empty">${icon}<h2>Inizia da un file</h2><p class="muted">EGI prepara le schede e ti mostra cosa resta da decidere. L’originale resta intatto.</p>${b('＋ Carica file','upload','primary')}<p class="muted">CSV o JSON</p></div>`}
+ ${last?`<div class="recent row between"><span>Ultimo foglio · <b>${esc(prepName(last))}</b></span>${link('Continua →',sheet(last),'plain')}</div>`:''}
+ ${active.length?`<div class="cards">${sources.map(card).join('')}</div>`:`<div class="box empty">${icon}<h2>Inizia da un file</h2><p class="muted">EGI prepara le schede e ti mostra cosa resta da decidere. L’originale resta intatto.</p>${b('＋ Carica file','upload','primary')}<p class="muted">CSV o JSON</p></div>`}
  ${shared.length||reviewCount?`<section class="shortcuts">
  ${shared.length?`<details><summary>Fonti condivise · ${shared.length}</summary>
  <p>Apri una voce per vedere le schede collegate e le informazioni ancora da attribuire.</p>
  ${shared.map(({x,r})=>`<a class="sourceJump" href="${sheet(x)}?focus=${r.row}&amp;panel=source"><span><strong>${esc(r.name)}</strong><small>${esc(x.source)} · Riga ${r.row}</small></span><span>${Object.keys(r.sharedWith).length} schede →</span></a>`).join('')}</details>`:''}
  ${reviewCount?link('Ultimo controllo · '+reviewCount+' da classificare →','/community/preparazioni/tassonomia','plain'):''}</section>`:''}
- ${menu}<div class="row between spaced wrap"><small>Salvataggio automatico</small></div></div>`
+ ${menu}
+ ${trash.length?`<details class="recent"><summary>Cestino · ${trash.length}</summary>${trash.map(x=>`<div class="row between"><span>${esc(prepName(x))}</span>${b('Ripristina','restore:'+x.id,'plain')}</div>`).join('')}</details>`:''}
+ <div class="row between spaced wrap"><small>Salvataggio automatico</small></div></div>`
 }
 function upload(){
  modal('Nuova preparazione',`<p>Carica il file originale. Puoi controllare e correggere le schede prima di aggiungerle al catalogo.</p><label>File CSV, JSON o GeoJSON<input type="file" id="file" accept=".csv,.json,.geojson" multiple></label><small>Puoi selezionare insieme il file dei servizi e la sua mappa, se disponibile.</small>${actions('Prepara schede','import')}`)
@@ -108,12 +119,12 @@ async function send(){
 }
 function overview(){
  const orgs=[...new Set(p.rows.map(r=>r.organization).filter(Boolean))].sort()
- main.innerHTML=`<div class="page">${link('‹ Preparazioni','/community/preparazioni','plain')}<div class="row between"><h1>${esc(p.source)}</h1>${link('Apri foglio →',sheet(p),'btn primary')}</div>
+ main.innerHTML=`<div class="page">${link('‹ Preparazioni','/community/preparazioni','plain')}<div class="row between"><h1>${esc(prepName(p))}</h1>${link('Apri foglio →',sheet(p),'btn primary')}</div>
  <article class="box stack">${stats(p)}<p>${p.rows.length} righe originali · ${p.counts.source||0} senza scheda · ${p.rows.filter(r=>r.point&&r.name).length} schede con posizione</p>
  ${Object.keys(p.counts).map(k=>link(data.actions[k]+' ('+p.counts[k]+')',sheet(p)+'?group='+k,'line')).join('')}
  <details><summary>File e provenienza</summary>${link(p.filename,'/api/worksheet/file/'+p.id)} ${p.extra?link('Mappa della fonte','/api/worksheet/file/'+p.extra):''}<p>${esc(p.edition)} · ${esc(p.recipe)} · ${esc(p.rows.length)} righe</p>${p.extra?['Univoco','Ambiguo','Assente'].map(k=>esc(k)+' · '+p.rows.filter(r=>r.crosswalk===k).length).join(' / '):''}</details>
  <details><summary>Enti citati (${orgs.length})</summary>${orgs.map(x=>link(x,sheet(p)+'?q='+encodeURIComponent(x),'line')).join('')}</details>
- <details><summary>Cronologia</summary>${p.history.slice().reverse().map(h=>`<p>${new Date(h.at).toLocaleString('it')} · ${({reading:'Prestazioni dal testo',excerpt:'Attività da collegare',reread:'Aggiornamento delle regole',interpret:'Revisione prestazioni',anchor:'Collegamento alla fonte',edit:'Correzione',import:'Caricamento',classify:'Prestazione',map:'Associazioni colonne',link:'Collegamento',merge:'Unione',share:'Fonte condivisa',unshare:'Fonte scollegata',separate:'Schede distinte',update:'Modifica collettiva',undo:'Annullamento',resume:'Ripresa',defer:'Rinvio'})[h.action]} ${esc(h.term)} · ${h.rows.length?'Righe '+h.rows.join(', '):''} ${esc(h.note)}</p>`).join('')}</details></article></div>`
+ <details><summary>Cronologia</summary>${p.history.slice().reverse().map(h=>`<p>${new Date(h.at).toLocaleString('it')} · ${({rename:'Rinominata',trash:'Spostata nel cestino',restore:'Ripristinata',reading:'Prestazioni dal testo',excerpt:'Attività da collegare',reread:'Aggiornamento delle regole',interpret:'Revisione prestazioni',anchor:'Collegamento alla fonte',edit:'Correzione',import:'Caricamento',classify:'Prestazione',map:'Associazioni colonne',link:'Collegamento',merge:'Unione',share:'Fonte condivisa',unshare:'Fonte scollegata',separate:'Schede distinte',update:'Modifica collettiva',undo:'Annullamento',resume:'Ripresa',defer:'Rinvio'})[h.action]} ${esc(h.term)} · ${h.rows.length?'Righe '+h.rows.join(', '):''} ${esc(h.note)}</p>`).join('')}</details></article></div>`
 }
 function decorated(r,prep=p){
  const addressLine=r.protected||r.restrictedSite?'Da verificare':r.mode==='remote'?'A distanza':r.mode==='mobile'?'Itinerante':[r.street,r.number,r.city].filter(Boolean).join(' ')||r.address
@@ -202,7 +213,7 @@ function renderSheet(){
  const {total,ready,left}=counts(p),guide=guidance()
  localStorage.setItem('lastSheet',p.id)
 
- main.innerHTML=`<div class="sheet"><div class="sheetTop row between"><div class="grow"><div class="row">${link('‹','/community/preparazioni','btn close')}<h1>${esc(p.source)}</h1></div>
+ main.innerHTML=`<div class="sheet"><div class="sheetTop row between"><div class="grow"><div class="row">${link('‹','/community/preparazioni','btn close')}<h1>${esc(prepName(p))}</h1></div>
  <small>${total} schede · <strong class="good">${ready} pronte</strong> · ${left} da lavorare · ${p.rows.length} righe originali</small></div>
  <div class="row">${b(u.guide?'Disattiva guida':'Attiva guida','guide',u.guide?'guided':'')}${b('↶ Annulla','undo','',p.canUndo?'':'disabled')}${ready&&!guide.includes('data-action="add"')?b('Aggiungi pronte','add',u.guide?'':'primary'):''}</div></div>
  ${guide}<div class="tools">${b('Filtri'+(u.group!=='all'?' · 1':''),'filters',u.filters?'active':'')}<div class="tabs">${[['egi','Schede EGI'],['work','Copia di lavoro'],['raw','Originale']].map(([k,t])=>b(t,'tab:'+k,u.tab===k?'on':'')).join('')}</div>
@@ -378,10 +389,10 @@ async function edit(action,extra={}){
  }else toast(action==='undo'?'Ultima modifica annullata':action==='separate'?'Le schede restano separate':'Modifiche salvate')
 }
 function add(id,destinations=null){
- const list=data.preps.filter(x=>counts(x).ready)
+ const list=data.preps.filter(x=>!x.trashed&&counts(x).ready)
  modal('Aggiungi le schede pronte',`<p>Le altre schede restano nelle preparazioni. Solo tu puoi attivare la nuova versione locale.</p>
  ${destinations?`<p class="note">Sono selezionate tutte le pronte di ${esc(list.filter(x=>destinations.includes(x.id)).map(x=>x.source).join(', '))}. Controlla le differenze prima di attivare.</p>`:''}
- ${list.map(x=>`<label><input type="checkbox" name="selected" value="${x.id}" ${(destinations?destinations.includes(x.id):!p||x.id===p.id)?'checked':''}> ${esc(x.source)} · ${counts(x).ready} pronte</label>`).join('')}
+ ${list.map(x=>`<label><input type="checkbox" name="selected" value="${x.id}" ${(destinations?destinations.includes(x.id):!p||x.id===p.id)?'checked':''}> ${esc(prepName(x))} · ${counts(x).ready} pronte</label>`).join('')}
  <label>Catalogo<select id="target">${options([...(data.catalogs.length>1&&!id?[['choose','Scegli un catalogo…']]:[]),...data.catalogs.map(c=>[c.id,c.name+' · '+c.items.length+' schede']),['','Crea un nuovo catalogo']],id||(data.catalogs.length>1?'choose':data.catalogs[0]?.id||''))}</select></label>
  <div id="newName"><label>Nome del catalogo<input value="${data.catalogs.length?'':'Roma'}"></label></div>${actions('Mostra differenze','compare')}`)
  $('#target').onchange=()=>{
@@ -537,6 +548,27 @@ async function run(action){
     const row=p.rows[(cmd==='mergedAnchor'?+arg:u.detail)-1],proof=await loadProof(row,p)
     return bindDialog({row,proof,labels,modal,options,dialog,save:binding=>edit('anchor',{ids:[row.row],binding})})
    }
+   case 'rename':case 'trash':{
+    const item=data.preps.find(x=>x.id===arg)
+    document.getElementById('menu-'+arg)?.hidePopover()
+    if(cmd==='rename'){
+     modal('Rinomina preparazione',`<label>Nome della preparazione<input id="prepName" maxlength="120" value="${esc(prepName(item))}"></label>${actions('Salva','confirmRename:'+arg)}`)
+     $('#prepName').select()
+    }else{
+     modal('Elimina preparazione?',`<p>«${esc(prepName(item))}» verrà spostata nel cestino. Potrai ripristinarla. Le fonti collegate e i cataloghi esistenti resteranno invariati.</p>${actions('Elimina','confirmTrash:'+arg)}`)
+     dialog.querySelector('.primary').classList.add('danger')
+    }
+    return
+   }
+   case 'confirmRename':case 'confirmTrash':case 'restore':{
+    const item=data.preps.find(x=>x.id===arg)
+    const action={confirmRename:'rename',confirmTrash:'trash',restore:'restore'}[cmd]
+    await api('/manage',{id:arg,rev:item.rev,action,name:$('#prepName')?.value})
+    dialog.close()
+    await refresh()
+    toast({rename:'Nome aggiornato',trash:'Preparazione spostata nel cestino',restore:'Preparazione ripristinata'}[action])
+    return
+   }
    case 'upload':return upload()
    case 'import':$('.actions .primary').textContent='Analisi…';return await send()
    case 'add':return add(arg)
@@ -628,6 +660,12 @@ async function run(action){
   else toast(err.message)
  }finally{busy=false;main.inert=false}
 }
+dialog.addEventListener('keydown',e=>{
+ if(e.target.id==='prepName'&&e.key==='Enter'&&!e.isComposing){
+  e.preventDefault()
+  dialog.querySelector('.primary').click()
+ }
+})
 document.addEventListener('click',e=>{
  const button=e.target.closest('[data-action]')
  if(button&&button.dataset.action!=='manual')run(button.dataset.action)
@@ -654,9 +692,13 @@ async function refresh(){
 
 
 
+ if(p?.trashed){
+  main.innerHTML=`<div class="page"><h1>${esc(prepName(p))}</h1><p>Questa preparazione è nel cestino.</p>${b('Ripristina','restore:'+p.id,'primary')}</div>`
+  return
+ }
  if(uid==='tassonomia')return taxonomy()
 
- if(data.preps.some(x=>x.pending))poll=setTimeout(function resume(){if(dialog.open)poll=setTimeout(resume,800);else refresh()},1500)
+ if(data.preps.some(x=>x.pending))poll=setTimeout(function resume(){if(dialog.open||$('.prepMenu:popover-open'))poll=setTimeout(resume,800);else refresh()},1500)
  if(!p){
   home()
   if(params.has('aggiungi')){add(params.get('aggiungi'));params.delete('aggiungi');history.replaceState(null,'',location.pathname)}

@@ -71,6 +71,14 @@ def create(operator=False):
     def start():
         return RedirectResponse("/community/cataloghi")
 
+    @app.get("/community/mappa")
+    def first_map():
+        """Use only a catalogue visible to this profile on first access."""
+        for item in catalogues.listing(operator):
+            if item.get("version"):
+                return RedirectResponse(f"/community/cataloghi/{item['id']}/mappa")
+        return RedirectResponse("/community/cataloghi")
+
     @app.get("/community/segnala")
     def form(request:Request):
         return page(request,"segnala")

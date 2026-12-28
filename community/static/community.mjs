@@ -1,3 +1,4 @@
+import {changes as diffParts} from './moderation-diff.mjs'
 import {publishedCard} from './operator-card.mjs?v=22.6'
 import {bindSections,attachFields} from './service-card.mjs?v=22.6'
 import {prepareFilters,bindExport} from './filters.mjs'
@@ -6,6 +7,17 @@ import {initial,compareTitles,indexResults} from './alphabet.mjs?v=22.9'
 import {symbolFor} from './categories.mjs'
 import {escapeHtml} from '/shared/js/format.js'
 const esc=x=>escapeHtml(String(x??''))
+function authorLine(author,title){
+ const name=String(author||'Anonimo').trim()||'Anonimo'
+ const tone=Array.from(name).reduce((h,c)=>(h*31+c.codePointAt(0))%360,0)
+ return `<div class="byline"><span class="avatar" aria-hidden="true" style="--hue:${tone}">${esc(Array.from(name)[0].toLocaleUpperCase('it'))}</span><span><b>${esc(name)}</b> · ${esc(title)}</span></div>`
+}
+function inlineDiff(before,after){
+ const parts=diffParts(before,after)
+ const text=parts.map(({kind,text})=>kind==='same'?esc(text):`<${kind}>${esc(text)}</${kind}>`).join('')
+ const note=parts.every(p=>p.kind==='same')?'Nessuna variazione testuale':String(after??'')===''?'Rimozione del valore':''
+ return `<div class="diffText">${text}</div>${note?'<small>'+note+'</small>':''}`
+}
 const $=q=>document.querySelector(q)
 const dialog=$('dialog')
 const params=new URLSearchParams(location.search)
@@ -103,6 +115,7 @@ async function directory(){
   if(!mapping)tabs('#views',{cards:'Schede',table:'Tabella'},view,k=>{view=k;render()})
   history.replaceState(null,'','?'+url)
   $('#switch').search='?'+url
+  if(mapping)sessionStorage.setItem('community.lastMap',location.pathname+location.search)
   entries=filter(groups[kind]).map(g=>({...g,ids:g.ids.filter(i=>included[i])}))
   const ids=new Set(entries.flatMap(e=>e.ids))
   map?.filter(ids)
@@ -170,8 +183,8 @@ async function queue(){
    if(!changes.length)continue
    blocks[key]=changes.map(i=>{
     const [before,after]=i.changes[key],first=!seen.has(i.id);seen.add(i.id)
-    return `<div class="delta ${!whole&&i.id===selection?'focus':''}" data-for="${esc(i.id)}"><b>${esc(i.author)}</b> · ${esc(i.title)}
-     ${before?'<del>− '+esc(before)+'</del>':''}<ins>+ ${esc(after||'Rimuovi valore')}</ins>
+    return `<div class="delta ${!whole&&i.id===selection?'focus':''}" data-for="${esc(i.id)}">${authorLine(i.author,i.title)}
+     ${inlineDiff(before,after)}
      ${first?'<p>'+esc(i.why)+'</p>':''}
      ${group.kind==='agent'&&first?decision(i):''}</div>`
    }).join('')

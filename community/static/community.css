@@ -53,7 +53,10 @@ body:not([data-page=preparazioni]) .box p{color:#4e4b47}
 .paper p{line-height:1.55;color:#514e48;white-space:pre-line}
 .delta{padding:9px;margin:8px 0;background:#faf9f5;border-left:3px solid #dedace;font-size:13px}
 .delta.focus{border-color:#a33b1d;background:#f6f6ed}
-.delta del,.delta ins{display:block;padding:5px 8px;background:#fbe2e2;color:#772627;margin:5px 0;border-radius:4px}
+.byline{display:flex;align-items:center;gap:8px;margin-bottom:8px;line-height:1.35}
+.avatar{display:grid;place-items:center;flex:none;width:26px;height:26px;border-radius:50%;background:hsl(var(--hue) 40% 32%);color:white;font:650 13px "IBM Plex Sans",sans-serif}
+.diffText{white-space:pre-wrap;line-height:1.65}
+.delta del,.delta ins{display:inline;background:#fbe2e2;color:#772627;border-radius:3px;box-decoration-break:clone}
 .delta ins{background:#def4e5;color:#194930;text-decoration:none}
 .decision{position:sticky;bottom:0;background:white;display:flex;align-items:center;justify-content:flex-end;gap:9px;padding:12px 0;border-top:1px solid var(--line);margin-top:16px}
 .decision span{margin-right:auto;font-size:13px}
@@ -68,9 +71,10 @@ body>header.topbar{position:sticky;top:0;z-index:1100;gap:14px;padding:0 20px 0 
 .topbar .crumb{color:#958e80}
 .topbar strong{overflow:hidden;text-overflow:ellipsis}
 .topbar small{margin-left:auto;color:var(--muted);font-size:13px}
-.sidebar{position:fixed;inset:60px auto 0 0;width:var(--side);padding:10px 8px;overflow:auto;z-index:1050;background:#f0efe8;border-right:1px solid var(--line)}
+.sidebar{display:flex;flex-direction:column;position:fixed;inset:60px auto 0 0;width:var(--side);padding:10px 8px;overflow:auto;z-index:1050;background:#f0efe8;border-right:1px solid var(--line)}
 .sidebar nav{display:grid;height:auto;gap:5px}
 .sidebar :is(a,button){display:flex;align-items:center;justify-content:flex-start;background:none;gap:12px;padding:0 11px;width:100%;height:39px;border:none;border-radius:7px;box-shadow:none;white-space:nowrap;font-size:14px;font-weight:550;color:var(--ink)}
+.sidebar #backMap{margin-top:auto;flex:none;border-top:1px solid var(--line);border-radius:0}
 .sidebar svg{flex:none}
 .sidebar :is(a,button):not(:disabled):hover{background:#e5e3d9}
 .sidebar a.on{background:#f9e6d7;color:#9e3519}
@@ -174,3 +178,12 @@ body>main{container-type:inline-size}
 #review .nativeService .decision span{flex-basis:100%}
 #review .service-anchors{background:white}
 .proof{overflow-wrap:anywhere}
+.prepMore{flex:none;padding:0;width:30px;min-height:30px;letter-spacing:1px;color:var(--muted);background:transparent;border:0;box-shadow:none}
+.prepMore:hover,.prepMore:focus-visible{background:#eee9df;color:var(--ink)}
+.prepMenu{position:fixed;inset:auto;top:anchor(bottom);right:anchor(right);position-try-fallbacks:flip-block;margin:3px 0;background:white;min-width:145px;padding:4px;border:1px solid var(--line);border-radius:10px;box-shadow:0 6px 20px #321f101c}
+.prepMenu button{width:100%;justify-content:flex-start;padding:8px 12px;border-radius:6px}
+.prepMenu button:hover,.prepMenu button:focus-visible{background:var(--bg)}
+.prepMenu .danger{color:#ae261e}
+dialog .primary.danger{background:#ad241d;color:white}
+.card>.row:first-child .grow{flex-basis:120px}
+.chapterRow a:first-child,.recent span{overflow-wrap:anywhere}

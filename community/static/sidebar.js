@@ -1,4 +1,8 @@
 {
+ const lastMap=sessionStorage.getItem('community.lastMap')
+ if(/^\/community\/cataloghi\/[\w-]+\/mappa(?:\?|$)/.test(lastMap)){
+  document.getElementById('backMap').href=lastMap
+ }
  const toggle=document.getElementById('menuToggle')
  const key='community.menu'
  function expand(open){

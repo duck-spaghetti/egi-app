@@ -50,6 +50,35 @@ def state(original: str = "", moderation: bool = False):
             revision=revision(),
         )
 
+@router.post("/manage")
+def manage(body: dict, request: Request):
+    """Version library metadata without rewriting source identity or catalogue snapshots."""
+    with connection(True) as db:
+        row = db.execute("select body from preparations where id=%s", (body.get("id"),)).fetchone()
+        if not row:
+            raise ValueError("Preparazione non disponibile.")
+        p = json.loads(row[0])
+        action = body.get("action")
+        if p["rev"] != body.get("rev") or bool(p.get("trashed")) != (action == "restore"):
+            raise ValueError("La preparazione è cambiata. Ricarica la pagina.")
+        if p["pending"]:
+            raise ValueError("Attendi il completamento dell’analisi.")
+        if action == "rename":
+            name = body.get("name")
+            if not isinstance(name, str) or not 1 <= len(name.strip()) <= 120:
+                raise ValueError("Inserisci un nome da 1 a 120 caratteri.")
+            p["displayName"] = name.strip()
+        elif action in ("trash", "restore"):
+            p["trashed"] = action == "trash"
+        else:
+            raise ValueError("Operazione non disponibile.")
+        p["rev"] += 1
+        p["history"].append(dict(action=action, actor=request.state.actor, at=now(),
+                                 rev=p["rev"], rows=[], note=p.get("displayName", p["source"])))
+        save(db, p, library=True)
+        return dict(id=p["id"], rev=p["rev"])
+
+
 @router.post("/import")
 def upload(body: dict, request: Request):
     """Preserve both files byte for byte and deduplicate re-uploads."""
@@ -78,6 +107,8 @@ def upload(body: dict, request: Request):
     with connection(True) as db:
         existing = db.execute("select body from preparations where id=%s", (p["id"],)).fetchone()
         if existing:
+            if json.loads(existing[0]).get("trashed"):
+                raise ValueError("File già presente nel cestino. Ripristina la preparazione.")
             if len(files) == 2 and json.loads(existing[0]).get("extra") != digest(files[1][1]):
                 raise ValueError(
                     "Preparazione già presente senza questa mappa. Le correzioni sono conservate."

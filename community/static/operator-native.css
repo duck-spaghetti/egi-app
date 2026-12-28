@@ -182,11 +182,11 @@ dialog select{max-width:100%;text-overflow:ellipsis}
 [hidden]{display:none!important}
 .guideShelf{background:#fff;border:1px solid #dfdbd1;border-radius:14px;padding:18px 22px;margin-top:18px}
 .guideShelf .row{padding-bottom:15px}
-.chapterRow{display:grid;grid-template-columns:1.35fr 1fr 1fr 1fr auto;align-items:center;gap:6px;border-top:1px solid #eee9e0;font-size:14px;min-height:44px}
+.chapterRow{display:grid;grid-template-columns:1.35fr 1fr 1fr 1fr auto auto;align-items:center;gap:6px;border-top:1px solid #eee9e0;font-size:14px;min-height:44px}
 .chapterRow strong{color:#235844}
 .chapterRow a:first-child{color:#262320;font-weight:650}
 .nativeService .specificWords{display:block;color:#554b42;font-size:12px;line-height:1.35;font-weight:400;white-space:normal;margin:3px 4px;flex-basis:100%}
-@media(max-width:730px){.chapterRow{grid-template-columns:1.15fr 1fr auto}.chapterRow span{display:none}}
+@media(max-width:730px){.chapterRow{grid-template-columns:1.15fr 1fr auto auto}.chapterRow span{display:none}}
 
 
 #tree .termHits{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px;max-width:65%}
