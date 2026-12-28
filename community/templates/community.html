@@ -2,7 +2,7 @@
 <html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{ name or {'moderazione':'Coda','segnala':'Segnala un servizio','ia':'IA'}.get(section,section|capitalize) }} · EGI Community</title>
 {% for css in ['egi/leaflet/leaflet','egi/map-markers','egi/maplibre/maplibre-gl','operator','operator-native','operator-sheet','community'] %}
-<link rel="stylesheet" href="/static/{{css}}.css?v=22.8">{% endfor %}
+<link rel="stylesheet" href="/static/{{css}}.css?v=22.9">{% endfor %}
 <script defer src="/static/egi/leaflet/leaflet.js"></script><script defer src="/static/egi/pmtiles/pmtiles.js"></script>
 <script type="module" src="/static/{{ 'operator' if section=='preparazioni' else 'community' }}.mjs?v=22.7"></script>
 </head><body data-page="{{section}}">

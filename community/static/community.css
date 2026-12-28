@@ -84,8 +84,8 @@ body.expanded .sidebar{box-shadow:4px 0 14px #20180c0b}
 #directory .tools input{min-width:160px}
 #letters{display:grid;grid-template-rows:repeat(27,minmax(14px,1fr));align-items:stretch;gap:0;overflow:auto;height:100%}
 #letters button{display:flex;flex-direction:row-reverse;justify-content:flex-start;gap:4px;border:0;border-radius:4px;padding:0;min-height:0;background:none;color:#514a40;font-size:12px;line-height:1;font-weight:600;box-shadow:none}
-#letters button span{width:16px}
-#letters button i{height:5px;border-radius:5px;background:currentColor;opacity:.65}
+#letters button span{width:16px;flex:none}
+#letters button i{width:clamp(3px,calc(20px * var(--share)),20px);transform-origin:right center;height:4px;border-radius:5px;background:currentColor;opacity:.65}
 #letters button:disabled{opacity:.35}
 #letters button[aria-current],#letters button:enabled:hover{color:#ab391c;font-weight:750;background:#f4e4d7}
 #letters button[aria-current] i{opacity:1}
@@ -137,10 +137,13 @@ body>main{container-type:inline-size}
 #filters select{display:block;width:100%;min-width:0;margin-top:3px;padding:5px;height:36px}
 .listing{grid-template-columns:minmax(0,1fr)}
 .cartography{grid-template-columns:minmax(340px,41%) minmax(0,1fr);gap:10px}
-.catalogue-panel{display:grid;grid-template-columns:minmax(0,1fr) 66px;gap:9px;background:#fffefa;border:1px solid var(--line);border-radius:13px;overflow:hidden;min-height:0;padding-right:6px}
+.catalogue-panel{display:grid;grid-template-columns:minmax(0,1fr) 50px;gap:6px;background:#fffefa;border:1px solid var(--line);border-radius:13px;overflow:hidden;min-height:0;padding-right:6px}
 .catalogue-panel #results{grid-area:1/1;border:none;background:none;border-radius:0;padding-right:8px}
 .catalogue-panel #letters{padding-block:5px;grid-template-rows:repeat(27,minmax(13px,1fr))}
-#letters button span{transition:transform .12s}
+.cartography #results{scrollbar-width:none}
+.cartography #results::-webkit-scrollbar{display:none}
+#letters button :is(span,i){transition:transform .12s}
+#letters button:is(:hover,:focus-visible):enabled i{transform:scale(1.45);opacity:1}
 #letters button:is(:hover,:focus-visible):enabled span{transform:scale(1.48);position:relative;z-index:1;background:#f4e4d7;border-radius:4px}
 .queue-heading{flex-wrap:wrap;gap:0 10px}
 .queue-heading .catalogue-title{display:flex;align-items:center;gap:10px;font:750 22px/1.25 Fraunces,serif;letter-spacing:-.03em}

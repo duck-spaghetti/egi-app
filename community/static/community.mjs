@@ -2,7 +2,7 @@ import {publishedCard} from './operator-card.mjs?v=22.6'
 import {bindSections,attachFields} from './service-card.mjs?v=22.6'
 import {prepareFilters,bindExport} from './filters.mjs'
 import {evidence} from './evidence.mjs?v=22.6'
-import {initial,compareTitles,indexResults} from './alphabet.mjs'
+import {initial,compareTitles,indexResults} from './alphabet.mjs?v=22.9'
 import {symbolFor} from './categories.mjs'
 import {escapeHtml} from '/shared/js/format.js'
 const esc=x=>escapeHtml(String(x??''))
