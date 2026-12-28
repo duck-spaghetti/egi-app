@@ -141,8 +141,6 @@ async function directory(){
 }
 const names={name:'Nome',address:'Indirizzo',organization:'Ente',prestations:'Prestazioni',description:'Descrizione',conditions:'Indicazioni di accesso',access:'Accesso',schedules:'Orari',contacts:'Contatti',phones:'Telefoni',costs:'Costi',lat:'Latitudine',lng:'Longitudine'}
 async function queue(){
- const scope=$('#queueScope')
- scope.onchange=()=>location.assign(location.pathname+(scope.value?'?inbox='+encodeURIComponent(scope.value):''))
  let all=await api('/api/coda?'+params),kind='all',selection,groups,whole=false
  const panel=$('#review'),list=$('#groups'),query=$('#query')
  function render(){

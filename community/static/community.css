@@ -1,4 +1,5 @@
-body:not([data-page=preparazioni]) .page{width:100%;max-width:1180px;padding:38px 4vw;margin:auto}
+main>.page{width:100%;max-width:1180px;padding:clamp(20px,4vw,38px) 4vw;margin:auto}
+main>.page>.row.between{flex-wrap:wrap}
 body:not([data-page=preparazioni]) .box{margin:22px 0;padding:26px;gap:14px}
 body:not([data-page=preparazioni]) .box h2{margin-bottom:5px}
 body:not([data-page=preparazioni]) .box p{color:#4e4b47}
@@ -96,7 +97,6 @@ body.expanded .sidebar{box-shadow:4px 0 14px #20180c0b}
 #results .record small{color:var(--muted)}
 #results .record strong{font-size:17px}
 #results table th{top:-10px}
-.report.page h1:before{display:none}
 @media(max-width:1150px){
  body.expanded{--side:196px}
  .expanded #directory .tools{gap:5px}
@@ -113,7 +113,6 @@ body.expanded .sidebar{box-shadow:4px 0 14px #20180c0b}
 body>header.topbar{gap:12px}
 .topbar .brand img{width:49px;height:38px}
 body>main{container-type:inline-size}
-body>main .page{max-width:100%}
 .report :is(label,input,select,textarea,form,.columns>div){min-width:0;max-width:100%;overflow-wrap:anywhere}
 .report .row label{flex:1}
 .report textarea{resize:vertical}
@@ -125,9 +124,9 @@ body>main .page{max-width:100%}
  .report .row{flex-wrap:wrap}
 }
 .catalogue-title{min-width:0}
-#chooseCatalogue{font:inherit;letter-spacing:inherit;background:transparent;padding:0;gap:8px;border:0;text-align:left;white-space:normal;anchor-name:--title}
+#chooseCatalogue{font:inherit;letter-spacing:inherit;background:transparent;padding:0;gap:8px;border:0;text-align:left;white-space:normal;overflow-wrap:anywhere;anchor-name:--title}
 #chooseCatalogue svg{color:#7a7264;flex:none}
-#catalogueList{position:fixed;inset:auto;position-anchor:--title;top:anchor(bottom);left:anchor(left);margin:5px 0 0;background:white;min-width:230px;padding:5px;border:1px solid var(--line);border-radius:11px;box-shadow:0 10px 24px #321f101c}
+#catalogueList{position:fixed;inset:auto;position-anchor:--title;position-try-fallbacks:flip-inline;max-width:min(360px,92vw);overflow-wrap:anywhere;top:anchor(bottom);left:anchor(left);margin:5px 0 0;background:white;min-width:230px;padding:5px;border:1px solid var(--line);border-radius:11px;box-shadow:0 10px 24px #321f101c}
 #catalogueList :is(a,span){display:block;padding:9px 13px;border-radius:6px}
 #catalogueList a:is(:hover,[aria-current]){background:#f8eadd;color:#973d1f}
 #catalogueList span{color:var(--muted)}
@@ -143,7 +142,13 @@ body>main .page{max-width:100%}
 .catalogue-panel #letters{padding-block:5px;grid-template-rows:repeat(27,minmax(13px,1fr))}
 #letters button span{transition:transform .12s}
 #letters button:is(:hover,:focus-visible):enabled span{transform:scale(1.48);position:relative;z-index:1;background:#f4e4d7;border-radius:4px}
-#queueScope{width:auto;max-width:45%;background:var(--paper)}
+.queue-heading{flex-wrap:wrap;gap:0 10px}
+.queue-heading .catalogue-title{display:flex;align-items:center;gap:10px;font:750 22px/1.25 Fraunces,serif;letter-spacing:-.03em}
+.queue-heading .separator{color:var(--muted)}
+@container(max-width:600px){
+ .queue-heading .catalogue-title{flex-basis:100%;font-size:19px}
+ .queue-heading .separator{display:none}
+}
 .decision{flex-wrap:wrap}
 .proof{margin-top:8px;color:#69381f}
 .proof section{margin-top:8px;background:#fff;padding:10px;color:var(--ink);border:1px solid var(--line);border-radius:8px}

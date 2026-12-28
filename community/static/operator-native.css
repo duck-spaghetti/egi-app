@@ -36,7 +36,6 @@ button.primary,.btn.primary,.bulk,#toast,.fullText{background:var(--ink);color:v
 .detail .actions,.pairDialog .actions,dialog .actions{background:var(--paper)}
 .tabs button{border:0}.plain{border-color:transparent}.tabs .on{background:#fff}
 .card .icon{background:#eee9df;color:#8e341d}
-.page h1:before{content:"Community";display:block;color:#9d4024;font:650 10px/1.5 "IBM Plex Sans",sans-serif;text-transform:uppercase;letter-spacing:.12em;margin-bottom:6px}
 .page a.line,.page button.line{border-radius:8px}
 .page a.line:hover,.page button.line:hover{background:#ede9df}
 dialog.cardPreview{width:min(424px,96vw);padding:0;max-height:94dvh;overflow:auto;scrollbar-width:thin;border-radius:22px;background:var(--paper);box-shadow:0 6px 30px #0003}

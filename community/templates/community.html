@@ -2,9 +2,9 @@
 <html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{ name or {'moderazione':'Coda','segnala':'Segnala un servizio','ia':'IA'}.get(section,section|capitalize) }} · EGI Community</title>
 {% for css in ['egi/leaflet/leaflet','egi/map-markers','egi/maplibre/maplibre-gl','operator','operator-native','operator-sheet','community'] %}
-<link rel="stylesheet" href="/static/{{css}}.css?v=22.6">{% endfor %}
+<link rel="stylesheet" href="/static/{{css}}.css?v=22.7">{% endfor %}
 <script defer src="/static/egi/leaflet/leaflet.js"></script><script defer src="/static/egi/pmtiles/pmtiles.js"></script>
-<script type="module" src="/static/{{ 'operator' if section=='preparazioni' else 'community' }}.mjs?v=22.6"></script>
+<script type="module" src="/static/{{ 'operator' if section=='preparazioni' else 'community' }}.mjs?v=22.7"></script>
 </head><body data-page="{{section}}">
 {% set sections = [('segnala','Segnala un servizio','M12 4v16M4 12h16'),('cataloghi','Cataloghi','M4 3h16v18H4z M8 8h8M8 12h8M8 16h4'),('preparazioni','Preparazioni','M3 5h7l2 2h9v13H3z'),('moderazione','Coda','M9 5H5v16h14V5h-4 M9 3h6v4H9z M9 14l2 2 4-5'),('ia','IA','M4 3v17h17 M9 15v-4 M14 15V5 M19 15V8')] %}
 {% macro icon(path) %}<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{path}}"/></svg>{% endmacro %}
@@ -37,7 +37,15 @@
 <section class="page"><h1>Intelligenza artificiale</h1><div class="box"><p class="note">IA disattivata. Nessun dato inviato.</p><p>Le regole locali continuano a funzionare. Puoi controllare la fonte e modificare le schede a mano.</p>
 <div class="stats">{% for k,l in [('spent','Consumo'),('pending','In sospeso'),('limit','Limite mensile')] %}<div><b>{{ ('%.2f'|format(ledger[k]/1000000000))|replace('.',',') }} USD</b>{{l}}</div>{% endfor %}</div></div></section>
 {% elif section=='moderazione' %}
-<section class="work"><div class="row between"><h1>Coda di moderazione</h1><select aria-label="Filtra coda per catalogo" id="queueScope">{% for value,label in choices %}<option value="{{value}}" {% if request.query_params.get('inbox','')==value %}selected{% endif %}>{{label}}</option>{% endfor %}</select></div>
+{% set inbox = request.query_params.get('inbox','') %}
+{% set selected = dict(choices).get(inbox, choices[0][1]) %}
+<section class="work"><div class="row queue-heading">
+<h1>Coda di moderazione</h1>
+<div class="catalogue-title"><span class="separator" aria-hidden="true">·</span>
+<button id="chooseCatalogue" popovertarget="catalogueList" aria-label="Filtra coda per catalogo, {{selected}}">{{selected}} {{icon("M6 9l6 6 6-6")}}</button>
+<div popover id="catalogueList">{% for value,label in choices %}
+<a href="/community/moderazione{% if value %}?inbox={{value|urlencode}}{% endif %}" {% if inbox==value|string %}aria-current="page"{% endif %}>{{label}}</a>
+{% endfor %}</div></div></div>
 <div class="split"><div class="rail"><h2 id="total">Da valutare</h2><input id="query" type="search" placeholder="Cerca servizio, ente o luogo" aria-label="Cerca nella coda"><div id="kinds" class="tools"></div><div id="groups"></div></div>
 <article id="review" class="paper"></article></div></section>
 {% elif not cid %}
