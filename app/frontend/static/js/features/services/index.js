@@ -17,7 +17,7 @@ import {createPresentation} from "./presentation.js";
 /** createServices owns its behavior; dependencies and snapshots are explicit. */
 export function createServices({context,scope,loader,sites,transit,translate,emit}) {
 let state={pois:[],categories:[],languages:[],categoryTranslations:[],taxonomy:{course_levels:[]},filters:{cats:new Set(),offersOff:new Set()},lang:context.languageCode||'it',matchedIds:new Set()};
-const model=createPresentation({snapshot:()=>state,context,translate});
+const model=createPresentation({snapshot:()=>state,context,translate,quickActions:true});
 const {normalizePublicService,normalizeArea,normalizeCategory,mergeServiceCategories,applyCategoryLabels,categoryBadge,formatDistance,sourceOpeningStatus,renderServiceHeader,renderServiceAnchors,renderInfoSection,renderServiceEnd,renderHoursSection,renderContactsSection,renderSourcesSection,renderServiceBar,serviceButton,serviceTitle,SERVICE_SECTIONS,escapeHtml,t}=model;
 const fieldEvidence=createFieldEvidence({loader,scope,translate});
 const reports=createContextualReport({loader,context,scope,translate});

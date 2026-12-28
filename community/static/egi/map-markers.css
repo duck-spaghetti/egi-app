@@ -1,0 +1,64 @@
+.user-dot {
+  width: 18px; height: 18px;
+  border-radius: 50%;
+  background: #2563eb;
+  border: 3px solid var(--paper);
+  box-shadow: 0 0 0 6px rgba(37,99,235,0.2);
+}
+
+
+.marker-cluster span {
+  color: #fff !important;
+  font-weight: 700 !important;
+}
+
+/* Services are the primary layer: opaque clusters with a white halo, so transport
+   lines and stops (panes z 350/450, below markerPane z 600) never show through. */
+.marker-cluster-small, .marker-cluster-medium, .marker-cluster-large {
+  background-color: #fff !important;
+  box-shadow: 0 1px 4px rgba(0,0,0,.35);
+}
+
+.marker-cluster-small div { background-color: #5f9a3a !important; }
+
+.marker-cluster-medium div { background-color: #c99a14 !important; }
+
+.marker-cluster-large div { background-color: #d06a2c !important; }
+
+/* One text contour for service and transport annotations over the basemap. */
+#map { --map-label-ink:#17252c;--map-label-halo:-1px -1px 0 #fff,1px -1px 0 #fff,-1px 1px 0 #fff,1px 1px 0 #fff,0 0 4px #fff; }
+
+/* Every pin's ground dot stays centred on the unchanged 44px source anchor. */
+.place-marker { position:relative;width:44px;height:44px;direction:ltr;pointer-events:none; }
+.place-target { box-sizing:border-box;position:absolute;inset:0;width:44px;height:44px;margin:0;padding:0;display:grid;place-items:center;border:0;border-radius:50%;background:transparent;font:inherit;color:#17252c;cursor:pointer;pointer-events:auto; }
+.place-dot { position:relative;display:block;box-sizing:border-box;width:30px;height:30px;border:1.5px solid white;border-radius:50%;box-shadow:0 0 0 1px #263b4680,0 1px 3px #0004; }
+.place-glyph { position:relative;display:grid;place-items:center;width:100%;height:100%;color:#fff;font:700 12px/1 system-ui; }
+.place-glyph img { display:block;width:18px;height:18px;filter:brightness(0) invert(1) drop-shadow(0 1px 0 #0006); }
+.place-dot::before { content:"";position:absolute;inset:0;border-radius:inherit;background:linear-gradient(145deg,#fff4,transparent 48%,#0002);pointer-events:none; }
+.site-total { position:absolute;inset-inline-end:-8px;top:-7px;min-width:15px;height:15px;padding:0 2px;box-sizing:border-box;border:1px solid #fff;border-radius:10px;background:#26343c;color:#fff;font:700 10px/13px system-ui;text-align:center; }
+/* A fixed continuous frame means multiple services, independently of their categories. */
+.place-dot.multi {border:2.5px solid transparent;background:linear-gradient(#fbf9f2,#fbf9f2) padding-box,linear-gradient(135deg,#e53935,#ff9800,#fbc02d,#43a047,#1976d2,#7b1fa2) border-box}
+.place-dot.multi .place-glyph img {filter:none}
+.place-name { position:absolute;width:max-content;max-width:180px;color:var(--place-name-ink,var(--map-label-ink));font:700 15px/22px system-ui;text-align:left;overflow-wrap:anywhere;pointer-events:none;text-shadow:var(--map-label-halo); }
+.place-target:focus-visible { outline:3px solid #0570b5;outline-offset:2px; }
+.place-marker [hidden] { display:none!important; }
+html[dir="rtl"] .place-name { direction:rtl; }
+.place-leaflet { background:none;border:0; }
+
+.reference-dot {background:var(--paper);border-color:var(--accent);box-shadow:0 0 0 4px #a7682633}
+
+/* Normal clusters count readable cards; maximum-zoom activation exposes their site markers. */
+.map-card-cluster {box-sizing:border-box;display:grid;place-items:center;min-width:44px;min-height:44px;margin:0;padding:0;border:2px solid #fffe;border-radius:50%;font:700 14px/1 system-ui;box-shadow:0 2px 8px #0003;cursor:pointer;pointer-events:auto}
+.map-card-cluster:focus-visible {outline:3px solid #0570b5;outline-offset:3px}
+.map-card-cluster:focus:not(:focus-visible),.place-target:focus:not(:focus-visible) {outline:none}
+
+.place-leaflet>.map-card-cluster {position:absolute;left:50%;top:50%;translate:-50% -50%}
+
+.map-spider-leg {position:absolute;left:22px;top:22px;height:1px;background:#34454e99;transform-origin:0 50%;pointer-events:none;z-index:-1}
+.map-spider-member {z-index:30}
+
+.map-spider-member {animation:map-spider-open 240ms cubic-bezier(.2,.8,.2,1) both}
+.map-spider-member .map-spider-leg {animation:map-spider-leg-open 240ms cubic-bezier(.2,.8,.2,1) both}
+@keyframes map-spider-open {from{translate:var(--spider-from-x) var(--spider-from-y);opacity:.35}to{translate:0 0;opacity:1}}
+@keyframes map-spider-leg-open {from{scale:0 1}to{scale:1 1}}
+@media(prefers-reduced-motion:reduce){.map-spider-member,.map-spider-member .map-spider-leg {animation:none}}

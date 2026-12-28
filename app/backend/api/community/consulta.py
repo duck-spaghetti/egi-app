@@ -30,8 +30,11 @@ def consulta_page(request: Request):
 def consulta(request: Request):
     """Return compact services, places and grouped entities of the current catalogue."""
     with connect() as db:
+        # Only the cards of the verified preparation the request is bound to.
         rows = db.execute("""SELECT c.summary, h.draft#>>'{edits,name}' FROM editorial.catalogue_cards c
-            LEFT JOIN editorial.catalogue_heads h USING(source_key) ORDER BY c.source_key""").fetchall()
+            JOIN editorial.preparation_members m ON m.source_key=c.source_key AND m.preparation_id=%s
+            LEFT JOIN editorial.catalogue_heads h ON h.source_key=c.source_key ORDER BY c.source_key""",
+            (request.state.preparation_id,)).fetchall()
         categories = db.execute("SELECT payload->'categories' FROM editorial.catalogue_archives WHERE archive='metadata'").fetchone()[0]
     result = assemble([dict(summary, name=name or summary['name']) for summary, name in rows])
     points = result.pop('points')

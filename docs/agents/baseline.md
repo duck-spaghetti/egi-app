@@ -51,3 +51,11 @@ whole-set default (2026-11-25); Conventional Commits and local checkpoint commit
 (2026-12-06); no AI attribution (2026-11-19). Their old workspace records remain
 retained evidence, not a required clone layout. This adoption changes documentation
 ownership and portability, not product architecture or installed enforcement.
+
+## Tracker adoption — 2026-12-18
+
+The user approved replacing Linear with GitHub Issues and one private Project EGI,
+including private egi-planning for workspace/private planning. This local adoption
+updates tracker, workflow and collaboration references together; earlier baseline
+checkpoints above remain historical. See [tracker conventions](issue-tracker.md).
+Phase gates, task ownership, pauses, acceptance and delivery authority are unchanged.

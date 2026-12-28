@@ -1,3 +1,4 @@
+import {readonlySheetAction} from './readonly-policy.mjs';
 import {virtualRows} from './virtual-rows.mjs';
 import {hasCopiedContact} from './contact-transfer.mjs';
 import {contractCellBucket,worksheetBaseColumns,hiddenWorksheetSpecs,visibleWorksheetSpecs,hasWorksheetFilters,clearWorksheetFilters,matchesWorksheetFilters} from './worksheet-scope.mjs';
@@ -11,11 +12,11 @@ import {renderCellValue} from './cell-values.mjs';
 import {fields,extractionChanges,cleanupChanges,organizationChanges,applyChanges,sourceValue,sourceHeaders,columnExpansionPlan,columnJSONPaths,applyColumnExpansion,suggestMapping,coverage,contractFields,contractLabels,datasetProblems,extractionRequest,record,applyMapping,editField,normalizationRecipe,validateRecipe,normalizeCell,normalizationPlan,recognizeColumn,emptyCell,criteriaColumnPlan,compositionPlan,civicStatus} from './model.mjs';
 
 /** Bind one worksheet controller to the preparation shared by every guided step. */
-export function createSheet({openContractExtraction,state,rows,save,render,modal,backDialog,refreshToolbar,toast,esc,button,live,searchQuery=()=>'',clearSearch=()=>{},mode=()=>'',fieldNote=()=>'',openFieldEdit=null,linkedState=()=>null}) {
+export function createSheet({openContractExtraction,state,rows,save,render,modal,backDialog,refreshToolbar,toast,esc,button,live,searchQuery=()=>'',clearSearch=()=>{},mode=()=>'',fieldNote=()=>'',openFieldEdit=null,linkedState=()=>null,readOnly=false}) {
   let quality=createQualityReader(state()),menuColumn=null,menuAnchor=null,filterPreview=null,filterTimer=null,columnPreviewDraft=null;
   let anchor=null,columnAnchor=null,controlContextColumn=null,drag=null,dragged=false,ignoreClick=false,expansion=null,expansionDraft=null,overrides={},excluded=[],compositionDraft=null,expansionTargets={};
   const qa=new URLSearchParams(location.search),ruleKey='egi-community-local-rules-v1'+(qa.has('qa')?'-qa-'+(qa.get('qa')||'').replace(/[^a-zA-Z0-9_-]/g,'').slice(0,64):'');
-  let recipes=[];try{recipes=JSON.parse(localStorage.getItem(ruleKey)||'[]').map(validateRecipe);}catch{recipes=[];}
+  let recipes=[];try{if(!readOnly)recipes=JSON.parse(localStorage.getItem(ruleKey)||'[]').map(validateRecipe);}catch{recipes=[];}
   const token=(id,spec)=>JSON.stringify([id,spec]);
   const decode=spec=>({kind:spec.slice(0,spec.indexOf(':')),key:spec.slice(spec.indexOf(':')+1)});
   const s=()=>state();
@@ -431,7 +432,7 @@ export function createSheet({openContractExtraction,state,rows,save,render,modal
     menu.style.left=Math.max(8,Math.min(x,innerWidth-menu.offsetWidth-8))+'px';menu.style.top=Math.max(8,Math.min(y,innerHeight-menu.offsetHeight-8))+'px';menu.querySelector('button').focus();
   }
   let clipboardCell;
-  function handle(action){if(selectionEditor.handle(action))return true;const [verb,id]=action.split(':');if(!verb.startsWith('sheet-'))return false;
+  function handle(action){if(readOnly&&!readonlySheetAction(action)){toast('Sola lettura: questa operazione modifica i dati e non è attiva.');return true;}if(selectionEditor.handle(action))return true;const [verb,id]=action.split(':');if(!verb.startsWith('sheet-'))return false;
     if(verb==='sheet-contract-count'){
       if(pending())throw Error('Concludi prima l’anteprima.');
       const [,bucket,encoded]=action.split(':'),spec=decodeURIComponent(encoded||''),modes={conforming:'contract-conforming',problems:'problems',empty:'contract-empty'};

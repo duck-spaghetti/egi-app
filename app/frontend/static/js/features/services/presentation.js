@@ -5,7 +5,7 @@ import {renderSourceInformation,renderSourceContacts,renderSourceHours as render
 import {escapeHtml,categoryCaption,folded,distanceKm,normalizeLang} from "../../format.js";
 
 /** createPresentation owns its behavior; dependencies and snapshots are explicit. */
-export function createPresentation({snapshot, context, translate}) {
+export function createPresentation({snapshot, context, translate, quickActions=false}) {
 const categoryIcons=new Set(['mangiare','dormire','lavarsi','vestiti_coperte','multiservizi','salute','violenza','orientamento','documenti_diritti','istruzione','lavoro']);
 
 function t(key, params = {}, fallback = "") {
@@ -239,7 +239,7 @@ function renderServiceHeader(poi, {notice="",now=new Date()} = {}) {
     <p class="service-where">${escapeHtml(poi.address || raw.placement?.label || "")}</p>
     ${renderSiteCount(poi)}
     ${serviceGeographyPresentation(raw, {translate}).html}
-    <div class="service-quick-actions">${renderQuickActions(poi)}</div>
+    ${quickActions?`<div class="service-quick-actions">${renderQuickActions(poi)}</div>`:''}
     <div class="service-summary">
       ${poi.place_id?`<div class="service-summary-cell service-transit-summary" role="group" aria-label="${escapeHtml(t('map.card.stops',{},'Fermate vicine'))}" data-summary-transit-service="${escapeHtml(String(poi.id))}" hidden></div>`:''}
       <div class="service-summary-cell" data-opening-cell${status.kind==='unknown'?' hidden':''}><span class="service-summary-label">${raw.summary?.phone_h24?'Accesso in sede':escapeHtml(t('map.card.hours',{},'Orario'))}</span><p class="service-status ${status.kind}" data-opening-summary data-opening-service="${escapeHtml(poi.id)}"><strong title="${escapeHtml(status.label)}">${escapeHtml(openingSummary(status))}</strong><small hidden></small></p></div>

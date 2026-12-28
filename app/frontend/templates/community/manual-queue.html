@@ -1,0 +1,8 @@
+{% extends 'community/home.html' %}
+{% block workspace %}<h1>Inserimenti da moderare</h1><p>{{ preparation.title }} · Gli inserimenti restano privati e non sono pubblicati.</p>
+{% for item in submissions %}<article class="entry-card"><h2>{{ item['values'].service.name }}</h2><p>{{ item.author }} · {{ item.submitted_at }} · {{ {'new':'Da valutare','waiting':'In attesa','claimed':'In lavorazione','closed':'Concluso'}.get(item.state,item.state) }}</p>
+<dl>{% for name,value in item.get('fields',{}).items() %}{% if value %}<dt>{{ {'name':'Nome','category':'Categoria dichiarata','organization':'Organizzazione','address':'Indirizzo','description':'Descrizione','hours':'Orari','access':'Accesso','contacts':'Contatti','source':'Fonte','original_text':'Testo originale'}.get(name,name) }}</dt><dd style="white-space:pre-wrap">{{ value }}</dd>{% endif %}{% endfor %}</dl></article>
+{% else %}<p>Nessun inserimento in questa preparazione.</p>{% endfor %}
+{% if offset %}<a class="button" href="?offset={{ [0,offset-limit]|max }}&amp;limit={{ limit }}">Precedenti</a>{% endif %}
+{% if offset+limit < total %}<a class="button" href="?offset={{ offset+limit }}&amp;limit={{ limit }}">Successive</a>{% endif %}
+<a class="button" href="/community/preparazioni/{{ preparation.preparation_id }}/inserimento">Segnala un servizio</a> <a class="button" href="/community/preparazioni/{{ preparation.preparation_id }}">Torna alla preparazione</a>{% endblock %}

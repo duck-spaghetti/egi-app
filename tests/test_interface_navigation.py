@@ -47,3 +47,13 @@ class NavigationSelectionTests(unittest.TestCase):
                 self.assertNotIn('href="/map', html)
         legacy = template.render(request=request, community_destinations={})
         self.assertIn('class="map-return" href="/map?lang=it"', legacy)
+
+    def test_brand_is_in_toolbar_above_navigation(self):
+        """The shared brand precedes the sidebar instead of appearing inside it."""
+        environment = Environment(loader=FileSystemLoader(ROOT / 'app/frontend/templates'), autoescape=True)
+        request = Request({'type': 'http', 'path': '/community', 'query_string': b'', 'headers': []})
+        html = environment.get_template('community/nav.html').render(request=request)
+        self.assertIn('Segnala un servizio', html)
+        toolbar, panel = html.split('<aside class="egi-nav"', 1)
+        self.assertIn('class="egi-mark"', toolbar)
+        self.assertNotIn('class="egi-mark"', panel)

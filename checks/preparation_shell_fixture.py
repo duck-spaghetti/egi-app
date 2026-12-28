@@ -1,4 +1,4 @@
-"""Render exact B preparation templates/assets with C's shell on synthetic reads.
+"""Render the integrated preparation templates/assets on synthetic reads.
 
 This composition does not mount B's database/session/writer routes. B's native
 browser evidence covers those; this fixture targets remaining C navigation paths.
@@ -11,10 +11,9 @@ import subprocess
 from fastapi import FastAPI, Request
 from fastapi.responses import Response
 from fastapi.templating import Jinja2Templates
-from jinja2 import ChoiceLoader, DictLoader
 
 ROOT = Path(__file__).resolve().parents[1]
-B_REVISION = 'eb9132f38ad6f8d033b599c1fe9371f66cee3cbd'
+B_REVISION = subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip()
 ROOT_ID = '96000000-0000-0000-0000-000000000001'
 ARCHIVE_ID = '96000000-0000-0000-0000-000000000003'
 app = FastAPI()
@@ -22,13 +21,14 @@ app = FastAPI()
 
 @lru_cache(maxsize=256)
 def producer(path: str) -> bytes:
-    """Read exact producer bytes without checking out or importing lane B code."""
-    return subprocess.check_output(['git', 'show', B_REVISION + ':' + path], cwd=ROOT)
+    """Read current candidate assets without importing database or writer code."""
+    target = (ROOT / path).resolve()
+    if not target.is_relative_to(ROOT):
+        raise FileNotFoundError
+    return target.read_bytes()
 
 
 templates = Jinja2Templates(directory=ROOT / 'app/frontend/templates')
-templates.env.loader = ChoiceLoader([DictLoader({'community/preparations.html':
-    producer('app/frontend/templates/community/preparations.html').decode()}), templates.env.loader])
 
 
 def descriptor(preparation_id: str, title: str, state: str = 'working') -> dict:

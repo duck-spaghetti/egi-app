@@ -22,6 +22,7 @@ from uuid import uuid4
 # module -> DSN variable, fixture, database, port. Separate clusters prevent one
 # module's committed epochs, publications or revisions from affecting another.
 CASES = {
+    'tests.test_library_intake_native': ('EGI_LIBRARY_INTAKE_TEST_DSN', 'context', 'egi_lane_b_intake', 55152),
     'tests.test_preparation_library_native': ('EGI_LIBRARY_APP_TEST_DSN', 'library', 'egi_lane_b_library', 55122),
     'tests.test_local_preparation_session_native': ('EGI_LIBRARY_APP_TEST_DSN', 'library', 'egi_lane_b_session', 55122),
     'tests.test_preparation_library_http_native': ('EGI_LIBRARY_APP_TEST_DSN', 'library', 'egi_lane_b_library_http', 55122),

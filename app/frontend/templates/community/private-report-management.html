@@ -3,7 +3,9 @@
 {% block head %}{{ super() }}<link rel="stylesheet" href="/static/community/private-reports.css"><script type="module" src="/static/js/features/community/report-management.js"></script>{% endblock %}
 {% block workspace %}
 <div data-private-reports-preparation data-preparation="{{ preparation_id }}">
-<div class="pagehead"><div><div class="eyebrow">{{ title }}</div><h1>Segnalazione privata</h1></div></div>
+{% from 'community/context-title.html' import context_title with context %}
+{{ context_title() }}
+<h2 class="egi-section-title">Segnalazione</h2>
 <article><h2>Invio originale</h2><p data-report-original>{% if report.contextual %}{{ report.contextual.kind_label }} · {{ report.contextual.entries|length }} campi{% else %}{{ report.message }}{% endif %}</p><p>{{ report.submitted_at }}</p>{% if report.submitted_classification %}<p>Classificazione all’invio: {{ report.submitted_classification.display_label }}{% if report.submitted_classification.site_address %} · {{ report.submitted_classification.site_address }}{% endif %} · {{ report.submitted_classification.kind_label }} · Priorità {{ report.submitted_classification.priority_label }}</p>{% endif %}<p><a href="/community/preparazioni/{{ preparation_id }}?item={{ report.item_id }}&amp;version={{ report.viewed_version_id }}{% if report.contextual and report.contextual.binding_id %}&amp;binding={{ report.contextual.binding_id }}{% endif %}">Consulta la versione effettivamente segnalata</a></p></article>
 {% if report.contextual %}
 <section class="contextual-report" data-contextual-report>

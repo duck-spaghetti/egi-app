@@ -1,0 +1,624 @@
+{
+  "Pasti pronti": [
+    [
+      "Cibo",
+      ""
+    ]
+  ],
+  "Generi alimentari": [
+    [
+      "Cibo",
+      ""
+    ],
+    [
+      "Ascolto e orientamento",
+      ""
+    ]
+  ],
+  "Buoni pasto": [
+    [
+      "Cibo",
+      ""
+    ]
+  ],
+  "Italiano": [
+    [
+      "Istruzione",
+      "Corsi di lingua"
+    ]
+  ],
+  "Altre lingue": [
+    [
+      "Istruzione",
+      "Corsi di lingua"
+    ]
+  ],
+  "Sostegno allo studio": [
+    [
+      "Istruzione",
+      ""
+    ]
+  ],
+  "Alfabetizzazione e istruzione di base": [
+    [
+      "Istruzione",
+      ""
+    ]
+  ],
+  "Preparazione alla patente": [
+    [
+      "Istruzione",
+      ""
+    ]
+  ],
+  "Formazione professionale": [
+    [
+      "Istruzione",
+      ""
+    ],
+    [
+      "Lavoro",
+      ""
+    ],
+    [
+      "Lavoro",
+      ""
+    ]
+  ],
+  "Barbiere": [
+    [
+      "Igiene",
+      ""
+    ]
+  ],
+  "Docce": [
+    [
+      "Igiene",
+      ""
+    ]
+  ],
+  "Lavanderia": [
+    [
+      "Igiene",
+      ""
+    ]
+  ],
+  "Prodotti per l’igiene": [
+    [
+      "Igiene",
+      ""
+    ],
+    [
+      "Beni essenziali",
+      ""
+    ],
+    [
+      "Beni essenziali",
+      ""
+    ]
+  ],
+  "Abbigliamento e scarpe": [
+    [
+      "Beni essenziali",
+      ""
+    ],
+    [
+      "Ascolto e orientamento",
+      ""
+    ]
+  ],
+  "Coperte": [
+    [
+      "Beni essenziali",
+      ""
+    ]
+  ],
+  "Accoglienza": [
+    [
+      "Ospitalità",
+      "Centri di accoglienza"
+    ]
+  ],
+  "Alloggio per familiari di persone in cura o ricoverate": [
+    [
+      "Ospitalità",
+      "Alloggi per familiari di pazienti"
+    ]
+  ],
+  "Orientamento sanitario": [
+    [
+      "Salute",
+      "Accesso alle cure e pratiche"
+    ]
+  ],
+  "Iscrizione al SSN": [
+    [
+      "Salute",
+      "Accesso alle cure e pratiche"
+    ]
+  ],
+  "Rilascio codice STP": [
+    [
+      "Salute",
+      "Accesso alle cure e pratiche"
+    ]
+  ],
+  "Rilascio codice ENI": [
+    [
+      "Salute",
+      "Accesso alle cure e pratiche"
+    ]
+  ],
+  "Esenzione ticket": [
+    [
+      "Salute",
+      "Accesso alle cure e pratiche"
+    ]
+  ],
+  "Assistenza con la prenotazione": [
+    [
+      "Salute",
+      "Accesso alle cure e pratiche"
+    ]
+  ],
+  "Visita di medicina generale": [
+    [
+      "Salute",
+      "Visite ed esami"
+    ]
+  ],
+  "Visita specialistica": [
+    [
+      "Salute",
+      "Visite ed esami"
+    ]
+  ],
+  "Visita pediatrica": [
+    [
+      "Salute",
+      "Visite ed esami"
+    ]
+  ],
+  "Visita ginecologica": [
+    [
+      "Salute",
+      "Visite ed esami"
+    ]
+  ],
+  "Visita ostetrica": [
+    [
+      "Salute",
+      "Visite ed esami"
+    ]
+  ],
+  "Visita dentistica": [
+    [
+      "Salute",
+      "Visite ed esami"
+    ]
+  ],
+  "Visita cardiologica": [
+    [
+      "Salute",
+      "Visite ed esami"
+    ]
+  ],
+  "Altre visite per specialità": [
+    [
+      "Salute",
+      "Visite ed esami"
+    ]
+  ],
+  "Ecografia": [
+    [
+      "Salute",
+      "Visite ed esami"
+    ]
+  ],
+  "Altri esami diagnostici": [
+    [
+      "Salute",
+      "Visite ed esami"
+    ]
+  ],
+  "Consulenza per esami diagnostici": [
+    [
+      "Salute",
+      "Visite ed esami"
+    ]
+  ],
+  "Medicheria": [
+    [
+      "Salute",
+      "Visite ed esami"
+    ]
+  ],
+  "Dispensazione di farmaci": [
+    [
+      "Salute",
+      "Farmaci"
+    ]
+  ],
+  "Consegna di farmaci a domicilio": [
+    [
+      "Salute",
+      "Farmaci"
+    ]
+  ],
+  "Prescrizione medica": [
+    [
+      "Salute",
+      "Farmaci"
+    ]
+  ],
+  "Supporto psicologico": [
+    [
+      "Salute",
+      "Salute mentale"
+    ]
+  ],
+  "Counseling psicologico": [
+    [
+      "Salute",
+      "Salute mentale"
+    ]
+  ],
+  "Consulenza psicologica": [
+    [
+      "Salute",
+      "Salute mentale"
+    ]
+  ],
+  "Psicoterapia": [
+    [
+      "Salute",
+      "Salute mentale"
+    ]
+  ],
+  "Visita psichiatrica": [
+    [
+      "Salute",
+      "Salute mentale"
+    ]
+  ],
+  "Assistenza territoriale di salute mentale (CSM)": [
+    [
+      "Salute",
+      "Salute mentale"
+    ]
+  ],
+  "Degenza psichiatrica ospedaliera (SPDC)": [
+    [
+      "Salute",
+      "Salute mentale"
+    ]
+  ],
+  "Informazioni e primo contatto": [
+    [
+      "Salute",
+      "Dipendenze"
+    ]
+  ],
+  "Consulenza telefonica": [
+    [
+      "Salute",
+      "Dipendenze"
+    ]
+  ],
+  "Assistenza ambulatoriale": [
+    [
+      "Salute",
+      "Dipendenze"
+    ]
+  ],
+  "Gruppo di auto-aiuto": [
+    [
+      "Salute",
+      "Dipendenze"
+    ]
+  ],
+  "Centro diurno": [
+    [
+      "Salute",
+      "Dipendenze"
+    ]
+  ],
+  "Programma terapeutico residenziale": [
+    [
+      "Salute",
+      "Dipendenze"
+    ]
+  ],
+  "Distribuzione di materiale sterile": [
+    [
+      "Salute",
+      "Dipendenze"
+    ]
+  ],
+  "Altri interventi di riduzione del danno descritti dalla fonte": [
+    [
+      "Salute",
+      "Dipendenze"
+    ]
+  ],
+  "Test rapido HIV": [
+    [
+      "Salute",
+      "Test e prevenzione"
+    ]
+  ],
+  "Test rapido sifilide": [
+    [
+      "Salute",
+      "Test e prevenzione"
+    ]
+  ],
+  "Test rapido epatite": [
+    [
+      "Salute",
+      "Test e prevenzione"
+    ]
+  ],
+  "Distribuzione di profilattici": [
+    [
+      "Salute",
+      "Test e prevenzione"
+    ]
+  ],
+  "Screening": [
+    [
+      "Salute",
+      "Test e prevenzione"
+    ]
+  ],
+  "Cure palliative in hospice": [
+    [
+      "Salute",
+      "Cure palliative e riabilitazione"
+    ]
+  ],
+  "Fisioterapia": [
+    [
+      "Salute",
+      "Cure palliative e riabilitazione"
+    ]
+  ],
+  "Neuroriabilitazione": [
+    [
+      "Salute",
+      "Cure palliative e riabilitazione"
+    ]
+  ],
+  "Ascolto e prima accoglienza antiviolenza": [
+    [
+      "Protezione",
+      "Violenza e maltrattamenti"
+    ]
+  ],
+  "Assistenza antiviolenza in pronto soccorso": [
+    [
+      "Protezione",
+      "Violenza e maltrattamenti"
+    ]
+  ],
+  "Assistenza alle vittime di tortura": [
+    [
+      "Protezione",
+      "Violenza e maltrattamenti"
+    ]
+  ],
+  "Prevenzione delle mutilazioni genitali femminili": [
+    [
+      "Protezione",
+      "Violenza e maltrattamenti"
+    ]
+  ],
+  "Accesso alle case rifugio": [
+    [
+      "Protezione",
+      "Accoglienza protetta"
+    ]
+  ],
+  "Assistenza alle vittime di tratta e sfruttamento": [
+    [
+      "Protezione",
+      "Tratta e sfruttamento"
+    ]
+  ],
+  "Documenti e pratiche amministrative": [
+    [
+      "Supporto legale e documenti",
+      ""
+    ]
+  ],
+  "Consulenza e assistenza legale": [
+    [
+      "Supporto legale e documenti",
+      ""
+    ]
+  ],
+  "Pratiche previdenziali e assistenziali": [
+    [
+      "Supporto legale e documenti",
+      ""
+    ]
+  ],
+  "Orientamento socio-legale": [
+    [
+      "Supporto legale e documenti",
+      ""
+    ],
+    [
+      "Ascolto e orientamento",
+      ""
+    ]
+  ],
+  "Permessi di soggiorno e protezione internazionale": [
+    [
+      "Supporto legale e documenti",
+      ""
+    ]
+  ],
+  "Orientamento ai servizi": [
+    [
+      "Supporto legale e documenti",
+      ""
+    ],
+    [
+      "Ascolto e orientamento",
+      ""
+    ]
+  ],
+  "Ricorsi e tutela dei diritti": [
+    [
+      "Supporto legale e documenti",
+      ""
+    ]
+  ],
+  "Ritorno volontario assistito": [
+    [
+      "Supporto legale e documenti",
+      ""
+    ]
+  ],
+  "CAF e patronato": [
+    [
+      "Supporto legale e documenti",
+      ""
+    ]
+  ],
+  "Orientamento e ricerca": [
+    [
+      "Lavoro",
+      ""
+    ]
+  ],
+  "Intermediazione e collocamento": [
+    [
+      "Lavoro",
+      ""
+    ]
+  ],
+  "CV e candidature": [
+    [
+      "Lavoro",
+      ""
+    ]
+  ],
+  "Lavoro autonomo e impresa": [
+    [
+      "Lavoro",
+      ""
+    ]
+  ],
+  "Tutela sul lavoro": [
+    [
+      "Lavoro",
+      ""
+    ]
+  ],
+  "Formazione": [
+    [
+      "Lavoro",
+      ""
+    ]
+  ],
+  "Supporto al lavoro": [
+    [
+      "Lavoro",
+      ""
+    ],
+    [
+      "Ascolto e orientamento",
+      ""
+    ]
+  ],
+  "Orientamento al lavoro": [
+    [
+      "Lavoro",
+      ""
+    ]
+  ],
+  "Richieste e offerte di lavoro": [
+    [
+      "Lavoro",
+      ""
+    ]
+  ],
+  "Ascolto e primo contatto": [
+    [
+      "Lavoro",
+      ""
+    ],
+    [
+      "Ascolto e orientamento",
+      ""
+    ]
+  ],
+  "Sportello lavoro": [
+    [
+      "Lavoro",
+      ""
+    ]
+  ],
+  "Tutoraggio al lavoro": [
+    [
+      "Lavoro",
+      ""
+    ]
+  ],
+  "Orientamento abitativo": [
+    [
+      "Ascolto e orientamento",
+      ""
+    ]
+  ],
+  "Accoglienza diurna": [
+    [
+      "Ascolto e orientamento",
+      ""
+    ]
+  ],
+  "Accompagnamento e supporto nelle pratiche": [
+    [
+      "Ascolto e orientamento",
+      ""
+    ]
+  ],
+  "Dipendenze": [
+    [
+      "Ascolto e orientamento",
+      ""
+    ]
+  ],
+  "Salute mentale": [
+    [
+      "Ascolto e orientamento",
+      ""
+    ]
+  ],
+  "Mediazione (MLC)": [
+    [
+      "Ascolto e orientamento",
+      ""
+    ]
+  ],
+  "Punto unico di accesso (PUA)": [
+    [
+      "Ascolto e orientamento",
+      ""
+    ]
+  ],
+  "Sostegno a mamme e bambini": [
+    [
+      "Ascolto e orientamento",
+      ""
+    ]
+  ],
+  "Unità di strada": [
+    [
+      "Ascolto e orientamento",
+      ""
+    ]
+  ]
+}

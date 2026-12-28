@@ -153,21 +153,17 @@ def build(*, testing=False, configuration=None, geography=None, catalogue=False,
 
     @app.get('/community',response_class=HTMLResponse)
     def community(request: Request):
-        """Open the local workspace without a login."""
+        """Open the local workspace without a login: the Home chooses the context."""
+        return request.app.state.resources.templates.TemplateResponse(request=request,name='community/home.html',context={})
+
+    def workbench():
+        """Counts for the work tools of the preparation bound to the working catalogue."""
         with connect() as db:
-            stats = db.execute('''SELECT count(*),count(DISTINCT nullif(summary->>'organization','')),
-                (SELECT count(*) FROM editorial.catalogue_queue),
-                (SELECT count(*) FROM editorial.catalogue_captures),
-                (SELECT count(*) FROM editorial.catalogue_jobs WHERE stage='pending')
-                FROM editorial.catalogue_cards''').fetchone()
-            count = db.execute('SELECT count(*) '+OPEN).fetchone()[0]
-            recent = db.execute('''SELECT c.source_key,coalesce(h.draft#>>'{edits,name}',c.summary->>'name'),
-                c.summary->>'organization',c.summary#>>'{category,label}'
-                FROM editorial.catalogue_cards c JOIN editorial.catalogue_heads h USING(source_key)
-                ORDER BY EXISTS(SELECT FROM editorial.catalogue_queue q WHERE q.source_key=c.source_key) DESC,
-                c.summary->>'name',c.source_key LIMIT 4''').fetchall()
-        return request.app.state.resources.templates.TemplateResponse(request=request,name='community/home.html',
-            context=dict(stats=stats,recent=recent,incoming=count))
+            organizations, geocoding = db.execute("""SELECT count(DISTINCT nullif(summary->>'organization','')),
+                (SELECT count(*) FROM editorial.catalogue_jobs WHERE stage='pending') FROM editorial.catalogue_cards""").fetchone()
+            contributions = db.execute('SELECT count(*) '+OPEN).fetchone()[0]
+        return dict(organizations=organizations, geocoding=geocoding, contributions=contributions)
+    app.state.preparation_workbench = workbench
 
     @app.get('/community/acquisizioni')
     def acquisitions(request: Request, page: int=1):
@@ -198,6 +194,8 @@ def build(*, testing=False, configuration=None, geography=None, catalogue=False,
     app.include_router(identity)
     from .consulta import router as consulta
     app.include_router(consulta)
+    from .moderation import router as moderation
+    app.include_router(moderation)
     from .preparations import mount
     from .operation import install
     mount(app, sessions)

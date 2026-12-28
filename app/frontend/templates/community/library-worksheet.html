@@ -1,0 +1,73 @@
+{% extends 'community/home.html' %}
+{% block head %}{{ super() }}<link rel="stylesheet" href="/static/css/moderation/worksheet.css"><link rel="stylesheet" href="/static/community/preparation-sheet.css"><script type="module" src="/static/js/features/preparations/worksheet.js"></script><link rel="stylesheet" href="/static/community/sheet/sheet.css"><link rel="stylesheet" href="/static/community/sheet/library-readonly.css"><script type="module" src="/static/community/sheet/library-readonly.mjs"></script>{% endblock %}
+{% block workspace %}
+<section data-complete-sheet data-preparation="{{ preparation.preparation_id }}" data-title="{{ preparation.title }}" data-endpoint="/api/community/preparazioni/{{ preparation.preparation_id }}/foglio/dati">
+<header class="complete-sheet-heading"><h1>{{ preparation.title }}</h1><span>Sola lettura</span><a class="button" href="/community/preparazioni/{{ preparation.preparation_id }}">Torna alla preparazione</a></header>
+<nav class="complete-sheet-phases" data-sheet-phases aria-label="Fasi del Foglio"></nav>
+<div class="complete-sheet-context"><p data-sheet-phase-note></p><details class="complete-sheet-help"><summary>Informazioni e viste aggiuntive</summary><p>Il Foglio conserva tutte le colonne. Le fasi permettono di consultare i dati pertinenti; non eseguono lavorazioni e non dichiarano completati passaggi. Gli strumenti di modifica sono disabilitati.</p><a href="#sheet-additional-views">Tabella sintetica e file originali</a></details></div>
+<label class="complete-sheet-search">Cerca in tutte le colonne <input type="search" data-sheet-search disabled placeholder="Cerca nei valori…"></label>
+<p data-sheet-status role="status">Lettura dei dati completi della preparazione…</p><div class="worksheet" data-sheet-mount></div></section>
+<dialog id="dialog" class="complete-sheet-dialog"></dialog><div id="toast" role="status" aria-live="polite"></div>
+<details id="sheet-additional-views" class="preparation-sheet-files"><summary>Tabella sintetica paginata</summary>
+<section class="preparation-sheet" data-preparation-sheet data-total="{{ sheet.total }}" aria-labelledby="preparation-sheet-title">
+<h2 id="preparation-sheet-title">Schede della preparazione</h2>
+<p>{{ sheet.total }} schede · Sola lettura. Il nome include le modifiche salvate; gli altri campi sono riepiloghi conservati. Apri una scheda per consultarne i dati di lavoro completi.</p>
+<form method="get" class="preparation-sheet-size"><label>Righe per pagina <select name="limit">{% for size in [50,100,200] %}<option value="{{ size }}" {{ 'selected' if sheet_limit == size else '' }}>{{ size }}</option>{% endfor %}</select></label><button class="button" type="submit">Mostra</button></form>
+<div class="preparation-sheet-scroll" role="region" aria-label="Tabella delle schede" tabindex="0">
+<table><caption>{{ preparation.title }} · {{ sheet.total }} schede</caption><thead><tr><th scope="col">N.</th><th scope="col">Servizio</th><th scope="col">Ente</th><th scope="col">Indirizzo</th><th scope="col">Categoria</th><th scope="col">Stato della scheda</th></tr></thead><tbody>
+{% for row in sheet['items'] %}{% set summary = row.summary or {} %}<tr data-sheet-item="{{ row.item_id }}"><td>{{ sheet.offset+loop.index }}</td><th scope="row"><a href="/community/preparazioni/{{ preparation.preparation_id }}?item={{ row.item_id }}">{{ row.name or 'Nome non registrato' }}</a></th><td>{{ summary.organization or 'Non indicato' }}</td><td>{{ summary.address or 'Non indicato' }}</td><td>{{ (summary.get('category') or {}).get('label') or 'Non indicata' }}</td><td>{{ 'Ritirata · storico conservato' if row.get('item_state') == 'retired' else 'Attiva' }}</td></tr>
+{% else %}<tr><td colspan="6">{% if sheet.total %}Nessuna scheda in questa pagina.{% else %}Nessuna scheda presente in questa preparazione.{% endif %}</td></tr>{% endfor %}
+</tbody></table></div>
+<nav class="preparation-sheet-pages" aria-label="Pagine del Foglio">
+{% if sheet.offset %}<a class="button" rel="prev" href="?offset={{ [0,sheet.offset-sheet_limit]|max }}&amp;limit={{ sheet_limit }}">Precedenti</a>{% endif %}
+<span data-sheet-range>{% if sheet['items'] %}Righe {{ sheet.offset+1 }}–{{ [sheet.offset+sheet_limit,sheet.total]|min }} di {{ sheet.total }}{% else %}{{ sheet.total }} schede totali{% endif %}</span>
+{% if sheet.offset+sheet_limit < sheet.total %}<a class="button" rel="next" href="?offset={{ sheet.offset+sheet_limit }}&amp;limit={{ sheet_limit }}">Successive</a><a class="button" href="?offset={{ ((sheet.total-1)//sheet_limit)*sheet_limit }}&amp;limit={{ sheet_limit }}">Ultima pagina</a>{% endif %}
+</nav></section></details>
+<details class="preparation-sheet-files" data-sheet-files {{ 'open' if not sheet.total or request.query_params.get('edizione') else '' }}><summary>File originali, importazione e mappatura</summary>
+<p>Questa sezione riguarda i file caricati per il lavoro sulle righe. Le schede già presenti nella preparazione sono consultabili nella tabella sopra. La mappatura non invia automaticamente righe alla moderazione.</p>
+
+<section id="worksheet" data-workspace="{{ preparation.preparation_id }}" data-api="{{ intake_api }}" data-endpoint="{{ intake_api }}" data-token-header="X-EGI-Local-Token" data-token="{{ request.state.local_csrf }}" data-editable="{{ (preparation.capabilities.edit.available and not community_read_only|default(false))|tojson }}">
+  <h2>File originali</h2>
+  {% if preparation.capabilities.edit.available and not community_read_only|default(false) %}
+  <form class="desk-form desk-card" id="edition-upload">
+    <a href="{{ intake_api }}/modello.csv" download>Scarica il modello CSV con un esempio</a>
+    <label>File CSV o JSON <input name="file" type="file" accept=".csv,.json,text/csv,application/json" required></label>
+    <details><summary>Opzioni di importazione</summary>
+      <label>Codifica CSV <select name="encoding"><option value="UTF8">UTF-8</option><option value="LATIN1">Latin-1</option></select></label>
+      <label>Separatore CSV <select name="delimiter"><option value="">Automatico</option><option value=",">Virgola</option><option value=";">Punto e virgola</option><option value="tab">Tabulazione</option></select></label>
+      <label>Percorso dei record JSON <input name="record_path" placeholder='["scuole"]'></label>
+    </details>
+    <button type="submit" disabled>Carica file</button>
+  </form>
+  {% endif %}
+  <p id="edition-status" role="status"></p>
+  <label>Edizione <select id="edition-list"></select></label>
+  <section id="worksheet-data" hidden>
+    <label>Filtra le offerte della pagina <input id="worksheet-filter" type="search"></label>
+    <p id="worksheet-count" role="status"></p>
+    <button id="worksheet-prev" type="button">Precedenti</button>
+    <button id="worksheet-next" type="button">Successive</button>
+    {% if preparation.capabilities.edit.available and not community_read_only|default(false) %}
+    <details class="desk-card" id="mapping"><summary>Mappa colonne e campi delle righe selezionate</summary>
+      <div id="mapping-fields"></div>
+      <button type="button" id="mapping-preview">Vedi anteprima</button>
+      <pre id="mapping-result" aria-live="polite"></pre>
+      <button type="button" id="mapping-apply" disabled>Conferma mappatura</button>
+    </details>
+    {% endif %}
+    {% if development_drafts and preparation.capabilities.edit.available and not community_read_only|default(false) %}
+    <details id="worksheet-drafts" class="desk-card"><summary>Proponi una bozza per i campi selezionati</summary>
+      <fieldset id="draft-fields"><legend>Campi da analizzare</legend></fieldset>
+      <label><input type="checkbox" id="draft-public"> Confermo che i passaggi selezionati sono pubblici e utilizzabili</label>
+      <button type="button" id="draft-generate">Genera proposte di sviluppo</button>
+      <p id="draft-status" role="status"></p>
+    </details>
+    {% endif %}
+    <div id="worksheet-rows"></div>
+  </section>
+  <script type="application/json" id="worksheet-labels">{{ worksheet_labels|tojson }}</script>
+  <script type="application/json" id="worksheet-fields">{{ worksheet_fields|tojson }}</script>
+</section>
+
+</details>
+{% endblock %}

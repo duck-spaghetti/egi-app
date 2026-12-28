@@ -42,7 +42,7 @@ test('cancelled union departure keeps mobile focus and emits no approval', async
   const mutations = [];
   page.on('request', request => {if (request.method() !== 'GET') mutations.push(request.url());});
   await page.locator('[data-nav-toggle]').click();
-  const link = page.locator('#community-navigation').getByRole('link', {name: 'Panoramica', exact: true});
+  const link = page.locator('#community-navigation').getByRole('link', {name: 'Home', exact: true});
   await link.click();
   await expect(page.locator('#union-message')).toContainText('Abbandona unione');
   await expect(page.locator('#community-navigation')).toBeVisible();

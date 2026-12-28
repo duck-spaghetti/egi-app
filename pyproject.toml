@@ -26,11 +26,12 @@ community = []
 archive = ["egi-importer[storage,sync]==0.6.0"]
 
 [tool.setuptools.packages.find]
-include = ["app", "app.*", "translations"]
+include = ["community", "community.*", "app", "app.*", "translations"]
 
 [tool.setuptools.package-data]
 "*" = ["*.yaml", "*.json"]
 "app" = ["frontend/static/**/*", "frontend/templates/**/*"]
+"community" = ["static/**/*", "templates/**/*", "sheets/extraction/**/*.mjs"]
 
 [tool.setuptools.dynamic]
 version = {attr = "app._version.__version__"}

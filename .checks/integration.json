@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "base": "4d27151b0bfe0bb0703a7c51ef3fed3168878da0",
+  "base": "bb175091cdae2228222a5bfc136a608f1a666bc7",
   "native_schema": {
     "name": "Community schema",
     "environment": "EGI_DATABASE_SCHEMA",
@@ -12,7 +12,7 @@
       "name": "database",
       "environment": "EGI_DATABASE_PROVIDER",
       "path": "../egi_database",
-      "revision": "56f325d525ec35535040e25d83d37672edaaab8c",
+      "revision": "09abbfa17f2aad715d146101b3e7e430cc47f800",
       "devtools": {
         "name": "database accepted development tools",
         "environment": "EGI_DATABASE_DEVTOOLS_SOURCE",
@@ -53,6 +53,6 @@
     "name": "Integrated catalogue schema",
     "environment": "EGI_CATALOGUE_SCHEMA",
     "path": "../egi_database",
-    "revision": "56f325d525ec35535040e25d83d37672edaaab8c"
+    "revision": "09abbfa17f2aad715d146101b3e7e430cc47f800"
   }
 }

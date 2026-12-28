@@ -1,7 +1,6 @@
 /** Open a retained edition, display source coordinates and submit changes against the displayed heads. */
 import {node as element, button} from './fields.js';
 import {suggestMapping} from './worksheet-mapping.js';
-const api = '/moderazione/contribuisci/api';
 const pageSize = 50;
 const display = value => typeof value === 'string' ? value : JSON.stringify(value);
 const cellText = cell => typeof cell.value === 'string' ? cell.value : cell.value_json;
@@ -23,10 +22,11 @@ function paths(value, path, choices) {
 }
 
 export function openWorksheet(root, status) {
+  const api = root.dataset.api || '/moderazione/contribuisci/api';
   const byId = id => document.getElementById(id);
   const list = byId('edition-list'), grid = byId('worksheet-data'), container = byId('worksheet-rows');
   const mapper = byId('mapping-fields'), apply = byId('mapping-apply');
-  const workspace = api + '/preparazioni/' + root.dataset.workspace;
+  const workspace = root.dataset.endpoint || api + '/preparazioni/' + root.dataset.workspace;
   const editable = root.dataset.editable === 'true';
   const labels = JSON.parse(byId('worksheet-labels').textContent);
   const fields = JSON.parse(byId('worksheet-fields').textContent);
@@ -46,7 +46,7 @@ export function openWorksheet(root, status) {
       signature = url + JSON.stringify(body);
       if (keyed && !pending.has(signature)) pending.set(signature, crypto.randomUUID());
       options.method = 'POST';
-      options.headers = {'Content-Type':'application/json','X-EGI-Form-Token':root.dataset.token};
+      options.headers = {'Content-Type':'application/json',[root.dataset.tokenHeader || 'X-EGI-Form-Token']:root.dataset.token};
       options.body = JSON.stringify(keyed ? {...body,request_key:pending.get(signature)} : body);
     }
     const response = await fetch(url, options);
@@ -105,6 +105,7 @@ export function openWorksheet(root, status) {
     const data = await request(workspace + '/edizioni');
     if (generation !== epoch) return;
     editions = data.editions;
+    if (!editions.length) status.textContent = 'Nessun file associato a questo Foglio.';
     list.replaceChildren(...editions.map(item => new Option(
       new Date(item.received_at).toLocaleString('it-IT') + ' · ' + item.edition_id.slice(0, 8), item.edition_id)));
     if (editions.some(item => item.edition_id === id)) list.value = id;
