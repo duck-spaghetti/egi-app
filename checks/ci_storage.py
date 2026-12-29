@@ -6,8 +6,6 @@ inputs before any database is started. No cloud endpoint is configured.
 """
 import argparse
 import getpass
-import hashlib
-import importlib
 import json
 import os
 from pathlib import Path
@@ -15,7 +13,7 @@ import shutil
 import sys
 import tempfile
 import unittest
-import zipfile
+from storage_install import verify_install
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
 from devchecks.integration import provider
@@ -31,21 +29,7 @@ def prerequisites(app):
     if policy['schema_version'] != 1:
         raise ValueError('Unsupported Storage integration manifest')
     source = provider(app, policy['importer'])
-    entry = policy['wheel']
-    wheel = Path(os.environ.get(entry['environment'], str(app / entry['path']))).resolve()
-    if hashlib.sha256(wheel.read_bytes()).hexdigest() != entry['sha256']:
-        raise ValueError('Storage importer wheel digest mismatch')
-    with zipfile.ZipFile(wheel) as archive:
-        for name in archive.namelist():
-            if not name.endswith('.py'):
-                continue
-            expected = archive.read(name)
-            if (source / name).read_bytes() != expected:
-                raise ValueError('Storage wheel/source mismatch: ' + name)
-            module_name = name.removesuffix('.py').replace('/', '.').removesuffix('.__init__')
-            module = importlib.import_module(module_name)
-            if Path(module.__file__).read_bytes() != expected:
-                raise ValueError('Storage loaded module mismatch: ' + name)
+    verify_install(app, source)
     restic = shutil.which(os.environ.get('EGI_ARCHIVE_RESTIC', 'restic'))
     if not restic:
         raise ValueError('Explicit local Restic executable required')

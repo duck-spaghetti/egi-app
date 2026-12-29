@@ -156,6 +156,7 @@ jobs:
           echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
           python -m pip install setuptools==75.1.0 wheel==0.43.0
           python -m pip install --no-deps --no-build-isolation .
+          python -I checks/storage_install.py
           python -I checks/installed_app.py "$(python -c 'from app._version import __version__; print(__version__)')"
           (cd "$RUNNER_TEMP" && python -m app.backend.api.preparations.worker --help)
           npm ci
