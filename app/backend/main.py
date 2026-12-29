@@ -1,6 +1,6 @@
 """Compose the selected endpoint families and own each application's resources."""
 import asyncio
-from contextlib import asynccontextmanager
+from contextlib import AsyncExitStack, asynccontextmanager
 import logging
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
@@ -23,51 +23,47 @@ MESSAGE_CODES = {'admin_required', 'last_admin', 'account_not_active', 'account_
 
 def create_app(configuration=None, overrides=None):
     """Create an isolated app; validate and construct dependencies in its lifespan."""
+    async def cancel(task):
+        """Wait for an owned task to finish before its resources close."""
+        task.cancel()
+        try:
+            await task
+        except asyncio.CancelledError:
+            pass
+
     @asynccontextmanager
     async def lifespan(application):
-        """Own validation, selected readers and diagnostic/cache expiry for this run."""
+        """Finish startup before scheduling cleanup and unwind partially created resources."""
         cfg = configuration or Configuration.load()
-        resources = Resources.create(cfg, overrides)
-        application.state.resources = resources
-        application.state.preparation_policy_channel = (overrides or {}).get("preparation_policy_channel")
-        application.state.preparation_storage = (overrides or {}).get("preparation_storage")
-        if cfg.editorial and application.state.preparation_storage is None:
-            import os
-            if os.environ.get("EGI_STORAGE_ENABLED", "0") != "0":
-                from egi_archive.resources import StorageResources
-                application.state.preparation_storage = StorageResources.from_env()
-                if application.state.preparation_storage.profile not in ("read", "ingest"):
-                    raise RuntimeError("invalid_editorial_storage_profile")
-        logging.getLogger('uvicorn.access').disabled = True
-        resources.diagnostics.prune()
-        cleanup = asyncio.create_task(resources.diagnostics.cleanup(resources.geocoder.expire_cache))
-        mount_selected(application, cfg)
-        projections = getattr(application.state, 'map_projections', None)
-        async def expire_map_projections():
-            """Prune ephemeral read bytes independently of user traffic."""
-            while True:
-                await asyncio.sleep(1)
-                await asyncio.to_thread(projections.expire)
-        projection_cleanup = asyncio.create_task(expire_map_projections()) if projections is not None else None
-        try:
+        async with AsyncExitStack() as lifetime:
+            resources = Resources.create(cfg, overrides)
+            lifetime.callback(resources.close)
+            application.state.resources = resources
+            application.state.preparation_policy_channel = (overrides or {}).get("preparation_policy_channel")
+            application.state.preparation_storage = (overrides or {}).get("preparation_storage")
+            if cfg.editorial and application.state.preparation_storage is None:
+                import os
+                if os.environ.get("EGI_STORAGE_ENABLED", "0") != "0":
+                    from egi_archive.resources import StorageResources
+                    application.state.preparation_storage = StorageResources.from_env()
+                    if application.state.preparation_storage.profile not in ("read", "ingest"):
+                        raise RuntimeError("invalid_editorial_storage_profile")
+            logging.getLogger('uvicorn.access').disabled = True
+            resources.diagnostics.prune()
+            mount_selected(application, cfg)
+            projections = getattr(application.state, 'map_projections', None)
+            if projections is not None:
+                async def expire_map_projections():
+                    """Prune ephemeral read bytes independently of user traffic."""
+                    while True:
+                        await asyncio.sleep(1)
+                        await asyncio.to_thread(projections.expire)
+
+                lifetime.push_async_callback(asyncio.to_thread, projections.close)
+                lifetime.push_async_callback(cancel, asyncio.create_task(expire_map_projections()))
+            cleanup = resources.diagnostics.cleanup(resources.geocoder.expire_cache)
+            lifetime.push_async_callback(cancel, asyncio.create_task(cleanup))
             yield
-        finally:
-            cleanup.cancel()
-            try:
-                await cleanup
-            except asyncio.CancelledError:
-                pass
-            if projection_cleanup is not None:
-                projection_cleanup.cancel()
-                try:
-                    await projection_cleanup
-                except asyncio.CancelledError:
-                    pass
-            try:
-                if projections is not None:
-                    await asyncio.to_thread(projections.close)
-            finally:
-                resources.close()
 
     application = FastAPI(title='EGI local directory', version=current_release().version, lifespan=lifespan)
     application.add_middleware(TrustedHostMiddleware, allowed_hosts=['127.0.0.1', 'localhost', '[::1]', 'testserver'])

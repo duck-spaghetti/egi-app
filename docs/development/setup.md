@@ -58,6 +58,12 @@ See the [source variants](unified-app-foundations.md#configuration-contract).
 The optional storage path requires the separate compatible wheel discussed
 in the [storage decision](unified-app-foundations.md#storage-decision).
 
+A complete launch checks the directory snapshot, a local ANNCSU suggestion,
+each transport and cycleway network and all declared local assets before
+serving traffic. Correct the named prerequisite and restart on failure.
+A missing input never starts the importer. `/health` remains a directory
+probe. Inspect the individual layers and `/map3d/active` for Map readiness.
+
 ## Choose the composition
 
 | Composition | Source/configuration and authority |
