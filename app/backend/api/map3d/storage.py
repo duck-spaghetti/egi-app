@@ -94,4 +94,5 @@ def remote_map(root, settings, lifetime, resolver=None):
     storage = storage_reader(settings, receipt, lifetime, resolver)
     tiles = TileSource(storage, receipt['version'], receipt['files'], cache_bytes=settings.cache_bytes,
                        manifest=active)
+    lifetime.callback(tiles.cache.clear)
     return Map3d(root, tiles=tiles)

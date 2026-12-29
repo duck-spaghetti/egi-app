@@ -84,6 +84,19 @@ class ReadinessTests(unittest.TestCase):
         self.refused('EGI_OSM_RAIL_ROOT', replace(cfg, osm_root=missing))
         self.refused('EGI_CYCLEWAYS_ROOT', replace(cfg, cycle_root=missing))
 
+    def test_restart_after_layer_removal(self):
+        """A previous successful startup must not hide a missing immutable network."""
+        app = create_app(self.cfg, self.overrides)
+        with TestClient(app):
+            pass
+        for root, name in zip((*self.cfg.transport_roots, self.cfg.osm_root, self.cfg.cycle_root),
+                              ('TRANSPORT', 'RAIL', 'OSM_RAIL', 'CYCLEWAYS'), strict=True):
+            path = next(root.glob('versions/*/network.json'))
+            original = path.read_bytes()
+            path.unlink()
+            self.refused(f'EGI_{name}_ROOT')
+            path.write_bytes(original)
+
     def test_incomplete_or_unreadable_assets(self):
         """Reject a partial local dataset, including individual optional bridge pairs."""
         root = self.cfg.map3d_root

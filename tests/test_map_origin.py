@@ -123,6 +123,24 @@ class OriginTests(unittest.TestCase):
             self.assertEqual(http.get(URL).status_code, 404)
         self.client.close.assert_called_once()
 
+    def test_caches_are_private_and_released_on_shutdown(self):
+        """No instance may satisfy another reader's request from its cache."""
+        tiles = replace(self.cfg.map_settings.tiles, cache_bytes=32768)
+        cfg = replace(self.cfg, map_settings=MapSettings(True, tiles))
+        first = create_app(cfg, self.overrides)
+        other = Mock()
+        other.get_object.side_effect = get_object
+        second = create_app(cfg, dict(readers(), tile_profile=lambda *_: Profile(other)))
+        headers = {'Range': 'bytes=1-2'}
+        with TestClient(first) as a:
+            cache = first.state.resources.map3d.tiles.cache
+            self.assertEqual(a.get(URL, headers=headers).headers['X-PMTiles-Cache'], 'MISS')
+            with TestClient(second) as b:
+                self.assertEqual(b.get(URL, headers=headers).headers['X-PMTiles-Cache'], 'MISS')
+            other.close.assert_called_once()
+            self.assertEqual(a.get(URL, headers=headers).headers['X-PMTiles-Cache'], 'HIT')
+        self.assertFalse(cache.ready)
+
     def test_receipt_and_original_bytes(self):
         """Reject foreign, missing or surplus fields before resolving credentials."""
         for change in (dict(prefix='public/'), dict(bucket='another'), dict(version='other'),

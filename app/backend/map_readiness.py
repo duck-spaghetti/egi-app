@@ -18,8 +18,12 @@ def checking(setting):
         raise RuntimeError(f'Map prerequisite unavailable: {setting}') from None
 
 
-def check_network(data):
-    """Require the feature collection used by layer rendering."""
+def check_network(root, manifest, data):
+    """Recheck the file even when an immutable network is still in the reader cache."""
+    path = root / 'versions' / manifest['version'] / 'network.json'
+    with path.open('rb') as stream:
+        if not stream.read(1):
+            raise ValueError('empty network')
     if not isinstance(data['features'], list):
         raise ValueError('invalid network')
 
@@ -40,18 +44,19 @@ def check_readers(resources):
     for setting, root in zip(('EGI_TRANSPORT_ROOT', 'EGI_RAIL_ROOT'), cfg.transport_roots, strict=True):
         with checking(setting):
             active = network.load_active(root)
-            check_network(active.network)
+            check_network(root, active.manifest, active.network)
             selected = network.load_active(root, today) if (root / 'pending.json').exists() else active
-            check_network(selected.network)
+            if selected is not active:
+                check_network(root, selected.manifest, selected.network)
             if not isinstance(selected.network['service_dates'], dict):
                 raise ValueError('invalid timetable')
     with checking('EGI_OSM_RAIL_ROOT'):
-        check_network(osm_rail.load_active(cfg.osm_root)[1])
+        check_network(cfg.osm_root, *osm_rail.load_active(cfg.osm_root))
     with checking('EGI_CYCLEWAYS_ROOT'):
         manifest = json.loads((cfg.cycle_root / 'active.json').read_bytes())
         if manifest['format'] != cycleways.FORMAT or not re.fullmatch(r'[a-f0-9]{64}-1', manifest['version']):
             raise ValueError('invalid cycleways manifest')
-        check_network(cycleways.read_network(str(cfg.cycle_root), manifest['version']))
+        check_network(cfg.cycle_root, manifest, cycleways.read_network(str(cfg.cycle_root), manifest['version']))
 
 
 def validate(resources):

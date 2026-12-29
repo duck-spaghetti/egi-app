@@ -41,7 +41,7 @@ class ProducerBoundaryTests(unittest.TestCase):
             overrides = readers()
             app = create_app(cfg, overrides)
             with patch('subprocess.Popen', side_effect=AssertionError('unexpected command')) as spawn, \
-                    patch.dict('sys.modules', {'importers': None, 'sync.cli': None}):
+                    patch.dict('sys.modules', {'importers': None, 'sync.cli': None, 'egi_archive.jobs': None}):
                 with TestClient(app) as client:
                     self.assertEqual(client.get('/health').status_code, 200)
                     self.assertEqual(client.get('/map3d/active').json()['availability'], 'available')
