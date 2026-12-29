@@ -2,6 +2,7 @@
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import FileResponse, JSONResponse
 from .service import Map3d
+from .tiles import tile_response
 
 router = APIRouter()
 TYPES = {'.pmtiles': 'application/vnd.pmtiles', '.geojson': 'application/geo+json', '.pbf': 'application/x-protobuf'}
@@ -22,8 +23,13 @@ def active(module: Map3d = Depends(owner)):
 
 
 @router.get('/map3d/{version}/{name:path}')
-def data_file(version: str, name: str, module: Map3d = Depends(owner)):
+def data_file(request: Request, version: str, name: str, module: Map3d = Depends(owner)):
     """One file of the active version; 404 for any other version or unlisted path."""
+    if module.tiles is not None and name.endswith('.pmtiles'):
+        manifest = module.active()
+        if not manifest or manifest['version'] != version or name not in module.tiles.files:
+            return JSONResponse({'error': 'not_found'}, status_code=404)
+        return tile_response(request, module.tiles, name)
     path = module.file(version, name)
     if path is None:
         return JSONResponse({'error': 'not_found'}, status_code=404)
