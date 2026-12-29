@@ -9,17 +9,29 @@ and its lockfile. A fresh clone lacks private datasets, environments and fixture
 
 ## Environment
 
-When installation is within scope, create a dedicated environment and use the
-existing locks; keep selected Python/build and Node versions compatible with the
-manifests. Do not copy another component's virtual environment or replace tools to
-make checks pass. The current app includes psycopg and other declared runtime
-packages; earlier preview-only “no DB driver” statements are historical.
+Use Poetry 2.5.4 outside the app environment. In a fresh checkout select a
+supported Python (3.12 locally or 3.13 as in CI). Preserve any existing
+environment. The main install needs no private wheel. Poetry can warn about
+its absent optional path on a base checkout.
 
 ```sh
-python3 -m venv .venv
-.venv/bin/python -m pip install -r requirements.lock.txt
-.venv/bin/python -m pip install -r requirements-dev.lock.txt
+poetry check --lock
+poetry install --only main --no-root
+poetry run python checks/runtime_snapshot.py
 ```
+
+Change requirements in `pyproject.toml`. Commit `poetry.lock` and regenerate
+the pip compatibility snapshot with `poetry run python checks/runtime_snapshot.py --write`
+from a clean main-only environment. Keep the development include for pip
+consumers. The setuptools backend still builds the distribution and owns its
+dynamic version. See [release identity](version.md).
+
+To re-lock or install the private extra, first stage the verified full wheel
+at the relative path in [the storage policy](../../.checks/storage-integration.json).
+Build it with the pinned tools and source via
+[the builder](../../checks/build_storage_wheel.py) in a separate build
+environment. Install with `poetry install --only main --extras archive --no-root`.
+Keep the importer process independent of the app.
 
 Install locked development Node dependencies with `npm ci` only within the assigned
 installation scope. These commands do not provide native PostgreSQL/PostGIS/Sqitch,
@@ -44,7 +56,7 @@ Use a free assignment-owned loopback port and the selected existing environment.
 For ordinary composition, after provisioning its approved reader prerequisites:
 
 ```sh
-.venv/bin/python -m uvicorn app.backend.main:app --host 127.0.0.1 --port 55140 --no-access-log
+poetry run python -m uvicorn app.backend.main:app --host 127.0.0.1 --port 55140 --no-access-log
 ```
 
 55140 is an example, not a reservation or availability claim. Preserve existing
