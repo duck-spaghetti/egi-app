@@ -14,7 +14,8 @@ def verify(version):
         raise RuntimeError('Unexpected EGI package identity')
     for name in ('app', 'community', 'translations'):
         spec = find_spec(name)
-        if spec is None or Path(spec.origin).resolve() != installed / name / '__init__.py':
+        locations = spec.submodule_search_locations if spec else None
+        if not locations or [Path(path).resolve() for path in locations] != [installed / name]:
             raise RuntimeError(f'Shadowed package: {name}')
     source = Path(__file__).resolve().parents[1]
     for name in ('app/backend/app_profile.yaml', 'app/frontend/templates/pages/map.html',
