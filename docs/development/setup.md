@@ -37,6 +37,27 @@ Install locked development Node dependencies with `npm ci` only within the assig
 installation scope. These commands do not provide native PostgreSQL/PostGIS/Sqitch,
 retained captures, map artifacts or a selected database. Report missing prerequisites.
 
+## Complete canonical Map
+
+In a fresh checkout copy `.env.example` to an ignored `.env` only if absent.
+Fill both explicit reader DSNs and point the five roots at provisioned layer and
+3D releases. Use separate reader roles for the directory and ANNCSU. Process
+variables override file entries. Choose an available loopback port.
+
+```sh
+EGI_MAP_REQUIRE_COMPLETE=1 poetry run python -m uvicorn app.backend.main:app \
+  --env-file .env --host 127.0.0.1 --port 8000 --workers 1 \
+  --no-proxy-headers --no-access-log
+```
+
+This launches the web app only. An explicit complete request requires canonical
+mode and all inputs. Without that request, minimal and preview setups retain
+optional layers. The file loads only with `--env-file`. Keep secrets outside
+version control and use the existing YAML profile for territory policy.
+See the [source variants](unified-app-foundations.md#configuration-contract).
+The optional storage path requires the separate compatible wheel discussed
+in the [storage decision](unified-app-foundations.md#storage-decision).
+
 ## Choose the composition
 
 | Composition | Source/configuration and authority |
