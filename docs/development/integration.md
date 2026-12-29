@@ -64,8 +64,11 @@ in the workspace execution record. Native Save PDF remains separate acceptance;
 CI does not manufacture a native-dialog result or authorize final merge/deployment.
 
 The app workflow checks out the exact database provider and schema sources from the
-manifest under ignored `.local/providers/` paths. It installs the existing app
-locks, selected setuptools75.1.0/wheel0.43.0 and pinned npm lock; Chromium comes
+manifest under ignored `.local/providers/` paths. It builds and verifies the private wheel first. Poetry 2.5.4 checks the lock,
+installs the base, compares the pip snapshot and installs the archive extra.
+CI builds the app with setuptools 75.1.0 and wheel 0.43.0, checks installed
+metadata, assets and worker help outside source imports, then runs npm ci.
+Chromium comes
 from the selected Playwright version. PostgreSQL18/PostGIS and Sqitch run against disposable owned fixtures. Reports,
 provider output, browser traces and PDFs are retained with the PR head identity.
 These automatic checks need no API keys and do not dispatch paid model requests.
