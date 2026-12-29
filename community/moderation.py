@@ -68,6 +68,14 @@ def readable(value):
     return str(value if value is not None else "")
 
 
+def review_value(field, value):
+    """Keep row boundaries even when a label itself contains a middle dot."""
+    if field in ("prestations", "schedules"):
+        rows = value if isinstance(value, list) else [value]
+        return list(filter(None, map(readable, rows)))
+    return readable(value)
+
+
 def current(service, edits):
     summary,orig,draft = archive()[0][service]
     return {**orig["r2_detail"], **{k:summary.get(k) for k in ("name","address","organization")},
@@ -101,7 +109,8 @@ def queue(inbox: str = ""):
                               for e in q.get("evidence",[])],
                     date=q["created_at"][:10],
                     priority=q["priority"],why=q["explanation"],stale=stale,
-                    changes={f:[readable(group["fields"].get(f) if stale else before.get(f,group["fields"].get(f))),readable(v)] for f,v in changes.items()}))
+                    changes={f: [review_value(f, group["fields"].get(f) if stale else before.get(f, group["fields"].get(f))),
+                                 review_value(f, v)] for f, v in changes.items()}))
         for rid,body,date,labels,revision,lat,lng in db.execute("""
             SELECT r.id,r.body,r.created,array_agg(i.label ORDER BY i.label),r.revision,public.ST_Y(r.point),public.ST_X(r.point)
             FROM reports r JOIN assignments a ON a.report=r.id JOIN inboxes i ON i.id=a.inbox

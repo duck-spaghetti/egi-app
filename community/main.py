@@ -71,6 +71,11 @@ def create(operator=False):
     def start():
         return RedirectResponse("/community/cataloghi")
 
+    @app.get("/map")
+    def public_map():
+        """The local standalone desk and the canonical map run on separate origins."""
+        return RedirectResponse(os.getenv("COMMUNITY_MAP_URL", "http://127.0.0.1:4348/map"))
+
     @app.get("/community/segnala")
     def form(request:Request):
         return page(request,"segnala")

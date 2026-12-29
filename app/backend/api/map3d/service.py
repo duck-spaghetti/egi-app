@@ -21,9 +21,10 @@ REQUIRED = ('basemap.pmtiles', 'buildings.pmtiles', 'bridges.pmtiles', 'fountain
 class Map3d:
     """Resolve the active version and its files; cache the manifest by modification time."""
 
-    def __init__(self, root: Path):
-        """Remember the configured root only; nothing is read at construction."""
+    def __init__(self, root: Path, *, tiles=None):
+        """Bind a local manifest and optional pinned PMTiles reader without I/O."""
         self.root = Path(root)
+        self.tiles = tiles
         self._cache = (None, None)
 
     def active(self) -> dict | None:
@@ -41,7 +42,8 @@ class Map3d:
             files = data.get('files')
             if (data.get('format') == FORMAT and VERSION.match(str(data.get('version', '')))
                     and isinstance(files, dict) and all(name in files for name in REQUIRED)
-                    and (self.root / 'versions' / data['version']).is_dir()):
+                    and (self.root / 'versions' / data['version']).is_dir()
+                    and (self.tiles is None or self.tiles.matches(data))):
                 manifest = data
         except (OSError, ValueError, AttributeError):
             manifest = None
@@ -61,7 +63,7 @@ class Map3d:
             if name not in manifest['files'] or plan not in manifest['files']:
                 continue
             path = self.file(manifest['version'], name)
-            if path is None or self.file(manifest['version'],plan) is None:
+            if path is None or (self.tiles is None and self.file(manifest['version'], plan) is None):
                 continue
             try:
                 with gzip.open(path, 'rb') as stream:

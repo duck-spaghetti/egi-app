@@ -30,8 +30,10 @@ def load(db):
     return preps
 
 
-def save(db, p):
+def save(db, p, *, library=False):
     """Persist the current state and preserve every revision."""
+    if p.get("trashed") and not library:
+        raise ValueError("Ripristina prima la preparazione dal cestino.")
     data = dump(p)
     db.execute(
         "insert into preparations values(%s,%s) on conflict(id) do update set body=excluded.body",
@@ -86,7 +88,9 @@ def compose(db, body):
     preps = load(db)
     if any(p["pending"] for p in preps):
         raise ValueError("Stiamo ancora confrontando le posizioni. Riprova tra pochi secondi.")
-    comp = snapshot(preps, old["items"] if old else [], selected)
+    if any(p.get("trashed") and p["id"] in selected for p in preps):
+        raise ValueError("Una preparazione è nel cestino. Rivedi la selezione.")
+    comp = snapshot([p for p in preps if not p.get("trashed")], old["items"] if old else [], selected)
     comp.update(name=name, id=old["id"] if old else "", version=old["version"] + 1 if old else 1)
     comp["token"] = digest(dump(comp).encode())
     return comp

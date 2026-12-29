@@ -1,11 +1,27 @@
+import {changes as diffParts} from './moderation-diff.mjs?v=22.11'
 import {publishedCard} from './operator-card.mjs?v=22.6'
 import {bindSections,attachFields} from './service-card.mjs?v=22.6'
 import {prepareFilters,bindExport} from './filters.mjs'
 import {evidence} from './evidence.mjs?v=22.6'
-import {initial,compareTitles,indexResults} from './alphabet.mjs'
+import {initial,compareTitles,indexResults} from './alphabet.mjs?v=22.9'
 import {symbolFor} from './categories.mjs'
 import {escapeHtml} from '/shared/js/format.js'
 const esc=x=>escapeHtml(String(x??''))
+function authorLine(author,title){
+ const name=String(author||'Anonimo').trim()||'Anonimo'
+ const tone=Array.from(name).reduce((h,c)=>(h*31+c.codePointAt(0))%360,0)
+ return `<div class="byline"><span class="avatar" aria-hidden="true" style="--hue:${tone}">${esc(Array.from(name)[0].toLocaleUpperCase('it'))}</span><span><b>${esc(name)}</b> · ${esc(title)}</span></div>`
+}
+function inlineDiff(key,before,after){
+ const parts=diffParts(before,after)
+ const rows=Array.isArray(before) && Array.isArray(after)
+ const text=parts.map(({kind,text})=>{
+  if(kind==='same')return rows?`<span>${esc(text)}</span>`:esc(text)
+  return `<${kind}>${esc(text)}</${kind}>`
+ }).join('')
+ const note=parts.every(p=>p.kind==='same')?'Nessuna variazione testuale':String(after??'')===''?'Rimozione del valore':''
+ return `<div class="diffText${rows?key==='schedules'?' diffSchedules':' diffLabels':''}">${text}</div>${note?'<small>'+note+'</small>':''}`
+}
 const $=q=>document.querySelector(q)
 const dialog=$('dialog')
 const params=new URLSearchParams(location.search)
@@ -141,8 +157,6 @@ async function directory(){
 }
 const names={name:'Nome',address:'Indirizzo',organization:'Ente',prestations:'Prestazioni',description:'Descrizione',conditions:'Indicazioni di accesso',access:'Accesso',schedules:'Orari',contacts:'Contatti',phones:'Telefoni',costs:'Costi',lat:'Latitudine',lng:'Longitudine'}
 async function queue(){
- const scope=$('#queueScope')
- scope.onchange=()=>location.assign(location.pathname+(scope.value?'?inbox='+encodeURIComponent(scope.value):''))
  let all=await api('/api/coda?'+params),kind='all',selection,groups,whole=false
  const panel=$('#review'),list=$('#groups'),query=$('#query')
  function render(){
@@ -172,8 +186,8 @@ async function queue(){
    if(!changes.length)continue
    blocks[key]=changes.map(i=>{
     const [before,after]=i.changes[key],first=!seen.has(i.id);seen.add(i.id)
-    return `<div class="delta ${!whole&&i.id===selection?'focus':''}" data-for="${esc(i.id)}"><b>${esc(i.author)}</b> · ${esc(i.title)}
-     ${before?'<del>− '+esc(before)+'</del>':''}<ins>+ ${esc(after||'Rimuovi valore')}</ins>
+    return `<div class="delta ${!whole&&i.id===selection?'focus':''}" data-for="${esc(i.id)}">${authorLine(i.author,i.title)}
+     ${inlineDiff(key,before,after)}
      ${first?'<p>'+esc(i.why)+'</p>':''}
      ${group.kind==='agent'&&first?decision(i):''}</div>`
    }).join('')

@@ -25,7 +25,7 @@ export function indexResults(nav,list,entries,table){
   button.title=key+' · '+count+(count===1?' risultato':' risultati')
   button.setAttribute('aria-label',button.title)
   button.disabled=!count
-  button.innerHTML=`<span>${key}</span><i style="width:${count?Math.max(3,43*count/max):0}px"></i>`
+  button.innerHTML=`<span>${key}</span>${count?`<i style="--share:${count/max}"></i>`:''}`
   nav.append(button)
   if(!count)continue
   const target=list.querySelector(table?'#line'+group.start:'#letter'+group.start)
