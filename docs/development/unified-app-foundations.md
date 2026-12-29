@@ -16,7 +16,7 @@ launchers belong to later milestones. No new HTTP endpoint, SQL contract,
 background import, paid provider or deployment is part of this milestone.
 
 The [implementation plan](unified-app-tasks.md) maps the acceptance criteria
-onto proposed app tasks. The selected candidate is the complete importer
+onto local tasks. The selected candidate is the complete importer
 distribution.
 
 ## Developer workflow

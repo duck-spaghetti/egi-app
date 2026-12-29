@@ -1,11 +1,10 @@
 # Setup and runtime selection
 
 Owner: App maintainers. Select the assigned checkout and approved resource scope
-before installing dependencies, loading data or launching a server. This guide
-provides setup instructions; the documentation assignment performs none of them.
-Python support/runtime requirements live in `pyproject.toml` and the existing
-runtime/dev lockfiles. Node/npm requirements and checks live in `package.json`
-and its lockfile. A fresh clone lacks private datasets, environments and fixtures.
+before installing dependencies, loading data or launching a server. Python
+support and runtime requirements live in `pyproject.toml` and the lockfiles.
+Node/npm requirements and checks live in `package.json` and its lockfile.
+A fresh clone lacks private datasets, environments and fixtures.
 
 ## Environment
 
@@ -32,6 +31,9 @@ Build it with the pinned tools and source via
 [the builder](../../checks/build_storage_wheel.py) in a separate build
 environment. Install with `poetry install --only main --extras archive --no-root`.
 Keep the importer process independent of the app.
+Run the development web server from the checkout. An installed web server needs
+a [prepared artifact](version.md) with its own `app/_release.json`. The worker
+help check alone does not establish web startup outside the source tree.
 
 Install locked development Node dependencies with `npm ci` only within the assigned
 installation scope. These commands do not provide native PostgreSQL/PostGIS/Sqitch,

@@ -8,6 +8,8 @@ either local files or a read-only storage origin. Existing preview and minimal
 launches still work. The database redesign and Community migration are separate
 work. The end-to-end check stays with the app.
 
+[Local results and open prerequisite](#implementation-evidence)
+
 ## Execution agreement
 
 - **Scope.** F1–F8 are the approved local tasks for EGI App. The checkout
@@ -156,6 +158,138 @@ Run the journey with the producer offline and its credentials absent.
 Report prerequisite failures separately. Redact evidence before sharing.
 Review the complete diff, update the operating guides and present the set
 for human acceptance.
+
+## Implementation evidence
+
+30 December 2026 · **Ready for local review, with the shared storage upgrade open.**
+The tested app revision is `683bd7b` on `ms/unified-app`. The reference is
+`c5b45af`. The [setup command](setup.md#complete-canonical-map) starts the
+complete local Map. Keep the existing archive dependency on 0.6.0 until the
+exact 0.7.1 source is available to CI. The real storage trial used the full
+candidate in isolation. No distribution or provider revision was published.
+
+### Reproduction and isolation
+
+- **F1, F2, F4.** Poetry 2.5.4, Python 3.12 and 3.13, Node 24.
+  A main-only install without the wheel reproduced all 31 versions. A second
+  install preserved the lock. The expected missing-path warning went away
+  once the verified extra was staged. The installed package, assets and worker
+  help passed outside source imports. Use the [version contract](version.md)
+  when testing a packaged web server. The ordinary CI worker build lacks
+  `app/_release.json`. The separate installed web trial used an isolated export
+  with the matching development identity, including the candidate's dirty flag.
+- **F3, F7.** Startup and HTTP tests exercised rejected parameters, lost
+  permissions, missing layers after a successful run, incomplete bridge
+  pairs, wrong receipt or scope, changed object, partial read, process restart,
+  independent caches and release of owned clients. Synthetic tests covered
+  full reads, stale validators and failed origin responses. The real CLI
+  exited before opening a listener when the scheduled rail root was missing
+  or the shared 0.6.0 environment explicitly requested storage.
+- **F6.** The full 0.7.1 wheel built twice with identical bytes from
+  `50a610b8b6eb340312e484df9526554f59d63503`. SHA-256 was
+  `4556ce3d60ef21d609187bb7069e2c153168d88c62872365f882cf5a23f84195`.
+  Installed module inventory, origin, source and wheel bytes matched.
+  A modified artifact failed verification. All 18 native archive tests passed,
+  including guarded Community reads, revocation and restore. The installed
+  libraries worked with no running importer dependency. The source commit
+  could not be resolved on GitHub. Adoption still requires CI access to
+  that exact source and one coordinated policy, metadata and lock update.
+- **F8.** Quick passed 329 checks, Complete 333 and Integration 333 on
+  the committed 0.6.0 configuration. Integration reported 730 cases with no
+  skips. The database and Reviewer checks passed after selecting the pinned
+  Reviewer build tools. Complete included 45 Map, 83 general browser, two
+  offline and two PDF passes. The retained inventory case is separate from
+  the complete canonical Rome run. The checks ran locally. CI itself,
+  delivery and independent review remain separate.
+
+The committed lock has SHA-256
+`1432328be4133ed9ae9454c3be997f08104b339a5f71611ddb015c674e739a99`.
+The isolated candidate used
+`cb66e42172206e584ce563e554eabaee2b8deaddc6eabd22c35189dfdcb3b7b3`.
+The latter is local evidence only.
+
+### Map comparison · F5 and F8
+
+Use two isolated source checkouts and new loopback processes on free ports.
+Give them the same private environment file with absolute paths. Start the
+reference in canonical mode and require completeness on the candidate. Keep
+the importer offline and exclude producer credentials. For native reproduction,
+use the [selected providers](integration.md) and disposable fixtures from
+[the directory suite](../../tests/test_directory_native.py) and
+[the ANNCSU suite](../../tests/test_geocoder_anncsu_native.py). These checks
+do not need a running preview. Never restore fixtures into an existing database.
+
+1. With the same two read-only logins compare service IDs, place and placement,
+   categories, selected detail and territory via `/api/public`. Use a street
+   suggestion's own snapshot and street ID for `address` and `map-point`.
+   Both revisions agreed on the disposable fixture, including the catalogued
+   suffix. A stale snapshot returned 409. Swapping the reader roles or omitting
+   catalogue activation prevented complete startup. The login roles had no
+   table write privileges on the checked source, governance or address schemas.
+2. Repeat on the authorized Rome data. All 594 published services, the 11
+   categories, territory, selected detail and the pinned address and map
+   point agreed across launches. A zoom 16 viewport from (12.46, 41.88) to
+   (12.53, 41.92) returned 792 transport features with all three sources
+   available and 411 cycleway features.
+3. Use a fresh Chromium context, Italian, 1100 × 770, reduced motion. Open
+   `/map?vista=3d&lang=it` twice, then inspect Ponte Sant’Angelo at
+   (12.46665, 41.9016), zoom 17.1 and pitch 52°. Verify buildings, street
+   detail, names, bridge and attribution. Toggle transport and cycleways,
+   then open the 2D view. Check category filtering, save one favorite, reopen
+   it on the map and return to the list. The `mangiare` filter returned
+   62 services.
+   The canonical contribution link still opened `/contribuisci` with HTTP 200.
+   Multi-site association and return behavior also ran in the synthetic
+   [Map journey](../map-environment-checks.md).
+4. Repeat with the isolated full candidate, first local, then storage. Restart
+   using the original 0.6.0 environment and complete local release for rollback.
+   The 2D, 3D and layer screenshots matched byte for byte across these
+   three runs. Browser PMTiles requests stayed on the EGI origin. The 2D
+   renderer used its existing public OpenStreetMap tile service.
+
+The following single observations are in seconds. Readiness measures process
+launch to the first successful health response on two launches. Usability
+measures navigation to a loaded 3D renderer, service count and visible markers
+on first and repeat navigation in one context. Concurrent verification work
+and OS caches affect the samples. They establish functional availability only.
+
+| App and source | First start | Restart | First Map | Repeat Map |
+| --- | ---: | ---: | ---: | ---: |
+| Reference · 0.6.0 local | 5.821 | 7.301 | 4.749 | 4.844 |
+| Branch · 0.6.0 local | 6.707 | 8.164 | 4.650 | 5.327 |
+| Candidate · 0.7.1 local | 7.676 | 7.556 | 5.781 | 5.747 |
+| Candidate · 0.7.1 storage | 10.251 | 10.535 | 5.584 | 4.472 |
+| Rollback · 0.6.0 local | 6.359 | — | 5.108 | 5.356 |
+
+### Pinned storage trial
+
+The 3D release was `20261201T011256Z`. The layer version prefixes were
+`bffd56617ca8` for transit, `02d379f44651` for scheduled rail,
+`53ff1e1c706c` for OSM rail and `6ce93d776976` for cycleways. All 543
+local file sizes and SHA-256 digests matched. The installed storage test used
+a separate root with the original manifest, active metadata, 536 non-tile
+assets and no PMTiles. It used the authorized read-only profile through an
+in-memory resolver. Production configuration uses the provider's private
+profile loader. The trial allowed only conditional byte ranges on the seven
+receipt keys. No credential, bucket locator or reader DSN belongs in reports.
+
+Each start probed seven 127-byte headers (889 bytes). For each object take
+127 bytes starting at offsets 0, floor(size / 2) and size − 127. Compare
+against the corresponding local bytes, with a matching `If-Range`, HTTP 206,
+exact content range and SHA-256 ETag. Check 404 for a stale version and 416
+for a start at EOF. All 21 intervals matched on both passes at both budgets.
+
+| Cache | Pass | Origin requests | Origin bytes | Seconds |
+| --- | --- | ---: | ---: | ---: |
+| Disabled | First | 21 | 2,667 | 3.177 |
+| Disabled | Repeat | 21 | 2,667 | 3.256 |
+| 16 MiB | First | 21 | 582,680 | 3.311 |
+| 16 MiB | Repeat | 0 | 0 | 0.090 |
+
+The cache fetches aligned blocks, explaining the larger first transfer.
+The separate browser run, including startup, made 49 conditional
+origin requests for 2,258,974 bytes. Full object responses and deliberate
+origin faults were exercised only on synthetic data.
 
 ## Storage coordination
 
