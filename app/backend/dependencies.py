@@ -1,10 +1,10 @@
 """Compose instance-owned readers and feature dependencies, with no import-time I/O."""
 from contextlib import ExitStack
 from dataclasses import dataclass, field
-from .map_readiness import validate
 from functools import partial
 from fastapi.templating import Jinja2Templates
 from .config import ROOT, resolved
+from .map_readiness import checking, validate
 from .db import Db
 from .diagnostics import Diagnostics
 from .api.directory.service import Directory
@@ -90,10 +90,15 @@ class Resources:
                          if cfg.community_geocoder_live else RetainedTransport(cfg.community_geocoder_cache))
             civic_providers = overrides.get('civic_providers', tuple(
                 adapter(transport) for adapter in (Nominatim, Photon) if adapter.name in cfg.community_geocoders))
+        map3d = overrides.get('map3d')
+        if cfg.map_settings.tiles is not None:
+            from .api.map3d.storage import remote_map
+            with checking('EGI_MAP3D_SOURCE=storage (archive extra, EGI_STORAGE, EGI_MAP3D_RECEIPT)'):
+                map3d = remote_map(cfg.map3d_root, cfg.map_settings.tiles, lifetime, overrides.get('tile_profile'))
         return cls(cfg, templates,
             overrides.get('diagnostics') or Diagnostics(cfg.error_dir), reader, source, directory, preview,
             AddressSearch(geocoder), geocoder, Cycleways(cfg.policy, cfg.cycle_root),
-            overrides.get('map3d') or Map3d(cfg.map3d_root),
+            map3d or Map3d(cfg.map3d_root),
             moderation_for(cfg.editorial, templates, overrides),
             overrides.get('intake') or (Intake(cfg.intake_url) if cfg.intake_url and cfg.canonical else None), community_geocoders,
             civic_providers, overrides.get('address_catalog') or (AddressCatalog(cfg.address_catalog_database_url.get_secret_value()) if cfg.address_catalog_database_url else None))

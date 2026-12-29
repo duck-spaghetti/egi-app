@@ -62,3 +62,8 @@ def validate(resources):
     if settings.complete or settings.tiles:
         with checking('EGI_MAP3D_ROOT'):
             resources.map3d.validate()
+    if settings.tiles:
+        with checking('EGI_STORAGE'):
+            tiles = resources.map3d.tiles
+            for key in tiles.files:
+                tiles.fetch(key, (0, 126))

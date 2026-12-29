@@ -64,6 +64,28 @@ serving traffic. Correct the named prerequisite and restart on failure.
 A missing input never starts the importer. `/health` remains a directory
 probe. Inspect the individual layers and `/map3d/active` for Map readiness.
 
+### Serve the Rome PMTiles from storage
+
+The shared 0.6.0 extra lacks the operational reader. Use an isolated environment
+with the [verified full candidate](unified-app-foundations.md#storage-decision)
+for this trial. Selecting storage without the compatible reader fails at startup.
+
+Copy the matching `active.json`, **original** `versions/<version>/manifest.json`
+and all non-PMTiles assets into a new private root preserving their paths.
+Obtain the trusted receipt separately from the release owner. Do not regenerate
+the manifest from the active file. Configure the storage section of
+[the template](../../.env.example) in the private environment file and select
+`EGI_MAP3D_SOURCE=storage`. Supply the provider's owner-private read profile
+outside the checkout. Restrict its prefix to `public/maps/roma/versions/<version>/`.
+Keep legacy archive settings disabled. Set `EGI_PMTILES_CACHE_MIB=0` to bypass
+the cache or choose a budget up to 128 MiB per process (default 16).
+
+The app verifies the receipt, original bytes and active metadata, then requests
+the first 127 bytes of each tile file. Every origin request carries the pinned
+ETag. A failure during startup prevents readiness. A subsequent failed read
+returns 503 without switching origins. To return to local files, launch a new
+process with `EGI_MAP3D_SOURCE=local` and the complete matching local root.
+
 ## Choose the composition
 
 | Composition | Source/configuration and authority |
