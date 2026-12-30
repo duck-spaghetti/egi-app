@@ -388,14 +388,14 @@ ssh = ["bcrypt (>=3.1.5)"]
 
 [[package]]
 name = "egi-importer"
-version = "0.6.0"
+version = "0.7.2"
 description = "EGI importers: extract each source and transform it into a canonical package"
 optional = true
 python-versions = ">=3.11"
 groups = ["main"]
 markers = "extra == \"archive\""
 files = [
-    {file = "egi_importer-0.6.0-py3-none-any.whl", hash = "sha256:19544c6ae433d02806fd0ef51a9ceed514b5f7c3f6c3d5f57e47394bfe1771c2"},
+    {file = "egi_importer-0.7.2-py3-none-any.whl", hash = "sha256:20fe561f69e75b1c347ed9f8cb706601c9bf0c10e3cf0097cc69119e5bcb57bc"},
 ]
 
 [package.dependencies]
@@ -409,7 +409,7 @@ sync = ["psycopg[binary] (==3.3.8)"]
 
 [package.source]
 type = "file"
-url = ".local/artifacts/egi_importer-0.6.0-py3-none-any.whl"
+url = ".local/artifacts/egi_importer-0.7.2-py3-none-any.whl"
 
 [[package]]
 name = "fastapi"
@@ -1289,4 +1289,4 @@ dev = []
 [metadata]
 lock-version = "2.1"
 python-versions = ">=3.12"
-content-hash = "4e911ce829347f7ea827796427be3ff3753efddf923377cb24df0b091459482c"
+content-hash = "fbe7c88b10e5568984e60d146876d16361e165e83d0de1805a1cb9e556958143"

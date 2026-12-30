@@ -120,7 +120,7 @@ class BackupFlowTests(unittest.TestCase):
             self.assertEqual(db.execute("SELECT count(*) FROM preparation.grants WHERE workspace_id=%s AND actor_id=%s",
                                         (wid, actor)).fetchone()[0], 0)
             self.assertTrue(db.execute("SELECT opened FROM evidence_archive.restore_gate").fetchone()[0])
-        _, token = channel._head()
+        _, token = channel.read_head()
         channel._replace({"state": "pending", "nonce": "synthetic"}, token)
         with self.assertRaisesRegex(ArchiveError, "registry_not_current"):
             reopen_restored(recovered, channel, store)

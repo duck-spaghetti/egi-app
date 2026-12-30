@@ -6,6 +6,7 @@ from io import StringIO
 import json
 import re
 
+from app.editorial_transfer import MAX_ORIGINAL
 from ...http import reject_constant, unique_object
 
 
@@ -22,7 +23,7 @@ ALIAS = {
 }
 MAX_ROWS = 3000
 MAX_COLUMNS = 200
-MAX_BYTES = 8 * 1024 * 1024
+MAX_BYTES = MAX_ORIGINAL
 
 
 @dataclass(frozen=True)

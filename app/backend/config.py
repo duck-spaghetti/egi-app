@@ -60,6 +60,7 @@ class CommunitySettings:
 
     target: "Target"
     session: SessionSettings | None
+    operator: Path | None = None
 
     @classmethod
     def load(cls, canonical):
@@ -84,7 +85,10 @@ class CommunitySettings:
             session = SessionSettings() if mode == 'full' else None
             if session:
                 required('EGI_EDITORIAL_COOKIE_SECRET')
-            return cls(target, session)
+            operator = os.environ.get("EGI_EDITORIAL_OPERATOR")
+            if operator and (not session or not Path(operator).is_absolute()):
+                raise ValueError()
+            return cls(target, session, Path(operator) if operator else None)
         except Exception:
             raise RuntimeError('Invalid catalogue services or browser configuration') from None
 

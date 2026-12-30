@@ -100,13 +100,41 @@ async function inspect(id){
     'decision',{...args,decision:action,version},done,action==='accept'?'La scheda resta privata fino all’adozione e alla pubblicazione.':''),
     action==='accept'?'primary':''))
   }
+  const prepared=data.history.some(change=>change.action==='prepare')
+  if(prepared){
+   try{
+    const item=await get(path+'/item')
+    if(selected!==selection)return
+    controls.append(link('Apri preparazione →',address('preparazioni/'+item.preparation_id+'/foglio')))
+    if(entry.state==='open'&&item.state==='ready'){
+     section.append(el('p','Scheda verificata · '+item.body.name+' · '+short(item.version),'delta focus'))
+     decision('accept',item.version)
+    }
+   }catch(error){
+    if(error!==403&&error!==404)throw error
+    section.append(el('p','Preparazione privata non accessibile. Controlla i permessi o il cestino.','delta'))
+   }
+  }
   if(entry.state==='open'){
    if(data.kind==='new_service'){
-    controls.append(button('Verifica e correggi',async()=>{
+    const pastAcceptance=data.history.some(change=>change.action==='accept')
+    if(!prepared&&!pastAcceptance){
+     controls.append(button('Crea preparazione',()=>{
+      const request_id=crypto.randomUUID()
+      dialog('Crea preparazione',[reason],'Crea foglio privato',
+       values=>post('prepare',{...args,...values,request_id}),done,
+       'Puoi riprendere la verifica in un foglio indipendente. L’originale resta in Segnalazioni.')
+     }))
+    }
+    if(data.requires_preparation){
+     section.append(el('p',pastAcceptance?
+      'La proposta era già stata accolta in Segnalazioni. Per correggerla serve chi l’ha presentata.':
+      'Crea un foglio privato per verificare la proposta e conservare l’originale.','delta'))
+    }else controls.append(button('Verifica e correggi',async()=>{
      const item=await get(path+'/item')
      if(selected===selection)correct(item,args,done)
     },'primary'))
-    if(data.history.some(change=>change.action==='correction')){
+    if(!prepared&&!data.requires_preparation&&data.history.some(change=>change.action==='correction')){
      const item=await get(path+'/item')
      if(selected!==selection)return
      if(item.state==='ready'){
@@ -127,7 +155,7 @@ async function inspect(id){
   }else if(entry.state==='deferred')decision('resume')
   else{
    decision('reopen')
-   if(entry.state==='accepted')controls.append(link('Apri Segnalazioni →',address('cataloghi',{intake:'1'})))
+   if(!prepared&&entry.state==='accepted')controls.append(link('Apri Segnalazioni →',address('cataloghi',{intake:'1'})))
   }
   section.append(controls)
   panel.append(section)
@@ -135,7 +163,7 @@ async function inspect(id){
  if(data.history.length){
   const trail=group('Cronologia')
   for(const row of data.history.slice().reverse())trail.append(el('p',
-   (labels[row.action]||({relocate:'Riassegnazione',correction:'Correzione'})[row.action]||row.action)+' · '+row.reason,'delta'))
+   (labels[row.action]||({relocate:'Riassegnazione',correction:'Correzione',prepare:'Preparazione creata'})[row.action]||row.action)+' · '+row.reason,'delta'))
   panel.append(trail)
  }
  panel.scrollTop=0

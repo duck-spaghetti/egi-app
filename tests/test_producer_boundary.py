@@ -31,8 +31,19 @@ class ProducerBoundaryTests(unittest.TestCase):
                     else:
                         continue
                     for name in names:
-                        if name.split('.')[0] in ('importers', 'sync', 'egi_archive'):
+                        self.assertFalse(name == 'app.operator' or name.startswith('app.operator.'), str(path))
+                        if name.split('.')[0] in ('importers', 'transport', 'sync', 'egi_archive'):
                             self.assertIn(name, allowed, str(path))
+
+    def test_duplicate_grants_fail_before_fencing(self):
+        """Even a raw socket order must not reserve a head for conflicting replacements."""
+        from pydantic import ValidationError
+        from uuid import uuid4
+        from app.editorial_transfer import Grant, Replace
+
+        grant = Grant(kind="source", actor=uuid4(), resource=uuid4(), rights=["read"])
+        with self.assertRaises(ValidationError):
+            Replace(changes=[grant, grant.model_copy(update={"rights": []})])
 
     def test_reads_and_failures_without_a_producer(self):
         """Reject child launches or source-pipeline imports on these runtime paths."""

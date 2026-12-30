@@ -3,7 +3,6 @@
 import argparse
 from contextlib import contextmanager
 import json
-import os
 from pathlib import Path
 import socket
 import subprocess
@@ -13,6 +12,7 @@ from urllib.error import URLError
 from urllib.request import urlopen
 
 from checks.catalogue_samples import publish_sample
+from checks.unified_demo import web_environment
 from checks.unified_fixture import installation
 
 
@@ -27,7 +27,7 @@ def server(environment, *, samples=False):
         if samples:
             command[4] = "checks.worksheet_fixture:application"
             command.append("--factory")
-        with subprocess.Popen(command, pass_fds=(sock.fileno(),), env={**os.environ, **environment}) as process:
+        with subprocess.Popen(command, pass_fds=(sock.fileno(),), env=web_environment(environment)) as process:
             try:
                 for _ in range(120):
                     if process.poll() is not None:
@@ -68,6 +68,36 @@ def samples():
         print("Browser passed restart, original matching, publication and mobile reading.")
 
 
+def uploads():
+    """Start with no acquisitions. Keep only the isolated DB and stores through service restarts."""
+    from checks.originals_fixture import archive
+    with installation() as site:
+        cid = site.example()
+        vault = archive(site)
+        with vault.running():
+            uid = browser(site, "upload", cid=cid)["uid"]
+            browser(site, "document", uid, cid=cid)
+        with vault.running():
+            browser(site, "reopen", uid, cid=cid)
+            browser(site, "lifecycle", uid, cid=cid)
+        print("Browser passed new originals, restart, reuse, rename, bin, two releases and visibility.", cid, uid)
+
+
+def prepared_report():
+    """Reopen the privately accepted report across a process restart and check denial."""
+    with installation() as site:
+        cid = site.example()
+        uid = browser(site, "prepare-report", cid=cid)["uid"]
+        browser(site, "resume-report", uid, cid=cid)
+        print("Browser passed independent report preparation, correction, decision, restart and denial.")
+    with installation() as site:
+        cid, _ = publish_sample(site.fixture.target, site.admin)
+        site.curator(cid)
+        uid = browser(site, "prepare-report", cid=str(cid), incoming=True)["uid"]
+        browser(site, "resume-report", uid, cid=str(cid), incoming=True)
+        print("Browser passed public submission, private sheet enforcement, acceptance and restart.")
+
+
 def main():
     """Reopen the same UUID after terminating the entire first application."""
     with installation() as site:
@@ -87,7 +117,14 @@ def main():
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--samples", action="store_true", help="Run the separate storage-backed browser rehearsal")
-    if parser.parse_args().samples:
+    parser.add_argument("--uploads", action="store_true", help="Submit new local original fixtures through the desk")
+    parser.add_argument("--reports", action="store_true", help="Prepare and reopen a private report worksheet")
+    args = parser.parse_args()
+    if args.reports:
+        prepared_report()
+    elif args.uploads:
+        uploads()
+    elif args.samples:
         samples()
     else:
         main()

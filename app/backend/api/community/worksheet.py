@@ -22,6 +22,14 @@ class NewPreparation(Command):
     title: str = Field(min_length=1, max_length=120, pattern=r"^[^\x00-\x1f]+$")
 
 
+class Rename(NewPreparation):
+    """Keep the original creation intent distinct from every new title decision."""
+
+    id: UUID
+    rev: int = Field(strict=True, ge=0)
+    reason: str = Field(min_length=1, max_length=500)
+
+
 class Manage(Command):
     """Guard both trash and restoration against intervening changes."""
     id: UUID
@@ -180,6 +188,12 @@ class Worksheet:
             uid = db.execute("SELECT api.preparation_create(%s,%s)",
                              (command.request_id, command.title)).fetchone()[0]
             return {"id": uid}
+
+    def rename(self, digest, command: Rename):
+        """Rename exactly the reviewed revision, including a retry after a lost response."""
+        with self.target.editor(digest, "preparation_rename") as (db, _):
+            args = command.id, command.request_id, command.rev, command.title, command.reason
+            return {"rev": db.execute("SELECT api.preparation_rename(%s,%s,%s,%s,%s)", args).fetchone()[0]}
 
     def manage(self, digest, command: Manage):
         """Restore or trash the revision the operator actually saw."""

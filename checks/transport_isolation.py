@@ -68,6 +68,7 @@ class IsolationTests(unittest.TestCase):
             props = feature["properties"]
             if props["kind"] == "route" and props["route_id"] == "bus":
                 props["color"] = "#010203"
+        self.assertEqual(bus(self.second)["color"], "#AABBCC")
         path.write_text(json.dumps(data))
         self.assertEqual(bus(self.first)["color"], "#AABBCC")
         self.assertEqual(bus(self.second)["color"], "#010203")

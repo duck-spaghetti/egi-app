@@ -34,6 +34,40 @@ class Report(Action):
     reason: Reason
 
 
+class PrepareReport(Report):
+    """Open one independently resumable worksheet without accepting its item."""
+
+    requires = ("report_prepare",)
+    entry_id: UUID
+    request_id: UUID
+
+    def perform(self, db):
+        """Let the provider own the link, the initial pin and the retry receipt."""
+        args = self.catalogue_id, self.report_id, self.entry_id, self.revision, self.request_id, self.reason
+        return db.execute("SELECT api.report_prepare(%s,%s,%s,%s,%s,%s)", args).fetchone()[0]
+
+
+def report_detail(db, catalogue, report):
+    """Read the authorized report without contact details on the bound connection."""
+    return db.execute("SELECT api.report_detail(%s,%s)", (catalogue, report)).fetchone()[0]
+
+
+def requires_sheet(report, actor):
+    """Keep the original intact for a visitor, a routed suggestion or another author's proposal."""
+    return (report["kind"] == "new_service"
+            and (bool(report.get("visitor_parent")) or report["actor_id"] != actor)
+            and not any(event["action"] == "prepare" for event in report["history"]))
+
+
+def report_item(db, catalogue, report):
+    """Follow the private working decision once present, even if its grants since expired."""
+    prepared = next((row["details"] for row in report["history"] if row["action"] == "prepare"), None)
+    if prepared:
+        return prepared["preparation_id"], prepared["item_id"]
+    intake = db.execute("SELECT api.catalogue_overview(%s)->>'intake_id'", (catalogue,)).fetchone()[0]
+    return intake, report["item_id"]
+
+
 class Relocate(Report):
     """Recompute every geographical assignment from an explicit point."""
 
@@ -76,7 +110,7 @@ class Route(Report):
 class Decision(Report):
     """Keep correction, acceptance and subsequent publication separate."""
 
-    requires = ("report_action",)
+    requires = ("report_action", "report_detail")
     entry_id: UUID
     decision: Literal["defer", "resume", "dismiss", "reopen", "resolve", "accept", "correction"]
     version: UUID | None = None
@@ -97,7 +131,7 @@ class Decision(Report):
 
 
 class CorrectService(Report):
-    """Apply one curated typed service to the existing intake item, never to an arbitrary key."""
+    """Correct the reviewed version in the report’s active preparation."""
 
     requires = ("catalogue_overview", "report_detail", "preparation_save", "report_action")
     request_id: UUID
@@ -105,12 +139,11 @@ class CorrectService(Report):
     expected: UUID
     body: dict
 
-    def perform(self, db):
-        """Rollback the correction if the report changed while the moderator was editing."""
-        report = db.execute("SELECT api.report_detail(%s,%s)", (self.catalogue_id, self.report_id)).fetchone()[0]
+    def perform(self, db, report):
+        """Correct the authorized snapshot and roll back if the revision changed."""
         if report["kind"] != "new_service" or report["revision"] != self.revision:
             raise HTTPException(409)
-        prep = db.execute("SELECT api.catalogue_overview(%s)->>'intake_id'", (self.catalogue_id,)).fetchone()[0]
+        prep, _ = report_item(db, self.catalogue_id, report)
         item = dict(key=str(self.report_id), expected=str(self.expected), kind="service", state="ready", body=self.body)
         saved = db.execute("SELECT api.preparation_save(%s,%s,%s,%s)",
                            (prep, self.request_id, Jsonb([item]), self.reason)).fetchone()[0]

@@ -4,6 +4,7 @@ from contextlib import AsyncExitStack, asynccontextmanager
 import logging
 import psycopg
 from fastapi import FastAPI, Request
+from app.editorial_transfer import TransferError
 from .db.catalogue import Unavailable
 from fastapi.exceptions import RequestValidationError
 from fastapi.staticfiles import StaticFiles
@@ -79,6 +80,11 @@ def create_app(configuration=None, overrides=None):
     def respond(request, status, code, error=None):
         """Use only the requesting application's safe diagnostic writer."""
         return safe_response(status, code, error, request.app.state.resources.diagnostics)
+
+    @application.exception_handler(TransferError)
+    async def transfer_failure(request: Request, error: TransferError):
+        """Keep private archive diagnostics out of the web response and logs."""
+        return respond(request, error.status, 'operator_unavailable')
 
     @application.exception_handler(Unavailable)
     async def unavailable(request: Request, error: Unavailable):
@@ -178,6 +184,8 @@ def mount_selected(application, configuration):
             from .api.community.catalogue_sources import router as sources
             application.include_router(revisions)
             application.include_router(sources)
+            from .api.community.originals import router as originals
+            application.include_router(originals)
             from .api.community.documentary import router as documentary
             application.include_router(documentary)
             from .api.community.document_review import router as document_review

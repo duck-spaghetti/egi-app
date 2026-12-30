@@ -18,7 +18,7 @@ class StorageWheelTests(unittest.TestCase):
     def test_compression_metadata_and_order_preserve_exact_members(self):
         """Different ZIP writers yield identical archives without altering code or RECORD."""
         members = {'egi_archive/__init__.py': b'"""Synthetic package."""\n' * 40,
-                   'egi_importer-0.6.0.dist-info/RECORD': b'unchanged synthetic record\n'}
+                   'egi_importer-0.7.2.dist-info/RECORD': b'unchanged synthetic record\n'}
         with tempfile.TemporaryDirectory(prefix='egi-storage-wheel-test-') as name:
             first, second = Path(name) / 'one.whl', Path(name) / 'two.whl'
             for path, method, order, system in [(first, zipfile.ZIP_DEFLATED, list(members), 0),
@@ -52,3 +52,34 @@ class StorageWheelTests(unittest.TestCase):
                 else:
                     with self.assertRaisesRegex(ValueError, 'version mismatch: wheel'):
                         BUILDER.require_build_tools(expected)
+
+    def test_delivery_matches_coordinated_producer(self):
+        """Keep packaging, archive lock and the actual coordinated producer on the same release."""
+        import json
+        import tomllib
+        from checks.catalogue_handoff import COMBINED
+
+        root = Path(__file__).resolve().parents[1]
+        policy = json.loads((root / '.checks/storage-integration.json').read_bytes())
+        project = tomllib.loads((root / 'pyproject.toml').read_text())
+        lock = tomllib.loads((root / 'poetry.lock').read_text())
+        package, = [item for item in lock['package'] if item['name'] == 'egi-importer']
+        self.assertEqual(policy['importer']['revision'], COMBINED)
+        self.assertEqual(package['version'], '0.7.2')
+        self.assertEqual(project['project']['optional-dependencies']['archive'],
+                         ['egi-importer[storage,sync]==' + package['version']])
+        self.assertEqual(project['tool']['poetry']['dependencies']['egi-importer']['path'], policy['wheel']['path'])
+        self.assertEqual(package['source']['url'], policy['wheel']['path'])
+        self.assertEqual(package['files'], [{'file': Path(policy['wheel']['path']).name,
+                                            'hash': 'sha256:' + policy['wheel']['sha256']}])
+
+    def test_substituted_wheel_fails_before_import(self):
+        """Fail even if a stale build keeps the correct name."""
+        import os
+        from checks.storage_install import verify_install
+        with tempfile.TemporaryDirectory() as name:
+            path = Path(name) / 'egi_importer-0.7.2-py3-none-any.whl'
+            path.write_bytes(b'wrong artifact')
+            with patch.dict(os.environ, {'EGI_STORAGE_IMPORTER_WHEEL': str(path)}):
+                with self.assertRaisesRegex(ValueError, 'digest mismatch'):
+                    verify_install(Path(__file__).resolve().parents[1])

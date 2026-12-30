@@ -17,21 +17,20 @@ belongs to EGI App. Provider checks are dependencies owned by their teams.
 | App, `ms/unified-app` | `e402470da253bffb2ab82032a975a0c0a7d1efcd` | 10 exclusive commits, 33 changed paths. M1 and the r0.22 comparison candidate. |
 | App, `ms/database-baseline` | `b30bad02e7b8cf4956ba1b0c3600786e6580f138` | 6 exclusive commits, 20 changed paths. Independent adapters, inventory, evidence. |
 | DB, consumer plan | `487bdb618aa05b651d76ff75d4df5132767ae72a` | `docs/specs/app-tickets.md`, `importer-tickets.md`, `database-baseline-performance.md`, `database-baseline-reader.md`. Retain every test. Reconcile the original 013 references with 016 and the visitor amendment. |
-| DB, approved source | `916132c494006059f679ee4766a9393dad32ac12` | The 016 pin. Read `docs/roles.md`, `docs/contracts/`, `docs/transition/{scenarios,decisions}.md`, inventory, contract and recovery tests here. |
+| DB, approved source | `2ff96666f5d74ad798aed4b21a3635f44745f790` | The 020 pin. Read `docs/roles.md`, `docs/contracts/`, `docs/transition/{scenarios,decisions}.md`, inventory, contract and recovery tests here. |
 | DB, newer local head | `9ed868454871bbdffc6dc7c5e3bc0257ab00f7d5` | 017 changes visitor authorization, policy and contended admission, adds a departure index and changes attestation. Not an approved replacement. |
 | Importer, IMP-01/03 | `a033260c9a575f8b33c86f505e694bac4d92c27e` | Supplied `docs/app-01-handoff.md`, identities, original receipts, register and isolated recovery. External objects and contended locks remain unproved. |
 | Importer, IMP-04 | `cd841561bb67d3eea9857d43c1917ea98dc6c988` | References, ANNCSU, vocabulary and calendars. Reproduce synthetic lookups, version changes and required retained-volume checks separately. |
 | Importer, IMP-02 | `d3831e4e094207cc5db70c14256ee26f8b28b219` | Exact private sync, selected keys and replay. Verify discrepancies and retained manual changes through the App. |
 | Importer, IMP-05 | `42eb1ae07461a6e6543d7baf6e8e558218c116ee` | Reviewed adoptions, North/South, grants and lineage. Verify with human editor sessions and public projections. |
 | Importer, IMP-06 and combined candidate | `f3fc3d022619a580d4d52f55709f59ab212d86e7` | Both projections, retained editions and manifest recovery. Rehearse `docs/transport/operations.md`. D5/D8 remain open. |
-| Importer, M1 wheel candidate | `50a610b8b6eb340312e484df9526554f59d63503` | Separate full 0.7.1 wheel. The checked-in policy is 0.6.0. Require two equal builds, digest, CI availability, replacement refusal, archive and range suites before adopting. |
+| Importer, coordinated wheel | `073b11e30b3928811a80234ad9bf5c7020c004db` | Full 0.7.2 wheel. Historical 0.6.0 is reserved for rollback. Require two equal builds, digest, CI availability, replacement refusal, archive and range suites before adopting. |
 
 **Evidence boundary.** The previous recovery rehearsal used App
 `1b93a0e82aa404c25530320a437426bdcd45fee3`, DB 916132c and importer a033260.
-A disk fixture replaced the external object SDK. The App handoff harness
-pins a033260 in `checks/catalogue_handoff.py`. Merely pointing it at a newer
-checkout would still test a033260. Preserve that regression and add a distinct,
-explicitly pinned integrated run for the accepted combined importer revision.
+A disk fixture replaced the external object SDK. The former App harness
+pinned a033260. Preserve its [historical regression](coordinated-rehearsal.md#timetables-and-recovery)
+in the previous checkout. The coordinated run pins the full 0.7.2 source.
 Compare the exact exports, grants and tests, including the changed connection
 lifetime in `sync/baseline.py`. Verify all six importer modules at the same
 candidate, its source tree, fixture identities and actual executed SHAs.
@@ -42,6 +41,10 @@ The table reports inspected deliveries, not consumer acceptance.
 Advance independent work on every row. Do not paper over a missing SQL or
 storage capability. Return material changes to the user before adopting them.
 The following are source findings. No SQL request was executed for this plan.
+
+The following table describes initial findings. See [the updated
+rehearsal](coordinated-rehearsal.md) for the applicable pins, operator
+boundary and current checks.
 
 | ID and owner | Minimal reproduction or missing evidence | Exit and affected work |
 | --- | --- | --- |
@@ -54,7 +57,7 @@ The following are source findings. No SQL request was executed for this plan.
 | G6 · DB, importer and App | Exact loaders and reader oracles exist. Reproduce both feeds, the three isolation defects, ingestion costs, grouped and mixed orders, saturation, realtime provenance and D5/D8. | APP-06 and APP-07 need measured results. An index in 017 or a fast individual query does not qualify either. |
 | G7 · importer and App | M1 wheel provenance, CI availability, real ranges and native archive behavior, including profile incompatibilities. | F6 and F8 stay open until the selected full distribution and installed candidate pass. Preserve the verified local path in the meantime. |
 
-**Pin policy.** Keep 016 as the sole allowed tuple. A move to 017 requires a
+**Pin policy.** Keep 020 as the sole allowed tuple. A subsequent move requires a
 coordinated receipt and a new user decision. Pin one exact successor in both
 consumers. Repeat provider upgrade, six App and four producer service checks,
 audit, denial, recovery, visitor races, changed grant cases and transport
@@ -108,7 +111,7 @@ Never put the new editor on a disposable legacy SQL implementation.
 3. **U0.2 · Capture baselines.** Compare clean startup and installed files,
    route ownership, the r0.22 fixtures and denials, M1 capabilities, SQL
    inventory, browser timings and the three known transport failures.
-   Separate configured profiles from the 016 checks. Record regressions,
+   Separate configured profiles from the 020 checks. Record regressions,
    skipped prerequisites and the exact tool versions before refactoring.
    Record status and evidence in the local execution log.
 4. **U0.3 · Qualify providers.** Review G0–G7, the current importer runbook
@@ -128,7 +131,7 @@ Never put the new editor on a disposable legacy SQL implementation.
 
 | Work | Slice and dependencies | Exit, retained reference and guide |
 | --- | --- | --- |
-| U2.1 | After U1.1/2, connect the wizard and Map entry to the directory service, login to `catalogue_access.Broker`, then library creation/list/read to the authorized APP-02 subset. Include the first administrator and rights flow. | P01–P03, repeat P03 after restart and with access denied. Use real 016 on an isolated target after G0. No automatic demo catalogue. Update navigation and session setup. |
+| U2.1 | After U1.1/2, connect the wizard and Map entry to the directory service, login to `catalogue_access.Broker`, then library creation/list/read to the authorized APP-02 subset. Include the first administrator and rights flow. | P01–P03, repeat P03 after restart and with access denied. Use real 020 on an isolated target after G0. No automatic demo catalogue. Update navigation and session setup. |
 | U2.2 | Reuse `community/templates`, `community/static/operator.mjs`, `community/sheets/` and canonical preparation features in one desk. Use APP-02/03 for evidence, actions, versions, geography and conflict handling. | P04–P08 with G1/G2, duplicate and paired files, history and recovery. Compare the worksheet, fields, multi-edit and decisions. Update library, preparation, geocoder and native catalogue guides. |
 | U2.3 | Integrate `community.mjs`, `service-card.mjs`, reporting, status, queue, comparison and release controls with APP-04/05, VC-APP and the common projection. Preserve Map return and direct URLs. | P09–P13 and repeat P02. Staff and visitor contexts, changed publication, old URLs, assets, exports and responsive checks. G3/G4 for full parity. Update submission, navigation and Map guides. |
 
@@ -241,7 +244,7 @@ replay review and reader acceptance together.
   `checks.catalogue_adapter_native` and `checks.catalogue_handoff`. Require
   isolated PostgreSQL 18/PostGIS, Sqitch and synthetic writes. A 014 restore
   must first verify the original prefix, offline copy and restored ACLs,
-  then apply 015 and 016 on the isolated destination and verify again.
+  then apply 015 through 020 on the isolated destination and verify again.
 - Only a separately authorized read-only preflight may use `egi_adapter`.
   Restrict libpq to `PGSERVICEFILE` and `service=<profile>`. Check the
   coordinated private socket, port 55438, physical DB, null network

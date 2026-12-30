@@ -16,6 +16,8 @@ from psycopg.types.json import Jsonb
 
 from app.backend.api.community.catalogue_reports import Reports, VisitorRequest
 from checks.catalogue_samples import publish_sample
+from checks.originals_fixture import Archive, install_services, provision_registry
+from app.editorial_transfer import TransferError, Visibility
 from app.backend.api.moderation import auth
 from app.backend.api.moderation.catalogue_access import Broker, Grants, replace_grants
 from app.backend.db.catalogue import BASELINE, EXECUTIONS, PROVIDER, Unavailable
@@ -24,18 +26,14 @@ from checks.catalogue_fixture import ROOT, trial
 from checks.catalogue_preflight import inspect_profile
 
 
-IMPORTER = "a033260c9a575f8b33c86f505e694bac4d92c27e"
-COMBINED = "f3fc3d022619a580d4d52f55709f59ab212d86e7"
-TREES = {
-    IMPORTER: "0d51fb3c28ccb3220d876e06ee199819771b97b3",
-    COMBINED: "d972e76561077fcf80ea85773c91720b4d68ad66",
-}
+COMBINED = "073b11e30b3928811a80234ad9bf5c7020c004db"
+TREES = {COMBINED: "805af691334bba3a0ee2e85b708c17463fcbd12e"}
 
 
 class Partner:
     """Drive the separate producer and test operator from the harness alone."""
 
-    def __init__(self, fixture, revision=IMPORTER):
+    def __init__(self, fixture, revision=COMBINED):
         """Use a private copy of committed modules, never an installed or edited producer."""
         self.fixture = fixture
         self.directory = fixture.path / "producer"
@@ -50,6 +48,7 @@ class Partner:
                    "sync", "egi_archive", "tests/baseline_fixture.py", "tests/test_egi_baseline_archive.py"]
         if revision == COMBINED:
             command += ["transport", "tests/gtfs_fixture.py", "tests/fixtures/transport-netex.xml.gz",
+                        "scripts/realtime.py", "tests/test_realtime.py", "tests/test_realtime_edition.py",
                         "importers/__init__.py", "importers/common", "importers/anncsu", "tests/anncsu_fixture.py"]
         with subprocess.Popen(command, stdout=subprocess.PIPE) as archive:
             with tarfile.open(fileobj=archive.stdout, mode="r|") as files:
@@ -68,13 +67,13 @@ class Partner:
                                 stdout=subprocess.PIPE, text=True, timeout=180, check=True)
         return json.loads(result.stdout)
 
-    def request_fence(self):
-        """Pass only the nonce from the independently persisted pending head to the app."""
-        return UUID(self.run("fence"))
-
-    def reconcile(self, nonce, *, commit_confirmed):
-        """Verify and acknowledge the external head even after a rolled-back batch."""
-        self.run("reconcile", nonce, commit_confirmed)
+    def supervisor(self, source):
+        """Use the archive operator directly with the same secondary head as the isolated producer."""
+        primary = self.fixture.path / "archive"
+        secondary = self.fixture.path / "registry" / "registry"
+        install_services(self.fixture.target, primary)
+        provision_registry(self.fixture.target, primary, secondary)
+        return Archive(self.fixture, source, primary, secondary, {})
 
 
 def deliver_edition(fixture, target, admin, partner):
@@ -98,7 +97,7 @@ def deliver_edition(fixture, target, admin, partner):
 class HandoffTests(unittest.TestCase):
     """Check rotations of live rights, public visibility and session state through one restore."""
 
-    producer_revision = IMPORTER
+    producer_revision = COMBINED
 
     def login(self):
         """Sign in with the real broker and a fresh second factor."""
@@ -166,18 +165,19 @@ class HandoffTests(unittest.TestCase):
         """Abort a fenced change, then apply real post-snapshot revocation, suppression and hiding."""
         loss = replace(self.producer, rights=("read",))
         invalid = replace(loss, resource=uuid4())
-        with refused(self, "22023"):
-            replace_grants(self.target, self.admin, [loss, invalid], coordinator=self.partner)
-        self.assertIs(self.partner.run("check_rollback", self.source, self.receipt["first"]), True)
-        self.evidence()
-        nonce = self.partner.request_fence()
-        with self.target.editor(self.admin, "registry_begin", "visibility_set") as (db, _):
-            db.execute("SELECT api.registry_begin(%s)", (nonce,))
-            policy = db.execute("SELECT api.catalogue_overview(%s)", (self.cid,)).fetchone()[0]["policy_version"]
-            db.execute("SELECT api.visibility_set(%s,'listing',%s,true,%s,'Protected')", (self.cid, listing, policy))
-        self.partner.reconcile(nonce, commit_confirmed=True)
-        self.assertEqual(self.readers(), [])
-        replace_grants(self.target, self.admin, [loss], coordinator=self.partner)
+        with self.partner.supervisor(self.source).running() as operator:
+            with self.assertRaises(TransferError) as failure:
+                replace_grants(self.target, self.admin, [loss, invalid], coordinator=operator)
+            self.assertEqual(failure.exception.status, 422)
+            self.assertIs(self.partner.run("check_rollback", self.source, self.receipt["first"]), True)
+            self.evidence()
+            with self.target.editor(self.admin, "catalogue_overview", purpose="read") as (db, _):
+                policy = db.execute("SELECT api.catalogue_overview(%s)", (self.cid,)).fetchone()[0]["policy_version"]
+            operation = Visibility(catalogue=self.cid, kind="listing", item=listing, hidden=True,
+                                   revision=policy, reason="Protected")
+            operator.request(self.target, self.admin, operation)
+            self.assertEqual(self.readers(), [])
+            replace_grants(self.target, self.admin, [loss], coordinator=operator)
         self.assertTrue(self.partner.run("denied", self.source, self.receipt["first"]))
         self.partner.run("suppress", self.source, self.receipt["second"])
         self.evidence(suppressed=True)

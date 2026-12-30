@@ -2,6 +2,55 @@
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 
+/** Exercise new deliveries and version-checked library actions without SQL shortcuts. */
+export async function exerciseOriginals({page,capture,phase,uid}){
+ const library=page.url()
+ const click=name=>page.getByRole('button',{name,exact:true}).click()
+ const known=async name=>{
+  await page.getByRole('button',{name:/Nuova preparazione/}).click()
+  await page.locator('#known-file').setInputFiles('tests/fixtures/worksheet/'+name)
+ }
+ if(phase==='upload'){
+  const sheets=[]
+  for(const name of ['Roma-demo.csv','Elenco.json','Fonte-comune.json']){
+   await known(name)
+   const confirm=page.getByRole('button',{name:'Carica e apri il foglio'})
+   await confirm.waitFor()
+   if(!sheets.length)await capture(page,'transfer-confirm')
+   const receipt=page.waitForResponse(r=>r.url().endsWith('/api/worksheet/upload'))
+   await confirm.click()
+   const response=await receipt
+   assert.equal(response.status(),200)
+   await page.waitForURL('**/preparazioni/*/foglio*')
+   const id=new URL(page.url()).pathname.split('/').at(-2)
+   assert.match(id,/^[a-f0-9-]{36}$/)
+   await page.getByRole('button',{name:'Associa colonne'}).waitFor()
+   sheets.push(id)
+   await page.goto(library)
+  }
+  assert.equal(new Set(sheets).size,3)
+  await capture(page,'three-originals')
+  return {uid:sheets[0]}
+ }
+ await page.getByLabel('Azioni per Roma-demo.csv').click()
+ await click('Rinomina')
+ await page.getByLabel('Nome della preparazione').fill('Roma Nord')
+ await click('Salva')
+ await page.getByLabel('Azioni per Roma Nord').click()
+ await page.locator('.prepMenu:visible').getByText('Elimina',{exact:true}).click()
+ await page.locator('dialog[open]').getByRole('button',{name:'Elimina',exact:true}).click()
+ await page.getByText('Cestino · 1',{exact:true}).click()
+ await capture(page,'bin')
+ await click('Ripristina')
+ await page.getByLabel('Azioni per Roma Nord').waitFor()
+ await known('Roma-demo.csv')
+ await page.getByRole('link',{name:/Riprendi Roma Nord/}).click()
+ await page.waitForURL('**/'+uid+'/foglio*')
+ await page.locator('.grid .badge.ready').nth(1).waitFor()
+ await capture(page,'resumed-renamed')
+ return {uid}
+}
+
 export async function worksheet({page,phase,uid,capture,click,modal}){
  const sample='tests/fixtures/worksheet/Roma-demo.csv'
  const grid=page.locator('.grid')

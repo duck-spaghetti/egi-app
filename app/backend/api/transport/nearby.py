@@ -98,11 +98,11 @@ class StopIndex:
 
 
 def stop_index(version: str, network: dict, root: Path) -> StopIndex:
-    """Keep immutable stop colours and route memberships isolated by root and version."""
+    """Refresh the index when a new decoded generation replaces the same root and version."""
     key = str(root.resolve()), version
     with _index_lock:
-        if key not in _indexes:
-            if len(_indexes) >= 4:
+        if key not in _indexes or _indexes[key].routes is not network["routes"]:
+            if key not in _indexes and len(_indexes) >= 4:
                 _indexes.pop(next(iter(_indexes)))
             _indexes[key] = StopIndex(network)
         return _indexes[key]

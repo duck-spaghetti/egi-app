@@ -2,7 +2,7 @@
 
 Cloud storage is disabled by default. Local Community `build` accepts an explicit
 `archive_reader`; it neither discovers credentials nor activates a service. App's
-`archive` extra selects the importer 0.6.0 storage/sync wheel. The importer owns
+`archive` extra selects the [importer 0.7.2 storage/sync wheel](../development/coordinated-rehearsal.md). The importer owns
 S3/hash/descriptor rules; database migrations 130–133 own identities, ACL, retention,
 backup and restore fencing. B101 and existing context checks remain in force.
 

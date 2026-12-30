@@ -5,9 +5,18 @@ checkpoint for review. The [approved plan](app-unification-plan.md) and
 [acceptance criteria](app-unification.md) remain in force. No ticket owner
 has been asked to close a dependency on the strength of these trials.
 
+## Current rehearsal
+
+Use [the coordinated guide](coordinated-rehearsal.md) with DB 020,
+Importer 0.7.2 and `checks.unified_demo --uploads --example` for new
+synthetic originals. G1 adds rename. G2 adds the separate local operator.
+G3 links the queue to the private sheet. G4 visitor attachments and G5
+shared provisioning remain closed. G6 uses the direct SQL producer.
+Remote access to the exact G7 source remains a delivery prerequisite.
+
 ## What to try
 
-Use the [disposable setup](setup.md) with the verified optional environment
+The following is the historical seeded checkpoint. Use the [disposable setup](setup.md) with the verified optional environment
 and the combined producer checkout. The command for the prepared local
 references is `python -B -m checks.unified_demo --samples --layers`.
 The operator prepares synthetic data before the server starts. EGI serves
@@ -59,7 +68,7 @@ for session_broker, 113 for app_editor, 6 for ai_worker, 6 for intake,
 18 for map_reader and 4 for transport_reader. No shared grant, data change,
 operational rollback or migration was attempted. The separate 018 probe
 accepted its own new signatures and rejected the ordinary 016 client.
-The shared App still accepts only 016.
+That App checkout accepted only 016.
 
 ## Status per consumer ticket
 

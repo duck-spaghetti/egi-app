@@ -102,6 +102,7 @@ class Community:
             public["territory_id"] = selectors["territory_id"]
         return self.templates.TemplateResponse(request=request, name="community.html", context={
             "integrated": True, "can_login": self.browser is not None, "desk": bool(digest),
+            "can_transfer": bool(digest and self.settings.operator),
             "desk_root": DESK, "library": LIBRARY, "section": section,
             "assets": "/community/assets", "query": query, "navigation": selectors,
             "language_query": language, "same_catalogue": scope_query(public),

@@ -75,9 +75,9 @@ serving. Keep `/health` compatible. Required capability failure is fatal with
 a redacted cause. A valid empty catalogue list is successful. A failure to
 read the list is unavailable. Neither case authorizes seeding records.
 
-Keep full `egi-importer[storage,sync]` 0.7.1 conditional on M1 F6. Align
-Poetry, wheel provenance, build policy and CI together only after verification
-and within the delivery grant. Use only approved library interfaces. Do not
+Use full `egi-importer[storage,sync]` 0.7.2 under the
+[coordinated pin](coordinated-rehearsal.md). Remote checkout remains a
+delivery gate. The web application uses only approved library interfaces. Do not
 import pipeline modules, start a process, submit a queue item, request a
 producer refresh, store a producer credential or trigger work through SQL.
 Exercise failure paths with the importer offline. Keep the web process out
@@ -120,7 +120,7 @@ Require exactly one row of three ordered PostgreSQL `text` columns from
 
 | project | terminal_change | change_id |
 | --- | --- | --- |
-| egi_catalogue | 016_visitor_contributions | 1d3502181654b935a7c12d9d74713369f36e1748 |
+| egi_catalogue | 020_retained_decisions | 4d472cb80eb825efc35ae5030dea3bd6b4de8e5c |
 
 Use `app/backend/db/catalogue.py:Target` from the port. Check socket, port,
 physical database, null server address, matching current and session user
@@ -135,7 +135,7 @@ pool must retain these properties across reuse, timeouts and replacement.
 | Profile | EXECUTE | Responsibility |
 | --- | ---: | --- |
 | `session_broker` | 7 | Credential verification, single-use invitation, verified password/factor or OIDC issuer and subject, open/close only. |
-| `app_editor` | 113 | Call `verify_session` first in every transaction. Bind one digest, purpose and scope. Writes use READ COMMITTED. Editorial reads use REPEATABLE READ with writes permitted for binding. Geography binds the resource and item. |
+| `app_editor` | 115 | Call `verify_session` first in every transaction. Bind one digest, purpose and scope. Writes use READ COMMITTED. Editorial reads use REPEATABLE READ with writes permitted for binding. Geography binds the resource and item. |
 | `map_reader` | 18 | Public catalogue, locations and reference data in REPEATABLE READ READ ONLY. Never elevate a public URL for a signed-in visitor. |
 | `intake` | 6 | Policy, submission and private status. No queue read or editorial action. |
 | `ai_worker` | 6 | Claims, dispatch, failure, heartbeat and completion under a separate registered identity. |

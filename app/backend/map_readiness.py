@@ -48,15 +48,19 @@ def check_readers(resources):
         with checking(setting):
             active = network.load_active(root)
             editions = [active]
-            if (root / 'pending.json').exists():
+            if (root / 'pending.json').exists() or (root / 'pending.json').is_symlink():
                 editions.append(network.load_pointer(root, 'pending.json'))
                 network.load_active(root, today)
             for selected in editions:
-                check_network(root, selected.manifest, selected.network)
+                if "storage_manifest" in selected.manifest:
+                    if not cfg.community or not isinstance(selected.network["features"], list):
+                        raise ValueError("invalid_storage_network")
+                else:
+                    check_network(root, selected.manifest, selected.network)
                 if not isinstance(selected.network['service_dates'], dict):
                     raise ValueError('invalid timetable')
                 if cfg.community:
-                    network.verify_pointer(root, selected)
+                    network.verify_pointer(root, selected, feed, getattr(resources.timetables, "target", None))
                     resources.timetables.probe(Edition.from_network(feed, selected.manifest, selected.network))
     with checking('EGI_OSM_RAIL_ROOT'):
         check_network(cfg.osm_root, *osm_rail.load_active(cfg.osm_root))

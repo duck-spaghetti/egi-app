@@ -11,11 +11,11 @@ import psycopg
 from psycopg.pq import TransactionStatus
 
 
-PROVIDER = "916132c494006059f679ee4766a9393dad32ac12"
-BASELINE = ("egi_catalogue", "016_visitor_contributions", "1d3502181654b935a7c12d9d74713369f36e1748")
-API_SIZE = 163
+PROVIDER = "2ff96666f5d74ad798aed4b21a3635f44745f790"
+BASELINE = ("egi_catalogue", "020_retained_decisions", "4d472cb80eb825efc35ae5030dea3bd6b4de8e5c")
+API_SIZE = 165
 # Derived from the pinned SQL inventory and checked again by checks/catalogue_preflight.py.
-SIGNATURES_SHA256 = "ddc0fd32a73c78dd9ba50e591376a37c667b4cfeb6d955d751d6d556b35d52ce"
+SIGNATURES_SHA256 = "fbe83f67589996e017ade575b6fddb93ebfb5116b7f7e6f886e48efc2f9066d5"
 COLUMNS = (("project", 25), ("terminal_change", 25), ("change_id", 25))  # PostgreSQL text OID
 # Expected effective grants from the pinned dictionary. An equal number of
 # different grants must fail even when the immediate operation is still allowed.
@@ -36,10 +36,11 @@ EXECUTIONS = {
         position_observe position_request position_review preparation_compare preparation_create
         preparation_freeze preparation_history preparation_ingest preparation_inputs preparation_link
         preparation_list preparation_original preparation_passage preparation_read preparation_recover
-        preparation_recovery_preview preparation_relate preparation_relations preparation_run preparation_save
+        preparation_recovery_preview preparation_relate preparation_relations preparation_rename preparation_run
+        preparation_save
         preparation_trash public_sequence register_language registry_begin reinstate_listing
         reissue_invitation release_activate release_compare release_freeze release_history release_review
-        report_action report_detail report_inbox report_relocate report_submit revise_listing revoke_session
+        report_action report_detail report_inbox report_prepare report_relocate report_submit revise_listing revoke_session
         service_area set_grants source_admit source_list source_register sync_history territories
         territory_save translation_propose translation_publish translation_review translation_worklist
         verify_listing verify_session visibility_set

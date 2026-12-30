@@ -11,6 +11,11 @@ import zipfile
 def verify_install(app, source=None):
     """Match the selected artifact, installation metadata, package origins and module bytes."""
     policy = json.loads((app / '.checks/storage-integration.json').read_text())
+    if source is not None:
+        from subprocess import check_output
+        command = ['git', '--no-replace-objects', '-C', source, 'rev-parse', 'HEAD']
+        if check_output(command, text=True).strip() != policy['importer']['revision']:
+            raise ValueError('Unqualified importer source')
     entry = policy['wheel']
     wheel = Path(os.environ.get(entry['environment'], app / entry['path'])).resolve()
     if hashlib.sha256(wheel.read_bytes()).hexdigest() != entry['sha256']:

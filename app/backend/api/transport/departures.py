@@ -12,20 +12,19 @@ from __future__ import annotations
 
 import hashlib
 import json
-from math import isfinite
 from threading import RLock
 import sqlite3
 from datetime import datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
+from .freshness import recent
 from .nearby import local_route, display_code, stop_index
 from .network import ROOT, load_active, select_roots, verify_pointer
 from .timetable import FEEDS, Edition
 from ...db.catalogue import Unavailable
 
 ROME = ZoneInfo("Europe/Rome")
-REALTIME_MAX_AGE_S = 180  # older predictions are not shown as realtime
 _realtime_cache: dict = {}
 _realtime_lock = RLock()
 _AUTO = object()
@@ -68,6 +67,7 @@ def load_realtime(root: Path, version=None, feed=None) -> dict | None:
         return None
     if (not isinstance(data, dict) or data.get("format") != "egi-realtime/1"
             or feed is not None and (data.get("feed"), data.get("version")) != (feed, version)
+            or version is not None and "version" in data and data["version"] != version
             or not isinstance(data.get("predictions"), dict) or not isinstance(data.get("feeds"), dict)
             or not isinstance(data.get("feeds", {}).get("trip_updates", {}), dict)
             or not isinstance(data.get("alerts", []), list)):
@@ -80,12 +80,25 @@ def load_realtime(root: Path, version=None, feed=None) -> dict | None:
 
 
 def realtime_status(snapshot: dict | None, now_epoch: float) -> str:
-    """'live' when trip updates were fetched within REALTIME_MAX_AGE_S, else 'stale' or 'none'."""
-    if not snapshot:
+    """Bound trip updates require both clocks. Historical fixtures have acquisition time only."""
+    if not snapshot or "trip_updates" not in snapshot["feeds"]:
         return "none"
-    fetched = snapshot.get("feeds", {}).get("trip_updates", {}).get("fetched_epoch")
-    recent = type(fetched) in (float, int) and 0 <= now_epoch - fetched <= REALTIME_MAX_AGE_S
-    return "live" if recent else "stale"
+    valid = recent(snapshot["feeds"]["trip_updates"], now_epoch, publisher="feed" in snapshot)
+    return "live" if valid else "stale"
+
+
+def forecasts(predictions, stops, now_epoch):
+    """Keep only complete trip tuples, bounded epochs and valid signed GTFS delays."""
+    for stop in stops:
+        rows = predictions.get(stop)
+        if not isinstance(rows, list):
+            continue
+        for row in rows:
+            if (isinstance(row, list) and len(row) == 3 and isinstance(row[0], str) and row[0]
+                    and "\x00" not in row[0] and type(row[1]) in (int, float)
+                    and now_epoch - 30 <= row[1] <= now_epoch + 172800
+                    and (row[2] is None or type(row[2]) is int and -(2**31) <= row[2] < 2**31)):
+                yield stop, row
 
 
 def trip_patterns(path: Path, trip_ids: list[str]) -> dict[str, tuple]:
@@ -109,11 +122,13 @@ def trip_patterns(path: Path, trip_ids: list[str]) -> dict[str, tuple]:
 
 def active_alerts(snapshot: dict | None, routes: set[str], stops: set[str], now_epoch: float) -> list[dict]:
     """Alerts in force now that name one of the routes or stops."""
+    if not snapshot or "feed" in snapshot and not recent(snapshot["feeds"].get("alerts"), now_epoch):
+        return []
     found = []
-    for alert in (snapshot or {}).get("alerts", []):
+    for alert in snapshot.get("alerts", []):
         if (not isinstance(alert, dict) or not all(isinstance(alert.get(k), list) for k in ("periods", "routes", "stops"))
                 or not all(isinstance(v, str) for v in alert["routes"] + alert["stops"])
-                or not all(k in alert for k in ("id", "header", "description", "url"))):
+                or not all(isinstance(alert.get(k), str) for k in ("id", "header", "description", "url"))):
             continue
         in_force = any(
             isinstance(p, dict) and all(t is None or type(t) in (float, int) for t in (p.get("start"), p.get("end")))
@@ -159,7 +174,7 @@ def next_departures(
         if selection is _AUTO:
             selection = load_active(root or ROOT, today.isoformat())
             if reader is not None:
-                verify_pointer(root or ROOT, selection)
+                verify_pointer(root or ROOT, selection, feed, getattr(reader, "target", None))
         manifest, _status, network = selection
         snapshot = load_realtime(root or ROOT, manifest["version"], feed if reader else None)
         status = realtime_status(snapshot, now_epoch)
@@ -168,6 +183,8 @@ def next_departures(
             edition = Edition.from_network(feed, manifest, network)
             schedule = reader.departures(edition, stops, route_ids)
         else:
+            if "timetable" in manifest or "storage_manifest" in manifest:
+                return result
             path = (root or ROOT) / "versions" / manifest["version"] / "departures.sqlite"
             if not path.is_file():
                 return result
@@ -187,10 +204,7 @@ def next_departures(
                 times.extend(m - 1440 for m in minutes if m - 1440 >= now_min)
         predicted: dict[tuple, list] = {}
         if status == "live":
-            rows = [(stop, row) for stop in stops for row in snapshot["predictions"].get(stop, [])
-                    if isinstance(row, list) and len(row) == 3 and isinstance(row[0], str) and row[0]
-                    and type(row[1]) in (int, float) and now_epoch - 30 <= row[1] <= now_epoch + 172800
-                    and (row[2] is None or type(row[2]) in (int, float) and isfinite(row[2]))]
+            rows = list(forecasts(snapshot["predictions"], stops, now_epoch))
             ids = sorted({row[0] for _, row in rows})
             patterns = reader.predictions(edition, ids) if reader is not None else trip_patterns(path, ids)
             for stop, (trip_id, epoch, delay) in rows:
@@ -203,14 +217,15 @@ def next_departures(
                 groups.setdefault((stop, *pattern), [])
     except (OSError, OverflowError, AttributeError, ValueError, KeyError, TypeError, sqlite3.Error, Unavailable):
         return result
-    result["realtime"] = dict(status=status, fetched_at=(snapshot or {}).get("feeds", {}).get(
-        "trip_updates", {}).get("fetched_at"))
+    fetched = (snapshot or {}).get("feeds", {}).get("trip_updates", {}).get("fetched_at")
+    result["realtime"] = dict(status=status, fetched_at=fetched if isinstance(fetched, str) else None)
     colors = stop_index(manifest["version"], network, root or ROOT).colors
     departures = []
     for (stop, route, direction, headsign), times in groups.items():
         mode = network["routes"][route]["mode"]
         upcoming = sorted(set(times))[:limit]
-        live = sorted(predicted.get((stop, route, direction, headsign), []))[:limit]
+        arrivals = predicted.get((stop, route, direction, headsign), [])
+        live = sorted(arrivals, key=lambda row: row[0])[:limit]
         departures.append(
             {
                 "stop_id": stop,
@@ -236,7 +251,8 @@ def next_departures(
         upcoming = (d["realtime"] or d["times"])[:1]
         return upcoming[0]["in_min"] if upcoming else 10**6
 
-    departures.sort(key=lambda d: (first(d), d["code"], d["headsign"]))
+    departures.sort(key=lambda d: (first(d), d["code"], d["headsign"], d["stop_id"],
+                                    d["route_id"], d["direction_id"]))
     result.update(
         availability="available",
         departures=departures,
@@ -258,7 +274,7 @@ def next_departures_all(
     """Preserve each feed and edition on every result, even if opaque IDs overlap."""
     now = (now or datetime.now(ROME)).astimezone(ROME)
     if reader is not None and selections is None:
-        selections = select_roots(roots, now.date().isoformat())
+        selections = select_roots(roots, now.date().isoformat(), feeds=FEEDS, target=getattr(reader, "target", None))
     results, sources = [], []
     for i, root in enumerate(roots):
         if reader is None:

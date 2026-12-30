@@ -1,12 +1,12 @@
 """Separate verified human sign-in from editorial grant changes on the catalogue DB."""
 
 import asyncio
-from contextlib import contextmanager
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 import secrets
 from typing import Protocol
 from uuid import UUID
 
+from app.editorial_transfer import Deactivate, Grant, Replace, Visibility
 from . import auth
 from .oidc import Oidc
 from ...db.catalogue import Target
@@ -85,54 +85,42 @@ class Grants:
 
 
 class RegistryCoordinator(Protocol):
-    """Trusted operator boundary. Only the independent service handles backup credentials."""
+    """Only the operator can claim the external head while holding the SQL fence."""
 
-    def request_fence(self) -> UUID:
-        """Reserve the independent head durably and return its fresh nonce, or raise."""
-
-    def reconcile(self, nonce: UUID, *, commit_confirmed: bool) -> None:
-        """Reconcile even after abort or uncertain commit. Verify persistence before ack."""
+    def request(self, target: Target, digest: str, operation):
+        """Apply one typed human decision or report a safe failure."""
 
 
-@contextmanager
-def _change(target, digest, routine, coordinator):
-    """Fence a protected loss through the operator and report the commit outcome once."""
-    nonce = None
-    confirmed = False
-    if coordinator is not None:
-        nonce = coordinator.request_fence()
-        if not isinstance(nonce, UUID) or nonce.int == 0:
-            raise ValueError("Missing pending registry nonce")
-    try:
-        required = (routine, "registry_begin") if nonce else (routine,)
-        with target.editor(digest, *required) as (db, _):
-            if nonce is not None:
-                db.execute("SELECT api.registry_begin(%s)", (nonce,))
-            yield db
-        confirmed = True
-    finally:
-        if coordinator is not None:
-            coordinator.reconcile(nonce, commit_confirmed=confirmed)
+def apply_rights(db, operation):
+    """Apply one allowlisted administrative decision on the already bound connection."""
+    if isinstance(operation, Replace):
+        for grant in operation.changes:
+            db.execute("SELECT api.set_grants(%s,%s,%s,%s::text[])",
+                       (grant.kind, grant.resource, grant.actor, grant.rights))
+    elif isinstance(operation, Deactivate):
+        db.execute("SELECT api.deactivate_account(%s)", (operation.account,))
+    elif isinstance(operation, Visibility):
+        args = (operation.catalogue, operation.kind, operation.item, operation.hidden,
+                operation.revision, operation.reason)
+        return {"policy": db.execute("SELECT api.visibility_set(%s,%s,%s,%s,%s,%s)", args).fetchone()[0]}
+    else:
+        raise ValueError("Unknown decision")
+    return {"saved": True}
 
 
 def deactivate(target: Target, digest: str, account: UUID, *, coordinator: RegistryCoordinator):
     """Revoke this account and its sessions together under the independent pending head."""
     if coordinator is None:
         raise ValueError("Missing registry operator")
-    with _change(target, digest, "deactivate_account", coordinator) as db:
-        db.execute("SELECT api.deactivate_account(%s)", (account,))
+    coordinator.request(target, digest, Deactivate(account=account))
 
 
 def replace_grants(target: Target, digest: str, changes: list[Grants], *,
                    coordinator: RegistryCoordinator | None = None):
-    """Apply one atomic change as the verified administrator or scoped manager.
-
-    Supply the coordinator for protected losses. SQL additionally rejects any
-    unfenced loss after an acquisition or backup. Never retry a failed commit.
-    """
-    if not changes or len({(g.kind, g.resource, g.actor) for g in changes}) != len(changes):
-        raise ValueError("Require one replacement per actor and resource")
-    with _change(target, digest, "set_grants", coordinator) as db:
-        for grant in changes:
-            db.execute("SELECT api.set_grants(%s,%s,%s,%s::text[])",
-                       (grant.kind, grant.resource, grant.actor, list(grant.rights)))
+    """Use the coordinated writer for losses and allow unfenced provisioning only where SQL permits."""
+    operation = Replace(changes=[Grant(**asdict(grant)) for grant in changes])
+    if coordinator is not None:
+        coordinator.request(target, digest, operation)
+        return
+    with target.editor(digest, "set_grants") as (db, _):
+        apply_rights(db, operation)

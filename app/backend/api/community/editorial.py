@@ -12,7 +12,10 @@ from .catalogue_actions import (
     Activate, Apply, Cancel, Candidate, CreateCatalogue, IntakeFreeze, Policy, Reinstate,
     Resolve, Review, Stage, Withdraw,
 )
-from .report_actions import CorrectService, Decision, ManualService, Relocate, ReviseListing, Route
+from .report_actions import (
+    CorrectService, Decision, ManualService, PrepareReport, Relocate, ReviseListing, Route,
+    report_detail, report_item, requires_sheet,
+)
 from .requests import command
 from .unified import DESK, community
 
@@ -21,7 +24,7 @@ router = APIRouter()
 EDIT = DESK + "/api/editorial"
 ACTIONS = {
     "create": CreateCatalogue, "policy": Policy, "manual": ManualService,
-    "decision": Decision, "correct": CorrectService, "route": Route, "relocate": Relocate,
+    "prepare": PrepareReport, "decision": Decision, "correct": CorrectService, "route": Route, "relocate": Relocate,
     "intake-freeze": IntakeFreeze, "stage": Stage, "resolve": Resolve,
     "cancel": Cancel, "apply": Apply, "revise": ReviseListing, "candidate": Candidate,
     "review": Review, "activate": Activate, "withdraw": Withdraw, "reinstate": Reinstate,
@@ -30,7 +33,14 @@ ACTIONS = {
 
 def execute(target, digest, action):
     """Issue only one allowlisted operation with fresh identity and grants per transaction."""
-    with target.editor(digest, *action.requires) as (db, _):
+    with target.editor(digest, *action.requires) as (db, identity):
+        if isinstance(action, CorrectService) or (isinstance(action, Decision)
+                                                  and action.decision in ("accept", "correction")):
+            report = report_detail(db, action.catalogue_id, action.report_id)
+            if requires_sheet(report, identity["actor_id"]):
+                raise HTTPException(409)
+            if isinstance(action, CorrectService):
+                return action.perform(db, report)
         return action.perform(db)
 
 
@@ -134,8 +144,13 @@ def inbox(request: Request, cid: UUID, scope: Literal["all", "general", "territo
 @router.get(EDIT + "/{cid}/inbox/{report}")
 def detail(request: Request, cid: UUID, report: UUID):
     """Return original evidence and target changes without private contact data."""
-    module = community(request)
-    return module.reports.detail(module.digest(request), cid, report)
+    with read(request, "report_detail", catalogue=cid) as (db, identity):
+        data = report_detail(db, cid, report)
+        data["requires_preparation"] = requires_sheet(data, identity["actor_id"])
+    for event in data["history"]:
+        if event["action"] == "prepare":
+            event.pop("details", None)
+    return data
 
 
 @router.get(EDIT + "/{cid}/inbox/{report}/contact")
@@ -150,15 +165,15 @@ def contact(request: Request, cid: UUID, report: UUID):
 def reviewed_item(request: Request, cid: UUID, report: UUID):
     """Bind the editable head to the authorized incoming report and its protected preparation."""
     with read(request, "report_detail", "catalogue_overview", "preparation_read") as (db, _):
-        report_data = db.execute("SELECT api.report_detail(%s,%s)", (cid, report)).fetchone()[0]
+        report_data = report_detail(db, cid, report)
         if report_data["kind"] != "new_service":
             raise HTTPException(404)
-        pid = db.execute("SELECT api.catalogue_overview(%s)->>'intake_id'", (cid,)).fetchone()[0]
+        pid, item_id = report_item(db, cid, report_data)
         offset = 0
         while True:
             result = db.execute("SELECT api.preparation_read(%s,NULL,500,%s)", (pid, offset)).fetchone()[0]
             for item in result["items"]:
-                if item["item_id"] == report_data["item_id"] and item["key"] == str(report):
+                if item["item_id"] == item_id and item["key"] == str(report):
                     return dict(version=item["item_version"], body=item["body"], state=item["state"],
                                 revision=result["revision"], preparation_id=pid)
             if len(result["items"]) < 500:

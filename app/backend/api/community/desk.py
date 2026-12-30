@@ -10,7 +10,7 @@ from starlette.concurrency import run_in_threadpool
 from ..moderation import auth
 from .requests import command
 from .unified import DESK, LIBRARY, community, navigation, scope_query
-from .worksheet import Freeze, Manage, NewPreparation, Save, Worksheet
+from .worksheet import Freeze, Manage, NewPreparation, Rename, Save, Worksheet
 
 
 API = DESK + "/api/worksheet"
@@ -126,6 +126,12 @@ async def change(request, model, action):
 async def create(request: Request):
     """Open an empty private worksheet without requiring an active catalogue."""
     return await change(request, NewPreparation, worksheet(request).create)
+
+
+@router.post(API + "/rename")
+async def rename(request: Request):
+    """Record a title change independently of trash and creation."""
+    return await change(request, Rename, worksheet(request).rename)
 
 
 @router.post(API + "/manage")

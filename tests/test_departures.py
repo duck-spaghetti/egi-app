@@ -10,6 +10,7 @@ from __future__ import annotations
 import shutil
 import tempfile
 import unittest
+from unittest.mock import patch
 from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -53,6 +54,15 @@ class NextDepartureTests(unittest.TestCase):
         self.assertEqual(result["departures"][0]["headsign"], "West")
         metro = [d for d in result["departures"] if d["route_id"] == "metro"][0]
         self.assertEqual(metro["color"], "#E27439")
+
+    def test_equal_departures_use_stable_identifiers(self):
+        """Keep ties deterministic when SQLite and SQL deliver the same rows in opposite order."""
+        rows = [(stop, "bus", direction, "West", "svc", [480])
+                for stop in ("s2", "s1") for direction in ("1", "0")]
+        with patch("app.backend.api.transport.departures.query_departures", return_value=rows):
+            result = next_departures(["s2", "s1"], root=self.root, now=at("2026-01-05T07:50"))
+        self.assertEqual([(row["stop_id"], row["direction_id"]) for row in result["departures"]],
+                         [("s1", "0"), ("s1", "1"), ("s2", "0"), ("s2", "1")])
 
     def test_no_more_trips_is_explicit(self):
         """After 12:30 the tram direction is listed with no times."""

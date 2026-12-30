@@ -80,9 +80,9 @@ probe. Inspect the individual layers and `/map3d/active` for Map readiness.
 
 ### Serve the Rome PMTiles from storage
 
-The shared 0.6.0 extra lacks the operational reader. Use an isolated environment
-with the [verified full candidate](unified-app-foundations.md#storage-decision)
-for this trial. Selecting storage without the compatible reader fails at startup.
+Use the [verified 0.7.2 archive extra](coordinated-rehearsal.md#build-and-verification)
+in an isolated environment. Selecting storage without the compatible reader fails at startup.
+For new private originals see the [operator rehearsal](coordinated-rehearsal.md#isolated-operator-rehearsal).
 
 Copy the matching `active.json`, **original** `versions/<version>/manifest.json`
 and all non-PMTiles assets into a new private root preserving their paths.

@@ -58,8 +58,8 @@ def load_table(target, digest, store, uid, acquisition, delimiter=None):
 def preview(request: Request, uid: UUID, acquisition: UUID, delimiter: str | None = None):
     """Preview a bounded portion of a verified file before committing any interpretation."""
     module = community(request)
-    data, table, _ = load_table(module.settings.target, module.digest(request), storage_for(request, None),
-                             uid, acquisition, delimiter)
+    data, table, _ = load_table(module.settings.target, module.digest(request), storage_for(request, None, uid, acquisition),
+                              uid, acquisition, delimiter)
     return dict(columns=table.columns, count=len(table.rows), delimiter=table.delimiter,
                 mapping=table.suggestions(), sha256=data["sha256"],
                 sample=[record.values for record in table.rows[:10]])
@@ -156,5 +156,9 @@ def prepare(target, digest, store, options):
 async def map_columns(request: Request):
     """Confirm one explicit mapping for the linked original and workspace."""
     target = community(request).settings.target
-    store = storage_for(request, None)
-    return await change(request, Mapping, lambda digest, options: prepare(target, digest, store, options))
+    def apply(digest, options):
+        """Select the reader only after validating the exact worksheet and acquisition."""
+        store = storage_for(request, None, options.id, options.acquisition)
+        return prepare(target, digest, store, options)
+
+    return await change(request, Mapping, apply)

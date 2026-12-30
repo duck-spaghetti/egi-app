@@ -20,7 +20,7 @@ from psycopg.types.json import Jsonb
 
 from app.backend.api.community.catalogue_reports import Reports, VisitorRequest
 from app.backend.api.moderation import auth
-from app.backend.api.moderation.catalogue_access import Broker, Grants, deactivate, replace_grants
+from app.backend.api.moderation.catalogue_access import Broker, Grants, apply_rights, deactivate, replace_grants
 from app.backend.api.moderation.oidc import Oidc, OidcRefused
 from app.backend.api.preparations.interpretation.catalogue_queue import CatalogueQueue
 from app.backend.db.catalogue import EXECUTIONS, Unavailable, require_signatures
@@ -38,7 +38,7 @@ def refused(test, code="42501"):
 
 
 class RegistryTests(unittest.TestCase):
-    """Only enable work with a registered, exact 016 chain and an eligible login."""
+    """Only enable work with a registered, exact 020 chain and an eligible login."""
 
     def test_upgrade(self):
         """Reject old pins, upgrade a disconnected 014 copy and refuse a future change."""
@@ -54,10 +54,12 @@ class RegistryTests(unittest.TestCase):
                     inspect_profile(role, expected, target)
             fixture.restore_prefix()
             target = fixture.target
-            fixture.deploy(through="015_recovery_attestation")
-            for role in EXECUTIONS:
-                with self.subTest(role=role, prefix=15), self.assertRaisesRegex(Unavailable, "^baseline_mismatch$"):
-                    inspect_profile(role, expected, target)
+            for change in ("015_recovery_attestation", "016_visitor_contributions", "017_review_fixes",
+                           "018_editorial_safeguards", "019_editorial_lineage"):
+                fixture.deploy(through=change)
+                for role in EXECUTIONS:
+                    with self.subTest(role=role, prefix=change), self.assertRaisesRegex(Unavailable, "^baseline_mismatch$"):
+                        inspect_profile(role, expected, target)
             fixture.deploy()
             for role, allowed in EXECUTIONS.items():
                 self.assertEqual(inspect_profile(role, expected, target), len(allowed))
@@ -76,7 +78,7 @@ class RegistryTests(unittest.TestCase):
             for role in EXECUTIONS:
                 with self.subTest(role=role), self.assertRaisesRegex(Unavailable, "^0A000$"):
                     with target.transaction(role):
-                        self.fail("Entered the work transaction after 016")
+                        self.fail("Entered the work transaction after 020")
 
     def test_closed_recovery(self):
         """Deny all six services on both new and previously attested connections after closure."""
@@ -121,6 +123,18 @@ class Secondary:
         self.receipts = fixture.path
         self.marker = fixture.path / "pending"
         self.last = None
+
+    def request(self, target, digest, operation):
+        """Simulate a single synchronous coordinator around the real SQL transaction."""
+        nonce = self.request_fence()
+        committed = False
+        try:
+            with target.editor(digest, "registry_begin", "set_grants", "deactivate_account") as (db, _):
+                db.execute("SELECT api.registry_begin(%s)", (nonce,))
+                apply_rights(db, operation)
+            committed = True
+        finally:
+            self.reconcile(nonce, commit_confirmed=committed)
 
     def request_fence(self):
         """Reserve exclusively and flush a new marker before a loss may start."""

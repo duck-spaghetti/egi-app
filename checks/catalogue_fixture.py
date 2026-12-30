@@ -27,7 +27,7 @@ MACHINES = ("map_reader", "transport_reader", "intake", "ai_worker", "importer",
 
 def source_tree(provider, folder):
     """Use only the committed deployment scripts, even when the DB worktree is edited."""
-    with subprocess.Popen(["git", "-C", provider, "archive", PROVIDER, "sqitch.conf", "sqitch.plan",
+    with subprocess.Popen(["git", "--no-replace-objects", "-C", provider, "archive", PROVIDER, "sqitch.conf", "sqitch.plan",
                            "deploy", "revert", "verify", "sql"], stdout=subprocess.PIPE) as archive:
         with tarfile.open(fileobj=archive.stdout, mode="r|") as files:
             files.extractall(folder, filter="data")

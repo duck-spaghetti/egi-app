@@ -13,6 +13,7 @@ import unittest
 from app.backend.api.transport.timetable import Edition, TimetableUnavailable, Timetables, FEEDS, patterns
 from app.backend.api.transport.departures import (ROME, next_departures, next_departures_all,
                                                     trip_patterns, query_departures)
+from app.backend.api.transport.vehicles import positions
 from app.backend.api.transport.network import load_active, select_roots, transport_view_all
 from checks import transport_isolation
 from checks.catalogue_fixture import trial
@@ -101,7 +102,7 @@ class TimetableTests(unittest.TestCase):
         key = self.loader.partner.run("convert", feed, day, pointer, label)
         root = self.fixture.path / ("test-" + feed)
         suffix = ".zip" if feed == FEEDS[0] else ".xml.gz"
-        digest = hashlib.sha256((root / (key[:-2] + suffix)).read_bytes()).hexdigest()
+        digest = hashlib.sha256((root / "captures" / (key[:-2] + suffix)).read_bytes()).hexdigest()
         self.assertEqual(key, digest + "-6")
         return key, root
 
@@ -111,7 +112,9 @@ class TimetableTests(unittest.TestCase):
             key, root = self.convert(feed)
             selected, = select_roots([root], "2026-01-05")
             self.assertEqual(selected.manifest["version"], key)
-            path = root / "versions" / key / "departures.sqlite"
+            self.assertFalse(list(root.rglob("*.sqlite")))
+            oracle = self.fixture.path / ("oracle-" + feed) / key
+            path = oracle / "versions" / key / "departures.sqlite"
             with closing(sqlite3.connect(f"file:{path}?mode=ro&immutable=1", uri=True)) as db:
                 stops = [r[0] for r in db.execute("SELECT DISTINCT stop_id FROM departures")]
                 trips = [r[0] for r in db.execute("SELECT trip_id FROM trips")]
@@ -124,7 +127,58 @@ class TimetableTests(unittest.TestCase):
             self.assertEqual(sorted(self.pool.departures(edition, stops, None)), rows)
             moment = datetime.fromisoformat(min(selected.network["service_dates"])).replace(tzinfo=ROME)
             self.assertEqual(next_departures(stops, root=root, now=moment, reader=self.pool, feed=feed),
-                             next_departures(stops, root=root, now=moment))
+                             next_departures(stops, root=oracle, now=moment))
+
+    def test_hot_unpublished_pointer(self):
+        """Keep verified rail service when a new local bus edition is absent in PostgreSQL."""
+        root = shutil.copytree(self.root, self.fixture.path / "switched")
+        _, rail = self.convert(FEEDS[1])
+
+        def selections():
+            """Bind both changing snapshots through the same warm pool as the application."""
+            return select_roots([root, rail], "2026-01-05", feeds=FEEDS, target=self.pool.target, reader=self.pool)
+
+        self.assertTrue(all(selections()))
+        pointer = root / "active.json"
+        original = pointer.read_bytes()
+        manifest = json.loads(original)
+        digest = "f" * 64
+        version = digest + "-6"
+        folder = root / "versions"
+        shutil.copytree(folder / manifest["version"], folder / version)
+        manifest.update(version=version, sha256=digest)
+        for path in (pointer, folder / version / "manifest.json"):
+            path.write_text(json.dumps(manifest))
+        self.assertEqual(load_active(root).manifest["version"], version)
+        bus, train = selections()
+        self.assertIsNone(bus)
+        self.assertIsNotNone(train)
+        pointer.write_bytes(original)
+        self.assertTrue(all(selections()))
+
+    def test_importer_snapshots(self):
+        """Consume actual producer outputs before and after the midnight service switch."""
+        first, root = self.convert(FEEDS[0], label="AM")
+        self.addCleanup((root / "realtime").rename, self.fixture.path / "completed-realtime")
+        second, _ = self.convert(FEEDS[0], "2026-01-06", "pending.json", "PM")
+        for day, version in ((5, first), (6, second)):
+            when = datetime(2026, 1, day, 7, 50, tzinfo=ROME)
+            stamp = int(when.timestamp())
+            if day == 6:
+                old_board = next_departures(["s1"], {"bus"}, root=root, now=when)
+                self.assertEqual(old_board["realtime"]["status"], "none")
+                previous = next_departures_all(["s1"], {"bus"}, 3, (root,), when, reader=self.pool)
+                self.assertEqual(previous["sources"][0]["realtime"]["status"], "none")
+                self.assertFalse(positions(root, (12, 41, 13, 42), now=stamp, unified=True, reader=self.pool)["vehicles"])
+            self.loader.partner.run("realtime", stamp)
+            board = next_departures_all(["s1"], {"bus"}, 3, (root,), when, reader=self.pool)
+            bus, = board["departures"]
+            self.assertEqual((bus["feed"], bus["version"]), (FEEDS[0], version))
+            self.assertEqual(bus["realtime"], [dict(time="07:55", in_min=5, delay_min=-1)])
+            self.assertEqual([a["id"] for a in board["alerts"]], ["a1"])
+            point = positions(root, (12, 41, 13, 42), now=stamp, unified=True, reader=self.pool)
+            self.assertEqual((point["feed"], point["version"]), (FEEDS[0], version))
+            self.assertEqual(point["vehicles"][0]["code"], bus["code"])
 
     def test_pending_realtime(self):
         """Pin the service day and reject stale forecasts during pending promotion and rollback."""
@@ -141,7 +195,8 @@ class TimetableTests(unittest.TestCase):
         realtime.parent.mkdir(exist_ok=True)
         for t, key, expected in ((before, old, True), (after, old, False), (after, None, False), (after, new, True)):
             snapshot = dict(format="egi-realtime/1", feed=feed, version=key,
-                            feeds={"trip_updates": {"fetched_epoch": t.timestamp()}},
+                            feeds={name: dict(fetched_epoch=t.timestamp(), feed_timestamp=t.timestamp())
+                                   for name in ("trip_updates", "alerts")},
                             predictions={"s1": [["tb", t.timestamp() + 180, 60]]},
                             alerts=[dict(id="1", header="Test", description="", url="", routes=["bus"],
                                          stops=["s1"], periods=[{}])])
@@ -164,11 +219,12 @@ class TimetableTests(unittest.TestCase):
     def test_time_changes(self):
         """Compare Rome's spring change and both autumn folds to the same calendar oracle."""
         for day in ("2026-03-29", "2026-10-25"):
-            _, root = self.convert(FEEDS[0], day, label="DST")
+            key, root = self.convert(FEEDS[0], day, label="DST")
+            historical = self.fixture.path / ("oracle-" + FEEDS[0]) / key
             for hour, fold in ((1, 0), (2, 0), (2, 1), (3, 0)):
                 now = datetime.fromisoformat(day).replace(hour=hour, minute=30, fold=fold, tzinfo=ROME)
                 instant = datetime.fromtimestamp(now.timestamp(), ROME)
-                oracle = next_departures(["s1"], root=root, now=instant)
+                oracle = next_departures(["s1"], root=historical, now=instant)
                 self.assertEqual(oracle["availability"], "available")
                 self.assertEqual(next_departures(["s1"], root=root, now=instant, reader=self.pool,
                                                  feed=FEEDS[0]), oracle)

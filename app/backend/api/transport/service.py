@@ -16,6 +16,10 @@ class Transport:
         self.points, self.roots, self.osm_root, self.policy = points, roots, osm_root, policy
         self.reader = reader
 
+    def edition_scope(self):
+        """Use one feed and database binding for map, nearby and timetable selections."""
+        return dict(feeds=FEEDS if self.reader else None, target=getattr(self.reader, "target", None),
+                    reader=self.reader)
 
     def preview_transport(self, body: TransportViewport):
         """Return scheduled transport and explicitly untimed OSM rail independently of services.
@@ -32,7 +36,7 @@ class Transport:
         if focus is not None and (not 0 < len(focus) <= 80):
             raise TransportError(422, 'Elenco linee non valido')
         bbox = [west, south, east, north]
-        result = transport_view_all(bbox, zoom, selected, self.roots, routes=focus, feeds=FEEDS if self.reader else None)
+        result = transport_view_all(bbox, zoom, selected, self.roots, routes=focus, **self.edition_scope())
         osm = osm_rail_view(bbox, zoom, selected, focus, self.osm_root)
         result['features'].extend(osm['features'])
         result['sources'].append({k: v for k, v in osm.items() if k != 'features'})
@@ -52,7 +56,7 @@ class Transport:
         """Merge nearest rows and internal complete calls, preserving source availability."""
         day = day or datetime.now(ROME).date().isoformat()
         if self.reader and selections is None:
-            selections = select_roots(self.roots, day)
+            selections = select_roots(self.roots, day, **self.edition_scope())
         result = lines_near_places_all(points, self.roots, day, selections=selections, feeds=FEEDS if self.reader else None)
         osm = osm_nearby_places(points, self.osm_root)
         result['sources'].append({k: v for k, v in osm.items() if k not in {'places', 'stop_lines', 'method'}})
@@ -98,7 +102,7 @@ class Transport:
         lat, lon = (body.lat, body.lon)
         now = datetime.now(ROME)
         day = now.date().isoformat()
-        selections = select_roots(self.roots, day) if self.reader else None
+        selections = select_roots(self.roots, day, **self.edition_scope()) if self.reader else None
         result = self.nearby_transit({'origin': (lon, lat)}, day=day, selections=selections)
         result['lines'] = lines = result.pop('places').get('origin', [])
         stop_lines = result.pop('stop_lines', {}).get('origin', [])

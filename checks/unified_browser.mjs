@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {chromium} from '@playwright/test'
 
-const {url,phase,uid,password,other,cid,release}=JSON.parse(readFileSync(0,'utf8'))
+const {url,phase,uid,password,other,cid,release,incoming}=JSON.parse(readFileSync(0,'utf8'))
 const browser=await chromium.launch()
 const errors=[]
 async function session(width,height){
@@ -58,6 +58,77 @@ try{
   await page.getByRole('button',{name:'Esci',exact:true}).click()
   await page.getByRole('link',{name:'Accedi'}).waitFor()
   process.stdout.write(JSON.stringify({uid:id}))
+ }else if(phase==='prepare-report'||phase==='resume-report'){
+  await page.goto(url+'/community')
+  await login(page,'debug',password)
+  if(phase==='prepare-report'){
+   const click=name=>page.getByRole('button',{name,exact:true}).click()
+   const modal=page.locator('dialog[open]')
+   const submit=async name=>{
+    await modal.getByLabel('Motivazione').fill('Verificato')
+    await modal.getByRole('button',{name,exact:true}).click()
+    await modal.waitFor({state:'hidden'})
+   }
+   if(incoming){
+    const sender=await session(390,844)
+    await sender.goto(url+'/community/segnala?catalogue_id='+cid)
+    await sender.locator('#visitor-form [name=kind]').selectOption('new_service')
+    await sender.locator('#visitor-form [name=name]').fill('Sportello Girasole')
+    await sender.getByRole('button',{name:/Controlla la segnalazione/}).click()
+    await sender.getByRole('button',{name:'Invia segnalazione'}).click()
+    await sender.locator('#visitor-receipt').waitFor()
+    assert.equal((await sender.locator('#visitor-receipt').textContent()).length,43)
+    await sender.close()
+   }
+   await page.getByRole('link',{name:'Coda',exact:true}).click()
+   await page.getByLabel('Catalogo di lavoro').selectOption(cid)
+   if(incoming){
+    await page.locator('#groups').getByText('Nuovo servizio',{exact:true}).first().click()
+    await page.getByText(/Crea un foglio privato per verificare/).waitFor()
+    for(const name of ['Accogli','Verifica e correggi']){
+     assert.equal(await page.getByRole('button',{name,exact:true}).count(),0)
+    }
+    await capture(page,'visitor-before-preparation')
+   }else{
+    await click('＋ Proponi un servizio')
+    await modal.getByLabel('Nome del servizio').fill('Sportello Girasole')
+    await click('Invia alla coda')
+   }
+   await click('Crea preparazione')
+   await submit('Crea foglio privato')
+   await page.getByRole('link',{name:'Apri preparazione →'}).waitFor()
+   await click('Verifica e correggi')
+   await modal.getByLabel('Indirizzo web pubblico').fill('https://example.invalid')
+   await submit('Salva correzione')
+   await click('Accogli')
+   await submit('Accogli')
+   await page.getByRole('button',{name:'Riapri',exact:true}).waitFor()
+   await capture(page,incoming?'visitor-accepted':'independent-accepted')
+   await page.getByRole('link',{name:'Apri preparazione →'}).click()
+  }else await page.goto(url+'/moderazione/community/preparazioni/'+uid+'/foglio?catalogue_id='+cid)
+  await page.getByText('Sportello Girasole',{exact:true}).first().waitFor()
+  const id=new URL(page.url()).pathname.split('/').at(-2)
+  assert.match(id,/^[a-f0-9-]{36}$/)
+  if(uid)assert.equal(id,uid)
+  await capture(page,incoming?'visitor-'+phase:phase)
+  const restricted=await session(390,844)
+  await restricted.goto(url+'/community')
+  await login(restricted,'other',other)
+  assert.equal((await restricted.goto(page.url())).status(),403)
+  const visitor=await session(390,844)
+  await visitor.goto(url+'/community/cataloghi')
+  if(incoming){
+   await visitor.getByRole('link',{name:/Consulta/}).click()
+   await visitor.getByText('Remote',{exact:true}).first().waitFor()
+   assert.equal(await visitor.getByText('Sportello Girasole',{exact:true}).count(),0)
+  }else await visitor.getByText('Nessun catalogo pubblicato al momento.').waitFor()
+  process.stdout.write(JSON.stringify({uid:id}))
+ }else if(phase==='upload'||phase==='lifecycle'){
+  await page.goto(url+'/community')
+  await login(page,'debug',password)
+  const {exerciseOriginals}=await import('./worksheet_browser.mjs')
+  const result=await exerciseOriginals({page,capture,phase,uid})
+  process.stdout.write(JSON.stringify(result))
  }else if(phase==='document'||phase==='reopen'||phase==='review'){
   const visitor=await session(390,844)
   const click=name=>page.getByRole('button',{name,exact:true}).click()

@@ -1,5 +1,7 @@
 # Catalogue adapter rehearsal
 
+Use [the coordinated 020 guide](coordinated-rehearsal.md) for all new
+rehearsals. The 016 results below describe the historical checkpoint.
 The [port record](catalogue-port.md) identifies the app input, provider,
 plan and importer handoff. This checkpoint exercises independent adapters
 before any change to the web routes, application startup or worker command.
@@ -24,7 +26,7 @@ It requires exactly one row with three ordered PostgreSQL text columns.
 
 | project | terminal_change | change_id |
 | --- | --- | --- |
-| egi_catalogue | 016_visitor_contributions | 1d3502181654b935a7c12d9d74713369f36e1748 |
+| egi_catalogue | 020_retained_decisions | 4d472cb80eb825efc35ae5030dea3bd6b4de8e5c |
 
 The change ID belongs to Sqitch. The separate Git pin selects the reviewed
 provider source. An error, a changed result or a nested transaction prevents
@@ -36,7 +38,7 @@ verify arbitrary SQL body edits.
 ## Reproduce locally
 
 Use the app Python environment and the exact database and plan checkouts
-listed in the port record. Set `DB` and `PLAN` to those absolute directories.
+listed in the [coordinated guide](coordinated-rehearsal.md#exact-inputs). Set `DB` and `PLAN` to those absolute directories.
 Use PostgreSQL 18 with PostGIS and pg_trgm, the selected Sqitch 1.6.1
 executable and its Perl library directory if required. Set `EGI_PG_BIN`
 to the PostgreSQL binary directory and include it on `PATH`. Start with
@@ -59,7 +61,7 @@ the narrow synthetic writer, importer, backup and maintenance SQL steps.
 The exercise uses no importer code, retained storage or live credentials.
 It runs explicitly outside the legacy manifest and fails on missing inputs.
 
-For the authorized read-only check on shared 016 use the following
+For the historical read-only check on shared 016 the previous checkout used the following
 command. The directory retains its original name after the upgrade.
 Expect exit 0 and six verified profiles. Stop if any profile fails.
 Keep all setup, synthetic data and write tests on private clusters.
@@ -69,7 +71,7 @@ env -i HOME="$HOME" PATH="$PATH" PGSERVICEFILE="$HOME/.local/share/egi/adapter-d
   python -B checks/catalogue_preflight.py --provider "$DB" --plan "$PLAN" --shared-read-only
 ```
 
-## Results on 30 December 2026
+## Historical results on 30 December 2026
 
 [Preflight](../../checks/catalogue_preflight.py) matched all 124 ticket
 signatures, defaults, result types and groups. Compared with 014, all
@@ -361,7 +363,7 @@ and CI configuration are unchanged. The trial does not qualify G7.
 
 ## Isolated editorial contract trial
 
-The App still accepts only 016. To reproduce the separate G1 and G3 experiment
+That checkout accepted only 016. To reproduce the separate G1 and G3 experiment
 with the same local tools, clear all libpq overrides and set
 `EGI_CATALOGUE_CANDIDATE_018` to an independent checkout of
 `e9e5caa7758ed937ba63fa34079809d4679e07b7`. Run
@@ -419,9 +421,9 @@ regressions. A complete production-scale rehearsal is outstanding.
 
 ### Documentary worksheet rehearsal
 
-Use the verified full 0.7.1 wheel in an isolated environment alongside the
-App dependencies. Keep the SQL handoff checkout at the combined SHA and
-the provider on 016. Use the same native tools and environment as the
+Use the verified full 0.7.2 wheel in an isolated environment alongside the
+App dependencies. Keep the SQL handoff checkout at the
+[coordinated SHA](coordinated-rehearsal.md) and the provider on 020. Use the same native tools and environment as the
 [combined rehearsal](#integrated-candidate-and-private-evidence). Run from
 the App repository root with no inherited libpq settings.
 

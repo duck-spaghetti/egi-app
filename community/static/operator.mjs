@@ -84,7 +84,7 @@ function prepMenu(p){
  const id='menu-'+p.id
  return `<button class="prepMore" type="button" aria-label="Azioni per ${esc(prepName(p))}" popovertarget="${esc(id)}" style="anchor-name:--${esc(id)}">•••</button>
  <div popover id="${esc(id)}" class="prepMenu" style="position-anchor:--${esc(id)}">
- ${unified?'':b('Rinomina','rename:'+p.id,'plain')}${b('Elimina','trash:'+p.id,'plain danger')}</div>`
+ ${b('Rinomina','rename:'+p.id,'plain')}${b('Elimina','trash:'+p.id,'plain danger')}</div>`
 }
 function card(p){
  const k=next(p),n=included(p).size
@@ -125,15 +125,15 @@ function upload(){
   modal('Nuova preparazione',`<p>Inizia con un foglio vuoto. Potrai aggiungere fonti e schede in seguito.</p>
    <label>Nome della preparazione<input id="prepName" maxlength="120" required autocomplete="off"></label>
    ${actions('Crea e apri il foglio','blank')}
-   <hr><h3>Riprendi da un file già acquisito</h3>
-   <p>Seleziona un CSV o JSON originale. Il browser ne confronta l’impronta con le tue fonti autorizzate. Il file rimane sul dispositivo.</p>
-   <label>File originale<input type="file" id="known-file" accept=".csv,.json"></label><div id="matching"></div>
-   <p class="muted">Per un file nuovo serve prima una consegna verificata all’archivio.</p>`)
+   <hr><h3>${document.body.dataset.archive?'Carica o riprendi da un file':'Riprendi da un file già acquisito'}</h3>
+   <p>Seleziona un originale CSV o JSON fino a 8 MB. Confrontiamo l’impronta con le fonti che puoi consultare.</p>
+   <label>File originale<input type="file" id="known-file" accept=".csv,.json"></label><div id="matching" aria-live="polite"></div>
+   <p class="muted">${document.body.dataset.archive?'Il file resta sul dispositivo fino alla conferma del caricamento.':'Per un file nuovo serve prima una consegna verificata all’archivio.'}</p>`)
   $('#known-file').onchange=async event=>{
    const target=$('#matching')
    try{
     const {matchOriginal}=await import('./document-table.mjs')
-    await matchOriginal(event.target.files[0],{api,data,sheet,esc,link,target})
+    await matchOriginal(event.target.files[0],{api,data,sheet,esc,link,target,scoped})
    }catch(e){target.textContent=e.message}
   }
   $('#prepName').dataset.request=crypto.randomUUID()
@@ -588,6 +588,7 @@ async function run(action){
     document.getElementById('menu-'+arg)?.hidePopover()
     if(cmd==='rename'){
      modal('Rinomina preparazione',`<label>Nome della preparazione<input id="prepName" maxlength="120" value="${esc(prepName(item))}"></label>${actions('Salva','confirmRename:'+arg)}`)
+     $('#prepName').dataset.request=crypto.randomUUID()
      $('#prepName').select()
     }else{
      modal('Elimina preparazione?',`<p>«${esc(prepName(item))}» verrà spostata nel cestino. Potrai ripristinarla. Le fonti collegate e i cataloghi esistenti resteranno invariati.</p>${actions('Elimina','confirmTrash:'+arg)}`)
@@ -598,7 +599,10 @@ async function run(action){
    case 'confirmRename':case 'confirmTrash':case 'restore':{
     const item=data.preps.find(x=>x.id===arg)
     const action={confirmRename:'rename',confirmTrash:'trash',restore:'restore'}[cmd]
-    await api('/manage',{id:arg,rev:item.rev,action,name:$('#prepName')?.value})
+    if(unified&&action==='rename'){
+     const input=$('#prepName')
+     await api('/rename',{id:arg,rev:item.rev,title:input.value,request_id:input.dataset.request,reason:'Rinomina dalla libreria'})
+    }else await api('/manage',{id:arg,rev:item.rev,action,...(unified?{}:{name:$('#prepName')?.value})})
     dialog.close()
     await refresh()
     toast({rename:'Nome aggiornato',trash:'Preparazione spostata nel cestino',restore:'Preparazione ripristinata'}[action])

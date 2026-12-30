@@ -38,11 +38,12 @@ def transit_departures(stops: str=Query(min_length=1, max_length=2000), routes: 
 
 @router.post('/api/preview/transit/vehicles')
 def transit_vehicles(body: VehicleViewport, request: Request):
-    """Read latest positions without a database dependency, request log or persistent state."""
+    """Filter local positions and confirm the exact SQL edition when Community is enabled."""
     cfg = request.app.state.resources.configuration
     west, south, east, north = cfg.policy.search_extent
     if not (west <= body.west < body.east <= east and south <= body.south < body.north <= north):
         from .exceptions import TransportError
         raise TransportError(422, code='invalid_request')
     from .vehicles import positions
-    return positions(cfg.transport_roots[0], (body.west, body.south, body.east, body.north), body.lines)
+    return positions(cfg.transport_roots[0], (body.west, body.south, body.east, body.north), body.lines,
+                     unified=cfg.community is not None, reader=request.app.state.resources.timetables if cfg.community else None)

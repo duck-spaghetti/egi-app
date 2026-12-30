@@ -22,18 +22,25 @@ ADAPTER = Path.home() / ".local/share/egi/adapter-dd367beb"
 SHARED = Target(ADAPTER / "services.conf", ADAPTER / "socket", 55438, "egi_adapter")
 
 
-def pinned(repo, branch, revision, path):
-    """Read one immutable blob only when the supplied checkout is at the agreed pin."""
-    git = ["git", "--no-optional-locks", "-C", str(repo)]
-    if (subprocess.check_output([*git, "branch", "--show-current"], text=True).strip() != branch
-            or subprocess.check_output([*git, "rev-parse", "HEAD"], text=True).strip() != revision):
-        raise ValueError(f"Recheck {branch} before using this baseline")
-    return subprocess.check_output([*git, "show", f"{revision}:{path}"], text=True)
+def pinned(repo, revision, path):
+    """Read an immutable commit blob, independent of branch, index and replacement refs."""
+    if not re.fullmatch(r"[a-f0-9]{40}", revision):
+        raise ValueError("Full commit ID required")
+    git = ["git", "--no-optional-locks", "--no-replace-objects", "-C", str(repo)]
+    try:
+        actual = subprocess.check_output([*git, "rev-parse", "--verify", revision + "^{commit}"],
+                                         text=True, stderr=subprocess.PIPE)
+        if actual.strip() != revision:
+            raise ValueError("Unexpected provider or plan commit")
+        return subprocess.check_output([*git, "cat-file", "blob", f"{revision}:{path}"],
+                                       text=True, stderr=subprocess.PIPE)
+    except subprocess.CalledProcessError as error:
+        raise ValueError("Approved provider or plan content unavailable") from error
 
 
 def dictionary(provider, plan):
     """Check all ticket signatures, return types and grants against the provider dictionary."""
-    raw = pinned(provider, "ms/visitor-contributions", PROVIDER, "docs/database/inventory/inventory.json")
+    raw = pinned(provider, PROVIDER, "docs/database/inventory/inventory.json")
     expected = {}
     for key, entry in json.loads(raw)["objects"].items():
         if key.startswith("routine:api."):
@@ -47,7 +54,7 @@ def dictionary(provider, plan):
         raise ValueError("Unexpected provider API size")
     require_signatures((name, args, result) for name, (args, result, _) in expected.items())
 
-    backlog = pinned(plan, "ms/database-inventory-spec", PLAN, "docs/specs/app-tickets.md")
+    backlog = pinned(plan, PLAN, "docs/specs/app-tickets.md")
     seen = set()
     for line in backlog.splitlines():
         if not line.startswith("| [APP-"):

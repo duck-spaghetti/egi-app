@@ -12,10 +12,10 @@ from psycopg import pq
 from psycopg.adapt import PyFormat, Transformer
 
 from ...db.catalogue import Unavailable
+from .editions import FEEDS, manifest_feed
 from .network import FORMAT, VERSION
 
 
-FEEDS = ("roma_mobilita", "trenitalia")
 QUERIES = {
     b"stops": b"SELECT * FROM api.transport_departures($1::text,$2::text,$3::text[])",
     b"routes": b"SELECT * FROM api.transport_departures($1::text,$2::text,$3::text[],$4::text[])",
@@ -55,6 +55,19 @@ class Edition:
                 or not {"routes", "stops", "trips"}.issubset(network["quality"])):
             raise TimetableUnavailable("manifest_mismatch")
         totals = manifest["quality"]
+        try:
+            actual = manifest_feed(manifest)
+        except (ValueError, KeyError, TypeError):
+            raise TimetableUnavailable("invalid_recipe") from None
+        if actual:
+            counts = manifest["sql_counts"]
+            if (actual != feed or not isinstance(counts, dict)
+                    or set(counts) != {"patterns", "departure_rows", "trips", "minute_count"}
+                    or any(type(n) is not int or n < 0 for n in counts.values())
+                    or any(counts[k] != totals[k] for k in ("patterns", "departure_rows"))):
+                raise TimetableUnavailable("invalid_counts")
+            return cls(feed, manifest["version"], counts["patterns"], counts["departure_rows"],
+                       counts["trips"], counts["minute_count"])
         return cls(feed, manifest["version"], totals["patterns"], totals["departure_rows"])
 
     def verify(self, rows):
@@ -99,12 +112,18 @@ class Reader:
         self.target.service("transport_reader", os.environ)
         self.target.attest(self.db, "transport_reader", REQUIRED)
 
-    def bind(self, edition):
-        """Probe metadata and both empty lists before the first query on a new edition."""
-        if self.edition == edition:
-            return
+    def check_version(self, edition):
+        """Confirm the exact published metadata on the leased SQL connection."""
         result = self.db.execute("SELECT * FROM api.transport_version(%s,%s)", (edition.feed, edition.version))
         edition.verify(result.fetchall())
+
+    def bind(self, edition, *, recheck=False):
+        """Probe metadata and both empty lists before the first query on a new edition."""
+        if self.edition == edition:
+            if recheck:
+                self.check_version(edition)
+            return
+        self.check_version(edition)
         self.edition = edition
         for name in QUERIES:
             self.submit(name, [], [] if name == b"routes" else None)
@@ -186,7 +205,7 @@ class Timetables:
                 self.condition.notify_all()
 
     @contextmanager
-    def lease(self, edition, count=1):
+    def lease(self, edition, count=1, *, recheck=False):
         """Validate all leased sessions, discard every half on any failure or cancellation."""
         if count not in (1, 2):
             raise ValueError("invalid_lease_size")
@@ -198,7 +217,7 @@ class Timetables:
             while len(readers) < count:
                 readers.append(Reader(self.target))
             for reader in readers:
-                reader.bind(edition)
+                reader.bind(edition, recheck=recheck)
             yield readers
             reusable = all(r.pg.transaction_status == pq.TransactionStatus.IDLE and not r.db.closed for r in readers)
         except psycopg.Error as error:
@@ -212,6 +231,12 @@ class Timetables:
                         reader.close()
                 self.leased -= count
                 self.condition.notify_all()
+
+    def confirm(self, feed, manifest, network):
+        """Validate file-only map and vehicle selections, including a warm but retired edition."""
+        edition = Edition.from_network(feed, manifest, network)
+        with self.lease(edition, recheck=True):
+            return edition
 
     def probe(self, edition):
         """Require a prepared pair for an explicitly selected root."""

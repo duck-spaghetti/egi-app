@@ -13,12 +13,15 @@ async function acquisitions(api,id){
 }
 
 /** Compare a local fingerprint only with authorized, previously committed acquisitions. */
-export async function matchOriginal(file,{api,data,sheet,esc,link,target}){
+export async function matchOriginal(file,{api,data,sheet,esc,link,target,scoped}){
+ target.replaceChildren()
+ delete target.dataset.request
  if(!file)return
  const token=crypto.randomUUID()
  target.dataset.request=token
  target.textContent='Verifico i fogli disponibili…'
- if(file.size>8*1024*1024)throw Error('Per il confronto locale scegli un file fino a 8 MB.')
+ if(!file.size||file.size>8*1024*1024||!/[.](csv|json)$/i.test(file.name))
+  throw Error('Scegli un CSV o JSON non vuoto fino a 8 MB.')
  const bytes=await crypto.subtle.digest('SHA-256',await file.arrayBuffer())
  const digest=Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join('')
  const matches=[]
@@ -39,6 +42,43 @@ export async function matchOriginal(file,{api,data,sheet,esc,link,target}){
  target.innerHTML=matches.length?`<p>Originale riconosciuto · ${esc(file.name)}</p>${matches.join(' ')}`:
   incomplete?'Alcune fonti non sono consultabili. Nessuna corrispondenza verificata.':
    'Nessun originale corrispondente tra i fogli accessibili. Il file non è stato inviato.'
+ if(!matches.length&&document.body.dataset.archive){
+  const confirm=document.createElement('button')
+  confirm.className='primary'
+  confirm.type='button'
+  confirm.textContent='Carica e apri il foglio'
+  const note=document.createElement('p')
+  target.append(note,confirm)
+  confirm.onclick=async()=>{
+   if(confirm.disabled||target.dataset.request!==token)return
+   const picker=document.getElementById('known-file')
+   picker.disabled=confirm.disabled=true
+   note.textContent='Controllo dei permessi e della copia in archivio…'
+   try{
+    const p=await uploadOriginal(file,digest,token)
+    if(target.isConnected&&target.dataset.request===token)location.assign(scoped(sheet(p)))
+   }catch(error){
+    note.textContent=error.message
+   }finally{
+    picker.disabled=confirm.disabled=false
+   }
+  }
+ }
+}
+
+/** Reuse the same intent and bytes on an uncertain response. */
+async function uploadOriginal(file,digest,key){
+ const {desk,csrf}=document.body.dataset
+ const response=await fetch(desk+'/api/worksheet/upload',{
+  method:'POST',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',body:file,
+  headers:{'Content-Type':'application/octet-stream','X-EGI-CSRF':csrf,'X-EGI-Request':key,
+           'X-EGI-Filename':encodeURIComponent(file.name),'X-EGI-SHA256':digest}
+ }).catch(()=>null)
+ if(response?.ok)return response.json()
+ const reasons={403:'Non hai accesso alla fonte. Controlla la sessione e i permessi.',
+  409:'La consegna è cambiata. Verifica prima il foglio e le fonti in libreria.',
+  413:'Il file supera il limite di 8 MB.',422:'Controlla nome, formato e codifica UTF-8 del file.'}
+ throw Error(reasons[response?.status]||'Caricamento non confermato. Riprova con lo stesso file.')
 }
 
 export function guarded(options,callback){

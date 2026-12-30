@@ -39,10 +39,11 @@ class PointerRecovery(unittest.TestCase):
                  for day, pointer in zip(DAYS, FILES, strict=True)] for feed in FEEDS]
 
     def immutable(self, pairs):
-        """Retain the complete network, SQLite projection and manifest for each version."""
+        """Retain the complete network, source, receipt and direct SQL manifest for each version."""
         return {str(entry): hashlib.sha256(entry.read_bytes()).digest()
                 for root, versions in zip(self.roots, pairs, strict=True) for version in versions
-                for entry in (root / "versions" / version).iterdir() if entry.is_file()}
+                for entry in [*(root / "versions" / version).iterdir(),
+                              *(root / "captures").glob(version[:-2] + ".*")] if entry.is_file()}
 
     def versions(self, app, expected):
         """Exercise the exact network selectors and bounded SQL reader in the running App."""

@@ -23,7 +23,7 @@ dependencies = [
 [project.optional-dependencies]
 dev = []
 community = []
-archive = ["egi-importer[storage,sync]==0.6.0"]
+archive = ["egi-importer[storage,sync]==0.7.2"]
 
 [tool.setuptools.packages.find]
 include = ["community", "community.*", "app", "app.*", "translations"]
@@ -40,4 +40,4 @@ version = {attr = "app._version.__version__"}
 package-mode = false
 
 [tool.poetry.dependencies]
-egi-importer = { path = ".local/artifacts/egi_importer-0.6.0-py3-none-any.whl", optional = true, extras = ["storage", "sync"] }
+egi-importer = { path = ".local/artifacts/egi_importer-0.7.2-py3-none-any.whl", optional = true, extras = ["storage", "sync"] }
