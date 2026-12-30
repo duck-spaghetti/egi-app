@@ -56,8 +56,10 @@ the narrow synthetic writer, importer, backup and maintenance SQL steps.
 The exercise uses no importer code, retained storage or live credentials.
 It runs explicitly outside the legacy manifest and fails on missing inputs.
 
-For the authorized local 013 check alone use the following command. Expect
-exit 1 and six `42883` refusals. Keep the shared database unchanged.
+For the authorized read-only check on shared 014 use the following
+command. The directory retains its original name after the upgrade.
+Expect exit 0 and six verified profiles. Stop if any profile fails.
+Keep all setup, synthetic data and write tests on private clusters.
 
 ```sh
 env -i HOME="$HOME" PATH="$PATH" PGSERVICEFILE="$HOME/.local/share/egi/adapter-dd367beb/services.conf" \
@@ -68,19 +70,27 @@ env -i HOME="$HOME" PATH="$PATH" PGSERVICEFILE="$HOME/.local/share/egi/adapter-d
 
 [Preflight](../../checks/catalogue_preflight.py) matched all 124 ticket
 signatures, defaults, result types and groups. The attestation is the sole
-additional operation relative to 013. On private 014 all 151 signatures
-and effective grants matched per login, including denied operations.
-The counts include the attestation. Shared checks used `egi_adapter`,
-the designated socket and port 55438. They stopped before operational SQL.
+additional operation relative to 013. The app preflight at
+`e2c1656c874a56dd057b5e0310a682b56e45da36` matched the exact tuple above
+and all 151 signatures and effective grants per login on shared 014.
+The app checked its six profiles only. The provider separately reported
+twelve verified logins and a clean operator audit.
 
-| Service | Private 014 executable | Shared 013 | Private SQL without registry |
-| --- | ---: | --- | --- |
-| session_broker | 7 | 42883 | 55000 |
-| app_editor | 108 | 42883 | 55000 |
-| ai_worker | 6 | 42883 | 55000 |
-| intake | 3 | 42883 | 55000 |
-| map_reader | 18 | 42883 | 55000 |
-| transport_reader | 4 | 42883 | 55000 |
+The provider's local `.local/adapter/README.md` and 014 receipt supersede
+the earlier 013 notice. The pre-upgrade `42883` refusals remain historical
+evidence. The shared run used `egi_adapter` at
+`~/.local/share/egi/adapter-dd367beb/socket`, port 55438. Only attestation
+and metadata were read. These checks do not establish human sessions,
+resource grants, published data or recovery. Counts include attestation.
+
+| Service | Shared 014 executable | Private 014 executable | Private SQL without registry |
+| --- | ---: | ---: | --- |
+| session_broker | 7 | 7 | 55000 |
+| app_editor | 108 | 108 | 55000 |
+| ai_worker | 6 | 6 | 55000 |
+| intake | 3 | 3 | 55000 |
+| map_reader | 18 | 18 | 55000 |
+| transport_reader | 4 | 4 | 55000 |
 
 The [native checks](../../checks/catalogue_adapter_native.py) passed 15
 cases. The real Sqitch path ran deploy with verification and a separate
@@ -149,8 +159,9 @@ wrong endpoint, missing privileges and nested preflight.
   payload failed with `40001` and a fresh submission while closed failed.
   Intake and an unrelated editor could not read the inbox. The authorized
   editor saw one private partial item. Map saw no published catalogue.
-  Pre-submit drafts, attachments and visitor analysis stay on their
-  existing paths pending the separate proposal. No visitor text went to AI.
+  The [visitor plan](catalogue-port.md#visitor-contributions) keeps
+  drafts in the browser and rules out public AI. Generic reports, files
+  and status by code await coordinated 015 support.
 
 Quick passed 329 checks with 515 Python cases passed and 39 excluded by
 profile. The explicit native run is separate. Remaining APP-01 work includes

@@ -15,10 +15,11 @@ cannot start a load, enqueue a run or take a writer credential.
 | Previous provider `ms/database-baseline` | `dd367beb625dbb7e0dd73b5124916bce0a8ff6ce` | `egi_catalogue`, ordered Sqitch source from `001_platform` through `013_operations`. See provider `docs/README.md`, `docs/roles.md`, `docs/contracts/` and `docs/transition/{scenarios,decisions}.md`. |
 | Local plan `ms/database-inventory-spec` | `487bdb618aa05b651d76ff75d4df5132767ae72a` | `docs/specs/app-tickets.md` governs APP-01–07 with its SQL appendix and all original tests. Also use `importer-tickets.md`, `database-baseline-performance.md` and `database-baseline-reader.md` there. |
 | App input `ms/unified-app` | `e402470da253bffb2ab82032a975a0c0a7d1efcd` | Confirmed 42 unique caller paths in 49 ticket references. M1 and the unified application draft live on this input. |
-| App worktree `~/.codex/worktrees/egi-app-catalogue-port/egi_app` | `c5b45af91ab77263c66ae6328595b003a26e6343` | `ms/database-baseline` created from freshly fetched `origin/dev`. Local planning checkpoint `9fb3a811d60d881734c04dc7ab7f313973a0b6d9`, followed by the independent adapter work in this revision. The original checkout was observed detached at the app input during the final checks. It is outside this worktree. |
+| App worktree `~/.codex/worktrees/egi-app-catalogue-port/egi_app` | `c5b45af91ab77263c66ae6328595b003a26e6343` | `ms/database-baseline` created from freshly fetched `origin/dev`. Local planning checkpoint `9fb3a811d60d881734c04dc7ab7f313973a0b6d9`, followed by adapter checkpoint `e2c1656c874a56dd057b5e0310a682b56e45da36`. The original checkout was observed detached at the app input during the final checks. It is outside this worktree. |
 | Importer main input | `fadb9db4fc5b3d6c952e060c30502ea9f824210e` | Sync and timetable input. Installed jobs remain untouched. |
 | Importer development input | `19c8b98fa180e6d5780406c35c89d6b72a22ad68` | Archive, references, library and additional transport behavior. All 21 distinct importer caller paths exist at their designated revisions. |
-| Importer `ms/database-baseline` handoff | `1a8875bcbfd72792a01eef36885d401edcbca081` | `docs/app-01-handoff.md` and `docs/baseline-adapter.md` match 014 and the plan. IMP-01 results supplied. IMP-03 still blocked on closed restore. IMP-04, 02, 05 and 06 outside that handoff. |
+| Importer `ms/database-baseline` code | `1a8875bcbfd72792a01eef36885d401edcbca081` | IMP-01 results supplied. IMP-03 still blocked on closed restore. IMP-04, 02, 05 and 06 outside that handoff. |
+| Importer handoff | `712a272339a19ecc9644d63e0ee7c08d571f455f` | Only `docs/app-01-handoff.md` and `docs/baseline-adapter.md` changed. Both consumers report the same 014 tuple on the shared instance. |
 
 The app pin is ten commits ahead of the fetched base (33 changed paths).
 Of the 42 named callers only `app/backend/map_readiness.py` is missing from
@@ -55,10 +56,10 @@ The following states all use the exact revisions above.
 
 | Ticket | Direct prerequisites | State and evidence here | Required native module suffix |
 | --- | --- | --- | --- |
-| APP-01 · C1 C7 | IMP-01, IMP-03 | In progress. Verified six profiles, sessions, grants, interrupted registry publication and worker accounting on isolated 014. Handoff reviewed. IMP-03 recovery and integrated acceptance remain open. | `identity_ai` |
+| APP-01 · C1 C7 | IMP-01, IMP-03 | In progress. Shared 014 passed all six read-only preflights. Private 014 covers sessions, grants, interrupted registry publication and worker accounting. IMP-03 recovery and integrated acceptance remain open. | `identity_ai` |
 | APP-02 · C1 C2 C6 C7 | APP-01, IMP-02, IMP-03, IMP-04 | Blocked. Standalone and canonical storage calls mapped. No receipt, save, recovery or geo run. | `preparation` |
 | APP-03 · C3 C4 | APP-02, IMP-04, IMP-05 | Blocked. Compared local identity and selection paths. No adoption or lineage run. | `reconciliation` |
-| APP-04 · C4 C5 M3 M4 | APP-03, IMP-03, IMP-05 | Partial. Simple intake, replay, closure and private visibility tested on 014. Separate visitor proposal affects pre-submit drafts, attachments and analysis only. Moderation, release and restrictions still await prerequisites. | `reports_release` |
+| APP-04 · C4 C5 M3 M4 | APP-03, IMP-03, IMP-05 | Partial. Simple intake, replay, closure and private visibility tested on 014. Generic reports, attachments and status by code await 015. Drafts stay in the browser. Public AI is excluded. Moderation, release and restrictions still await prerequisites. | `reports_release` |
 | APP-05 · C6 M1–M4 | APP-03, APP-04, IMP-04 | Blocked. Compared three existing projection paths and read grants. No shared HTTP snapshot or restricted export run. | `catalogue_readers` |
 | APP-06 · M5 | APP-01, IMP-01, IMP-06 | Blocked. SQLite reference captured, three regressions reproduced. No SQL parity, load or performance verdict. D5 and D8 open. | `transport` |
 | APP-07 · all 18 | APP-01–06 and IMP-01–06 | Blocked. Static retirement inventory and drill design only. No candidate triple, removal, cutover or rollback. | `cutover` |
@@ -79,8 +80,14 @@ performs archive I/O as the importer or acknowledges the registry itself.
 
 ### IMP-01 and IMP-03 · handoff received, integration pending
 
-Read the two importer records, implementation and tests at `1a8875b`.
-The Git and Sqitch pins match. The importer reports real login checks,
+The importer handoff at `712a272` identifies the implementation and tests
+at `1a8875b`. The Git, plan and Sqitch pins match. The importer reports
+read-only preflight success for `importer`, `evidence_writer`,
+`reference_writer` and `transport_loader`. The app ran its own six profiles
+on shared 014. Both results concern an open database. The closed-restore
+case below remains outstanding.
+
+On isolated fixtures the importer reports real login checks,
 source replay and administrative sweep under a separate operator. It
 also reports original and extraction receipts, exact CSV/JSON selectors,
 revocation, suppression and a private Restic copy check. These are producer
@@ -100,17 +107,24 @@ ordinary logins denied. Recheck the agreed pin with both consumers and
 require the missing reopen, failure, second restore and rights evidence
 from IMP-03. No bypass or app backup login.
 
-### APP-04 · split at submission
+### Visitor contributions
 
 At 014 only `api.intake_setting` and `api.report_submit` implement
 visitor intake. A new service name yields one private partial item in
 Segnalazioni after submission. See the [adapter checks](catalogue-adapter.md).
-The existing `app/backend/api/contribute/visitor.py` also handles a private
-draft, optional attachment and development-only analysis before submission.
-The provider's local APP-04 proposal describes a possible successor. Its
-functions are absent at this pin. Preserve these routes and attachments
-until that separate work is decided. Keep bytes out of `p_private` and
-visitor text out of AI. This gap affects that part of APP-04 alone.
+For APP-04 the provider's local `M3.3-spec.md` and `M3.3-tickets.md`
+supersede the server draft proposal. The existing visitor routes remain
+unchanged pending transition. Preserve their attachments. Keep file bytes
+out of `p_private` and never downgrade a file submission to a simple report.
+
+- Keep optional drafts in the browser for up to 24 hours. Allow discard
+  and clear on success. No SQL or uploads while typing. No public AI.
+- Generic reports, quarantined attachments and private status lookup by
+  code belong to 015. A code only reveals the public state. Keep it out
+  of URLs and logs. These interfaces are unavailable on 014.
+- VC-APP-01 awaits VC-DB-07 and VC-IMP-01. VC-APP-02 follows VC-APP-01.
+  Keep both consumers pinned to 014 until the reviewed provider SHA,
+  change ID and grants are coordinated. This work does not block APP-01.
 
 ### IMP-06 · prediction provenance
 

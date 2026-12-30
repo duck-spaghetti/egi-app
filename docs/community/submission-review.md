@@ -1,8 +1,10 @@
 # Submit and review private cards
 
 The [014 Segnalazioni rehearsal](../development/catalogue-adapter.md#worker-and-segnalazioni)
-covers simple new-service reports after submission. Existing visitor drafts,
-attachments and review routes remain in place.
+covers simple new-service reports after submission. The existing routes
+remain unchanged. The [visitor plan](../development/catalogue-port.md#visitor-contributions)
+keeps drafts in the browser, excludes public AI and reserves generic reports,
+attachments and status by code for 015.
 
 EGI-111 completes the local editorial bridge. A confirmed card can be explicitly
 sent from Contribuisci. Its immutable selective snapshot enters the existing queue;
