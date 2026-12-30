@@ -29,6 +29,7 @@ class Installation:
 
     admin_password: str = field(repr=False)
     admin_secret: str = field(repr=False)
+    layer_settings: dict = field(default_factory=dict, repr=False)
 
     def curator(self, cid):
         """Grant only the designated moderator access to a synthetic catalogue and its intake."""
@@ -64,6 +65,13 @@ class Installation:
             "EGI_CATALOGUE_PORT": str(target.port), "EGI_EDITORIAL_SECURE_COOKIE": "0",
             "EGI_EDITORIAL_COOKIE_SECRET": secrets.token_hex(32),
             "EGI_ERROR_DIR": str(self.fixture.path / "diagnostics"),
+            "EGI_TRANSPORT_ROOT": str(self.fixture.path / "test-roma_mobilita"),
+            "EGI_RAIL_ROOT": str(self.fixture.path / "test-trenitalia"),
+            "EGI_MAP3D_ROOT": str(self.fixture.path / "map3d"),
+            "EGI_OSM_RAIL_ROOT": str(self.fixture.path / "osm-rail"),
+            "EGI_CYCLEWAYS_ROOT": str(self.fixture.path / "cycleways"),
+            "EGI_GEOCODER_RATE_FILE": str(self.fixture.path / "geocoder.lock"),
+            **self.layer_settings,
         }
         return values
 

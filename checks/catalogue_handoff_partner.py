@@ -189,6 +189,15 @@ def convert_timetable(socket, target, feed, day, pointer, label):
         if feed == "trenitalia":
             source = Path.cwd() / "tests/fixtures/transport-netex.xml.gz"
             content = source.read_bytes()
+            if label.startswith("cutover-"):
+                import gzip
+                first = datetime.fromisoformat(day).date()
+                xml = gzip.decompress(content).replace(b"2026-01-07", (first + timedelta(days=2)).isoformat().encode())
+                xml = xml.replace(b"2026-01-05", first.isoformat().encode())
+                xml = xml.replace(b"<Name>Regionale</Name>", b"<Name>Regionale " + label.encode() + b"</Name>", 1)
+                source = work / "variant.xml.gz"
+                content = gzip.compress(xml, mtime=0)
+                source.write_bytes(content)
             counts = netex_to_gtfs(source, gtfs)
         else:
             content = gtfs_zip(label, start=datetime.fromisoformat(day).date())
@@ -206,6 +215,32 @@ def convert_timetable(socket, target, feed, day, pointer, label):
         require(manifest["version"] == digest + "-6")
         atomic_json(root / pointer, manifest)
         return manifest["version"]
+
+
+def restore_pair(socket, target, feed, pair, stop_before_pending):
+    """Run the actual producer lock, journal and recovery on the private synthetic root."""
+    from sync.transport_load import TransportLoader
+    from transport.operations import rollback, resume_rollback
+
+    require(feed in ("roma_mobilita", "trenitalia"))
+    root = socket / ("test-" + feed)
+    require(root.resolve() == root and root.is_dir())
+    loader = TransportLoader(target, feed)
+    if pair is None:
+        return resume_rollback(root, loader)
+    require(len(pair) == 2)
+    if stop_before_pending:
+        def interrupt(event, args):
+            """Inject an I/O failure at the second rename in this disposable process only."""
+            if event == "os.rename" and args[1] == str(root / "pending.json"):
+                raise InterruptedError("Interrupted synthetic pointer pair")
+
+        sys.addaudithook(interrupt)
+    try:
+        return rollback(root, loader, *pair)
+    except InterruptedError:
+        require(stop_before_pending and (root / ".rollback-pointers.json").is_file())
+        return {"result": "interrupted"}
 
 
 def main():
@@ -227,7 +262,17 @@ def main():
     action = request["action"]
     restored = action in ("close", "release") or (action == "denied" and request["restored"])
     target = baseline.Target(socket, 55437, "egi_recovered" if restored else "egi_app_trial")
-    if action == "convert":
+    if action == "addresses":
+        from importers.anncsu import pipeline
+        from sync.catalogue import load_reference
+        from tests.anncsu_fixture import capture
+        package = pipeline.prepare(capture(socket / "street-fixture"), socket / "street-runtime")
+        delivery = load_reference(target, package)
+        require(delivery["outcome"] == "activated" and load_reference(target, package)["outcome"] == "no_op")
+        result = delivery["active"]["snapshot_id"]
+    elif action == "restore-pair":
+        result = restore_pair(socket, target, *request["args"])
+    elif action == "convert":
         result = convert_timetable(socket, target, *request["args"])
     elif action == "transport":
         from sync.transport_load import TransportLoader

@@ -49,7 +49,8 @@ class Partner:
         command = [*git, "archive", revision,
                    "sync", "egi_archive", "tests/baseline_fixture.py", "tests/test_egi_baseline_archive.py"]
         if revision == COMBINED:
-            command += ["transport", "tests/gtfs_fixture.py", "tests/fixtures/transport-netex.xml.gz"]
+            command += ["transport", "tests/gtfs_fixture.py", "tests/fixtures/transport-netex.xml.gz",
+                        "importers/__init__.py", "importers/common", "importers/anncsu", "tests/anncsu_fixture.py"]
         with subprocess.Popen(command, stdout=subprocess.PIPE) as archive:
             with tarfile.open(fileobj=archive.stdout, mode="r|") as files:
                 files.extractall(self.directory, filter="data")

@@ -477,3 +477,26 @@ public URL before and after the second activation, then distinguishes the
 offers without changing that public selection. Larger identity groups,
 retained autonomous listings and dispositions after loss of support still
 need their dedicated editor and further tests.
+
+### Local layer check and interrupted rollback
+
+With the three authorized [local layer roots](setup.md), run
+`python -B -m checks.roma_layers`. The external fixture process prepares
+synthetic ANNCSU ZIPs, verifies activation and identical replay, and loads
+two synthetic feeds. App startup requires every layer and both SQL readers.
+The check exercises a street and a suffix, seven local PMTiles checksums,
+21 HTTP ranges and the mobile transition from lightweight to full, flat,
+tilted and back via Community. No external storage credentials are used.
+Only the cartography is real. This does not certify F8 on object storage,
+the active Rome feeds, performance or live vehicle updates.
+
+Run `python -B -m unittest -v tests.test_egi_baseline_cutover` on the same
+isolated native toolchain. This partial APP-07 check records the three
+source IDs, eight synthetic editions and four pointer selections before
+and after rollback. It verifies a busy producer lock, then injects a single
+I/O interruption on the pending rename in the disposable producer process.
+Real rollback and recovery own the journal. The App reader must reject the
+torn pair. A fresh App instance verifies both dates, both feeds, the forward
+switch, immutable prior files and an unchanged withdrawal. This is a
+same-provider trial. It does not change a real manifest or authorize
+cross-database cutover, restoration of unreconciled writes, or retirement.

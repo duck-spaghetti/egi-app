@@ -135,6 +135,16 @@ Use **Riepilogo** for versions, history, sources and original download.
 This path recognizes previously acquired files. A new arbitrary file
 is never sent to an importer from the web process.
 
+For the explicitly selected local map, supply the existing, authorized
+`EGI_MAP3D_ROOT`, `EGI_OSM_RAIL_ROOT` and `EGI_CYCLEWAYS_ROOT` directories
+and add `--layers` to the demo command. This requires the separate combined
+producer fixture as well. The trial reads the map files in place. The
+test operator prepares a synthetic ANNCSU package and two synthetic
+schedules before starting the web server. The published services,
+addresses and departure times are only for testing. Open the map menu
+and select **Torna alla mappa completa** to switch from the lightweight
+renderer. Use the 2D and 3D controls to change perspective.
+
 This command owns one disposable synthetic catalogue. It never uses the
 shared adapter. Stopping it removes the trial database. Use no personal
 or production data. To verify a full web process restart against the same

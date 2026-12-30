@@ -134,6 +134,62 @@ try{
    }
   }
   process.stdout.write(JSON.stringify({ok:true}))
+ }else if(phase==='layers'){
+  await page.setViewportSize({width:390,height:844})
+  const tiles=new Set()
+  page.on('response',response=>{
+   const name=new URL(response.url()).pathname
+   if(response.status()===206&&name.endsWith('.pmtiles'))tiles.add(name.split('/').pop())
+  })
+  await page.goto(url+'/map?catalogue_id='+cid+'&lang=it')
+  const tilt=page.locator('#view3d-toggle')
+  const painted=async name=>{
+   const canvas=page.locator('.maplibregl-map canvas').first()
+   for(let i=0;i<30;i++){
+    const image=await canvas.screenshot({timeout:2000})
+    if(image.length>55000&&tiles.has('basemap.pmtiles')){
+     await capture(page,name)
+     return
+    }
+    await page.waitForTimeout(200)
+   }
+   throw Error('Map canvas did not fill with the local vector tiles')
+  }
+  try{
+   await page.locator('[data-sheet=settings]').click()
+   await page.locator('#map-renderer-switch[data-engine="2d"]').click()
+   await tilt.waitFor({timeout:16000})
+   await page.waitForFunction(()=>document.querySelector('.maplibregl-map canvas')?.width>100)
+   if(await tilt.getAttribute('aria-pressed')==='true'){
+    await tilt.click()
+    await page.locator('#view3d-toggle[aria-pressed=false]').waitFor()
+   }
+   await page.waitForFunction(()=>performance.getEntriesByType('resource').some(r=>r.name.endsWith('basemap.pmtiles')))
+   await painted('roma-flat')
+   await tilt.click()
+   await page.locator('#view3d-toggle[aria-pressed=true]').waitFor()
+   await page.locator('[data-sheet=settings]').click()
+   page.once('dialog',prompt=>prompt.accept())
+   const popup=page.waitForEvent('popup')
+   await page.locator('#open-community').click()
+   const community=await popup
+   await community.waitForURL('**/community/cataloghi?**')
+   assert.equal(new URL(community.url()).searchParams.get('catalogue_id'),cid)
+   await community.close()
+   await page.bringToFront()
+   await page.keyboard.press('Escape')
+   await page.locator('#view3d-toggle[aria-pressed=true]').waitFor()
+   await page.waitForTimeout(500)
+   await painted('roma-tilted')
+   assert.ok(tiles.has('basemap.pmtiles'))
+   await tilt.click()
+   await page.locator('#view3d-toggle[aria-pressed=false]').waitFor()
+  }catch(error){
+   await capture(page,'roma-failed')
+   console.error('Tile files seen',Array.from(tiles),errors)
+   throw error
+  }
+  process.stdout.write(JSON.stringify({ok:true}))
  }else if(phase==='published'){
   await page.goto(url+'/')
   await page.locator('.lang-it').click()

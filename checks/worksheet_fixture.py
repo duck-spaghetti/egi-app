@@ -52,12 +52,12 @@ def application():
     return create_app(Configuration.load(), {"preparation_storage": stores(socket)})
 
 
-def originals(site, *, files=FILES):
+def originals(site, *, files=FILES, partner=None):
     """Create one original-only worksheet per delivery and grant its editor evidence access."""
     fixture = site.fixture
     fixture.check_database()
     target = fixture.target
-    partner = Partner(fixture, COMBINED)
+    partner = partner or Partner(fixture, COMBINED)
     source = UUID(partner.run("register"))
     with target.editor(site.admin, "source_admit") as (db, _):
         db.execute("SELECT api.source_admit(%s,'Synthetic sample')", (source,))
