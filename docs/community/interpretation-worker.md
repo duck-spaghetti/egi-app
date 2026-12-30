@@ -1,5 +1,9 @@
 # Durable interpretation worker
 
+The [014 worker adapter rehearsal](../development/catalogue-adapter.md#worker-and-segnalazioni)
+uses a separate `ai_worker` login. Its lease and cost tests run independently
+of the installed worker described below.
+
 EGI-109 supplies a separate Python process. It claims through the isolated
 `egi_preparation_worker` login; it has no editorial session or general input reader.
 The database grants only job lifecycle functions and rechecks access, current input,

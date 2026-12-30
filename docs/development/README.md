@@ -9,7 +9,7 @@ reorganization starts no services, builds, databases or checks that invoke provi
 | Choose canonical, retained preview or opt-in local composition | [Setup](setup.md), [Community composition](../community/local-composition.md) |
 | Technical standards | [Contributor conventions](../contributing.md) |
 | Check profiles, selected suites, blocked prerequisites and CI boundary | [Checks](checks.md), [Integration](integration.md) |
-| Plan the catalogue transition, review callers and check handoff dependencies | [Community and Map port](catalogue-port.md) |
+| Plan the catalogue transition, review callers and check handoff dependencies | [Community and Map port](catalogue-port.md), [014 adapter rehearsal](catalogue-adapter.md) |
 | Browser, offline, generated PDF and actual provider journeys | [Browser](browser.md), [native print](../saved/print.md) |
 | Ownership of shared UI files and seams | [UI ownership](ui-ownership.md) |
 | Map journeys and effective input identity | [Map environment checks](../map-environment-checks.md) |

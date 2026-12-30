@@ -1,5 +1,9 @@
 # Local Community composition and management
 
+The [014 session rehearsal](../development/catalogue-adapter.md#sessions-and-grants)
+uses separate broker and editor services on disposable targets. The current
+local setup below still requires its original schema.
+
 Owner: App Community. This opt-in composition is separate from ordinary public
 startup. It is not a deployment mode for a shared server. Start only within an
 approved assignment using its explicit isolated PostgreSQL target and local operator.

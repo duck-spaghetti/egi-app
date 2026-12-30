@@ -1,5 +1,9 @@
 # Submit and review private cards
 
+The [014 Segnalazioni rehearsal](../development/catalogue-adapter.md#worker-and-segnalazioni)
+covers simple new-service reports after submission. Existing visitor drafts,
+attachments and review routes remain in place.
+
 EGI-111 completes the local editorial bridge. A confirmed card can be explicitly
 sent from Contribuisci. Its immutable selective snapshot enters the existing queue;
 submission creates no canonical service or publication. The response links to that

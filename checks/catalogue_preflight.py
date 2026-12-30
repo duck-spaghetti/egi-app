@@ -1,25 +1,23 @@
-"""Compare the pinned catalogue dictionary, app tickets and optional read-only local API.
-
-This is developer evidence for planning. It cannot certify the installed Sqitch
-revision, resource grants, importer delivery or consumer behavior.
-"""
+"""Compare the reviewed SQL dictionary with the tickets and explicitly selected adapter."""
 
 import argparse
 import json
-import os
 from pathlib import Path
 import re
 import subprocess
+import sys
 
 import psycopg
 
+if __name__ == "__main__" and not __package__:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-PROVIDER = "dd367beb625dbb7e0dd73b5124916bce0a8ff6ce"
+from app.backend.db.catalogue import EXECUTIONS, PROVIDER, Target, Unavailable
+
+
 PLAN = "487bdb618aa05b651d76ff75d4df5132767ae72a"
-PROFILES = ("session_broker", "app_editor", "ai_worker", "intake", "map_reader", "transport_reader")
 ADAPTER = Path.home() / ".local/share/egi/adapter-dd367beb"
-SOCKET = str(ADAPTER / "socket")
-TARGET = (SOCKET, 55438, "egi_adapter")
+SHARED = Target(ADAPTER / "services.conf", ADAPTER / "socket", 55438, "egi_adapter")
 
 
 def pinned(repo, branch, revision, path):
@@ -33,7 +31,7 @@ def pinned(repo, branch, revision, path):
 
 def dictionary(provider, plan):
     """Check all ticket signatures, return types and grants against the provider dictionary."""
-    raw = pinned(provider, "ms/database-baseline", PROVIDER, "docs/database/inventory/inventory.json")
+    raw = pinned(provider, "ms/database-modules", PROVIDER, "docs/database/inventory/inventory.json")
     expected = {}
     for key, entry in json.loads(raw)["objects"].items():
         if key.startswith("routine:api."):
@@ -41,7 +39,7 @@ def dictionary(provider, plan):
             roles = {group.removeprefix("egi_") for group, privilege, _ in entry["acl"]
                      if privilege == "EXECUTE" and group != "egi_core_owner"}
             expected[name] = entry["arguments"], entry["result"], roles
-    if len(expected) != 150:
+    if len(expected) != 151:
         raise ValueError("Unexpected provider API size")
 
     backlog = pinned(plan, "ms/database-inventory-spec", PLAN, "docs/specs/app-tickets.md")
@@ -58,23 +56,15 @@ def dictionary(provider, plan):
         seen.add(name)
     if len(seen) != 124:
         raise ValueError("Unexpected ticket API size")
-    print(f"Source only: {len(seen)} ticket signatures checked against {len(expected)} provider routines")
+    arguments, result, roles = expected["adapter_baseline"]
+    if (arguments or result != "TABLE(project text, terminal_change text, change_id text)"
+            or not roles.issuperset(EXECUTIONS.keys())):
+        raise ValueError("Check adapter attestation contract")
+    for profile, allowed in EXECUTIONS.items():
+        if allowed != {name for name, (_, _, roles) in expected.items() if profile in roles}:
+            raise ValueError(f"Check executable routines for {profile}")
+    print(f"Source only: {len(seen)} ticket signatures plus attestation checked against {len(expected)} routines")
     return expected
-
-
-def check_target(connection, profile):
-    """Verify client endpoint and server identity before inspecting any API metadata."""
-    info = connection.info
-    login = f"dev_{profile}"
-    if (info.host, info.port, info.dbname) != TARGET or info.user != login:
-        raise ValueError("Unexpected libpq target")
-    connection.read_only = True
-    identity = connection.execute("""
-        SELECT current_database(), session_user, current_user, current_setting('port'),
-               inet_server_addr() IS NULL, current_setting('transaction_read_only')
-    """).fetchone()
-    if identity != (TARGET[2], login, login, str(TARGET[1]), True, "on"):
-        raise ValueError("Unexpected server identity or access mode")
 
 
 def compare(expected, profile, rows):
@@ -91,34 +81,21 @@ def compare(expected, profile, rows):
     return sum(allowed for _, _, allowed in actual.values())
 
 
-def service(profile, environment):
-    """Allow only the six named profiles and the operator-supplied service file."""
-    overrides = {key for key in environment if key.startswith("PG")}
-    if (profile not in PROFILES or overrides != {"PGSERVICEFILE"}
-            or environment["PGSERVICEFILE"] != str(ADAPTER / "services.conf")):
-        raise ValueError("Require an app profile and the designated PGSERVICEFILE alone")
-    return f"service={profile}"
-
-
-def inspect_profile(profile, expected):
-    """Use one unprivileged service and read only public PostgreSQL metadata."""
-    with psycopg.connect(service(profile, os.environ), connect_timeout=3) as connection:
-        check_target(connection, profile)
-        if not connection.execute("SELECT has_schema_privilege('api', 'USAGE')").fetchone()[0]:
-            raise ValueError("Missing API schema access")
-        rows = connection.execute("""
+def inspect_profile(profile, expected, target=SHARED):
+    """Verify the exact registry first and compare public metadata on the same connection."""
+    with target.transaction(profile, readonly=True) as db:
+        rows = db.execute("""
             SELECT p.proname, pg_get_function_arguments(p.oid), pg_get_function_result(p.oid),
                    has_function_privilege(p.oid, 'EXECUTE')
               FROM pg_catalog.pg_proc AS p
               JOIN pg_catalog.pg_namespace AS n ON n.oid = p.pronamespace
              WHERE n.nspname = 'api'
         """).fetchall()
-        allowed = compare(expected, profile, rows)
-        print(f"{profile}: verified endpoint and {len(rows)} API entries, {allowed} executable")
+        return compare(expected, profile, rows)
 
 
 def main():
-    """Require explicit local opt-in and refuse ambient libpq overrides or alternate files."""
+    """Report each real login separately and fail the run if any profile is unavailable."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--provider", type=Path, required=True)
     parser.add_argument("--plan", type=Path, required=True)
@@ -126,14 +103,17 @@ def main():
     args = parser.parse_args()
     expected = dictionary(args.provider, args.plan)
     if args.shared_read_only:
-        for profile in PROFILES:
+        failed = False
+        for profile in EXECUTIONS:
             try:
-                inspect_profile(profile, expected)
-            except ValueError as error:
-                raise SystemExit(f"{profile}: {error}") from None
-            except psycopg.Error as error:
-                raise SystemExit(f"{profile}: {error.sqlstate or 'connection failed'}") from None
-        print("Installed revision and resource access remain unverified.")
+                allowed = inspect_profile(profile, expected)
+                print(f"{profile}: baseline verified, {allowed} executable")
+            except (Unavailable, ValueError, psycopg.Error) as error:
+                reason = error.sqlstate if isinstance(error, psycopg.Error) else str(error)
+                print(f"{profile}: disabled ({reason or 'metadata error'})")
+                failed = True
+        if failed:
+            raise SystemExit(1)
 
 
 if __name__ == "__main__":

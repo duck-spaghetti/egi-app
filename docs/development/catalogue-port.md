@@ -2,8 +2,8 @@
 
 Local engineering record · 30 December 2026 · [SQL callers and route inventory](catalogue-callers.md)
 
-The work so far covers caller discovery, compatibility checks, the port plan
-and test preparation. No consumer has been switched. The importer remains a
+Independent adapters for 014 are under test. See the [rehearsal and results](catalogue-adapter.md).
+The running application, installed workers and routes are unchanged. The importer remains a
 separate producer. Community and Map can consume its committed outputs but
 cannot start a load, enqueue a run or take a writer credential.
 
@@ -11,13 +11,14 @@ cannot start a load, enqueue a run or take a writer credential.
 
 | Input | Actual revision | Interpretation |
 | --- | --- | --- |
-| Provider `ms/database-baseline` | `dd367beb625dbb7e0dd73b5124916bce0a8ff6ce` | `egi_catalogue`, ordered Sqitch source from `001_platform` through `013_operations`. See provider `docs/README.md`, `docs/roles.md`, `docs/contracts/` and `docs/transition/{scenarios,decisions}.md`. |
+| Provider `ms/database-modules` | `44b01d91d94f27ec939429587a4f05fce28900f0` | Active adapter pin through `014_adapter_baseline`. Read `docs/contracts/access.md`, `adapter-rehearsal.md`, `sources.md`, `preparation.md`, `ai.md`, `moderation.md`, `operations.md`, `docs/roles.md` and `tests/clients/baseline.py`. |
+| Previous provider `ms/database-baseline` | `dd367beb625dbb7e0dd73b5124916bce0a8ff6ce` | `egi_catalogue`, ordered Sqitch source from `001_platform` through `013_operations`. See provider `docs/README.md`, `docs/roles.md`, `docs/contracts/` and `docs/transition/{scenarios,decisions}.md`. |
 | Local plan `ms/database-inventory-spec` | `487bdb618aa05b651d76ff75d4df5132767ae72a` | `docs/specs/app-tickets.md` governs APP-01–07 with its SQL appendix and all original tests. Also use `importer-tickets.md`, `database-baseline-performance.md` and `database-baseline-reader.md` there. |
 | App input `ms/unified-app` | `e402470da253bffb2ab82032a975a0c0a7d1efcd` | Confirmed 42 unique caller paths in 49 ticket references. M1 and the unified application draft live on this input. |
-| App worktree `~/.codex/worktrees/egi-app-catalogue-port/egi_app` | `c5b45af91ab77263c66ae6328595b003a26e6343` | `ms/database-baseline` created from freshly fetched `origin/dev`. Planning and checks only. The original checkout stays on its branch. |
+| App worktree `~/.codex/worktrees/egi-app-catalogue-port/egi_app` | `c5b45af91ab77263c66ae6328595b003a26e6343` | `ms/database-baseline` created from freshly fetched `origin/dev`. Local planning checkpoint `9fb3a811d60d881734c04dc7ab7f313973a0b6d9`, followed by the independent adapter work in this revision. The original checkout was observed detached at the app input during the final checks. It is outside this worktree. |
 | Importer main input | `fadb9db4fc5b3d6c952e060c30502ea9f824210e` | Sync and timetable input. Installed jobs remain untouched. |
 | Importer development input | `19c8b98fa180e6d5780406c35c89d6b72a22ad68` | Archive, references, library and additional transport behavior. All 21 distinct importer caller paths exist at their designated revisions. |
-| Importer `ms/database-baseline` observed | `f0e58fcf6e8c4fc68558e832d602eaf3d5381e78` | Read `docs/baseline-adapter.md` and the change at this SHA. IMP-01 is partial. IMP-03, 04, 02, 05 and 06 are outstanding. No accepted handoff. |
+| Importer `ms/database-baseline` handoff | `1a8875bcbfd72792a01eef36885d401edcbca081` | `docs/app-01-handoff.md` and `docs/baseline-adapter.md` match 014 and the plan. IMP-01 results supplied. IMP-03 still blocked on closed restore. IMP-04, 02, 05 and 06 outside that handoff. |
 
 The app pin is ten commits ahead of the fetched base (33 changed paths).
 Of the 42 named callers only `app/backend/map_readiness.py` is missing from
@@ -32,9 +33,10 @@ and `31e60f1` native schema. The storage wheel is a separate legacy contract.
 Do not repoint those profiles, use a legacy startup against this database
 or infer adapter acceptance from an installed wheel.
 
-Among named importer callers only `sync/cli.py` differs at the observed
-branch tip from its declared input. Development adds ANNCSU and the new
-commit adds a profile check. The new `sync/baseline.py` is a preflight.
+Two named importer callers now differ from their inputs. Development adds
+ANNCSU and `f0e58fc` adds a profile check to `sync/cli.py`. The 014 handoff adds
+pending-head inspection to `sync/archive_registry.py`. The new `sync/baseline.py`,
+`baseline_evidence.py` and `baseline_backup.py` implement separate service operations.
 The producer's schedule fixture tree is identical on both input pins
 and in the app (`a587cf7813986be674cdf1ecd854e89cdb80b67a`). The
 development branch also changes realtime polling and adds metro entrances.
@@ -44,18 +46,19 @@ A matching timetable fixture cannot establish producer delivery.
 
 Use the approved local APP numbering and dependency order. Keep the
 [repository phases](../agents/workflow.md) and review the plan before
-changing product behavior. Proposed execution is one review of this task
-set at the end, with explicit stops for missing handoffs or changes to
+changing product behavior. The agreed local scope allows independent work
+while the importer proceeds. Use one review of this task set at the end,
+with explicit stops for missing handoffs or changes to
 the approved contracts. This record is a self-check. No tracker work,
 external delivery, operational manifest changes, merge or live switch.
 The following states all use the exact revisions above.
 
 | Ticket | Direct prerequisites | State and evidence here | Required native module suffix |
 | --- | --- | --- | --- |
-| APP-01 · C1 C7 | IMP-01, IMP-03 | Blocked. Source, signatures and six real login profiles checked. No session, registry or dispatch journey. | `identity_ai` |
+| APP-01 · C1 C7 | IMP-01, IMP-03 | In progress. Verified six profiles, sessions, grants, interrupted registry publication and worker accounting on isolated 014. Handoff reviewed. IMP-03 recovery and integrated acceptance remain open. | `identity_ai` |
 | APP-02 · C1 C2 C6 C7 | APP-01, IMP-02, IMP-03, IMP-04 | Blocked. Standalone and canonical storage calls mapped. No receipt, save, recovery or geo run. | `preparation` |
 | APP-03 · C3 C4 | APP-02, IMP-04, IMP-05 | Blocked. Compared local identity and selection paths. No adoption or lineage run. | `reconciliation` |
-| APP-04 · C4 C5 M3 M4 | APP-03, IMP-03, IMP-05 | Blocked. Intake and moderation paths mapped. Visitor evidence needs a decision. No submission, release or privacy run. | `reports_release` |
+| APP-04 · C4 C5 M3 M4 | APP-03, IMP-03, IMP-05 | Partial. Simple intake, replay, closure and private visibility tested on 014. Separate visitor proposal affects pre-submit drafts, attachments and analysis only. Moderation, release and restrictions still await prerequisites. | `reports_release` |
 | APP-05 · C6 M1–M4 | APP-03, APP-04, IMP-04 | Blocked. Compared three existing projection paths and read grants. No shared HTTP snapshot or restricted export run. | `catalogue_readers` |
 | APP-06 · M5 | APP-01, IMP-01, IMP-06 | Blocked. SQLite reference captured, three regressions reproduced. No SQL parity, load or performance verdict. D5 and D8 open. | `transport` |
 | APP-07 · all 18 | APP-01–06 and IMP-01–06 | Blocked. Static retirement inventory and drill design only. No candidate triple, removal, cutover or rollback. | `cutover` |
@@ -74,49 +77,40 @@ performs archive I/O as the importer or acknowledges the registry itself.
 
 ## Findings for the other maintainers
 
-### DB and IMP-01 · runtime identity
+### IMP-01 and IMP-03 · handoff received, integration pending
 
-On the designated socket each app profile ran the following read-only
-lookup with a synthetic signature as input.
+Read the two importer records, implementation and tests at `1a8875b`.
+The Git and Sqitch pins match. The importer reports real login checks,
+source replay and administrative sweep under a separate operator. It
+also reports original and extraction receipts, exact CSV/JSON selectors,
+revocation, suppression and a private Restic copy check. These are producer
+results. The app has independently exercised the rights and registry SQL
+boundary with synthetic partners. The app has not run the producer or a
+joint handoff rehearsal.
 
-```sql
-SELECT to_regprocedure('api.adapter_baseline()');
-```
+The importer case `test_backup_copies_and_closed_restore_attestation`
+asserts the following refusal. On a synthetic 014 restore the registered
+`egi_evidence_backup` login first attests successfully. After a committed
+`api.restore_close(backup_uuid, nonce_uuid, head_digest, now() + interval '20 minutes')`,
+the same login in a fresh read-only transaction receives `42501` on
+`SELECT * FROM api.adapter_baseline()`. A passing reproduction leaves
+`restore_open` untested. The database owner needs to define how the
+bound recovery operator can attest the exact chain while closed. Keep
+ordinary logins denied. Recheck the agreed pin with both consumers and
+require the missing reopen, failure, second restore and rights evidence
+from IMP-03. No bypass or app backup login.
 
-All six returned SQL null. The 150 published routines have no equivalent
-project/change attestation. This reproduces the absence reported at
-`f0e58fc`. For the DB maintainer, a minimal proposed operation is
-`SELECT * FROM api.adapter_baseline()` with no arguments, including
-`egi_map_reader` as a consumer. Expect an authorized read of the project,
-terminal change and a stable compatibility identifier, or an equivalent
-sanctioned mechanism. Reject missing or incompatible installations before
-enabling consumers. No access to the private Sqitch registry is requested.
-The proposed function was **not** invoked. A provider change needs a new
-pin and contract comparison.
+### APP-04 · split at submission
 
-### DB and APP-04 · visitor evidence
-
-`app/backend/api/contribute/visitor.py` stages a single private input and
-optional attachment before submitting. Analysis and result lookup are
-development-only. At the pin the old operations are marked for rewrite.
-The `intake` profile has only `api.intake_setting` and `api.report_submit`.
-The four analogous names in `api` for stage, submit, analysis and result
-all returned null with `to_regprocedure`. Minimal example for triage
-
-```sql
-SELECT to_regprocedure('api.stage_visitor_draft(text,uuid,jsonb,bytea,text)');
-```
-
-For `egi_intake` consider a synthetic browser-bound request UUID, text
-`Centro`, public attestation false and an optional two-byte attachment
-`AB`. If this capability must be preserved, identify the approved path
-to an idempotent private draft and an exact version-bound submission,
-denying another visitor and all inbox reads. A plain new service already
-has a destination via `report_submit`. It cannot model this pre-submit
-attachment lifecycle by itself. Do not send bytes in private contact
-metadata, dispatch AI on visitor text, or silently drop this workflow.
-Confirm the disposition with the product and DB owners before retirement.
-No submission was executed.
+At 014 only `api.intake_setting` and `api.report_submit` implement
+visitor intake. A new service name yields one private partial item in
+Segnalazioni after submission. See the [adapter checks](catalogue-adapter.md).
+The existing `app/backend/api/contribute/visitor.py` also handles a private
+draft, optional attachment and development-only analysis before submission.
+The provider's local APP-04 proposal describes a possible successor. Its
+functions are absent at this pin. Preserve these routes and attachments
+until that separate work is decided. Keep bytes out of `p_private` and
+visitor text out of AI. This gap affects that part of APP-04 alone.
 
 ### IMP-06 · prediction provenance
 
@@ -374,44 +368,24 @@ from unauthorized resources, provider exceptions or private descriptors.
 
 ## Checks performed
 
-Use the approved app interpreter, the two pinned repository directories
-as `DB` and `PLAN` and the operator-supplied service file. The optional
-read-only mode requires the exact local file and no other PG environment
-variables. Use the existing importer fixture path for Quick.
+See [014 adapter evidence](catalogue-adapter.md) for reproduction,
+login results, isolated SQL journeys and limits. These independent tests
+do not complete the named acceptance modules.
 
-```sh
-python -B checks/catalogue_preflight.py --provider "$DB" --plan "$PLAN"
-env -i HOME="$HOME" PATH="$PATH" PGSERVICEFILE="$HOME/.local/share/egi/adapter-dd367beb/services.conf" \
-  python -B checks/catalogue_preflight.py --provider "$DB" --plan "$PLAN" --shared-read-only
-python -B -m unittest -v tests.test_catalogue_preflight tests.test_departures_oracle
-python -B -m unittest -v checks.transport_isolation
-```
-
-- Provider read-only source checks `scripts/transition.py --workspace`
+- Previous provider source checks `scripts/transition.py --workspace`
   and `scripts/handoff.py --workspace` confirmed 423 historical samples
-  and 18 scenario mappings. These checks do not execute the journeys.
-- [Preflight](../../checks/catalogue_preflight.py) matched 124 backlog
-  signatures, defaults, result types and groups. Three entries are
-  operator-only (`ai_configure`, `ai_reconcile`, `role_audit`). All six
-  services matched the designated Unix socket, `egi_adapter`, port 55438,
-  `dev_<profile>` session and current login, null server address and
-  read-only transactions. With restricted roles use the libpq host for
-  the socket. Reading the server socket setting raised `42501` on the
-  broker. All 150 signatures and effective execute privileges matched
-  per profile (broker 6, editor 107, worker 5, intake 2, Map 17,
-  transport 3). No application rows, accounts or resource grants tested.
+  and 18 scenario mappings on 013. These checks do not execute the journeys.
 - At the app pin in an isolated checkout, `tests.test_departures` passed
   9, `tests.test_transport` 16 and `tests.test_map_readiness` 5. The last
-  uses simulated readers. The new comparison and SQLite controls passed
-  seven tests including all 36 responses. These establish reference behavior.
+  uses simulated readers. `python -B -m unittest -v tests.test_departures_oracle`
+  checks all 36 SQLite reference responses.
 - [Isolation probes](../../checks/transport_isolation.py) reproduce
-  **three failures** on the unchanged transport code. With the same
-  edition key, the second root returns `#AABBCC` instead of `#010203`.
+  **three failures** on the unchanged transport code. Run
+  `python -B -m unittest -v checks.transport_isolation`. With the same edition key, the second root returns `#AABBCC` instead of `#010203`.
   Equal mtimes return 14 minutes instead of 15 across roots and 14
   instead of 17 on same-root replacement. With one missing root the
   combined reader also reported `available` without identifying the loss.
   Carry the probes into the native APP-06 suite. These failures remain open.
-- Quick passed 329 checks, with 513 Python cases passed and 39 excluded
-  by profile. This is separate from the failing isolation probes. Complete,
-  Integration, SQL write suites, benchmarks, browser cutover and recovery
-  have not run for this candidate. No APP ticket is accepted.
+- Complete, Integration, the seven ticket acceptance modules, benchmarks,
+  browser cutover and recovery have not run for this candidate. No APP
+  ticket is accepted.
