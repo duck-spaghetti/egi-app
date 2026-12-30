@@ -95,17 +95,13 @@ results. The app has independently exercised the rights and registry SQL
 boundary with synthetic partners. The app has not run the producer or a
 joint handoff rehearsal.
 
-The importer case `test_backup_copies_and_closed_restore_attestation`
-asserts the following refusal. On a synthetic 014 restore the registered
-`egi_evidence_backup` login first attests successfully. After a committed
-`api.restore_close(backup_uuid, nonce_uuid, head_digest, now() + interval '20 minutes')`,
-the same login in a fresh read-only transaction receives `42501` on
-`SELECT * FROM api.adapter_baseline()`. A passing reproduction leaves
-`restore_open` untested. The database owner needs to define how the
-bound recovery operator can attest the exact chain while closed. Keep
-ordinary logins denied. Recheck the agreed pin with both consumers and
-require the missing reopen, failure, second restore and rights evidence
-from IMP-03. No bypass or app backup login.
+The [database handoff](catalogue-recovery-handoff.md) pairs the importer's
+restored-dump case with a separate app fixture reproduction. On 014 the
+registered backup operator gets `42501` on the first `access.member` check
+in `api.adapter_baseline()` after the `restore_close` commit. The provider
+needs to specify how the operator can attest while closed. Keep all six
+app services denied until recovery is verified. Await the importer’s
+reopen and second restore results before joint acceptance.
 
 ### Visitor contributions
 
