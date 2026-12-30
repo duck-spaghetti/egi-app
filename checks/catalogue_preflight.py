@@ -12,7 +12,9 @@ import psycopg
 if __name__ == "__main__" and not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from app.backend.db.catalogue import EXECUTIONS, PROVIDER, Target, Unavailable
+from app.backend.db.catalogue import (
+    API_SIZE, BASELINE, EXECUTIONS, PROVIDER, Target, Unavailable, require_signatures,
+)
 
 
 PLAN = "487bdb618aa05b651d76ff75d4df5132767ae72a"
@@ -31,16 +33,19 @@ def pinned(repo, branch, revision, path):
 
 def dictionary(provider, plan):
     """Check all ticket signatures, return types and grants against the provider dictionary."""
-    raw = pinned(provider, "ms/database-modules", PROVIDER, "docs/database/inventory/inventory.json")
+    raw = pinned(provider, "ms/visitor-contributions", PROVIDER, "docs/database/inventory/inventory.json")
     expected = {}
     for key, entry in json.loads(raw)["objects"].items():
         if key.startswith("routine:api."):
             name = key.split("(")[0].removeprefix("routine:api.")
+            if name in expected:
+                raise ValueError(f"Unexpected overload of api.{name}")
             roles = {group.removeprefix("egi_") for group, privilege, _ in entry["acl"]
                      if privilege == "EXECUTE" and group != "egi_core_owner"}
             expected[name] = entry["arguments"], entry["result"], roles
-    if len(expected) != 151:
+    if len(expected) != API_SIZE:
         raise ValueError("Unexpected provider API size")
+    require_signatures((name, args, result) for name, (args, result, _) in expected.items())
 
     backlog = pinned(plan, "ms/database-inventory-spec", PLAN, "docs/specs/app-tickets.md")
     seen = set()
@@ -63,7 +68,7 @@ def dictionary(provider, plan):
     for profile, allowed in EXECUTIONS.items():
         if allowed != {name for name, (_, _, roles) in expected.items() if profile in roles}:
             raise ValueError(f"Check executable routines for {profile}")
-    print(f"Source only: {len(seen)} ticket signatures plus attestation checked against {len(expected)} routines")
+    print(f"Source only: {len(seen)} ticket signatures and six grant lists checked against {len(expected)} routines")
     return expected
 
 
@@ -107,7 +112,7 @@ def main():
         for profile in EXECUTIONS:
             try:
                 allowed = inspect_profile(profile, expected)
-                print(f"{profile}: baseline verified, {allowed} executable")
+                print(f"{profile}: {BASELINE[1]} verified, {allowed} executable")
             except (Unavailable, ValueError, psycopg.Error) as error:
                 reason = error.sqlstate if isinstance(error, psycopg.Error) else str(error)
                 print(f"{profile}: disabled ({reason or 'metadata error'})")

@@ -1,6 +1,7 @@
 """Disposable catalogue tests only. Provisioning never uses the persistent service file."""
 
 from contextlib import contextmanager
+from dataclasses import replace
 import getpass
 import json
 import sys
@@ -11,7 +12,7 @@ import tarfile
 
 import psycopg
 
-from app.backend.db.catalogue import EXECUTIONS, PROVIDER, Target, require_baseline
+from app.backend.db.catalogue import BASELINE, EXECUTIONS, PROVIDER, Target, require_baseline
 from checks.catalogue_preflight import dictionary
 from scripts.devchecks.resources import OwnedCluster
 
@@ -21,7 +22,7 @@ PG = Path(os.environ.get("EGI_PG_BIN", "/Library/PostgreSQL/18/bin"))
 PORT = 55437
 DATABASE = "egi_app_trial"
 MACHINES = ("map_reader", "transport_reader", "intake", "ai_worker", "importer",
-            "evidence_writer", "evidence_backup", "maintenance")
+            "evidence_writer", "reference_writer", "transport_loader", "evidence_backup", "maintenance")
 
 
 def source_tree(provider, folder):
@@ -37,6 +38,9 @@ def source_tree(provider, folder):
 PARTNER_SQL = {
     "original": ("evidence_writer", "SELECT api.evidence_begin(%s,%s,%s::jsonb)"),
     "receipt": ("evidence_writer", "SELECT api.evidence_finish(%s,%s::jsonb)"),
+    "backup": ("evidence_backup", "SELECT api.backup_begin(clock_timestamp()+interval '1 day')"),
+    "close": ("evidence_backup", "SELECT api.restore_close(%s,%s,%s,clock_timestamp()+interval '20 minutes')"),
+    "attest_recovery": ("evidence_backup", None),
     "export": ("evidence_backup", "SELECT api.registry_export()"),
     "ack": ("evidence_backup", "SELECT api.registry_ack(%s,%s)"),
     "configure": ("maintenance", "SELECT api.ai_configure(%s,%s,'fixture',%s::jsonb,true)"),
@@ -79,26 +83,64 @@ class Trial:
             raise RuntimeError("Disposable provisioning failed")
         return result.stdout.strip()
 
+    def check_database(self):
+        """Restrict structural fixture commands to this cluster and its selected test database."""
+        if self.sql("SELECT current_database(), current_setting('port'), inet_server_addr() IS NULL,"
+                    " current_setting('unix_socket_directories');") != f"{self.target.database}|{PORT}|t|{self.path}":
+            raise RuntimeError("Unexpected disposable cluster")
+
+    def sqitch(self, *step):
+        """Use the operator's disposable service for one Sqitch step."""
+        self.check_database()
+        subprocess.run([os.environ["EGI_SQITCH"], *step, "--db-client", PG / "psql",
+                        f"db:pg:{self.target.database}"], env=self.environment, cwd=self.source,
+                       stdout=subprocess.DEVNULL, check=True, timeout=180)
+
     def deploy(self, native=False, *, through=None):
         """Deploy the real Sqitch project or its registry-free negative control."""
-        if self.sql("SELECT current_database(), current_setting('port'), inet_server_addr() IS NULL,"
-                    " current_setting('unix_socket_directories');") != f"{DATABASE}|{PORT}|t|{self.path}":
-            raise RuntimeError("Unexpected disposable cluster")
         if native:
+            self.check_database()
             plan = (self.source / "sqitch.plan").read_text().splitlines()
             changes = [line.split()[0] for line in plan if line[:3].isdigit()]
             self.sql("".join(f"\\i deploy/{name}.sql\n" for name in changes))
         else:
             until = ["--to", through] if through else []
-            for step in (["deploy", "--verify", *until], ["verify", *until]):
-                subprocess.run([os.environ["EGI_SQITCH"], *step, "--db-client", PG / "psql",
-                                f"db:pg:{DATABASE}"], env=self.environment, cwd=self.source,
-                               stdout=subprocess.DEVNULL, check=True, timeout=180)
+            self.sqitch("deploy", "--verify", *until)
+            self.sqitch("verify", *until)
+
+    def restore_prefix(self):
+        """Verify and copy the synthetic 014 installation offline, then restore database ACLs."""
+        self.sqitch("verify", "--to", "014_adapter_baseline")
+        archive = self.path / "prefix.dump"
+        subprocess.run([PG / "pg_dump", "-w", "-Fc", "-f", archive, "service=setup"],
+                       env=self.environment, check=True, timeout=90)
+        self.restore_dump(archive, "egi_prefix_copy")
+        self.sqitch("verify", "--to", "014_adapter_baseline")
+
+    def restore_dump(self, archive, copy):
+        """Restore only the owned dump into a new private database with limited database rights."""
+        self.check_database()
+        if (copy not in {"egi_prefix_copy", "egi_recovered"} or not archive.resolve().is_relative_to(self.path)
+                or self.target.database != DATABASE):
+            raise RuntimeError("Invalid trial copy")
+        self.sql(f"CREATE DATABASE {copy} TEMPLATE template0;")
+        # No client is running. Switch only the fixture files in the private directory.
+        for services in (self.operator, self.target.services):
+            services.write_text(services.read_text().replace(f"dbname={DATABASE}\n", f"dbname={copy}\n"))
+        self.target = replace(self.target, database=copy)
+        self.check_database()
+        self.sql(f"REVOKE TEMPORARY, CREATE ON DATABASE {copy} FROM PUBLIC;")
+        subprocess.run([PG / "pg_restore", "-w", "--exit-on-error", "--single-transaction",
+                        "--dbname=service=setup", archive], env=self.environment, check=True, timeout=90)
+        if self.sql("SELECT bool_and(has_database_privilege(rolname,current_database(),'CONNECT')"
+                    " AND NOT has_database_privilege(rolname,current_database(),'CREATE,TEMPORARY'))"
+                    " FROM pg_catalog.pg_roles WHERE rolname LIKE 'dev_%';") != "t":
+            raise RuntimeError("Unsafe copy privileges")
 
     def later_change(self):
         """Install a harmless extra change only in the disposable archive and its registry."""
         name = "app_negative_control"
-        subprocess.run([os.environ["EGI_SQITCH"], "add", name, "-r", "014_adapter_baseline",
+        subprocess.run([os.environ["EGI_SQITCH"], "add", name, "-r", BASELINE[1],
                         "--without", "deploy", "--without", "revert", "--without", "verify",
                         "-n", "Check refusal of future registries"], env=self.environment,
                        cwd=self.source, stdout=subprocess.DEVNULL, check=True, timeout=30)
@@ -168,4 +210,7 @@ if __name__ == "__main__":
             result = db.execute("SELECT * FROM api.adapter_baseline()")
             require_baseline(((col.name, col.type_code) for col in result.description), result.fetchall())
         values = json.load(sys.stdin)
-        print(json.dumps(db.execute(statement, values).fetchone()[0], default=str))
+        if statement is None:
+            print(json.dumps(True))
+        else:
+            print(json.dumps(db.execute(statement, values).fetchone()[0], default=str))

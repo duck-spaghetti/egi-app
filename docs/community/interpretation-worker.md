@@ -1,6 +1,6 @@
 # Durable interpretation worker
 
-The [014 worker adapter rehearsal](../development/catalogue-adapter.md#worker-and-segnalazioni)
+The [016 worker adapter rehearsal](../development/catalogue-adapter.md#worker-and-segnalazioni)
 uses a separate `ai_worker` login. Its lease and cost tests run independently
 of the installed worker described below.
 

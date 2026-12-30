@@ -2,6 +2,8 @@
 
 from contextlib import contextmanager
 from dataclasses import dataclass
+import hashlib
+import json
 import os
 from pathlib import Path
 
@@ -9,8 +11,11 @@ import psycopg
 from psycopg.pq import TransactionStatus
 
 
-PROVIDER = "44b01d91d94f27ec939429587a4f05fce28900f0"
-BASELINE = ("egi_catalogue", "014_adapter_baseline", "6cb9cee01d76ee50eef7bd652f1a796a69cbf3b6")
+PROVIDER = "916132c494006059f679ee4766a9393dad32ac12"
+BASELINE = ("egi_catalogue", "016_visitor_contributions", "1d3502181654b935a7c12d9d74713369f36e1748")
+API_SIZE = 163
+# Derived from the pinned SQL inventory and checked again by checks/catalogue_preflight.py.
+SIGNATURES_SHA256 = "ddc0fd32a73c78dd9ba50e591376a37c667b4cfeb6d955d751d6d556b35d52ce"
 COLUMNS = (("project", 25), ("terminal_change", 25), ("change_id", 25))  # PostgreSQL text OID
 # Expected effective grants from the pinned dictionary. An equal number of
 # different grants must fail even when the immediate operation is still allowed.
@@ -37,14 +42,16 @@ EXECUTIONS = {
         report_action report_detail report_inbox report_relocate report_submit revise_listing revoke_session
         service_area set_grants source_admit source_list source_register sync_history territories
         territory_save translation_propose translation_publish translation_review translation_worklist
-        verify_listing verify_session visibility_set vocabulary_axes vocabulary_mapping vocabulary_terms
+        verify_listing verify_session visibility_set
+        visitor_admit visitor_configure visitor_evidence visitor_policy visitor_route
+        vocabulary_axes vocabulary_mapping vocabulary_terms
         withdraw_listing withdrawal_status
     """.split()),
     "ai_worker": frozenset("""
         adapter_baseline ai_claim ai_dispatch ai_fail ai_finish ai_heartbeat
     """.split()),
     "intake": frozenset("""
-        adapter_baseline intake_setting report_submit
+        adapter_baseline intake_setting report_submit visitor_policy visitor_status visitor_submit
     """.split()),
     "map_reader": frozenset("""
         adapter_baseline address_lookup address_status address_suggest catalogue_check catalogue_detail
@@ -59,6 +66,13 @@ EXECUTIONS = {
 
 class Unavailable(Exception):
     """Expose only the preflight failure class, never connection parameters or SQL details."""
+
+
+def require_signatures(signatures):
+    """Check all routine names, arguments including defaults, and results regardless of row order."""
+    canonical = json.dumps(sorted(signatures), separators=(",", ":")).encode()
+    if hashlib.sha256(canonical).hexdigest() != SIGNATURES_SHA256:
+        raise Unavailable("wrong_signatures")
 
 
 def require_baseline(columns, rows):
@@ -117,15 +131,16 @@ class Target:
                 result = db.execute("SELECT * FROM api.adapter_baseline()")
                 require_baseline(((col.name, col.type_code) for col in result.description), result.fetchall())
                 permissions = db.execute("""
-                    SELECT p.proname, has_function_privilege(p.oid, 'EXECUTE'),
+                    SELECT p.proname, pg_get_function_arguments(p.oid), pg_get_function_result(p.oid),
+                           has_function_privilege(p.oid, 'EXECUTE'),
                            has_function_privilege(%s::name, p.oid, 'EXECUTE')
                       FROM pg_catalog.pg_proc p JOIN pg_catalog.pg_namespace n ON n.oid=p.pronamespace
                      WHERE n.nspname='api' AND has_schema_privilege(n.oid, 'USAGE')
                 """, (f"egi_{profile}",)).fetchall()
-                allowed = {name for name, granted, _ in permissions if granted}
-                if (len(permissions) != 151 or len({name for name, _, _ in permissions}) != 151
-                        or allowed != EXECUTIONS[profile]
-                        or any(granted != inherited for _, granted, inherited in permissions)
+                require_signatures(row[:3] for row in permissions)
+                allowed = {name for name, _, _, granted, _ in permissions if granted}
+                if (allowed != EXECUTIONS[profile]
+                        or any(granted != inherited for _, _, _, granted, inherited in permissions)
                         or not allowed.issuperset(required)):
                     raise Unavailable("wrong_privileges")
         except psycopg.Error as error:

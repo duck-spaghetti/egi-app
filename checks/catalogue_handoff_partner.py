@@ -1,0 +1,186 @@
+"""Run one isolated producer or recovery step from the selected importer's Git archive."""
+
+from datetime import datetime, timedelta, timezone
+import hashlib
+from io import BytesIO
+import json
+import os
+from pathlib import Path
+import secrets
+import subprocess
+import sys
+import tempfile
+from uuid import uuid4
+
+import psycopg
+
+
+def require(condition):
+    """Stop the disposable run on inconsistent evidence, without logging its contents."""
+    if not condition:
+        raise RuntimeError("Handoff invariant failed")
+
+
+def deliver(target, archive, source, prep):
+    """Commit two originals, their sealed selectors and a separately verified extraction."""
+    from sync.baseline import session
+    from sync.baseline_evidence import Editions
+
+    editions = Editions(target)
+    with session("importer", target) as db:
+        run = db.execute("SELECT api.preparation_run(%s,%s,'fixture','1','{}','{}')->>'run_id'",
+                         (prep, uuid4())).fetchone()[0]
+    delivery = str(uuid4())
+    members = []
+    for fmt, name, data, media, value in (
+        ("csv", "locations", b'1,"A,B"', "text/csv", "A,B"),
+        ("json", "schools", '[{"name":"Caffè"}]'.encode(), "application/json", "Caffè"),
+    ):
+        key = uuid4()
+        edition = dict(delivery=delivery, member=name, format=fmt, encoding="UTF8")
+        original = archive.acquire(source, key, name, BytesIO(data), media, edition=edition)
+        require(archive.acquire(source, key, name, BytesIO(data), media, edition=edition) == original)
+        acquisition = original["acquisition_id"]
+        with session("importer", target) as db:
+            revision = db.execute("SELECT api.preparation_read(%s)", (prep,)).fetchone()[0]["revision"]
+        start, end = (0, len(data)) if fmt == "csv" else (1, len(data) - 1)
+        record = dict(key=name, start=start, end=end, quote=data[start:end].decode(), facts={"name": value})
+        if fmt == "json":
+            record["path"] = [0]
+        editions.ingest(prep, revision, uuid4(), uuid4(), run, acquisition, data, [record])
+        members.append(dict(key=name, acquisition_id=acquisition, sha256=hashlib.sha256(data).hexdigest(),
+                            run_id=run, count=1))
+    first, second = (member["acquisition_id"] for member in members)
+    operation = archive.start_extraction(source, uuid4(), first, "csv", "1", {})
+    extraction = archive.store(operation, str(source), BytesIO(b"[]"), "application/json", extraction=True)
+    stream = BytesIO()
+    archive.copy(source, first, stream, extraction["extraction_id"])
+    require(stream.getvalue() == b"[]")
+    sealed = editions.seal(prep, source, delivery, {"scope": "city", "members": members})
+    require(editions.receipts(prep, delivery) == [sealed])
+    return dict(first=first, second=second, extraction=extraction["extraction_id"], delivery=delivery, sealed=sealed)
+
+
+def exercise(root, action, args, target):
+    """Keep the local object fixture, operator service and encrypted snapshots outside app sessions."""
+    from egi_archive.backups import Restic
+    from egi_archive.objects import S3Objects
+    from sync.archive_registry import RegistryChannel
+    from sync.baseline import PROFILES, session
+    from sync.baseline_backup import Backup, Recovery, Registry, verified_copies
+    from sync.baseline_evidence import EvidenceArchive, register_source
+    from tests.test_egi_baseline_archive import FileObjects
+
+    key = root / "key"
+    if action == "register":
+        with key.open("xb") as stream:
+            stream.write(secrets.token_hex(32).encode())
+    secondary = Restic(os.environ["EGI_ARCHIVE_RESTIC"], root / "secondary", key)
+    disk = FileObjects(root / "objects")
+    originals = S3Objects(disk, "originals", "local-test")
+    extractions = S3Objects(disk, "extractions", "local-test")
+    channel = RegistryChannel(disk, "registry", secondary, root)
+    registry = Registry(target, channel)
+    recovery = Recovery(target, channel)
+    if action == "register":
+        for profile in PROFILES:
+            with session(profile, target):
+                pass
+        secondary.init()
+        request = uuid4()
+        body = {"name": "Handoff", "source_kind": "text"}
+        source = register_source(target, request, body)
+        require(register_source(target, request, body) == source)
+        return source
+    if action == "deliver":
+        return deliver(target, EvidenceArchive(target, originals, extractions), *args)
+    if action == "fence":
+        nonce, etag = channel.fence()
+        require(channel.pending() == (nonce, etag))
+        return nonce
+    if action == "reconcile":
+        nonce, committed = args
+        require(channel.pending()[0] == nonce)
+        result = registry.reconcile()
+        require(result["nonce"] == (nonce if committed else None))
+        require(registry.export()["nonce"] is None and channel.latest_verified()[0] == result)
+        return True
+    if action == "suppress":
+        def suppress(db):
+            """Apply one suppression as the authorized writer."""
+            db.execute("SELECT api.evidence_suppress(%s,%s,'Withdrawn')", args)
+
+        registry.mutate(lambda: session("evidence_writer", target), suppress)
+        return True
+    if action == "check_rollback":
+        stream = BytesIO()
+        EvidenceArchive(target, originals, extractions).copy(*args, stream)
+        require(stream.getvalue() == b'1,"A,B"')
+        return True
+    if action == "denied":
+        with session("importer", target) as db:
+            try:
+                db.execute("SELECT api.evidence_read(%s,%s)", args)
+            except psycopg.errors.InsufficientPrivilege:
+                return True
+        raise RuntimeError("Revoked evidence visible")
+    if action == "snapshot":
+        def dump(snapshot, path):
+            """Export the frozen snapshot with just the private structural service."""
+            subprocess.run([os.environ["EGI_PG_BIN"] + "/pg_dump", "-w", "-Fc", f"--snapshot={snapshot}",
+                            "-f", path, "service=setup"], check=True, timeout=90)
+
+        stores = {(s.region, s.bucket): s for s in (originals, extractions)}
+        manifest, receipt = Backup(target, stores, secondary, root).create(
+            datetime.now(timezone.utc) + timedelta(days=1), dump)
+        require(len(manifest["contents"]) >= 2)
+        secondary.restore(receipt, root / "verified")
+        payload, = (root / "verified").rglob("database.dump")
+        require(json.loads(payload.with_name("manifest.json").read_text()) == manifest)
+        (root / "receipt").write_text(receipt)
+        return True
+    receipt = (root / "receipt").read_text()
+    payload, = (root / "verified").rglob("database.dump")
+    manifest = json.loads(payload.with_name("manifest.json").read_text())
+    if action == "close":
+        recovery.close(manifest["backup_id"], datetime.now(timezone.utc) + timedelta(minutes=20))
+        return True
+    if action != "release":
+        raise ValueError("Invalid trial operation")
+    lease = channel.current_restore(manifest["backup_id"])
+    _, copies = verified_copies(manifest, payload.with_name("contents"), tempfile.mkdtemp(dir=root))
+    result = recovery.open(lease, manifest, receipt, copies)
+    require(result["revoked"] > 0 and result["suppressed"] > 0 and result["quarantined"] > 0)
+    require(result["verified_copies"] == len(manifest["contents"]))
+    # finish verifies the independent head, acknowledges it, audits as maintenance, then releases the lock.
+    verified = recovery.finish(lease)
+    require(channel.latest_verified()[0] == verified and registry.export()["nonce"] is None)
+    require(verified["registry"]["high"] == result["registry_high"])
+    return {key: result[key] for key in ("revoked", "suppressed", "quarantined", "verified_copies")}
+
+
+def main():
+    """Restrict execution to an owned, socket-only fixture and its extracted producer archive."""
+    os.umask(0o077)
+    directory = Path.cwd()
+    socket = directory.parent
+    record = json.loads((socket / "resource.json").read_text())
+    require(record["phase"] == "running" and record["path"] == str(socket)
+            and record["inode"] == socket.stat().st_ino and record["uid"] == os.getuid())
+    require(directory.name == "producer" and Path(os.environ["PGSERVICEFILE"]) == socket / "operator.conf")
+    sys.path.insert(0, str(directory))
+    from sync import baseline
+    from egi_archive import backups
+
+    require(all(Path(module.__file__).is_relative_to(directory) for module in (baseline, backups)))
+    request = json.load(sys.stdin)
+    require(request["provider"] == baseline.PROVIDER_REVISION and tuple(request["pin"]) == baseline.BASELINE)
+    action = request["action"]
+    restored = action in ("close", "release") or (action == "denied" and request["restored"])
+    target = baseline.Target(socket, 55437, "egi_recovered" if restored else "egi_app_trial")
+    result = exercise(socket / "archive", action, request["args"], target)
+    print(json.dumps(result, default=str))
+
+
+if __name__ == "__main__":
+    main()

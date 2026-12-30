@@ -2,7 +2,13 @@
 
 30 December 2026 · IMP-03 → APP-01 · [Port record](catalogue-port.md) · [App checks](catalogue-adapter.md)
 
-**Decision requested.** Define how the registered backup operator can
+**Historical 014 reproduction.** The provider fixed operator attestation in
+015 and the active 016 pin supersedes the request and instructions below.
+See the [current 016 rehearsal](catalogue-adapter.md#isolated-handoff) and
+[provider and importer revisions](catalogue-port.md#revision-and-ownership-record).
+Never use the historical pin to connect to the upgraded endpoint.
+
+**Original decision request.** Define how the registered backup operator can
 verify the exact Sqitch chain in a fresh read-only transaction while a
 restore is closed. Keep ordinary consumers denied. The app reproduced
 the importer's `42501` on 014 and located the first failing SQL statement.

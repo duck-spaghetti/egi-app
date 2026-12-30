@@ -2,7 +2,7 @@
 
 import asyncio
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 from dataclasses import replace
 import hashlib
 import json
@@ -18,12 +18,12 @@ import psycopg
 import pyotp
 from psycopg.types.json import Jsonb
 
-from app.backend.api.community.catalogue_reports import Reports
+from app.backend.api.community.catalogue_reports import Reports, VisitorRequest
 from app.backend.api.moderation import auth
 from app.backend.api.moderation.catalogue_access import Broker, Grants, deactivate, replace_grants
 from app.backend.api.moderation.oidc import Oidc, OidcRefused
 from app.backend.api.preparations.interpretation.catalogue_queue import CatalogueQueue
-from app.backend.db.catalogue import EXECUTIONS, Unavailable
+from app.backend.db.catalogue import EXECUTIONS, Unavailable, require_signatures
 from checks.catalogue_fixture import trial
 from checks.catalogue_preflight import inspect_profile
 from tests.test_moderation_oidc import CLIENT, ISSUER, Provider
@@ -38,16 +38,26 @@ def refused(test, code="42501"):
 
 
 class RegistryTests(unittest.TestCase):
-    """Only enable work with a registered, exact 014 chain and an eligible login."""
+    """Only enable work with a registered, exact 016 chain and an eligible login."""
 
     def test_upgrade(self):
-        """Reject 013, an absent schema and any later real Sqitch change."""
+        """Reject old pins, upgrade a disconnected 014 copy and refuse a future change."""
         with trial(upgrade=True) as (fixture, expected):
             target = fixture.target
             for role in EXECUTIONS:
                 with self.subTest(role=role), self.assertRaisesRegex(Unavailable, "^42883$"):
                     with target.transaction(role):
                         self.fail("Entered the work transaction on 013")
+            fixture.deploy(through="014_adapter_baseline")
+            for role in EXECUTIONS:
+                with self.subTest(role=role, prefix=14), self.assertRaisesRegex(Unavailable, "^baseline_mismatch$"):
+                    inspect_profile(role, expected, target)
+            fixture.restore_prefix()
+            target = fixture.target
+            fixture.deploy(through="015_recovery_attestation")
+            for role in EXECUTIONS:
+                with self.subTest(role=role, prefix=15), self.assertRaisesRegex(Unavailable, "^baseline_mismatch$"):
+                    inspect_profile(role, expected, target)
             fixture.deploy()
             for role, allowed in EXECUTIONS.items():
                 self.assertEqual(inspect_profile(role, expected, target), len(allowed))
@@ -66,7 +76,30 @@ class RegistryTests(unittest.TestCase):
             for role in EXECUTIONS:
                 with self.subTest(role=role), self.assertRaisesRegex(Unavailable, "^0A000$"):
                     with target.transaction(role):
-                        self.fail("Entered the work transaction after 014")
+                        self.fail("Entered the work transaction after 016")
+
+    def test_closed_recovery(self):
+        """Deny all six services on both new and previously attested connections after closure."""
+        with trial() as (fixture, expected), ExitStack() as stack:
+            target = fixture.target
+            idle = {}
+            for role, allowed in EXECUTIONS.items():
+                self.assertEqual(inspect_profile(role, expected, target), len(allowed))
+                idle[role] = stack.enter_context(psycopg.connect(target.service(role, os.environ)))
+                target.attest(idle[role], role)
+
+            # Only the disposable partner process may close this synthetic target.
+            backup = fixture.operator_call("backup")
+            head = fixture.operator_call("export")
+            self.assertIsNone(head["nonce"])
+            fixture.operator_call("close", backup, uuid4(), head["digest"])
+            self.assertIs(fixture.operator_call("attest_recovery"), True)
+            for role, db in idle.items():
+                with self.subTest(role=role, reuse=True), self.assertRaisesRegex(Unavailable, "^42501$"):
+                    target.attest(db, role)
+                with self.subTest(role=role, reuse=False), self.assertRaisesRegex(Unavailable, "^42501$"):
+                    with target.transaction(role):
+                        self.fail("Consumer work during closed recovery")
 
     def test_native_sql(self):
         """Check all six actual logins, including the two without a machine registration."""
@@ -233,6 +266,15 @@ class CatalogueAdapterTests(unittest.TestCase):
             with self.subTest(role=role):
                 self.assertEqual(inspect_profile(role, self.expected, self.target), len(allowed))
 
+    def test_signature_drift(self):
+        """Refuse a changed default or result even with the correct names and permissions."""
+        rows = [(name, args, result) for name, (args, result, _) in self.expected.items()]
+        require_signatures(reversed(rows))
+        for args, result in (("p_code_digest text DEFAULT NULL::text", "text"), ("p_code_digest text", "jsonb")):
+            changed = [(name, args, result) if name == "visitor_status" else (name, a, r) for name, a, r in rows]
+            with self.assertRaisesRegex(Unavailable, "^wrong_signatures$"):
+                require_signatures(changed)
+
     def test_guard(self):
         """Reject a wrong expected DB, unauthorized operation, mixed group and nested preflight."""
         with self.assertRaisesRegex(Unavailable, "wrong_endpoint"):
@@ -241,6 +283,10 @@ class CatalogueAdapterTests(unittest.TestCase):
         with self.assertRaisesRegex(Unavailable, "wrong_privileges"):
             with self.target.transaction("app_editor", "registry_ack"):
                 self.fail("Backup capability leaked")
+        for call in ("visitor_upload_begin", "visitor_cleanup", "visitor_admit", "ai_request", "report_detail"):
+            with self.subTest(call=call), self.assertRaisesRegex(Unavailable, "^wrong_privileges$"):
+                with self.target.transaction("intake", call):
+                    self.fail("Forbidden visitor operation")
         with self.target.transaction("map_reader", readonly=True) as db:
             with self.assertRaisesRegex(Unavailable, "invalid_preflight"):
                 self.target.attest(db, "map_reader")
@@ -317,6 +363,114 @@ class CatalogueAdapterTests(unittest.TestCase):
             self.assertEqual((item["key"], item["state"], item["body"]), (str(receipt), "partial", {"name": "Centro"}))
         with self.target.transaction("map_reader", "catalogues", snapshot=True, readonly=True) as db:
             self.assertEqual(db.execute("SELECT * FROM api.catalogues()").fetchall(), [])
+
+    def visitor_catalogue(self, slug):
+        """Create a fresh closed destination with its own reserved source and Segnalazioni."""
+        with self.target.editor(self.admin, "catalogue_create") as (db, _):
+            return db.execute("SELECT api.catalogue_create(%s,%s,'Test')", (uuid4(), slug)).fetchone()[0]
+
+    def test_visitor_tracking(self):
+        """Keep a general message private and follow its linked child through review and reopening."""
+        reports = Reports(self.target)
+        catalogue = self.visitor_catalogue("tracked")
+        other = self.visitor_catalogue("foreign")
+        policy = reports.policy(catalogue)
+        for flag in ("enabled", "general", "attachments", "public_ai"):
+            self.assertIs(policy[flag], False)
+        self.assertNotIn("source_id", policy)
+        with self.target.editor(self.admin, "visitor_policy", purpose="read") as (db, _):
+            origins = [db.execute("SELECT api.visitor_policy(%s)->>'source_id'", (cid,)).fetchone()[0]
+                       for cid in (catalogue, other)]
+            self.assertNotEqual(UUID(origins[0]), UUID(origins[1]))
+        request = VisitorRequest()
+        self.assertFalse(request.code in repr(request))
+        self.assertFalse(VisitorRequest().code == request.code)
+        reports.set_enabled(self.admin, catalogue, True, "Open")
+        with refused(self):
+            reports.submit(catalogue, request, "general", text="Sportello")
+        with refused(self):
+            reports.configure(self.other, catalogue, 0, {"general": True}, "Forbidden")
+        for key in ("public_ai", "attachments"):
+            with self.assertRaises(ValueError):
+                reports.configure(self.admin, catalogue, 0, {key: True}, "Unavailable")
+        self.assertEqual(reports.configure(self.admin, catalogue, 0, {"general": True}, "Enable"), 1)
+        with refused(self, "40001"):
+            reports.configure(self.admin, catalogue, 0, {"general": False}, "Stale")
+        contact = {"consent": True, "email": "visitor@example.invalid"}
+        with self.assertRaises(ValueError):
+            reports.submit(catalogue, request, "general", text="Sportello", contact={"email": contact["email"]})
+        with refused(self, "22023"):
+            reports.submit(catalogue, request, "general", urls=("https://user@example.invalid",))
+        with self.assertRaises(ValueError):
+            reports.submit(catalogue, request, "listing", text="Missing version")
+
+        def submit():
+            """Retry the same tracked message with both keys unchanged."""
+            return reports.submit(catalogue, request, "general", text="Sportello",
+                                  urls=("https://example.invalid",), contact=contact)
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            attempts = [pool.submit(submit) for _ in range(2)]
+            report, replay = (attempt.result() for attempt in attempts)
+        self.assertEqual(report, replay)
+        self.assertEqual(reports.status(request.code), "received")
+        with self.assertRaisesRegex(PermissionError, "^receipt_unavailable$"):
+            reports.status(VisitorRequest().code)
+        with refused(self, "40001"):
+            reports.submit(catalogue, request, "general", text="Changed")
+        with refused(self, "40001"):
+            reports.submit(catalogue, replace(request, request_id=uuid4()), "general", text="Other")
+        with refused(self):
+            reports.detail(self.other, catalogue, report)
+        with refused(self):
+            reports.detail(self.admin, other, report)
+        detail = reports.detail(self.admin, catalogue, report)
+        self.assertIsNone(detail["contact"])
+        self.assertIsNone(detail["listing_changed"])
+        self.assertIsNone(detail["visitor_child"])
+        self.assertIsNone(detail["visitor_parent"])
+        self.assertFalse(request.code in json.dumps(detail))
+        self.assertFalse(auth.token_hash(request.code) in json.dumps(detail))
+        self.assertEqual(reports.detail(self.admin, catalogue, report, contact=True)["contact"], contact)
+        self.assertEqual(len(reports.inbox(self.admin, catalogue)), 1)
+        key = uuid4()
+        route = (self.admin, catalogue, report, detail["revision"], key, "Centro", "Reviewed")
+        child = reports.route_service(*route)
+        self.assertEqual(child, reports.route_service(*route))
+        self.assertEqual(reports.detail(self.admin, catalogue, report)["visitor_child"], str(child))
+        linked = reports.detail(self.admin, catalogue, child)
+        self.assertEqual(linked["visitor_parent"], str(report))
+        self.assertEqual(reports.status(request.code), "reviewing")
+        for revision, action, state in ((0, "dismiss", "archived"), (1, "reopen", "reviewing")):
+            with self.target.editor(self.admin, "report_action") as (db, _):
+                db.execute("SELECT api.report_action(%s,%s,%s,%s,%s,'Review')",
+                           (catalogue, child, linked["entries"][0]["entry_id"], revision, action))
+            self.assertEqual(reports.status(request.code), state)
+        with self.target.transaction("map_reader", "catalogues", snapshot=True) as db:
+            self.assertEqual(db.execute("SELECT * FROM api.catalogues()").fetchall(), [])
+
+    def test_visitor_limits(self):
+        """Check status without publication, shared quotas, receipt replay and intake closure."""
+        reports = Reports(self.target)
+        catalogue = self.visitor_catalogue("limited")
+        reports.configure(self.admin, catalogue, 0, {"general": True, "reports_hour": 2}, "Limits")
+        reports.set_enabled(self.admin, catalogue, True, "Open")
+        first, second = VisitorRequest(), VisitorRequest()
+        report = reports.submit(catalogue, first, "general", text="Centro")
+        entry = reports.detail(self.admin, catalogue, report)["entries"][0]["entry_id"]
+        with self.target.editor(self.admin, "report_action") as (db, _):
+            db.execute("SELECT api.report_action(%s,%s,%s,0,'resolve','Useful')", (catalogue, report, entry))
+        self.assertEqual(reports.status(first.code), "accepted")
+        new = reports.submit(catalogue, second, "new_service", name="Centro")
+        self.assertEqual(reports.status(second.code), "received")
+        with refused(self, "54000"):
+            reports.new_service(catalogue, uuid4(), "Closed by quota")
+        self.assertEqual(new, reports.submit(catalogue, second, "new_service", name="Centro"))
+        reports.set_enabled(self.admin, catalogue, False, "Close")
+        with refused(self):
+            reports.submit(catalogue, VisitorRequest(), "new_service", name="New")
+        self.assertEqual(new, reports.submit(catalogue, second, "new_service", name="Centro"))
+        self.assertEqual(reports.status(first.code), "accepted")
 
     def source(self, text):
         """Acquire real SQL evidence via separately provisioned synthetic partner transactions."""

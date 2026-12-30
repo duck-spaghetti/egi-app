@@ -18,6 +18,28 @@ class AttestationTests(unittest.TestCase):
             with self.subTest(rows=rows), self.assertRaises(Unavailable):
                 require_baseline(COLUMNS, rows)
 
+    def test_only_016(self):
+        """Neither of the previous genuine tuples may enable the upgraded consumer."""
+        self.assertEqual(BASELINE, ("egi_catalogue", "016_visitor_contributions",
+                                    "1d3502181654b935a7c12d9d74713369f36e1748"))
+        for change, change_id in (("014_adapter_baseline", "6cb9cee01d76ee50eef7bd652f1a796a69cbf3b6"),
+                                  ("015_recovery_attestation", "9826cd93100baf9eb43b7cbc0e5559cb6c0e49eb")):
+            with self.subTest(change=change), self.assertRaises(Unavailable):
+                require_baseline(COLUMNS, [("egi_catalogue", change, change_id)])
+
+    def test_grants(self):
+        """Keep tracking, editorial decisions and operational work on separate profiles."""
+        self.assertEqual({name: len(grants) for name, grants in EXECUTIONS.items()}, {
+            "session_broker": 7, "app_editor": 113, "map_reader": 18,
+            "intake": 6, "ai_worker": 6, "transport_reader": 4,
+        })
+        visitor = {"intake": {"visitor_policy", "visitor_status", "visitor_submit"},
+                   "app_editor": {"visitor_policy", "visitor_configure", "visitor_route",
+                                  "visitor_evidence", "visitor_admit"}}
+        for role, grants in EXECUTIONS.items():
+            self.assertEqual({name for name in grants if name.startswith("visitor_")}, visitor.get(role, set()))
+            self.assertTrue(grants.isdisjoint({"registry_export", "registry_ack", "restore_close", "restore_open"}))
+
     def test_columns(self):
         """Reject wrong labels, order or wire types even for equal Python values."""
         for cols in (COLUMNS[::-1], COLUMNS[:-1], (("project", 1043), *COLUMNS[1:])):

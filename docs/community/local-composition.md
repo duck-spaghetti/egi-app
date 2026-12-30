@@ -1,6 +1,6 @@
 # Local Community composition and management
 
-The [014 session rehearsal](../development/catalogue-adapter.md#sessions-and-grants)
+The [016 session rehearsal](../development/catalogue-adapter.md#sessions-and-grants)
 uses separate broker and editor services on disposable targets. The current
 local setup below still requires its original schema.
 
