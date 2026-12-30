@@ -235,3 +235,23 @@ body[data-unified] .topbar form{margin:0}
  #editorial :is(select,input){max-width:100%}
  #editorial .row{flex-wrap:wrap}
 }
+
+/* Private previews keep the literal document and the editable form visually distinct. */
+dialog.doc-dialog{width:min(820px,96vw);max-width:96vw;max-height:90dvh;overflow:auto}
+.doc-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px 22px;margin-top:16px}
+.doc-fields label{min-width:0;font-size:14px;font-weight:650}
+.doc-fields label:not(.row){display:flex;flex-direction:column;gap:4px}
+.doc-fields :is(input:not([type=checkbox]),textarea,select){width:100%;margin:0;font-weight:400}
+.doc-fields label small{font-weight:450;overflow-wrap:anywhere}
+.doc-fields .wide{grid-column:1/-1}
+.doc-dialog .source-preview{max-height:24dvh;overflow:auto;border:1px solid var(--line);border-radius:8px;margin:12px 0}
+.doc-dialog .source-preview table{width:100%;border-collapse:collapse;font-size:13px}
+.doc-dialog .source-preview :is(th,td){white-space:pre;padding:7px 10px;text-align:left;border-bottom:1px solid var(--line)}
+.doc-dialog .source-preview th{position:sticky;top:0;background:#eeeae0}
+.doc-dialog blockquote{margin:8px 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.sheet.reviewed .tools{overflow-x:auto}
+@media(max-width:650px){
+ .doc-fields{grid-template-columns:minmax(0,1fr)}
+ .doc-fields .actions{flex-wrap:wrap}
+ .reviewed .sheetTop h1{overflow-wrap:anywhere}
+}

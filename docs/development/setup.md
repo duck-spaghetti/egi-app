@@ -119,6 +119,22 @@ This first form handles Italian online services. Physical sites, arbitrary
 file imports and opening a standalone worksheet from a receipt still need
 their respective parity checks.
 
+Use `--samples` instead to prepare three synthetic originals with the
+[separate producer and verified storage wheel](catalogue-adapter.md#documentary-worksheet-rehearsal).
+It includes the private Roma example. After login, choose **Nuova preparazione**
+and select [Roma-demo.csv](../../tests/fixtures/worksheet/Roma-demo.csv)
+under **Riprendi da un file già acquisito**. Only a local fingerprint
+is compared. Open the recognized sheet, choose **Associa colonne**, verify
+the sample and choose **Prepara schede**. Click the eye on each of the
+first two rows, review the source, supply a reason and confirm the offer.
+To correct Mensa Aurora use Via del Corso 22, Roma. Reopen its eye to
+record and evaluate a synthetic manual position. Keep the remaining
+two rows private. Use **Salva versione**, **Cataloghi**, select Roma and
+**Aggiungi pronte** on the row for Roma-demo.csv. Continue as above.
+Use **Riepilogo** for versions, history, sources and original download.
+This path recognizes previously acquired files. A new arbitrary file
+is never sent to an importer from the web process.
+
 This command owns one disposable synthetic catalogue. It never uses the
 shared adapter. Stopping it removes the trial database. Use no personal
 or production data. To verify a full web process restart against the same

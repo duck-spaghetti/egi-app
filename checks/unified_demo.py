@@ -15,6 +15,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", type=int, default=55149)
     parser.add_argument("--example", action="store_true", help="Create an unpublished synthetic Roma catalogue")
+    parser.add_argument("--samples", action="store_true", help="Prepare reviewed CSV and JSON fixtures and Roma")
     args = parser.parse_args()
     if not 1024 <= args.port <= 65535:
         parser.error("Choose an unprivileged loopback port")
@@ -23,10 +24,16 @@ def main():
         parser.error("Password troppo breve")
     print("Preparazione del database temporaneo. Alla chiusura i dati di prova verranno eliminati.")
     with installation(password=password) as site:
-        if args.example:
+        overrides = {}
+        if args.example or args.samples:
             site.example()
             print("Catalogo di prova Roma pronto in Community. Nessun servizio pubblicato.")
-        app = create_app(site.configuration())
+        if args.samples:
+            from checks.worksheet_fixture import originals, stores
+            overrides["preparation_storage"] = stores(site.fixture.path)
+            originals(site)
+            print("Tre originali di prova disponibili in Preparazioni. Apri Roma-demo.csv e associa le colonne.")
+        app = create_app(site.configuration(), overrides)
         uvicorn.run(app, host="127.0.0.1", port=args.port, access_log=False, proxy_headers=False)
 
 

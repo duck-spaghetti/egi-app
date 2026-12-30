@@ -95,8 +95,20 @@ def preparation(row, items, events):
     """Build the same authorized library and worksheet summary at the same revision."""
     rows = []
     counts = {}
+    dependencies = set()
+    for service in items:
+        if service["kind"] != "service" or service["state"] == "trash":
+            continue
+        extension = service["body"].get("extensions")
+        document = extension.get("document") if isinstance(extension, dict) else None
+        if not isinstance(document, dict):
+            continue
+        for kind in ("organization", "location"):
+            link = document.get(kind)
+            if isinstance(link, dict) and isinstance(link.get("item_version"), str):
+                dependencies.add((service["key"] + "/" + kind, kind, link["item_version"]))
     for item in items:
-        if item["state"] == "trash":
+        if item["state"] == "trash" or (item["key"], item["kind"], item["item_version"]) in dependencies:
             continue
         state = "ready" if item["state"] == "ready" else "source" if item["kind"] == "record" else "later"
         counts[state] = counts.get(state, 0) + 1
@@ -106,6 +118,27 @@ def preparation(row, items, events):
     return dict(id=row["preparation_id"], displayName=row["title"], source=row["title"],
                 rev=row["revision"], version=row["latest_version"], trashed=bool(row["trashed_at"]),
                 rows=rows, counts=counts, pending=False, history=events, proposals=[])
+
+
+def documentary_guard(entry, prior):
+    """Only permit deferral through general save. The review endpoint owns documentary claims."""
+    previous = prior["body"].get("extensions") if prior else None
+    current = entry.body.get("extensions")
+    if not any(isinstance(ext, dict) and "document" in ext for ext in (current, previous)):
+        return
+    if (not prior or not isinstance(previous, dict) or not isinstance(current, dict)
+            or "document" not in previous or entry.state != "partial" or entry.kind != "service"
+            or entry.expected is None or any((entry.decisions, entry.proposal, entry.shared_revision))):
+        raise HTTPException(422)
+    if prior["state"] != "partial":
+        raise HTTPException(409)
+    changed = {key: value for key, value in previous.items() if key != "deferred"}
+    if "deferred" in current:
+        if type(current["deferred"]) is not bool:
+            raise HTTPException(422)
+        changed["deferred"] = current["deferred"]
+    if {**prior["body"], "extensions": changed} != entry.body:
+        raise HTTPException(422)
 
 
 @dataclass(frozen=True)
@@ -171,6 +204,11 @@ class Worksheet:
                 raise HTTPException(422)
             batch.append(entry.model_dump(mode="json", exclude_unset=True))
         with self.target.editor(digest, "preparation_read", "preparation_save") as (db, _):
-            ordinary(db.execute("SELECT api.preparation_read(%s,NULL,1,0)", (command.id,)).fetchone()[0])
+            if any(row.kind == "service" or "extensions" in row.body for row in command.rows):
+                items = {row["key"]: row for row in read_sheet(db, command.id)["items"]}
+                for entry in command.rows:
+                    documentary_guard(entry, items.get(entry.key))
+            else:
+                ordinary(db.execute("SELECT api.preparation_read(%s,NULL,1,0)", (command.id,)).fetchone()[0])
             return db.execute("SELECT api.preparation_save(%s,%s,%s,%s)",
                               (command.id, command.request_id, Jsonb(batch), command.reason)).fetchone()[0]

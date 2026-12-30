@@ -1,12 +1,16 @@
 /** Attach versioned operations to the retained Community library and dialogs. */
 import {bindHistory,bindSources} from './worksheet-tools.mjs'
+import {connectOriginals} from './document-table.mjs'
+import {reviewedGrid} from './reviewed-grid.mjs'
+import {editService} from './document-form.mjs'
 const kinds={organization:'Ente',location:'Luogo',record:'Solo fonte',service:'Servizio'}
 const states={partial:'Da completare',ready:'Pronta',held:'In attesa',suspended:'Sospesa'}
 const events={create:'Creazione',freeze:'Versione salvata',save:'Modifica',trash:'Spostamento nel cestino',restore:'Ripristino',link:'Fonte collegata',recover:'Recupero'}
 const field=(key,label,value,esc)=>`<label>${label}<input name="${key}" value="${esc(value)}" maxlength="200" required></label>`
 
 /** Keep only a worksheet identifier between visits. Recheck access on every opening. */
-export function renderPrivateSheet({p,api,sheet,main,dialog,modal,toast,refresh,esc,link,library,sheetMode,params,stats}){
+export function renderPrivateSheet(options){
+ const {p,api,sheet,main,dialog,modal,toast,refresh,esc,link,library,sheetMode,params,stats}=options
  const selected=params.get('version')
  const current=sheet(p)
  const saved=selected?p.history.find(event=>event.version===selected):null
@@ -21,6 +25,9 @@ export function renderPrivateSheet({p,api,sheet,main,dialog,modal,toast,refresh,
   return
  }
  localStorage.setItem('lastSheet',p.id)
+ if(!selected&&!params.has('riepilogo')&&p.rows.length&&p.rows.every(row=>row.kind==='service'&&row.body.extensions?.document)){
+  return reviewedGrid(options)
+ }
  const newItems=`<div class="row wrap"><button type="button" class="primary" data-add="organization">＋ Aggiungi ente</button>
  <button type="button" data-add="record">Aggiungi riga di lavoro</button></div>`
  main.innerHTML=`<section class="page private-sheet">
@@ -28,7 +35,8 @@ export function renderPrivateSheet({p,api,sheet,main,dialog,modal,toast,refresh,
    ${selected?link('Torna alla copia di lavoro',current,'btn primary'):'<button type="button" id="freeze" class="primary">Salva versione</button>'}</div></div>
   <h1>${esc(p.displayName)}</h1>
   <p class="intro">${selected?'Versione salvata in sola lettura.':p.version?'Le modifiche alla copia di lavoro non cambiano la versione salvata.':'Preparazione salvata. Le modifiche restano private fino alla pubblicazione.'}</p>
-  <article class="box">${stats(p)}</article>
+  <article class="box">${stats(p)}
+   ${params.has('riepilogo')&&!selected?link('Torna al foglio →',current,'btn primary'):''}</article>
   <article class="box stack"><div class="row between wrap"><h2>Schede EGI</h2>${p.rows.length&&!selected?newItems:''}</div>
   ${p.rows.length?`<div class="sheet-records">${p.rows.map((row,index)=>`<div class="row between">
     <strong class="grow">${esc(row.name||row.key)}</strong><span>${esc(kinds[row.kind])}</span>
@@ -41,12 +49,14 @@ export function renderPrivateSheet({p,api,sheet,main,dialog,modal,toast,refresh,
    <div class="row wrap"><button type="button" id="sources">Consulta fonti</button>
     <button type="button" id="link-source">Collega acquisizione</button></div></div>
    <p class="muted">L’originale è in sola lettura. Le modifiche al foglio non cambiano la fonte.</p>
-   <div id="source-list"></div></article>`}
+   <div id="mapping-sources"></div><div id="source-list"></div></article>`}
   ${history}
  </section>`
- const options={p,api,main,modal,dialog,toast,refresh,esc}
  bindHistory(options)
- if(!selected)bindSources(options)
+ if(!selected){
+  bindSources(options)
+  connectOriginals(options)
+ }
  const freeze=main.querySelector('#freeze')
  if(freeze){
   const request_id=crypto.randomUUID()
@@ -63,6 +73,7 @@ export function renderPrivateSheet({p,api,sheet,main,dialog,modal,toast,refresh,
  for(const button of main.querySelectorAll('[data-open]'))button.onclick=()=>{
   const row=p.rows[Number(button.dataset.open)]
   if(!selected&&['organization','record'].includes(row.kind))return editor(row.kind,row)
+  if(!selected&&row.kind==='service'&&row.body.extensions?.document)return editService(options,row)
   modal(kinds[row.kind],`<h3>${esc(row.name)}</h3><pre class="literal">${esc(JSON.stringify(row.body,null,2))}</pre>`)
  }
  /** Submit the exact previous item version and preserve every unedited property. */

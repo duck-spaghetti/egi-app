@@ -40,6 +40,8 @@ async function api(url,body){
  const res=await fetch(root+url,body?{method:'POST',headers:{'Content-Type':'application/json',...(unified?{'X-EGI-CSRF':csrf}:{})},body:JSON.stringify(body)}:{}).catch(()=>{throw Error('Preview locale non raggiungibile. Le modifiche salvate restano sul computer. Riprova tra poco.')})
  const result=await res.json().catch(()=>({}))
  if(!res.ok){
+  if(unified&&res.status===422)throw Error('Controlla i valori richiesti e il formato della fonte.')
+  if(unified&&res.status===503)throw Error('Risorsa non disponibile. Riprova senza modificare la richiesta.')
   if(unified&&res.status===409)throw Error('La preparazione è cambiata. Riaprila prima di confermare.')
   if(unified&&[401,403].includes(res.status))throw Error('Accesso non disponibile. Controlla la sessione e i permessi.')
   throw Error(result.detail||'Operazione non riuscita. Riprova.')
@@ -114,7 +116,18 @@ function upload(){
  if(unified){
   modal('Nuova preparazione',`<p>Inizia con un foglio vuoto. Potrai aggiungere fonti e schede in seguito.</p>
    <label>Nome della preparazione<input id="prepName" maxlength="120" required autocomplete="off"></label>
-   <p class="muted">Il caricamento di nuovi file richiede l’archivio verificato.</p>${actions('Crea e apri il foglio','blank')}`)
+   ${actions('Crea e apri il foglio','blank')}
+   <hr><h3>Riprendi da un file già acquisito</h3>
+   <p>Seleziona un CSV o JSON originale. Il browser ne confronta l’impronta con le tue fonti autorizzate. Il file rimane sul dispositivo.</p>
+   <label>File originale<input type="file" id="known-file" accept=".csv,.json"></label><div id="matching"></div>
+   <p class="muted">Per un file nuovo serve prima una consegna verificata all’archivio.</p>`)
+  $('#known-file').onchange=async event=>{
+   const target=$('#matching')
+   try{
+    const {matchOriginal}=await import('./document-table.mjs')
+    await matchOriginal(event.target.files[0],{api,data,sheet,esc,link,target})
+   }catch(e){target.textContent=e.message}
+  }
   $('#prepName').dataset.request=crypto.randomUUID()
   $('#prepName').focus()
   return
@@ -151,7 +164,7 @@ function save(){
 window.addEventListener('pagehide',()=>{if($('.grid'))remember()})
 function remember(){
  const g=$('.grid')
- if(g){u.y=g.scrollTop;u.x=g.scrollLeft;save()}
+ if(g&&u){u.y=g.scrollTop;u.x=g.scrollLeft;save()}
 }
 function group(k){
  u.group=k;u.panel='source';u.field='';u.y=0;u.x=0;u.detail=0;u.selected=[];u.exact='';u.last=false;u.q='';if(k!=='all')u.tab='egi';u.skip=false;if(innerWidth<900)u.filters=false;renderSheet()
@@ -689,10 +702,10 @@ dialog.addEventListener('keydown',e=>{
 })
 document.addEventListener('click',e=>{
  const button=e.target.closest('[data-action]')
- if(button&&button.dataset.action!=='manual')run(button.dataset.action)
+ if(button&&button.dataset.action!=='manual'&&!(unified&&button.closest('.grid')))run(button.dataset.action)
 })
 document.addEventListener('change',e=>{
- if(e.target.matches('table input')){
+ if(!unified&&e.target.matches('table input')){
   if(e.target.id==='all')u.selected=e.target.checked?visible.map(r=>r.row):[]
   else u.selected=$$('tbody input:checked').map(el=>+el.value)
   bulk()
@@ -723,12 +736,12 @@ async function refresh(){
  if(data.preps.some(x=>x.pending))poll=setTimeout(function resume(){if(dialog.open||$('.prepMenu:popover-open'))poll=setTimeout(resume,800);else refresh()},1500)
  if(!p){
   home()
-  if(params.has('aggiungi')){add(params.get('aggiungi'));params.delete('aggiungi');history.replaceState(null,'',location.pathname)}
+  if(!unified&&params.has('aggiungi')){add(params.get('aggiungi'));params.delete('aggiungi');history.replaceState(null,'',location.pathname)}
   return
  }
  if(unified){
   const {renderPrivateSheet}=await import('./unified.mjs')
-  return renderPrivateSheet({p,api,sheet,main,dialog,modal,toast,refresh,esc,link,library,sheetMode,params,stats})
+  return renderPrivateSheet({p,api,sheet,main,dialog,modal,toast,refresh,esc,link,library,sheetMode,params,stats,groups,labels,names})
  }
  if(sheetMode!=='1')return overview()
  const firstVisit=!u

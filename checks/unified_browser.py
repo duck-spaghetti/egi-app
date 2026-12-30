@@ -1,5 +1,6 @@
 """Launch two real web processes in turn against one disposable catalogue."""
 
+import argparse
 from contextlib import contextmanager
 import json
 import os
@@ -16,13 +17,16 @@ from checks.unified_fixture import installation
 
 
 @contextmanager
-def server(environment):
+def server(environment, *, samples=False):
     """Pass an already bound loopback socket only to the owned web process."""
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
         url = "http://127.0.0.1:" + str(sock.getsockname()[1])
         command = [sys.executable, "-B", "-m", "uvicorn", "app.backend.main:app", "--fd", str(sock.fileno()),
                    "--no-access-log", "--no-proxy-headers", "--log-level", "warning"]
+        if samples:
+            command[4] = "checks.worksheet_fixture:application"
+            command.append("--factory")
         with subprocess.Popen(command, pass_fds=(sock.fileno(),), env={**os.environ, **environment}) as process:
             try:
                 for _ in range(120):
@@ -45,11 +49,23 @@ def server(environment):
 
 def browser(site, phase, uid=None, **extra):
     """Pass synthetic credentials on a pipe, never in process arguments or captures."""
-    with server(site.environment()) as url:
+    with server(site.environment(), samples=phase in ("document", "reopen")) as url:
         data = dict(url=url, phase=phase, uid=uid, password=site.password, other=site.other, **extra)
         result = subprocess.run(["node", Path(__file__).with_suffix(".mjs")], check=True,
                                 input=json.dumps(data), text=True, stdout=subprocess.PIPE, timeout=100)
         return json.loads(result.stdout)
+
+
+def samples():
+    """Exercise byte recognition, review and publication across separate application lifespans."""
+    from checks.worksheet_fixture import originals
+    with installation() as site:
+        cid = site.example()
+        uid, _ = originals(site)["Roma-demo.csv"]
+        browser(site, "document", uid, cid=cid)
+        print("Browser passed original matching, column mapping, human review and versioning.")
+        browser(site, "reopen", uid, cid=cid)
+        print("Browser passed restart, original matching, publication and mobile reading.")
 
 
 def main():
@@ -69,4 +85,9 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--samples", action="store_true", help="Run the separate storage-backed browser rehearsal")
+    if parser.parse_args().samples:
+        samples()
+    else:
+        main()

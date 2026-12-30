@@ -25,7 +25,7 @@ VENDORS = {"leaflet": "leaflet-1.9.4", "maplibre": "maplibre-gl-6.19.0", "pmtile
 MODULES = frozenset("""
     alphabet categories community egi-map evidence filters moderation-diff operator operator-card
     operator-evidence operator-grid operator-inspector operator-pair-ui operator-plans operator-reading
-    operator-review operator-share operator-terms operator-values service-card unified visitors editorial desk-client queue releases worksheet-tools
+    operator-review operator-share operator-terms operator-values service-card unified visitors editorial desk-client queue releases worksheet-tools document-table document-form reviewed-grid
 """.split())
 STYLES = {"operator.css", "operator-native.css", "operator-sheet.css", "community.css",
           "egi/map-markers.css", "sidebar.js", "egi/place-markers.mjs", "egi/basemap/style-egi.mjs"}

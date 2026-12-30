@@ -92,6 +92,20 @@ def exercise(root, action, args, target):
         source = register_source(target, request, body)
         require(register_source(target, request, body) == source)
         return source
+    if action == "worksheet":
+        source, files = args
+        archive = EvidenceArchive(target, originals, extractions)
+        results = []
+        for name, original in files:
+            fmt = name.rsplit(".", 1)[-1]
+            require(fmt in ("csv", "json"))
+            edition = dict(delivery=str(uuid4()), member=name, format=fmt, encoding="UTF8")
+            key = uuid4()
+            media = "text/csv" if fmt == "csv" else "application/json"
+            record = archive.acquire(source, key, name, BytesIO(original.encode()), media, edition=edition)
+            require(archive.acquire(source, key, name, BytesIO(original.encode()), media, edition=edition) == record)
+            results.append([name, record["acquisition_id"]])
+        return results
     if action == "deliver":
         return deliver(target, EvidenceArchive(target, originals, extractions), *args)
     if action == "fence":

@@ -416,3 +416,39 @@ D5 and D8 remain open. On the 016 synthetic cluster the mixed rail first
 runs. For grouped rail the 32-trip warm-up after stops gave median deltas
 of +20.31%, +23.31% and +13.52%. Faster runs do not cancel the repeatable
 regressions. A complete production-scale rehearsal is outstanding.
+
+### Documentary worksheet rehearsal
+
+Use the verified full 0.7.1 wheel in an isolated environment alongside the
+App dependencies. Keep the SQL handoff checkout at the combined SHA and
+the provider on 016. Use the same native tools and environment as the
+[combined rehearsal](#integrated-candidate-and-private-evidence). Run from
+the App repository root with no inherited libpq settings.
+
+```sh
+python -B -m unittest -v tests.test_document_rows tests.test_egi_baseline_preparation
+python -B -m checks.unified_browser --samples
+python -B -m checks.unified_demo --samples
+```
+
+The test operator registers a synthetic source, then a separate producer
+acquires the three [reference files](../../tests/fixtures/worksheet/)
+into private local file buckets before the server starts. Each original
+is linked to an otherwise empty preparation. The web application receives
+only the read profile. It never dispatches acquisition. Confirming a mapping
+verifies the entire object and checks access again before committing the
+recipe, edition, byte offsets, literal records, assertions and proposals
+in one transaction. Duplicate attempts use stable request IDs. Read and
+edit rights alone do not authorize an original download.
+
+Supported input is bounded to 8 MiB, 3,000 rows and 200 columns, CSV or flat
+JSON object arrays. Unsupported content remains a recoverable original.
+Human confirmation pins each source value, location and organization.
+A correction cannot claim an unrelated source column. The form handles
+one Italian weekly range and manual location evidence. Reserved sites can
+be excluded. A new position requires a new decision on the correct version.
+Two activations and an independently adopted second catalogue exercise
+the private/public boundary, binding stability, Map, Community and exports.
+These trials do not certify new local uploads, external object storage,
+all original readers, shared documents, paid geocoding or the entire
+standalone workflow. See [the interactive procedure](setup.md).

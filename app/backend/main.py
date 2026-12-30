@@ -178,6 +178,12 @@ def mount_selected(application, configuration):
             from .api.community.catalogue_sources import router as sources
             application.include_router(revisions)
             application.include_router(sources)
+            from .api.community.documentary import router as documentary
+            application.include_router(documentary)
+            from .api.community.document_review import router as document_review
+            application.include_router(document_review)
+            from .api.community.document_position import router as document_position
+            application.include_router(document_position)
     else:
         application.include_router(contribute)
     application.include_router(search)
