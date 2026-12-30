@@ -53,11 +53,11 @@ PARTNER_SQL = {
 class Trial:
     """Own setup commands, disposable profiles and synthetic machine IDs for one private socket."""
 
-    def __init__(self, cluster, provider):
+    def __init__(self, cluster, provider, *, extract=source_tree):
         """Generate private service files separately for the operator and the six app profiles."""
         self.path = cluster.path
         self.source = self.path / "provider"
-        source_tree(provider, self.source)
+        extract(provider, self.source)
         common = f"host={self.path}\nport={PORT}\ndbname={DATABASE}\n"
         self.operator = self.path / "operator.conf"
         setup = f"[setup]\n{common}user={getpass.getuser()}\n"

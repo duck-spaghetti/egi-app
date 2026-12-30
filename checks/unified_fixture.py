@@ -80,9 +80,9 @@ class Installation:
 
 
 @contextmanager
-def installation(*, password=None):
+def installation(*, password=None, factory=trial):
     """Use a separate test operator and the verified broker for every human password."""
-    with trial() as (fixture, _):
+    with factory() as (fixture, _):
         broker = Broker(fixture.target)
         invitation, digest = auth.new_token()
         fixture.sql(f"SELECT access.bootstrap_admin('testadmin','Test admin','{digest}');")

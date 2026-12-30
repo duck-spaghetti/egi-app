@@ -358,3 +358,22 @@ function. SHA-256 was `4556ce3d60ef21d609187bb7069e2c153168d88c62872365f882cf5a2
 for both. The installed module, origin, source and substituted-wheel checks
 ran against a temporary candidate policy. The 0.6.0 delivery policy, lock
 and CI configuration are unchanged. The trial does not qualify G7.
+
+## Isolated editorial contract trial
+
+The App still accepts only 016. To reproduce the separate G1 and G3 experiment
+with the same local tools, clear all libpq overrides and set
+`EGI_CATALOGUE_CANDIDATE_018` to an independent checkout of
+`e9e5caa7758ed937ba63fa34079809d4679e07b7`. Run
+`python -B -m unittest -v checks.editorial_candidate`. This test builds
+its own short-lived cluster with synthetic users. Never point a running App
+or the shared adapter at this experimental target.
+
+The test checks refusal by all six 016 profiles. A dedicated test reader requires
+only `egi_catalogue / 018_editorial_safeguards / d047d404b86bc34dc0c9aaa15a6657201a48bea5`,
+165 exact signatures and the two additional editor permissions (115 total).
+It verifies an idempotent rename with revision checking, peer denial, trash and
+restore. For the new report path it checks private preparation ownership,
+contact exclusion, exact item acceptance, adoption, reopening and dismissal
+without publication. Both tests passed on 30 December. Coordinated receipt,
+upgrade, recovery and importer compatibility remain required before adoption.
