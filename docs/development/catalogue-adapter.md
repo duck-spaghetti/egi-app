@@ -1,0 +1,253 @@
+# Catalogue adapter rehearsal
+
+The [port record](catalogue-port.md) identifies the app input, provider,
+plan and importer handoff. This checkpoint exercises independent adapters
+before any change to the web routes, application startup or worker command.
+The existing Integration manifest still selects its original provider.
+
+## Trust boundary
+
+[Target](../../app/backend/db/catalogue.py) accepts six named local services.
+Supply the absolute service file, socket, port and database independently.
+Require `PGSERVICEFILE` alone among libpq environment variables. A connection
+uses `service=<profile>`, the expected Unix socket, null server address, the
+expected database and port, identical session and current users
+`dev_<profile>` and one directly inherited `egi_<profile>` group.
+The effective API grants must match both the group and the pinned set.
+Every attestation also compares a digest of sorted triples of routine name,
+arguments (including defaults) and return type. The source check rebuilds
+this digest from the pinned SQL inventory. No previous attestation is reused.
+
+On every fresh connection, before any operation, the adapter executes
+`SELECT * FROM api.adapter_baseline()` in its own read-only transaction.
+It requires exactly one row with three ordered PostgreSQL text columns.
+
+| project | terminal_change | change_id |
+| --- | --- | --- |
+| egi_catalogue | 016_visitor_contributions | 1d3502181654b935a7c12d9d74713369f36e1748 |
+
+The change ID belongs to Sqitch. The separate Git pin selects the reviewed
+provider source. An error, a changed result or a nested transaction prevents
+the operation. End the preflight transaction before beginning work on the
+same connection. Use a fresh connection per operation and coordinate any
+migration while consumers are paused. Registry attestation alone cannot
+verify arbitrary SQL body edits.
+
+## Reproduce locally
+
+Use the app Python environment and the exact database and plan checkouts
+listed in the port record. Set `DB` and `PLAN` to those absolute directories.
+Use PostgreSQL 18 with PostGIS and pg_trgm, the selected Sqitch 1.6.1
+executable and its Perl library directory if required. Set `EGI_PG_BIN`
+to the PostgreSQL binary directory and include it on `PATH`. Start with
+no inherited libpq settings for the private run.
+
+```sh
+python -B checks/catalogue_preflight.py --provider "$DB" --plan "$PLAN"
+python -B -m unittest -v tests.test_catalogue_preflight tests.test_departures_oracle
+env -i HOME="$HOME" PATH="$PATH" EGI_PG_BIN="$EGI_PG_BIN" EGI_SQITCH="$EGI_SQITCH" \
+  PERL5LIB="$PERL5LIB" EGI_CATALOGUE_PROVIDER="$DB" EGI_CATALOGUE_PLAN="$PLAN" \
+  python -B -m unittest -v checks.catalogue_adapter_native
+```
+
+The [fixture](../../checks/catalogue_fixture.py) reads a Git archive at
+the provider pin. Each owned cluster has a private socket, a fresh database
+and separate disposable service files. The test operator handles setup
+and machine registration. Broker and editor have no machine registration.
+The app sessions have no operator role. Separate test processes perform
+the narrow synthetic writer, importer, backup and maintenance SQL steps.
+The exercise uses no importer code, retained storage or live credentials.
+It runs explicitly outside the legacy manifest and fails on missing inputs.
+
+For the authorized read-only check on shared 016 use the following
+command. The directory retains its original name after the upgrade.
+Expect exit 0 and six verified profiles. Stop if any profile fails.
+Keep all setup, synthetic data and write tests on private clusters.
+
+```sh
+env -i HOME="$HOME" PATH="$PATH" PGSERVICEFILE="$HOME/.local/share/egi/adapter-dd367beb/services.conf" \
+  python -B checks/catalogue_preflight.py --provider "$DB" --plan "$PLAN" --shared-read-only
+```
+
+## Results on 30 December 2026
+
+[Preflight](../../checks/catalogue_preflight.py) matched all 124 ticket
+signatures, defaults, result types and groups. Compared with 014, all
+151 existing signatures and role lists are unchanged. The provider adds
+12 visitor routines. Five reach the editor and three reach intake, with
+`visitor_policy` shared. Four belong to the separate writer and one to
+maintenance. The provider Git pin is `916132c494006059f679ee4766a9393dad32ac12`.
+
+On shared `egi_adapter` at `~/.local/share/egi/adapter-dd367beb/socket`,
+port 55438, the app compared the exact tuple, all 163 SQL signatures and
+the effective grants and denials for each of its six logins. Only identity,
+attestation and metadata were read. The separate provider receipt in
+`.local/adapter/verifica-016.md` records twelve verified logins and a clean
+audit. Counts include attestation. All SQLSTATE columns below refer to
+disposable clusters.
+
+| Service | Shared 016 executable | Private 016 executable | Closed recovery | No Sqitch registry |
+| --- | ---: | ---: | --- | --- |
+| session_broker | 7 | 7 | 42501 | 55000 |
+| app_editor | 113 | 113 | 42501 | 55000 |
+| ai_worker | 6 | 6 | 42501 | 55000 |
+| intake | 6 | 6 | 42501 | 55000 |
+| map_reader | 18 | 18 | 42501 | 55000 |
+| transport_reader | 4 | 4 | 42501 | 55000 |
+
+The [native checks](../../checks/catalogue_adapter_native.py) cover 19 cases.
+The upgrade fixture verifies the original Sqitch 014 prefix, dumps it
+offline, restores to a separate database, restores the database ACL limits
+and verifies the copied prefix. It deploys and verifies 015 and then 016.
+All six logins reject 013 (`42883`), 014 and 015 (`baseline_mismatch`),
+accept 016 and reject a subsequent change (`0A000`). An empty schema
+target gave `3F000`. The unregistered machine received `42501`.
+Other refusals covered mixed groups, swapped grants with the same count,
+changed argument defaults or result types, wrong endpoint, missing
+privileges and a nested preflight.
+
+A separate private run commits `restore_close`. The registered operator
+can attest again. All six app preflights stop at `42501` on new connections
+and when repeated on previously attested idle connections. This check
+ends with the gate closed. The [014 failure record](catalogue-recovery-handoff.md)
+is retained for comparison.
+
+### Sessions and grants
+
+- [Broker and grants](../../app/backend/api/moderation/catalogue_access.py)
+  check password and TOTP or verified OpenID Connect issuer and subject.
+  Only invitation and session digests reach SQL. The OIDC test used signed
+  synthetic tokens over local HTTP transport. Two simultaneous invitation
+  replacements left one usable secret. Reuse, a disabled account, last
+  admin removal, wrong credentials and a forged purpose failed.
+- The editor starts protected work with `verify_session`. Read snapshots
+  use writable repeatable read for the binding. Map reads use read-only
+  repeatable read. An editor connection reused after a geography request
+  carried no authorization into the next transaction. A different actor
+  could bind anew.
+- Use provisioned actor UUIDs. A verified admin replaces the full set per
+  resource with `set_grants`. The rehearsal grants the writer source
+  edit and evidence, the importer source read and evidence plus preparation
+  read, edit, run and evidence. It checks empty preparation visibility,
+  missing rights, partial and full revocation, rollback of a batch and
+  rejection of a subsequent evidence read.
+- For protected losses the independent operator must mark the secondary
+  pending first. The app's `request_fence` boundary expects the UUID issued
+  by the operator's `RegistryChannel.fence()`. The operator retains the
+  storage version. The verified transaction calls `registry_begin` with that
+  nonce, then changes rights or disables an account. The app reports the
+  nonce and whether commit was confirmed. A missing confirmation can mean
+  abort or an unknown outcome. Reconcile in either case without retrying
+  the change. The operator owns `Registry.reconcile()`, export, persistence,
+  reread and acknowledgement. Never supply the app with backup credentials.
+- Tests used private files and real backup-role SQL. An unavailable receipt
+  directory after SQL commit left the marker and registry pending. A
+  second loss failed. After the directory became available, verification
+  and acknowledgement cleared the pending state without repeating the
+  revocation. This only tests local ordering and failure handling. The
+  separate handoff run below uses the producer's actual registry code.
+  Independent storage locking still requires verification.
+
+### Worker and Segnalazioni
+
+- [CatalogueQueue](../../app/backend/api/preparations/interpretation/catalogue_queue.py)
+  handles the five worker operations in separate transactions. A verified
+  editor requested work on admitted public synthetic evidence with AI
+  permission. The model stand-in saw only redacted text after a committed
+  3,000 micro-USD reservation. A stolen lease and second dispatch failed.
+  Heartbeat succeeded. Identical completion twice charged 19 micro-USD
+  once. A changed replay failed with `40001`. Human selection produced a
+  held item, then surfaced a conflicting name on that exact version.
+  A timeout retained the reservation until separate operator reconciliation.
+  Revocation between claim and dispatch denied dispatch.
+- Two workers competed for two 6,000,000 micro-USD reservations against
+  a 10,000,000 ceiling. One committed, the other received `54000`.
+  Settlement released the reservation and charged the known usage even
+  for invalid output. The expiry case waits for the real 60-second lease,
+  reclaims the undispatched job and verifies the old lease is unusable.
+- [Reports](../../app/backend/api/community/catalogue_reports.py) retains
+  name-only compatibility. The tracked path creates a separate request UUID
+  and a 256-bit bearer code at explicit send. Only the digest reaches SQL.
+  It passes an empty upload array and reports attachments unavailable.
+  The tests cover the two catalogue policies, manager scope, a stale
+  revision, invalid URL and missing consent, concurrent replay, changed
+  payload and shared quota, closure and retries. Only an authorized editor
+  can request contact. Review links a general message to one new service.
+  Status follows review, dismissal, reopening and resolution. A positive
+  outcome alone publishes nothing. Unknown codes return a generic refusal.
+  See the [visitor plan](catalogue-port.md#visitor-contributions) for
+  browser, privacy and storage prerequisites.
+
+At the app commit below, Quick passed 329 checks with 517 Python cases
+passed and 39 excluded by profile. The targeted preflight and SQLite
+reference modules passed 11 tests. The 19 native cases and the isolated
+handoff ran separately. The provider's own saved reports for this Git pin
+show Quick 1/1 and Integration 6/6. The app inspected those reports and
+did not rerun the provider suites. Remaining APP-01 work includes
+human session expiry, the full staff and worker flows, HTTP wiring and
+the named acceptance suite. The [ticket table](catalogue-port.md#execution-and-handoff-gates)
+keeps all seven integration decisions open.
+
+## Isolated handoff
+
+The 30 December run used these committed inputs. The app code, scripts
+and checks matched the recorded revision. No shared recovery was attempted.
+
+| Component | Git commit |
+| --- | --- |
+| egi_app | `1b93a0e82aa404c25530320a437426bdcd45fee3` |
+| egi_database | `916132c494006059f679ee4766a9393dad32ac12` |
+| egi-importer | `a033260c9a575f8b33c86f505e694bac4d92c27e` |
+
+One private recovery case ran in 38.531 seconds with Restic 0.20.0.
+The operator verified three physical copies, applied one revocation and
+one suppression, and quarantined one catalogue. All six profiles refused
+work during closure and verified again after the operator's release.
+The old session and code were unusable. A new login confirmed the remaining
+access. Both readers refused the former public selection.
+
+The [handoff test](../../checks/catalogue_handoff.py) extracts the importer
+commit listed in the [port record](catalogue-port.md) into the disposable
+cluster directory. Only the [partner process](../../checks/catalogue_handoff_partner.py)
+loads its modules. The app keeps its six-service file. Use the same clean
+environment as for the native tests, with the selected PostgreSQL 18
+binaries, the importer checkout and a local Restic executable.
+
+```sh
+env -i HOME="$HOME" PATH="$PATH" EGI_PG_BIN="$EGI_PG_BIN" EGI_SQITCH="$EGI_SQITCH" \
+  PERL5LIB="$PERL5LIB" EGI_CATALOGUE_PROVIDER="$DB" EGI_CATALOGUE_PLAN="$PLAN" \
+  EGI_CATALOGUE_IMPORTER="$IMPORTER" EGI_ARCHIVE_RESTIC="$RESTIC" \
+  python -B -m unittest -v checks.catalogue_handoff
+```
+
+- The producer registers a source twice with one key. A verified app
+  administrator admits it and replaces the source and preparation grants.
+  The producer writes and replays two originals, stores an extraction and
+  seals an edition. The editor checks the receipt, original and extraction
+  digests and the exact CSV and JSON selections `A,B` and `Caffè`.
+- A separate tracked suggestion enters Segnalazioni. The editor saves and
+  freezes a correction, accepts it and adopts the reviewed version.
+  After freeze, approval and activation, Map and the editor see the same
+  public release, listing and version. A report binds to that version.
+- After the exported snapshot, a deliberately invalid second grant in a
+  batch aborts the first loss. Reconciliation of the pending head succeeds
+  and the importer reads the original bytes. A committed visibility change
+  hides the listing for both readers, marks the existing report as changed
+  and denies a new report against the hidden version. A separate evidence
+  revocation denies the importer access. Suppression hides the affected
+  edition receipt and selector from the editor.
+- Only a new database on the owned socket receives the restored dump.
+  The independent operator commits closure. All six preflights must return
+  `42501`. The operator verifies physical copies, opens on a new attested
+  connection, publishes and rereads the independent head, acknowledges,
+  audits under maintenance and releases the lock. The test requires the
+  operator's successful return before checking fresh connections. The old
+  editor session and visitor code must fail. A new broker login sees the
+  restrictions and only the permitted evidence. The public catalogue stays
+  quarantined.
+
+The run uses actual PostgreSQL, Sqitch, the pinned producer adapters,
+local files and encrypted Restic. The importer's disk-backed `FileObjects`
+fixture stands in for the remote object SDK. This cannot certify external
+storage, real multi-client locking, visitor upload scanning or recovery on
+a different cluster. It does not complete APP-01, APP-04 or APP-07.
