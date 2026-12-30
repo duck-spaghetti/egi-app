@@ -1,29 +1,92 @@
 # Setup and runtime selection
 
 Owner: App maintainers. Select the assigned checkout and approved resource scope
-before installing dependencies, loading data or launching a server. This guide
-provides setup instructions; the documentation assignment performs none of them.
-Python support/runtime requirements live in `pyproject.toml` and the existing
-runtime/dev lockfiles. Node/npm requirements and checks live in `package.json`
-and its lockfile. A fresh clone lacks private datasets, environments and fixtures.
+before installing dependencies, loading data or launching a server. Python
+support and runtime requirements live in `pyproject.toml` and the lockfiles.
+Node/npm requirements and checks live in `package.json` and its lockfile.
+A fresh clone lacks private datasets, environments and fixtures.
 
 ## Environment
 
-When installation is within scope, create a dedicated environment and use the
-existing locks; keep selected Python/build and Node versions compatible with the
-manifests. Do not copy another component's virtual environment or replace tools to
-make checks pass. The current app includes psycopg and other declared runtime
-packages; earlier preview-only “no DB driver” statements are historical.
+Use Poetry 2.5.4 outside the app environment. In a fresh checkout select a
+supported Python (3.12 locally or 3.13 as in CI). Preserve any existing
+environment. The main install needs no private wheel. Poetry can warn about
+its absent optional path on a base checkout.
 
 ```sh
-python3 -m venv .venv
-.venv/bin/python -m pip install -r requirements.lock.txt
-.venv/bin/python -m pip install -r requirements-dev.lock.txt
+poetry check --lock
+poetry install --only main --no-root
+poetry run python checks/runtime_snapshot.py
 ```
+
+Change requirements in `pyproject.toml`. Commit `poetry.lock` and regenerate
+the pip compatibility snapshot with `poetry run python checks/runtime_snapshot.py --write`
+from a clean main-only environment. Keep the development include for pip
+consumers. The setuptools backend still builds the distribution and owns its
+dynamic version. See [release identity](version.md).
+
+To re-lock or install the private extra, first stage the verified full wheel
+at the relative path in [the storage policy](../../.checks/storage-integration.json).
+Build it with the pinned tools and source via
+[the builder](../../checks/build_storage_wheel.py) in a separate build
+environment. Install with `poetry install --only main --extras archive --no-root`.
+Keep the importer process independent of the app.
+Run the development web server from the checkout. An installed web server needs
+a [prepared artifact](version.md) with its own `app/_release.json`. The worker
+help check alone does not establish web startup outside the source tree.
 
 Install locked development Node dependencies with `npm ci` only within the assigned
 installation scope. These commands do not provide native PostgreSQL/PostGIS/Sqitch,
 retained captures, map artifacts or a selected database. Report missing prerequisites.
+
+## Complete canonical Map
+
+In a fresh checkout copy `.env.example` to an ignored `.env` only if absent.
+Fill both explicit reader DSNs and point the five roots at provisioned layer and
+3D releases. Use separate reader roles for the directory and ANNCSU. Process
+variables override file entries. Choose an available loopback port.
+
+```sh
+EGI_MAP_REQUIRE_COMPLETE=1 poetry run python -m uvicorn app.backend.main:app \
+  --env-file .env --host 127.0.0.1 --port 8000 --workers 1 \
+  --no-proxy-headers --no-access-log
+```
+
+This launches the web app only. An explicit complete request requires canonical
+mode and all inputs. Without that request, minimal and preview setups retain
+optional layers. The file loads only with `--env-file`. Keep secrets outside
+version control and use the existing YAML profile for territory policy.
+See the [source variants](unified-app-foundations.md#configuration-contract).
+The optional storage path requires the separate compatible wheel discussed
+in the [storage decision](unified-app-foundations.md#storage-decision).
+
+A complete launch checks the directory snapshot, a local ANNCSU suggestion,
+each transport and cycleway network and all declared local assets before
+serving traffic. Correct the named prerequisite and restart on failure.
+A missing input never starts the importer. `/health` remains a directory
+probe. Inspect the individual layers and `/map3d/active` for Map readiness.
+
+### Serve the Rome PMTiles from storage
+
+The shared 0.6.0 extra lacks the operational reader. Use an isolated environment
+with the [verified full candidate](unified-app-foundations.md#storage-decision)
+for this trial. Selecting storage without the compatible reader fails at startup.
+
+Copy the matching `active.json`, **original** `versions/<version>/manifest.json`
+and all non-PMTiles assets into a new private root preserving their paths.
+Obtain the trusted receipt separately from the release owner. Do not regenerate
+the manifest from the active file. Configure the storage section of
+[the template](../../.env.example) in the private environment file and select
+`EGI_MAP3D_SOURCE=storage`. Supply the provider's owner-private read profile
+outside the checkout. Restrict its prefix to `public/maps/roma/versions/<version>/`.
+Keep legacy archive settings disabled. Set `EGI_PMTILES_CACHE_MIB=0` to bypass
+the cache or choose a budget up to 128 MiB per process (default 16).
+
+The app verifies the receipt, original bytes and active metadata, then requests
+the first 127 bytes of each tile file. Every origin request carries the pinned
+ETag. A failure during startup prevents readiness. A subsequent failed read
+returns 503 without switching origins. To return to local files, launch a new
+process with `EGI_MAP3D_SOURCE=local` and the complete matching local root.
 
 ## Choose the composition
 
@@ -44,7 +107,7 @@ Use a free assignment-owned loopback port and the selected existing environment.
 For ordinary composition, after provisioning its approved reader prerequisites:
 
 ```sh
-.venv/bin/python -m uvicorn app.backend.main:app --host 127.0.0.1 --port 55140 --no-access-log
+poetry run python -m uvicorn app.backend.main:app --host 127.0.0.1 --port 55140 --no-access-log
 ```
 
 55140 is an example, not a reservation or availability claim. Preserve existing

@@ -35,3 +35,9 @@ include = ["community", "community.*", "app", "app.*", "translations"]
 
 [tool.setuptools.dynamic]
 version = {attr = "app._version.__version__"}
+
+[tool.poetry]
+package-mode = false
+
+[tool.poetry.dependencies]
+egi-importer = { path = ".local/artifacts/egi_importer-0.6.0-py3-none-any.whl", optional = true, extras = ["storage", "sync"] }

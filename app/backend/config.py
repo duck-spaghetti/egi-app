@@ -9,6 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field, HttpUrl, SecretStr, Validatio
 from pydantic_settings import BaseSettings, SettingsConfigDict
 import yaml
 from .queries.catalogue import UniqueLoader
+from .map_settings import MapSettings
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -176,6 +177,7 @@ class Configuration:
     community_geocoder_private_cache: Path = ROOT / '.local/geocoder-private'
 
     address_catalog_database_url: SecretStr | None = None
+    map_settings: MapSettings = MapSettings()
 
     @classmethod
     def load(cls):
@@ -184,10 +186,11 @@ class Configuration:
         if mode not in {'canonical', 'preview'}:
             raise RuntimeError('Unsupported directory data mode')
         policy = profile()
+        map_settings = MapSettings.load(mode == 'canonical', policy.territory_code)
         directory = settings() if mode == 'canonical' else None
         if directory:
             directory.territory_code = policy.territory_code
-        return cls(policy=policy, canonical=mode == 'canonical',
+        return cls(policy=policy, canonical=mode == 'canonical', map_settings=map_settings,
             address_catalog_database_url=SecretStr(os.environ['EGI_ADDRESS_CATALOG_DATABASE_URL']) if os.environ.get('EGI_ADDRESS_CATALOG_DATABASE_URL') else None,
             local_layers=os.environ.get('EGI_LOCAL_LAYERS', '0') == '1', directory=directory,
             error_dir=Path(os.environ.get('EGI_ERROR_DIR', ROOT / '.local/errors')),

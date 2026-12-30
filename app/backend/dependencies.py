@@ -1,8 +1,10 @@
 """Compose instance-owned readers and feature dependencies, with no import-time I/O."""
-from dataclasses import dataclass
+from contextlib import ExitStack
+from dataclasses import dataclass, field
 from functools import partial
 from fastapi.templating import Jinja2Templates
 from .config import ROOT, resolved
+from .map_readiness import checking, validate
 from .db import Db
 from .diagnostics import Diagnostics
 from .api.directory.service import Directory
@@ -12,7 +14,6 @@ from .api.address_search.service import AddressSearch
 from .api.preview.service import Preview
 from .api.preview.subjects import PostgresSubjectSource, run_psql
 from .api.transport.service import Transport
-from .api.transport import network, osm_rail
 from .api.cycleways.service import Cycleways
 from .api.map3d.service import Map3d
 from .presentation.catalog import Catalog
@@ -50,13 +51,23 @@ class Resources:
     community_geocoders: object = None
     civic_providers: tuple = ()
     address_catalog: object = None
+    _lifetime: ExitStack = field(default_factory=ExitStack, repr=False)
 
     @classmethod
     def create(cls, configuration, overrides=None):
         """Construct selected dependencies; importing feature code creates no readers."""
-        overrides = overrides or {}
-        cfg = configuration
+        with ExitStack() as lifetime:
+            resources = cls._assemble(configuration, overrides or {}, lifetime)
+            validate(resources)
+            resources._lifetime = lifetime.pop_all()
+            return resources
+
+    @classmethod
+    def _assemble(cls, cfg, overrides, lifetime):
+        """Register each close action immediately so later failures also unwind it."""
         reader = overrides.get('reader') or (Db(cfg.directory) if cfg.canonical else None)
+        if reader:
+            lifetime.callback(reader.close)
         source = None if cfg.canonical else overrides.get('source') or PostgresSubjectSource(query=partial(run_psql, dsn=cfg.preview_dsn, executable=cfg.psql, runtime_path=cfg.preview_runtime))
         directory = (overrides.get('directory') or Directory(reader, cfg.policy)) if cfg.canonical else None
         preview = (overrides.get('preview') or Preview()) if not cfg.canonical else None
@@ -65,6 +76,7 @@ class Resources:
             return resolved(reader.snapshot()['territory'] if cfg.canonical else None, cfg.policy)['country_code']
         geocoder = overrides.get('geocoder') or Geocoder(cfg.policy, country,
             cfg.geocoder_url, cfg.rate_file)
+        lifetime.callback(geocoder.close)
         templates = Jinja2Templates(directory=ROOT / 'app/frontend/templates')
         community_geocoders = None
         if cfg.editorial:
@@ -78,19 +90,22 @@ class Resources:
                          if cfg.community_geocoder_live else RetainedTransport(cfg.community_geocoder_cache))
             civic_providers = overrides.get('civic_providers', tuple(
                 adapter(transport) for adapter in (Nominatim, Photon) if adapter.name in cfg.community_geocoders))
+        map3d = overrides.get('map3d')
+        if cfg.map_settings.tiles is not None:
+            from .api.map3d.storage import remote_map
+            with checking('EGI_MAP3D_SOURCE=storage (archive extra, EGI_STORAGE, EGI_MAP3D_RECEIPT)'):
+                map3d = remote_map(cfg.map3d_root, cfg.map_settings.tiles, lifetime, overrides.get('tile_profile'))
         return cls(cfg, templates,
             overrides.get('diagnostics') or Diagnostics(cfg.error_dir), reader, source, directory, preview,
             AddressSearch(geocoder), geocoder, Cycleways(cfg.policy, cfg.cycle_root),
-            overrides.get('map3d') or Map3d(cfg.map3d_root),
+            map3d or Map3d(cfg.map3d_root),
             moderation_for(cfg.editorial, templates, overrides),
             overrides.get('intake') or (Intake(cfg.intake_url) if cfg.intake_url and cfg.canonical else None), community_geocoders,
             civic_providers, overrides.get('address_catalog') or (AddressCatalog(cfg.address_catalog_database_url.get_secret_value()) if cfg.address_catalog_database_url else None))
 
     def close(self):
         """Release only resources owned by this application's lifecycle."""
-        self.geocoder.close()
-        if self.reader:
-            self.reader.close()
+        self._lifetime.close()
 
     def pages_for(self, source):
         """Prepare page behavior with the source selected at the request's real Seam."""

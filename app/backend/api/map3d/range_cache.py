@@ -17,6 +17,11 @@ class RangeCache:
         self.pending = {}
         self.lock = Lock()
 
+    def clear(self):
+        """Drop completed blocks when the owning application's requests have drained."""
+        with self.lock:
+            self.ready.clear()
+
     def read(self, key, total, span, fetch):
         """Serve the exact requested bytes. Large transfers do not evict working sets."""
         if span is None or not self.limit:

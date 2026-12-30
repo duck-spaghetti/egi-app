@@ -12,6 +12,10 @@ import re
 from pathlib import Path
 
 FORMAT = 1
+BRIDGES = (
+    ('bridgeMesh', 'bridge-mesh/index.json.gz', 'bridge-plan.pmtiles'),
+    ('flatBridgeMesh', 'flat-bridge-mesh/index.json.gz', 'flat-bridge-plan.pmtiles'),
+)
 VERSION = re.compile(r'^[0-9]{8}T[0-9]{6}Z$')
 # Files the 3D style needs; a version lacking one is not offered.
 REQUIRED = ('basemap.pmtiles', 'buildings.pmtiles', 'bridges.pmtiles', 'fountains.pmtiles',
@@ -40,15 +44,45 @@ class Map3d:
         try:
             data = json.loads(path.read_text())
             files = data.get('files')
-            if (data.get('format') == FORMAT and VERSION.match(str(data.get('version', '')))
+            if (data.get('format') == FORMAT and VERSION.fullmatch(str(data.get('version', '')))
                     and isinstance(files, dict) and all(name in files for name in REQUIRED)
                     and (self.root / 'versions' / data['version']).is_dir()
                     and (self.tiles is None or self.tiles.matches(data))):
                 manifest = data
-        except (OSError, ValueError, AttributeError):
+        except (OSError, ValueError, AttributeError, TypeError):
             manifest = None
         self._cache = (stamp, manifest)
         return manifest
+
+    def validate(self):
+        """Check all declared local assets and bridge pairs without loading entire tiles."""
+        manifest = self.active()
+        if not manifest:
+            raise ValueError('missing active map')
+        files = manifest['files']
+        root = self.root.resolve()
+        base = (root / 'versions' / manifest['version']).resolve()
+        if not base.is_relative_to(root):
+            raise ValueError('invalid version path')
+        for name, metadata in files.items():
+            size = metadata['bytes']
+            if (not name or any(part in ('', '.', '..') for part in name.split('/'))
+                    or type(size) is not int or size < 0
+                    or not re.fullmatch('[a-f0-9]{64}', metadata['sha256'])):
+                raise ValueError('invalid map entry')
+            if self.tiles is not None and name.endswith('.pmtiles'):
+                continue
+            path = self.file(manifest['version'], name)
+            if path is None or path.stat().st_size != size:
+                raise ValueError('missing or truncated map asset')
+            with path.open('rb') as stream:
+                stream.read(1)
+        summary = self.summary()
+        for key, index, plan in BRIDGES:
+            if (index in files or plan in files) and key not in summary:
+                raise ValueError('incomplete bridge assets')
+        if self.active() != manifest:
+            raise ValueError('map changed during startup')
 
     def summary(self) -> dict | None:
         """What the page needs: the active version and the base URL of its files."""
@@ -58,8 +92,7 @@ class Map3d:
         summary = {'version': manifest['version'], 'base': f"/map3d/{manifest['version']}"}
         if 'road-details.pmtiles' in manifest['files']:
             summary['roadDetails'] = {'url': 'road-details.pmtiles'}
-        for key,name,plan in [('bridgeMesh','bridge-mesh/index.json.gz','bridge-plan.pmtiles'),
-                              ('flatBridgeMesh','flat-bridge-mesh/index.json.gz','flat-bridge-plan.pmtiles')]:
+        for key,name,plan in BRIDGES:
             if name not in manifest['files'] or plan not in manifest['files']:
                 continue
             path = self.file(manifest['version'], name)

@@ -9,7 +9,7 @@ from .range_cache import RangeCache
 class TileSource:
     """Bind the tile objects to verified file metadata and a single version."""
 
-    def __init__(self, storage, version, files, *, cache_bytes=0):
+    def __init__(self, storage, version, files, *, cache_bytes=0, manifest=None):
         """Refuse writable clients and non-flat or ambiguous file names."""
         if storage.writable or not re.fullmatch(r'[0-9]{8}T[0-9]{6}Z', version) or not files:
             raise ValueError('invalid_tile_source')
@@ -19,6 +19,7 @@ class TileSource:
         self.storage = storage
         self.cache = RangeCache(cache_bytes)
         self.version = version
+        self.manifest = manifest
         self.files = {}
         for name, info in files.items():
             if (not re.fullmatch(r'[a-z0-9_-]+[.]pmtiles', name)
@@ -40,6 +41,8 @@ class TileSource:
 
     def matches(self, manifest):
         """Never mix an updated local manifest with tiles from the previous release."""
+        if self.manifest is not None and manifest != self.manifest:
+            return False
         return (manifest['version'] == self.version and self.files == {
             k: v for k, v in manifest['files'].items() if k.endswith('.pmtiles')
         })

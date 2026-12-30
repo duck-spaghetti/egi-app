@@ -6,6 +6,13 @@ Cloud storage is disabled by default. Local Community `build` accepts an explici
 S3/hash/descriptor rules; database migrations 130–133 own identities, ACL, retention,
 backup and restore fencing. B101 and existing context checks remain in force.
 
+After installing the Poetry archive extra, run
+`poetry run python -I checks/storage_install.py`. This checks the selected
+wheel digest, installed distribution, module inventory and origins without
+calling any importer pipeline. The [runtime boundary](../development/unified-app-foundations.md#importer-boundary)
+also applies when verifying an isolated candidate. Only a separate authorized
+provider update changes the shared pin.
+
 ## Composition and HTTP
 
 Construct `ArchiveReader(stores,ArchiveCache(private_directory))` with explicitly

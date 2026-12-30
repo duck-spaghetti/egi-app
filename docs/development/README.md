@@ -7,6 +7,7 @@ reorganization starts no services, builds, databases or checks that invoke provi
 | Need | Reference |
 | --- | --- |
 | Choose canonical, retained preview or opt-in local composition | [Setup](setup.md), [Community composition](../community/local-composition.md) |
+| Review milestone 1 for the unified app | [Approved specification](unified-app-foundations.md), [local tasks and evidence](unified-app-tasks.md) |
 | Technical standards | [Contributor conventions](../contributing.md) |
 | Check profiles, selected suites, blocked prerequisites and CI boundary | [Checks](checks.md), [Integration](integration.md) |
 | Browser, offline, generated PDF and actual provider journeys | [Browser](browser.md), [native print](../saved/print.md) |
