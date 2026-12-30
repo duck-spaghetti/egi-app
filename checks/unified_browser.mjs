@@ -101,6 +101,7 @@ try{
    if(phase==='reopen'){
     await page.getByLabel('Catalogo di lavoro').selectOption(cid)
     await page.locator('#review .delta').filter({hasText:'Roma-demo.csv'}).getByRole('button',{name:'Aggiungi pronte'}).click()
+    await modal.getByRole('checkbox',{name:/Mensa Aurora/}).waitFor()
     await capture(page,'stage-sheet')
    }else await click('Aggiungi pronte')
    await click('Confronta')
@@ -127,6 +128,10 @@ try{
     assert.equal(await visitor.getByText('Spazio Verde',{exact:true}).count(),0)
    }
    await capture(visitor,'visible')
+   if(phase==='reopen'){
+    const {followUp}=await import('./worksheet_browser.mjs')
+    await followUp({page,visitor,cid,capture,click,modal,submit})
+   }
   }
   process.stdout.write(JSON.stringify({ok:true}))
  }else if(phase==='published'){

@@ -452,3 +452,28 @@ the private/public boundary, binding stability, Map, Community and exports.
 These trials do not certify new local uploads, external object storage,
 all original readers, shared documents, paid geocoding or the entire
 standalone workflow. See [the interactive procedure](setup.md).
+
+### Reconcile two documentary offers
+
+Run `python -B -m unittest -v tests.test_egi_baseline_reconciliation`
+in the same optional-wheel environment. With the private sample catalogue,
+adopt Roma-demo.csv first. Confirm Portico Blu in Elenco.json, save
+its version and choose **Aggiungi pronte**. The preselected checkboxes
+belong to the frozen version. Choose Portico Blu and Centro Blu in the two
+additional comparison controls. Shared addresses never imply a union.
+
+Choose **Unisci**, select a source per field and justify the decision.
+The form sends the pinned versions for every supported value, including
+binding and interval references. **Annulla confronto** cancels the private
+proposal before adoption. Start again and choose **Tieni separate** to
+distinguish the pair in this catalogue. A changed token requires reloading
+the comparison. The same sources can have a different decision in a
+second catalogue. Only an explicit publication changes the public view.
+
+The native case checks rejected mismatched provenance, an obsolete token,
+cancellation, distinction, field selection and both private snapshots.
+The browser rehearsal also changes the Tuesday range, reviews the same
+public URL before and after the second activation, then distinguishes the
+offers without changing that public selection. Larger identity groups,
+retained autonomous listings and dispositions after loss of support still
+need their dedicated editor and further tests.

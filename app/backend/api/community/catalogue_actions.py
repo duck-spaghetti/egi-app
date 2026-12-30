@@ -3,6 +3,7 @@
 from typing import Annotated, ClassVar, Literal
 from uuid import UUID
 
+from fastapi import HTTPException
 from psycopg.types.json import Jsonb
 from pydantic import Field, StrictBool, model_validator
 
@@ -115,17 +116,19 @@ class Resolve(Comparison):
     requires = ("adoption_resolve",)
     decision: Literal["same", "distinct", "revise", "retain", "withdraw"]
     items: list[UUID] = Field(min_length=1, max_length=500)
-    body: dict = Field(default_factory=dict)
+    body: dict | None = None
     choices: dict = Field(default_factory=dict)
     target: UUID | None = None
     other_heads: list[UUID] = Field(default_factory=list, max_length=500)
 
     def perform(self, db):
         """SQL validates the complete input set and rotates the comparison token."""
+        if (self.decision in ("same", "revise")) != (self.body is not None):
+            raise HTTPException(422)
+        document = Jsonb(self.body) if self.body is not None else None
         result = db.execute("SELECT api.adoption_resolve(%s,%s,%s,%s,%s::uuid[],%s,%s,%s,%s,%s::uuid[])",
                             (self.catalogue_id, self.adoption_id, self.token, self.decision, self.items,
-                             Jsonb(self.body), Jsonb(self.choices), self.reason,
-                             self.target, self.other_heads)).fetchone()[0]
+                             document, Jsonb(self.choices), self.reason, self.target, self.other_heads)).fetchone()[0]
         return dict(result=result)
 
 

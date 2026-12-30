@@ -78,3 +78,95 @@ export async function worksheet({page,phase,uid,capture,click,modal}){
   throw error
  }
 }
+
+/** Change the Tuesday schedule and compare an independent second source in the same catalogue. */
+export async function followUp({page,visitor,cid,capture,click,modal,submit}){
+ const sheet=name=>page.locator('#review .delta').filter({hasText:name})
+ const open=name=>sheet(name).getByRole('link',{name:'Apri foglio'}).click()
+ const stage=name=>sheet(name).getByRole('button',{name:'Aggiungi pronte'}).click()
+ async function save(){
+  await click('Salva versione')
+  await page.getByText('Versione privata salvata',{exact:true}).waitFor()
+  await page.getByRole('link',{name:'Cataloghi →'}).click()
+  if(await page.getByLabel('Catalogo di lavoro').inputValue()!==cid)await page.getByLabel('Catalogo di lavoro').selectOption(cid)
+ }
+ async function hours(end){
+  await visitor.reload()
+  await visitor.getByText('Centro Blu',{exact:true}).first().click()
+  await visitor.locator('dialog[open]').getByText(new RegExp('09:00.*'+end+':00')).first().waitFor()
+  await capture(visitor,'public-'+end)
+ }
+ async function compare(){
+  await stage('Elenco.json')
+  const second=modal.locator('select[name=second]')
+  await modal.locator('select[name=first]').selectOption({index:1})
+  const blue=await second.locator('option').filter({hasText:'Centro Blu'}).getAttribute('value')
+  await second.selectOption(blue)
+  await click('Confronta')
+  await page.getByText('Possibile doppione',{exact:true}).waitFor()
+ }
+ try{
+  await open('Roma-demo.csv')
+  await click('Apri scheda 2')
+  await modal.locator('[name=hours]').fill('Martedì 9-13')
+  await modal.locator('[name=reason]').fill('Orario aggiornato')
+  await click('Salva correzione')
+  await modal.waitFor({state:'hidden'})
+  await page.locator('.grid').getByText('Martedì 9-13',{exact:true}).waitFor()
+  await save()
+  await stage('Roma-demo.csv')
+  await click('Confronta')
+  await page.getByText(/Modificata ·/).waitFor()
+  await click('Adotta nel catalogo')
+  await submit('Conferma adozione')
+  await page.getByText('Selezione privata aggiornata.').waitFor()
+  await hours('12')
+  await click('Prepara pubblicazione')
+  await submit('Crea versione da verificare')
+  await click('Approva versione')
+  await submit('Approva')
+  await hours('12')
+  await click('Pubblica versione')
+  await submit('Conferma pubblicazione')
+  await page.getByText('Versione pubblicata.').waitFor()
+  await hours('13')
+  await open('Elenco.json')
+  await click('Associa colonne')
+  await click('Prepara schede')
+  await click('Apri scheda 1')
+  await modal.locator('[name=reason]').fill('Verificato')
+  await click('Conferma offerta')
+  await page.locator('.grid .badge.ready').waitFor()
+  await save()
+  await compare()
+  await click('Unisci')
+  for(const field of await modal.locator('select').all()){
+   const label=await field.locator('..').evaluate(el=>el.firstChild.textContent)
+   const source=label==='Descrizione'?'Elenco.json':'Roma-demo.csv'
+   const matches=field.locator('option').filter({hasText:source})
+   await field.selectOption(await matches.count()?await matches.first().getAttribute('value'):{index:1})
+  }
+  await capture(page,'pair')
+  await submit('Conferma unione')
+  await page.getByText('Decisione registrata',{exact:true}).waitFor()
+  await click('Annulla confronto')
+  await submit('Annulla confronto')
+  await compare()
+  await click('Tieni separate')
+  await submit('Conferma distinzione')
+  await click('Adotta nel catalogo')
+  await submit('Conferma adozione')
+  await page.getByText('Selezione privata · 3 erogazioni',{exact:true}).waitFor()
+  await capture(page,'distinct')
+  await visitor.reload()
+  await visitor.getByText('2 risultati',{exact:true}).waitFor()
+  assert.equal(await visitor.getByText('Portico Blu',{exact:true}).count(),0)
+ }catch(error){
+  if(!page.isClosed()){
+   await capture(page,'failed-review')
+   await capture(visitor,'failed-public')
+   console.error('Private review',await page.locator('.error:visible,#toast:visible,#desk-message:visible').allTextContents())
+  }
+  throw error
+ }
+}

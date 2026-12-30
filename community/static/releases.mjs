@@ -2,6 +2,8 @@
 import {$,get,post,el,group,actions,button,link,record,stamp,short,guard,flash,dialog,
  address,params,reason,confirmAction,cid} from './desk-client.mjs'
 
+import {decisions,selection} from './reconciliation.mjs'
+
 const list=$('#groups'),panel=$('#review')
 const statuses={added:'Aggiunta',removed:'Rimossa',changed:'Modificata',unchanged:'Invariata'}
 let state,generation=0
@@ -69,7 +71,7 @@ async function current(){
   else buttons.append(link('Apri foglio',address('preparazioni/'+sheet.id+'/foglio')))
   if(pending)buttons.append(button('Esamina confronto',()=>comparison(pending.adoption_id),'primary'))
   else{
-   if(sheet.version)buttons.append(button('Aggiungi pronte',()=>stage(sheet),'primary'))
+   if(sheet.version&&(!sheet.intake||sheet.version!==active?.version_id))buttons.append(button('Aggiungi pronte',()=>stage(sheet),'primary'))
    if(!sheet.intake&&active&&!active.detached)buttons.append(button('Scollega',()=>stage(sheet,active.version_id)))
   }
   box.append(buttons)
@@ -83,6 +85,7 @@ function stage(sheet,detach=null){
  const request_id=crypto.randomUUID()
  const body={request_id,preparation_id:sheet.id,version:detach||sheet.version,
   revision:state.catalogue.revision,detach:Boolean(detach)}
+ if(!sheet.intake&&!detach)return selection(state,sheet,body,stage=>refresh({adoption:stage.adoption_id}))
  dialog(detach?'Scollega preparazione':'Aggiungi pronte',[],'Confronta',()=>post('stage',body),
   stage=>refresh({adoption:stage.adoption_id}),sheet.title+' · Versione '+short(body.version)+
   (detach?'. Controlla i servizi che perderanno supporto.':'. Confronta le schede pronte con il catalogo. Il resto rimane nel foglio.'))
@@ -99,16 +102,14 @@ async function comparison(id){
  }
  if(token!==generation)return
  const body={adoption_id:id,token:data.token}
+ const cases=await decisions(state,data,body,()=>comparison(id))
+ if(token!==generation)return
  panel.replaceChildren(el('h2','Confronto con il catalogo'),
   el('p',(data.selected===1?'1 selezionata':data.selected+' selezionate')+' · '+(data.pending===1?'1 decisione in sospeso':data.pending+' decisioni in sospeso')))
  if(!data.current)panel.append(el('p','Confronto superato. Annullalo e confronta di nuovo.','delta focus'))
  for(const change of data.changes)panel.append(el('p',
   (statuses[change.status]||change.status)+' · '+short(change.item_id)+' · '+short(change.previous)+' → '+short(change.item_version),'delta'))
- for(const issue of data.cases){
-  const row=group('Confronto · '+short(issue.left_item)+' e '+short(issue.right_item||issue.listing_id))
-  row.append(el('p',issue.kind+' · '+issue.status))
-  panel.append(row)
- }
+ panel.append(...cases)
  const cancel=button('Annulla confronto',()=>confirmAction('Annulla confronto','Annulla confronto','cancel',body,()=>refresh()))
  const apply=button('Adotta nel catalogo',()=>confirmAction('Adotta nel catalogo','Conferma adozione','apply',body,
   async()=>{await refresh();flash('Selezione privata aggiornata.',true)},

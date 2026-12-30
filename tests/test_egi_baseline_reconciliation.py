@@ -130,3 +130,102 @@ class Editorial(unittest.TestCase):
         self.send("activate", **release, **proof, previous=previous, reason="Publish")
         self.send("activate", 409, **release, **proof, previous=previous, reason="Repeat")
         return candidate
+
+
+class Comparison(unittest.TestCase):
+    """Make independent, reversible human decisions over two real acquisition versions."""
+
+    @classmethod
+    def setUpClass(cls):
+        """Keep two catalogues, an unprivileged user and the source grants separate."""
+        from checks.worksheet_fixture import originals, stores
+        cls.site = cls.enterClassContext(installation())
+        cls.north = cls.site.example()
+        cls.south = cls.site.example("south", "Sud")
+        cls.deliveries = originals(cls.site, files=("Roma-demo.csv", "Elenco.json"))
+        cls.client = cls.enterClassContext(cls.site.client(storage=stores(cls.site.fixture.path)))
+        cls.auth = login(cls.client, cls.site.password)
+
+    def send(self, operation, status=200, **body):
+        """Exercise the desk with its own CSRF-bound identity."""
+        response = self.client.post(EDIT + "/" + operation, headers=self.auth,
+                                    json=dict(catalogue_id=self.cid, **body))
+        self.assertEqual(response.status_code, status, operation + " " + str(response.status_code))
+        return response.json()
+
+    def get(self, path):
+        """Retrieve an authorized comparison, snapshot or current revision."""
+        result = self.client.get(EDIT + "/" + self.cid + "/" + path)
+        self.assertEqual(result.status_code, 200)
+        return result.json()
+
+    def prepare(self, name, index):
+        """Admit one documentary service from a file, keeping other rows in progress."""
+        uid, acquisition = self.deliveries[name]
+
+        def post(op, **body):
+            """Make a new private worksheet intent."""
+            result = self.client.post(API + "/" + op, headers=self.auth,
+                                      json=dict(id=uid, request_id=key(), **body))
+            self.assertEqual(result.status_code, 200, op + " " + str(result.status_code))
+            return result.json()
+
+        def read():
+            """Read the head produced by the web adapter."""
+            return self.client.get(API, params={"uid": uid}).json()["preps"][0]
+
+        table = self.client.get(f"{API}/{uid}/originals/{acquisition}/table").json()
+        post("columns", acquisition=acquisition, sha256=table["sha256"],
+             delimiter=table["delimiter"], columns=table["mapping"])
+        row = read()["rows"][index]
+        post("confirm", item=row["item_id"], expected=row["version"], values=row["body"]["extensions"]["worksheet"],
+             protected=False, reason="Checked sample")
+        selected = read()
+        version = post("freeze", rev=selected["rev"])["version"]
+        return dict(preparation_id=uid, version=version), selected["rows"][index]
+
+    def stage(self, sheet, row, *pairs):
+        """Request only the chosen member and explicitly name additional comparisons."""
+        revision = self.get("overview")["catalogue"]["revision"]
+        stage = self.send("stage", **sheet, pins=[row["version"]], pairs=pairs, revision=revision, request_id=key())
+        view = self.get("adoptions/" + stage["adoption_id"])
+        self.assertEqual(view["token"], stage["token"])
+        self.assertEqual(view["selected"], 1)
+        return dict(adoption_id=stage["adoption_id"], token=stage["token"]), view
+
+    def test_decisions_are_local(self):
+        """Cancel an uncommitted union, distinguish in Roma and merge by field in Sud."""
+        a, blue = self.prepare("Roma-demo.csv", 1)
+        b, portico = self.prepare("Elenco.json", 0)
+        pair = [blue["item_id"], portico["item_id"]]
+        service = dict(name=blue["name"], original_language="it", description=portico["body"]["description"])
+        choices = {"name": {"mode": "source", "from": blue["version"]},
+                   "description": {"mode": "source", "from": portico["version"]}}
+        merge = dict(decision="same", items=pair, body=service, choices=choices, reason="Cross-check")
+        for self.cid in (self.north, self.south):
+            first, view = self.stage(a, blue)
+            self.assertEqual(view["pending"], 0)
+            self.send("apply", **first, reason="First source")
+            pending, view = self.stage(b, portico, pair)
+            case, = view["cases"]
+            self.assertEqual(case["kind"], "duplicate")
+            self.assertEqual({case["left_version"], case["right_version"]}, {blue["version"], portico["version"]})
+            self.send("apply", 409, **pending, reason="Not resolved")
+            self.send("resolve", 422, **pending, **dict(merge, body=dict(service, name="Unrelated")))
+            verdict = self.send("resolve", **pending, **merge)["result"]
+            self.send("apply", 409, **pending, reason="Stale token")
+            pending["token"] = verdict["token"]
+            self.assertEqual(verdict["pending"], 0)
+            self.assertEqual(len(self.get("snapshot")["rows"]), 1)
+            if self.cid == self.north:
+                self.send("cancel", **pending, reason="Undo proposed union")
+                pending, _ = self.stage(b, portico, pair)
+                verdict = self.send("resolve", **pending, decision="distinct", items=pair, reason="Different")["result"]
+                pending["token"] = verdict["token"]
+            self.send("apply", **pending, reason="Checked")
+            self.assertIsNone(self.get("overview")["catalogue"]["active_release"])
+        self.cid = self.north
+        self.assertEqual({r["name"] for r in self.get("snapshot")["rows"]}, {"Portico Blu", "Centro Blu"})
+        self.cid = self.south
+        only, = self.get("snapshot")["rows"]
+        self.assertEqual((only["name"], only["description"]), (blue["name"], portico["body"]["description"]))
