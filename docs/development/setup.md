@@ -35,6 +35,18 @@ Run the development web server from the checkout. An installed web server needs
 a [prepared artifact](version.md) with its own `app/_release.json`. The worker
 help check alone does not establish web startup outside the source tree.
 
+For a development web rehearsal, export the clean committed tree into
+private temporary storage and add the [development identity](version.md)
+for its exact revision inside that export only. Build with the pinned
+setuptools and wheel versions. Install into an independent main-only
+environment. Run `python -I checks/installed_app.py "$VERSION"` with that
+interpreter. In the native trial environment run
+`python -B -m checks.installed_unified --python "$INSTALLED_PYTHON"`.
+The harness starts the isolated interpreter outside the source checkout,
+verifies package identity, signs in, creates a revision-zero sheet and
+reads the same published selection from both views. The checkout needs
+to remain at the exported revision. This command never publishes a package.
+
 Install locked development Node dependencies with `npm ci` only within the assigned
 installation scope. These commands do not provide native PostgreSQL/PostGIS/Sqitch,
 retained captures, map artifacts or a selected database. Report missing prerequisites.

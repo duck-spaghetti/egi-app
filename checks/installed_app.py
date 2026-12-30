@@ -21,6 +21,10 @@ def verify(version):
     for name in ('app/backend/app_profile.yaml', 'app/frontend/templates/pages/map.html',
                  'app/frontend/static/js/pages/map.js', 'translations/it.json',
                  'community/templates/community.html', 'community/static/community.mjs',
+                 'community/static/visitors.mjs', 'community/static/unified.mjs',
+                 'community/static/reviewed-grid.mjs', 'community/static/document-form.mjs',
+                 'community/static/queue.mjs', 'community/static/reconciliation.mjs',
+                 'app/backend/api/community/editorial.py', 'app/backend/api/directory/catalogue.py',
                  'community/sheets/extraction/sheet/common-hours.mjs'):
         if (installed / name).read_bytes() != (source / name).read_bytes():
             raise RuntimeError(f'Different installed file: {name}')
