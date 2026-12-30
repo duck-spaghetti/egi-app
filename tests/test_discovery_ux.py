@@ -89,8 +89,9 @@ class LocalTransportTests(unittest.TestCase):
                 feature["properties"]["transport_type"]="rail"
         with patch.object(transport,"load_active",return_value=(manifest,status,network)):
             # Avoid reusing the earlier immutable fixture's stop index.
-            with patch.object(transport,"stop_index",side_effect=lambda _,n: StopIndex(n)):
+            with patch.object(transport,"stop_index",side_effect=lambda _,n,root: StopIndex(n)) as rebuild:
                 data=transport.transport_view([12,41,13,43],16,{"rail"},fixture,"2026-01-05",routes=set(network["routes"]))
+        rebuild.assert_called_once_with(manifest["version"],network,fixture)
         self.assertTrue(data["features"])
         self.assertTrue(all(f["geometry"]["type"]=="Point" for f in data["features"]))
         self.assertTrue(all(r["code"]!="FR" for f in data["features"] for r in f["properties"]["routes"]))
