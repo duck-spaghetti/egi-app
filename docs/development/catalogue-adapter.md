@@ -279,3 +279,24 @@ Use the [private rehearsal environment](#reproduce-locally) to run
 synthetic users, starts independent HTTP processes and checks the menu,
 catalogue, card and CSV. These checks cover a limited release scenario.
 They do not certify every APP-05 combination or an operational cutover.
+
+### Tracked visitors on 016
+
+Both public views link a correction to the displayed version and optional
+binding. The report form lists enabled, published destinations. The public
+intake role rechecks the full target and quotas at submission. The browser
+only saves an optional draft in this tab, for at most 24 hours. An explicit
+send retains the intent and independent secret until a confirmed response.
+A retry after a broken connection uses the original pair. The browser
+discards the saved copy on success or explicit discard. If session storage
+is unavailable, retry in the same page. Never capture the receipt screen or
+log request bodies. Status is a separate POST with a generic unavailable
+response. Anonymous AI, remote retrieval and uploads are disabled.
+
+Use the same isolated prerequisites to run
+`python -B -m unittest -v tests.test_egi_baseline_reports_release`.
+The Chromium rehearsal submits a correction, discards the first response
+after the real commit, reloads and retries, then checks the private status.
+The dedicated `test_egi_baseline_*` PostgreSQL rehearsals are reported
+separately by the ordinary check profiles. Run their explicit commands
+against private synthetic clusters before considering a ticket verified.

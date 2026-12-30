@@ -246,6 +246,18 @@ async function openDetail(id,bindingId=null) {
   document.getElementById("detail-content").innerHTML=[
     renderInfoSection(poi), renderHoursSection(poi,refreshTime||new Date()), renderContactsSection(poi),
     renderArriveSection(poi), renderOtherServices(poi), renderSourcesSection(poi), renderServiceEnd(poi)].join("");
+  if(context.catalogueId&&poi.raw.version){
+   const params=new URLSearchParams({catalogue_id:context.catalogueId,version:poi.raw.version,lang:state.lang});
+   if(bindingId)params.set("binding",bindingId);
+   if(context.territoryId)params.set("territory_id",context.territoryId);
+   const report=document.createElement("a");
+   report.href="/community/segnala?"+params;
+   report.className="detail-section service-section";
+   report.textContent="Segnala una correzione";
+   report.target="_blank";
+   report.rel="noopener noreferrer";
+   document.getElementById("detail-content").append(report);
+  }
   document.getElementById("detail-bar").innerHTML=renderServiceBar(actionPoi,{favorite:favoriteControls?.button(savedIdentifier(poi),serviceTitle(poi),'detail') || '',canSave:Boolean(chooseSavedList)});
   favoriteControls?.sync();
   document.querySelector('[data-share-service]')?.addEventListener('click',event=>void shareService(poi,event.currentTarget),{signal:scope.signal});

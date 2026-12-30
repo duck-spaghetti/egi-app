@@ -25,7 +25,7 @@ VENDORS = {"leaflet": "leaflet-1.9.4", "maplibre": "maplibre-gl-6.19.0", "pmtile
 MODULES = frozenset("""
     alphabet categories community egi-map evidence filters moderation-diff operator operator-card
     operator-evidence operator-grid operator-inspector operator-pair-ui operator-plans operator-reading
-    operator-review operator-share operator-terms operator-values service-card unified
+    operator-review operator-share operator-terms operator-values service-card unified visitors
 """.split())
 STYLES = {"operator.css", "operator-native.css", "operator-sheet.css", "community.css",
           "egi/map-markers.css", "sidebar.js", "egi/place-markers.mjs", "egi/basemap/style-egi.mjs"}
@@ -51,7 +51,7 @@ def asset(name: str):
 def start(request: Request):
     """Preserve only public navigation selectors, never an arbitrary redirect."""
     query = "&".join(key + "=" + quote(request.query_params[key], safe="")
-                     for key in ("lang", "catalogue_id") if key in request.query_params)
+                     for key in ("lang", "catalogue_id", "territory_id") if key in request.query_params)
     return RedirectResponse("/community/cataloghi" + ("?" + query if query else ""), status_code=303)
 
 

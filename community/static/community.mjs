@@ -123,6 +123,17 @@ async function directory(){
    dialog.setAttribute('aria-label',r.name)
    dialog.innerHTML=`<div class="row previewBar"><strong class="grow">Scheda servizio</strong><button aria-label="Chiudi">×</button></div>${publishedCard(r)}`
    dialog.querySelector('button').onclick=()=>dialog.close()
+   if(integrated&&r.version){
+    const target=new URLSearchParams(queryScope)
+    target.set('catalogue_id',root.dataset.id)
+    target.set('version',r.version)
+    if(r.binding_id)target.set('binding',r.binding_id)
+    const link=document.createElement('a')
+    link.href='/community/segnala?'+target
+    link.className='btn'
+    link.textContent='Segnala una correzione'
+    dialog.querySelector('.previewBar button').before(link)
+   }
    if(!dialog.open)dialog.showModal()
    bindSections(dialog)
   }else{

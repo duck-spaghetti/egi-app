@@ -87,7 +87,7 @@ def create_app(configuration=None, overrides=None):
         """Do not put server detail, bound arguments or diagnostic SQL in responses."""
         if not request.app.state.resources.community:
             return respond(request, 500, 'internal_error', error)
-        status = {'42501': 403, '40001': 409, 'P0002': 404, '23505': 409, '23514': 422,
+        status = {'42501': 403, '54000': 429, '40001': 409, 'P0002': 404, '23505': 409, '23514': 422,
                   '22000': 422, '22023': 422, '22P02': 422, '22001': 422, 'P0001': 422}.get(error.sqlstate, 503)
         return respond(request, status, 'invalid_request' if status == 422 else 'directory_unavailable')
 
@@ -163,7 +163,9 @@ def mount_selected(application, configuration):
     application.include_router(pages)
     if configuration.community:
         from .api.community.public import router as public
+        from .api.community.visitors import router as visitors
         application.include_router(public)
+        application.include_router(visitors)
         if configuration.community.session:
             from .api.community.desk import router as desk
             application.include_router(desk)

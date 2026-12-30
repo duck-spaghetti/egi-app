@@ -1,0 +1,61 @@
+<article class="page report">
+  <h1>Segnala un servizio</h1>
+  <div class="columns">
+    {% if policies and (not version or selected in policies|map(attribute='id')|list) %}
+    <form class="box" id="visitor-form" data-version="{{version}}" data-binding="{{binding}}">
+      <label>Catalogo
+        <select name="catalogue_id" required {% if version %}disabled{% endif %}>
+          <option value="">Scegli un catalogo</option>
+          {% for item in policies %}
+          <option value="{{item.id}}" data-general="{{1 if item.general else 0}}" data-new="{{1 if item.new_service else 0}}"
+            {% if selected==item.id %}selected{% endif %}>{{item.name}}</option>
+          {% endfor %}
+        </select>
+      </label>
+      {% if version %}
+      <p>Correzione alla versione del servizio aperta sulla mappa{% if binding %}, per la sede selezionata{% endif %}.</p>
+      <input type="hidden" name="kind" value="listing">
+      {% else %}
+      <label>Tipo di segnalazione
+        <select name="kind" required><option value="new_service">Nuovo servizio</option>
+          <option value="general">Segnalazione generica</option></select>
+      </label>
+      {% endif %}
+      <div id="service-data" class="stack">
+        <label>Nome del servizio<input name="name" minlength="2" maxlength="180" placeholder="Es. Mensa del quartiere"></label>
+        <label>Indirizzo e comune<input name="address" minlength="3" maxlength="350" placeholder="Via, numero civico e comune"></label>
+        <label>Modalità di accesso<select name="access"><option value="">Scegli una modalità</option>
+          {% for text in ['Accesso diretto','Su appuntamento','Su invio','A distanza','Da verificare'] %}<option>{{text}}</option>{% endfor %}
+        </select></label>
+      </div>
+      <label>Descrizione<textarea name="text" rows="4" maxlength="4000" placeholder="Quali informazioni vuoi aggiungere o correggere?"></textarea></label>
+      <label>Riferimenti pubblici<textarea name="urls" rows="2" maxlength="20500" placeholder="Un indirizzo web per riga, fino a dieci"></textarea></label>
+      <details><summary>Conosci le coordinate?</summary><div class="row">
+        <label>Latitudine<input type="number" step="any" min="-90" max="90" name="lat"></label>
+        <label>Longitudine<input type="number" step="any" min="-180" max="180" name="lon"></label>
+      </div></details>
+      <details><summary>Recapito privato facoltativo</summary>
+        <label>Email<input type="email" name="email" autocomplete="off" maxlength="320"></label>
+        <label class="row"><input type="checkbox" name="consent">Acconsento all’uso del recapito per verificare la segnalazione. Sarà conservato fino a 90 giorni.</label>
+      </details>
+      <button class="primary" type="submit">Controlla la segnalazione →</button>
+      <div class="row wrap"><button type="button" class="plain" id="save-draft">Salva bozza su questo dispositivo</button>
+        <button type="button" class="plain" id="discard">Scarta bozza</button></div>
+      <p id="visitor-note" role="status"></p>
+    </form>
+    {% else %}
+    <p class="box">Nessun catalogo disponibile per questo invio. Puoi comunque consultare una ricevuta.</p>
+    {% endif %}
+    <div class="stack">
+      <h3>Dove arriva?</h3>
+      <p>Il catalogo scelto riceve la segnalazione. Se indichi le coordinate, il messaggio viene assegnato alle aree competenti. Altrimenti resta nella coda generale.</p>
+      <p>Descrivi solo informazioni pubbliche sul servizio. Evita dati personali e indirizzi protetti. Un operatore esaminerà la segnalazione prima della pubblicazione.</p>
+      <p>Una bozza salvata rimane in questo browser per un massimo di 24 ore. Gli allegati non sono disponibili.</p>
+      <form class="box stack" id="visitor-status" autocomplete="off">
+        <h2>Controlla lo stato</h2>
+        <label>Codice privato<input type="password" maxlength="43" minlength="43" required name="code" autocomplete="off"></label>
+        <button type="submit">Verifica ricevuta</button><p role="status"></p>
+      </form>
+    </div>
+  </div>
+</article>

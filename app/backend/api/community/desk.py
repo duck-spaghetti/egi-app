@@ -52,6 +52,7 @@ async def sign_in(request: Request):
     """Verify password and any required second factor through session_broker alone."""
     module = community(request)
     browser = module.browser
+    module.limiter.check(request, "login")
     body = await form(request, browser)
     try:
         token = await run_in_threadpool(module.broker.sign_in, body.get("login", ""),

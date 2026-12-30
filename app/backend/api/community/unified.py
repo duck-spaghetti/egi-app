@@ -1,6 +1,6 @@
 """Compose the selected public and authenticated Community surfaces."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from urllib.parse import urlencode, quote
 
 from fastapi import HTTPException, Request
@@ -14,6 +14,7 @@ from ..moderation import auth
 from ..moderation.catalogue_access import Broker
 from ..moderation.service import BrowserSession
 from .catalogue_reports import Reports
+from .requests import ArrivalLimits
 
 
 DESK = "/moderazione/community"
@@ -30,6 +31,7 @@ class Community:
     templates: Jinja2Templates
     browser: BrowserSession | None
     broker: Broker | None
+    limiter: ArrivalLimits = field(default_factory=ArrivalLimits)
 
     @classmethod
     def create(cls, settings, app_templates):

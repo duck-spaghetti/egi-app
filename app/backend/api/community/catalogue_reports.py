@@ -53,7 +53,8 @@ class Reports:
 
     def submit(self, catalogue: UUID, request: VisitorRequest, kind: str, *, text: str | None = None,
                name: str | None = None, urls: tuple[str, ...] = (), contact: dict | None = None,
-               version: UUID | None = None, binding: UUID | None = None) -> UUID:
+               version: UUID | None = None, binding: UUID | None = None, address: str | None = None,
+               access: str | None = None, point: tuple[float, float] | None = None) -> UUID:
         """Submit a tracked form without uploads. Keep the report ID internal to the application."""
         form = {"kind": kind}
         if kind == "listing" and version is not None:
@@ -65,7 +66,16 @@ class Reports:
         if name is not None:
             if kind != "new_service" or not isinstance(name, str) or not name.strip():
                 raise ValueError("invalid_service_name")
-            form["entries"] = [{"name": name}]
+            entry = {"name": name}
+            if address:
+                entry["address"] = address
+            if access:
+                entry["access"] = access
+            form["entries"] = [entry]
+        elif address or access:
+            raise ValueError("invalid_service_entry")
+        if point is not None:
+            form["lon"], form["lat"] = point
         if text is not None:
             form["text"] = text
         if urls:
