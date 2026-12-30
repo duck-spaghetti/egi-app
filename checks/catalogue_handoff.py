@@ -25,18 +25,28 @@ from checks.catalogue_preflight import inspect_profile
 
 
 IMPORTER = "a033260c9a575f8b33c86f505e694bac4d92c27e"
+COMBINED = "f3fc3d022619a580d4d52f55709f59ab212d86e7"
+TREES = {
+    IMPORTER: "0d51fb3c28ccb3220d876e06ee199819771b97b3",
+    COMBINED: "d972e76561077fcf80ea85773c91720b4d68ad66",
+}
 
 
 class Partner:
     """Drive the separate producer and test operator from the harness alone."""
 
-    def __init__(self, fixture):
+    def __init__(self, fixture, revision=IMPORTER):
         """Use a private copy of committed modules, never an installed or edited producer."""
         self.fixture = fixture
         self.directory = fixture.path / "producer"
         self.directory.mkdir(mode=0o700)
         (fixture.path / "archive").mkdir(mode=0o700)
-        command = ["git", "-C", os.environ["EGI_CATALOGUE_IMPORTER"], "archive", IMPORTER,
+        git = ["git", "--no-replace-objects", "-C", os.environ["EGI_CATALOGUE_IMPORTER"]]
+        expected = TREES[revision]
+        tree = subprocess.check_output([*git, "rev-parse", revision + "^{tree}"], text=True).strip()
+        if tree != expected:
+            raise RuntimeError("Unexpected producer source tree")
+        command = [*git, "archive", revision,
                    "sync", "egi_archive", "tests/baseline_fixture.py", "tests/test_egi_baseline_archive.py"]
         with subprocess.Popen(command, stdout=subprocess.PIPE) as archive:
             with tarfile.open(fileobj=archive.stdout, mode="r|") as files:
@@ -64,8 +74,28 @@ class Partner:
         self.run("reconcile", nonce, commit_confirmed)
 
 
+def deliver_edition(fixture, target, admin, partner):
+    """Create one authorized source and a sealed multi-member edition on a private trial."""
+    source = UUID(partner.run("register"))
+    with target.editor(admin, "source_admit", "preparation_create") as (db, identity):
+        db.execute("SELECT api.source_admit(%s,'Reviewed')", (source,))
+        prep = db.execute("SELECT api.preparation_create(%s,'Members')", (uuid4(),)).fetchone()[0]
+    actor = UUID(fixture.actors["importer"])
+    producer = Grants("source", source, actor, ("read", "evidence"))
+    replace_grants(target, admin, [
+        producer,
+        Grants("source", source, UUID(identity["actor_id"]), ("read", "evidence")),
+        Grants("source", source, UUID(fixture.actors["evidence_writer"]), ("edit", "evidence", "manage")),
+        Grants("preparation", prep, actor, ("read", "edit", "run", "evidence")),
+    ])
+    receipt = partner.run("deliver", source, prep)
+    return source, prep, producer, receipt
+
+
 class HandoffTests(unittest.TestCase):
     """Check rotations of live rights, public visibility and session state through one restore."""
+
+    producer_revision = IMPORTER
 
     def login(self):
         """Sign in with the real broker and a fresh second factor."""
@@ -81,19 +111,8 @@ class HandoffTests(unittest.TestCase):
         Broker(self.target).accept_password(invitation, self.password, secret=self.secret,
                                             code=pyotp.TOTP(self.secret).now())
         self.admin = self.login()
-        self.source = UUID(self.partner.run("register"))
-        with self.target.editor(self.admin, "source_admit", "preparation_create") as (db, identity):
-            db.execute("SELECT api.source_admit(%s,'Reviewed')", (self.source,))
-            self.prep = db.execute("SELECT api.preparation_create(%s,'Members')", (uuid4(),)).fetchone()[0]
-        actor = UUID(fixture.actors["importer"])
-        self.producer = Grants("source", self.source, actor, ("read", "evidence"))
-        replace_grants(self.target, self.admin, [
-            self.producer,
-            Grants("source", self.source, UUID(identity["actor_id"]), ("read", "evidence")),
-            Grants("source", self.source, UUID(fixture.actors["evidence_writer"]), ("edit", "evidence", "manage")),
-            Grants("preparation", self.prep, actor, ("read", "edit", "run", "evidence")),
-        ])
-        self.receipt = self.partner.run("deliver", self.source, self.prep)
+        self.source, self.prep, self.producer, self.receipt = deliver_edition(
+            fixture, self.target, self.admin, self.partner)
 
     def evidence(self, *, suppressed=False, restored=False):
         """Consume committed selectors and check actual access to original and extraction metadata."""
@@ -165,10 +184,11 @@ class HandoffTests(unittest.TestCase):
         git = ["git", "--no-optional-locks", "-C", str(ROOT)]
         revision = subprocess.check_output([*git, "rev-parse", "HEAD"], text=True).strip()
         dirty = subprocess.check_output([*git, "status", "--porcelain", "--", "app", "checks", "scripts"])
-        print("App", revision, "(local changes)" if dirty else "", "provider", PROVIDER, "importer", IMPORTER)
+        print("App", revision, "(local changes)" if dirty else "", "provider", PROVIDER,
+              "importer", self.producer_revision, "tree", TREES[self.producer_revision])
         with trial() as (fixture, expected):
             self.target = fixture.target
-            self.partner = Partner(fixture)
+            self.partner = Partner(fixture, self.producer_revision)
             self.provision(fixture)
             self.evidence()
             self.publish()

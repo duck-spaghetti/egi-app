@@ -43,13 +43,16 @@ def create_app(configuration=None, overrides=None):
             application.state.resources = resources
             application.state.preparation_policy_channel = (overrides or {}).get("preparation_policy_channel")
             application.state.preparation_storage = (overrides or {}).get("preparation_storage")
-            if cfg.editorial and application.state.preparation_storage is None:
+            full = bool(cfg.community and cfg.community.session)
+            if (cfg.editorial or full) and application.state.preparation_storage is None:
                 import os
                 if os.environ.get("EGI_STORAGE_ENABLED", "0") != "0":
                     from egi_archive.resources import StorageResources
                     application.state.preparation_storage = StorageResources.from_env()
                     if application.state.preparation_storage.profile not in ("read", "ingest"):
                         raise RuntimeError("invalid_editorial_storage_profile")
+            if full and application.state.preparation_storage and application.state.preparation_storage.profile != "read":
+                raise RuntimeError("invalid_community_storage_profile")
             logging.getLogger('uvicorn.access').disabled = True
             resources.diagnostics.prune()
             mount_selected(application, cfg)
@@ -88,7 +91,7 @@ def create_app(configuration=None, overrides=None):
         if not request.app.state.resources.community:
             return respond(request, 500, 'internal_error', error)
         status = {'42501': 403, '54000': 429, '40001': 409, 'P0002': 404, '23505': 409, '23514': 422,
-                  '22000': 422, '22023': 422, '22P02': 422, '22001': 422, 'P0001': 422}.get(error.sqlstate, 503)
+                  '23503': 422, '22000': 422, '22023': 422, '22P02': 422, '22001': 422, 'P0001': 422}.get(error.sqlstate, 503)
         return respond(request, status, 'invalid_request' if status == 422 else 'directory_unavailable')
 
     @application.exception_handler(RequestValidationError)
@@ -171,6 +174,10 @@ def mount_selected(application, configuration):
             from .api.community.editorial import router as editorial
             application.include_router(desk)
             application.include_router(editorial)
+            from .api.community.revisions import router as revisions
+            from .api.community.catalogue_sources import router as sources
+            application.include_router(revisions)
+            application.include_router(sources)
     else:
         application.include_router(contribute)
     application.include_router(search)

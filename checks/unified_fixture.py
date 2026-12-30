@@ -50,8 +50,7 @@ class Installation:
 
     def example(self, slug="roma", title="Roma"):
         """Provision an unpublished example only on explicit request in the temporary trial."""
-        with self.fixture.target.editor(self.admin, "catalogue_create", "register_language") as (db, _):
-            db.execute("SELECT api.register_language('it','Italiano','Italian','ltr')")
+        with self.fixture.target.editor(self.admin, "catalogue_create") as (db, _):
             cid = db.execute("SELECT api.catalogue_create(%s,%s,%s)", (uuid4(), slug, title)).fetchone()[0]
         self.curator(cid)
         return str(cid)
@@ -73,9 +72,10 @@ class Installation:
         with patch.dict(os.environ, self.environment(mode)):
             return Configuration.load()
 
-    def client(self, mode="full"):
+    def client(self, mode="full", *, storage=None):
         """Run an independent lifespan with a real loopback client identity."""
-        return TestClient(create_app(self.configuration(mode)), base_url="http://127.0.0.1",
+        overrides = {"preparation_storage": storage} if storage is not None else None
+        return TestClient(create_app(self.configuration(mode), overrides), base_url="http://127.0.0.1",
                           client=("127.0.0.1", 50001), follow_redirects=False)
 
 
@@ -90,6 +90,8 @@ def installation(*, password=None):
         admin_password = secrets.token_urlsafe(24)
         broker.accept_password(invitation, admin_password, secret=secret, code=pyotp.TOTP(secret).now())
         admin = auth.token_hash(broker.sign_in("testadmin", admin_password, pyotp.TOTP(secret).now()))
+        with fixture.target.editor(admin, "register_language") as (db, _):
+            db.execute("SELECT api.register_language('it','Italiano','Italian','ltr')")
         passwords = {"debug": password or secrets.token_urlsafe(24), "other": secrets.token_urlsafe(24)}
         users = {}
         for login, value in passwords.items():

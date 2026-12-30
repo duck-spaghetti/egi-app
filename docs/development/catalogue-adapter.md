@@ -319,3 +319,42 @@ This verifies a small reviewed service, superseded decisions, private
 visibility, withdrawal, reinstatement and an approved restoration. It does
 not qualify complex reconciliation, durable object retrieval, all binding
 variants, independent operator recovery or the entire standalone UI.
+
+### Integrated candidate and private evidence
+
+`tests.test_egi_baseline_identity_ai` runs the 19 identity, recovery and
+worker checks and two real, separate restore rehearsals. The harness resolves
+the immutable producer source tree before each export.
+
+| Producer revision | Expected Git tree | Purpose |
+| --- | --- | --- |
+| `a033260c9a575f8b33c86f505e694bac4d92c27e` | `0d51fb3c28ccb3220d876e06ee199819771b97b3` | Retained IMP-01/03 regression |
+| `f3fc3d022619a580d4d52f55709f59ab212d86e7` | `d972e76561077fcf80ea85773c91720b4d68ad66` | Combined producer including independent transport and sync delivery |
+
+Both use 016. The newer session helper explicitly closes a connection even
+on a broken transaction. The archive, backup, fixture and evidence sources
+used here match the initial delivery. Run the separate producer module
+suites on an archive of the combined revision against clean temporary
+clusters with `EGI_BASELINE_PROVIDER` set to the exact clean provider.
+Do not pass any retained libpq settings.
+
+The dedicated preparation rehearsal also needs the full optional archive
+library. Use `python -B -m unittest -v tests.test_egi_baseline_preparation`.
+It verifies an edition from the combined producer and actual CSV, JSON
+and extraction bytes on a disposable disk store. Corrupt bytes produce
+503 before streaming. This is a local filesystem rehearsal. No remote
+bucket, scanner, manual writer or durable access is implied. The web
+profile accepts only explicitly selected read storage. Without it,
+authorized metadata is available and downloads are unavailable. A file
+link requires the exact preparation revision, acquisition and independent
+request key. Edition selectors preserve numeric indices. Inspect item
+history, compare exact freezes or request a 15-minute recovery preview
+before submitting a field restore. A stale preview cannot overwrite work.
+
+In the 30 December candidate-only trial two builds of the full 0.7.1 wheel
+from `50a610b8b6eb340312e484df9526554f59d63503` used the source timestamp
+1798571867, setuptools 75.1.0, wheel 0.43.0 and the App canonical ZIP
+function. SHA-256 was `4556ce3d60ef21d609187bb7069e2c153168d88c62872365f882cf5a23f84195`
+for both. The installed module, origin, source and substituted-wheel checks
+ran against a temporary candidate policy. The 0.6.0 delivery policy, lock
+and CI configuration are unchanged. The trial does not qualify G7.

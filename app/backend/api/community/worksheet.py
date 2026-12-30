@@ -100,7 +100,7 @@ def preparation(row, items, events):
             continue
         state = "ready" if item["state"] == "ready" else "source" if item["kind"] == "record" else "later"
         counts[state] = counts.get(state, 0) + 1
-        rows.append(dict(row=len(rows) + 1, key=item["key"], state=state,
+        rows.append(dict(row=len(rows) + 1, key=item["key"], item_id=item["item_id"], state=state,
                          name=item["body"].get("name", ""), version=item["item_version"],
                          kind=item["kind"], status=item["state"], body=item["body"]))
     return dict(id=row["preparation_id"], displayName=row["title"], source=row["title"],

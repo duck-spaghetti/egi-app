@@ -1,4 +1,5 @@
 /** Attach versioned operations to the retained Community library and dialogs. */
+import {bindHistory,bindSources} from './worksheet-tools.mjs'
 const kinds={organization:'Ente',location:'Luogo',record:'Solo fonte',service:'Servizio'}
 const states={partial:'Da completare',ready:'Pronta',held:'In attesa',suspended:'Sospesa'}
 const events={create:'Creazione',freeze:'Versione salvata',save:'Modifica',trash:'Spostamento nel cestino',restore:'Ripristino',link:'Fonte collegata',recover:'Recupero'}
@@ -12,7 +13,8 @@ export function renderPrivateSheet({p,api,sheet,main,dialog,modal,toast,refresh,
  const goBack=link('‹ Preparazioni',library,'plain')
  const history=`<details class="box"><summary>Cronologia · ${p.history.length}</summary>${p.history.map(event=>
   `<p>${event.revision} · ${esc(events[event.action]||event.action)} · ${esc(new Date(event.at).toLocaleString('it'))}
-  ${event.version?link('Consulta versione',current+'?version='+encodeURIComponent(event.version),'plain'):''}</p>`).join('')}</details>`
+  ${event.version?link('Consulta versione',current+'?version='+encodeURIComponent(event.version),'plain'):''}
+  ${event.version&&sheetMode==='1'?`<button class="plain" data-compare="${esc(event.version)}">Confronta</button>`:''}</p>`).join('')}</details>`
  if(sheetMode!=='1'){
   main.innerHTML=`<section class="page">${goBack}<div class="row between"><h1>${esc(p.displayName)}</h1>
    ${link('Apri foglio →',current,'btn primary')}</div><article class="box">${stats(p)}</article>${history}</section>`
@@ -31,10 +33,20 @@ export function renderPrivateSheet({p,api,sheet,main,dialog,modal,toast,refresh,
   ${p.rows.length?`<div class="sheet-records">${p.rows.map((row,index)=>`<div class="row between">
     <strong class="grow">${esc(row.name||row.key)}</strong><span>${esc(kinds[row.kind])}</span>
     <span class="badge">${esc(states[row.status])}</span>
+    ${selected?'':`<button type="button" class="plain" data-history="${index}">Cronologia scheda</button>`}
     <button type="button" data-open="${index}" aria-label="Apri scheda ${esc(row.name||row.key)}">Consulta →</button></div>`).join('')}</div>`:
     `<div class="empty stack"><h3>Il foglio è vuoto</h3>${selected?'':`<p>Puoi aggiungere un ente o conservare una riga di lavoro senza pubblicarla.</p>${newItems}`}</div>`}
-  </article>${history}
+  </article>
+  ${selected?'':`<article class="box stack"><div class="row between wrap"><h2>Originale</h2>
+   <div class="row wrap"><button type="button" id="sources">Consulta fonti</button>
+    <button type="button" id="link-source">Collega acquisizione</button></div></div>
+   <p class="muted">L’originale è in sola lettura. Le modifiche al foglio non cambiano la fonte.</p>
+   <div id="source-list"></div></article>`}
+  ${history}
  </section>`
+ const options={p,api,main,modal,dialog,toast,refresh,esc}
+ bindHistory(options)
+ if(!selected)bindSources(options)
  const freeze=main.querySelector('#freeze')
  if(freeze){
   const request_id=crypto.randomUUID()
