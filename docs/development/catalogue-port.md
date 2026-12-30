@@ -106,7 +106,9 @@ Rehearse only with synthetic data. Use the independent operator for
 acknowledgement and maintenance audit. Keep the destination disconnected
 until that operator releases it. Reject old sessions and visitor codes,
 recheck all six profiles, start a new human session and recheck restrictions.
-See the [app rehearsal](catalogue-adapter.md) for scope and results.
+The [isolated handoff](catalogue-adapter.md#isolated-handoff) records all
+three commits and the recovery result. The application still needs the
+complete identity and worker acceptance suite. No live switch is authorized.
 
 ### Visitor contributions
 

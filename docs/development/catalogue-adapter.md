@@ -178,13 +178,33 @@ is retained for comparison.
   See the [visitor plan](catalogue-port.md#visitor-contributions) for
   browser, privacy and storage prerequisites.
 
-Quick passed 329 checks with 517 Python cases passed and 39 excluded by
-profile. The explicit native run is separate. Remaining APP-01 work includes
+At the app commit below, Quick passed 329 checks with 517 Python cases
+passed and 39 excluded by profile. The targeted preflight and SQLite
+reference modules passed 11 tests. The 19 native cases and the isolated
+handoff ran separately. The provider's own saved reports for this Git pin
+show Quick 1/1 and Integration 6/6. The app inspected those reports and
+did not rerun the provider suites. Remaining APP-01 work includes
 human session expiry, the full staff and worker flows, HTTP wiring and
 the named acceptance suite. The [ticket table](catalogue-port.md#execution-and-handoff-gates)
 keeps all seven integration decisions open.
 
 ## Isolated handoff
+
+The 30 December run used these committed inputs. The app code, scripts
+and checks matched the recorded revision. No shared recovery was attempted.
+
+| Component | Git commit |
+| --- | --- |
+| egi_app | `1b93a0e82aa404c25530320a437426bdcd45fee3` |
+| egi_database | `916132c494006059f679ee4766a9393dad32ac12` |
+| egi-importer | `a033260c9a575f8b33c86f505e694bac4d92c27e` |
+
+One private recovery case ran in 38.531 seconds with Restic 0.20.0.
+The operator verified three physical copies, applied one revocation and
+one suppression, and quarantined one catalogue. All six profiles refused
+work during closure and verified again after the operator's release.
+The old session and code were unusable. A new login confirmed the remaining
+access. Both readers refused the former public selection.
 
 The [handoff test](../../checks/catalogue_handoff.py) extracts the importer
 commit listed in the [port record](catalogue-port.md) into the disposable
@@ -206,9 +226,9 @@ env -i HOME="$HOME" PATH="$PATH" EGI_PG_BIN="$EGI_PG_BIN" EGI_SQITCH="$EGI_SQITC
   seals an edition. The editor checks the receipt, original and extraction
   digests and the exact CSV and JSON selections `A,B` and `Caffè`.
 - A separate tracked suggestion enters Segnalazioni. The editor saves and
-  freezes a correction, accepts it and adopts the reviewed version, then freezes, approves
-  and activates a release. Map and the editor see the same public release,
-  listing and version. A report binds to that version.
+  freezes a correction, accepts it and adopts the reviewed version.
+  After freeze, approval and activation, Map and the editor see the same
+  public release, listing and version. A report binds to that version.
 - After the exported snapshot, a deliberately invalid second grant in a
   batch aborts the first loss. Reconciliation of the pending head succeeds
   and the importer reads the original bytes. A committed visibility change
