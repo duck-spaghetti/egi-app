@@ -8,7 +8,7 @@ reorganization starts no services, builds, databases or checks that invoke provi
 | --- | --- |
 | Choose canonical, retained preview or opt-in local composition | [Setup](setup.md), [Community composition](../community/local-composition.md) |
 | Review milestone 1 for the unified app | [Approved specification](unified-app-foundations.md), [local tasks and evidence](unified-app-tasks.md) |
-| Follow the Map and Community integration | [Technical specification](app-unification.md), [implementation plan](app-unification-plan.md), [exploration and parity](app-unification-proposal.md) |
+| Follow the Map and Community integration | [Technical specification](app-unification.md), [implementation plan](app-unification-plan.md), [local checkpoint](app-unification-progress.md), [exploration and parity](app-unification-proposal.md) |
 | Technical standards | [Contributor conventions](../contributing.md) |
 | Check profiles, selected suites, blocked prerequisites and CI boundary | [Checks](checks.md), [Integration](integration.md) |
 | Plan the catalogue transition, review callers and check handoff dependencies | [Community and Map port](catalogue-port.md), [016 adapter rehearsal](catalogue-adapter.md) |
