@@ -168,7 +168,9 @@ def mount_selected(application, configuration):
         application.include_router(visitors)
         if configuration.community.session:
             from .api.community.desk import router as desk
+            from .api.community.editorial import router as editorial
             application.include_router(desk)
+            application.include_router(editorial)
     else:
         application.include_router(contribute)
     application.include_router(search)

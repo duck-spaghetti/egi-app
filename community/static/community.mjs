@@ -160,7 +160,7 @@ async function directory(){
   map?.filter(ids)
   const exportIds=[...ids].map(i=>rows[i].id).filter(Boolean)
   bindExport(root.dataset.id,exportIds,popup,queryScope)
-  $('#total').textContent=entries.length+' risultati'+(exportIds.length?'':' · Nessuna erogazione esportabile')+(mapping?' · '+[...ids].filter(i=>!rows[i].point).length+' senza posizione':'')
+  $('#total').textContent=(entries.length===1?'1 risultato':entries.length+' risultati')+(exportIds.length?'':' · Nessuna erogazione esportabile')+(mapping?' · '+[...ids].filter(i=>!rows[i].point).length+' senza posizione':'')
   results.scrollTop=0
   let previous
   const table=!mapping&&view==='table'

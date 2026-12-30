@@ -4,13 +4,14 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field
 import os
 import secrets
+from uuid import UUID, uuid4
 from unittest.mock import patch
 
 import pyotp
 from fastapi.testclient import TestClient
 
 from app.backend.api.moderation import auth
-from app.backend.api.moderation.catalogue_access import Broker
+from app.backend.api.moderation.catalogue_access import Broker, Grants, replace_grants
 from app.backend.config import Configuration
 from app.backend.main import create_app
 from checks.catalogue_fixture import trial
@@ -25,6 +26,35 @@ class Installation:
     admin: str = field(repr=False)
     other: str = field(repr=False)
     users: dict = field(repr=False)
+
+    admin_password: str = field(repr=False)
+    admin_secret: str = field(repr=False)
+
+    def curator(self, cid):
+        """Grant only the designated moderator access to a synthetic catalogue and its intake."""
+        target = self.fixture.target
+        broker = Broker(target)
+        digest = auth.token_hash(broker.sign_in("debug", self.password))
+        try:
+            with target.editor(digest, purpose="read") as (_, identity):
+                actor = UUID(identity["actor_id"])
+        finally:
+            broker.close(digest)
+        with target.editor(self.admin, "catalogue_overview", purpose="read") as (db, _):
+            pid = UUID(db.execute("SELECT api.catalogue_overview(%s)->>'intake_id'", (cid,)).fetchone()[0])
+        replace_grants(target, self.admin, [
+            Grants("catalogue", cid, actor, ("read", "adopt", "moderate", "approve", "publish", "evidence")),
+            Grants("preparation", pid, actor, ("read", "edit", "adopt", "evidence")),
+        ])
+        return actor
+
+    def example(self, slug="roma", title="Roma"):
+        """Provision an unpublished example only on explicit request in the temporary trial."""
+        with self.fixture.target.editor(self.admin, "catalogue_create", "register_language") as (db, _):
+            db.execute("SELECT api.register_language('it','Italiano','Italian','ltr')")
+            cid = db.execute("SELECT api.catalogue_create(%s,%s,%s)", (uuid4(), slug, title)).fetchone()[0]
+        self.curator(cid)
+        return str(cid)
 
     def environment(self, mode="full"):
         """Provide independent physical checks to a child server on the private socket."""
@@ -69,6 +99,6 @@ def installation(*, password=None):
                                           (login, login.capitalize(), invitation_hash)).fetchone()[0]
             broker.accept_password(token, value)
         try:
-            yield Installation(fixture, passwords["debug"], admin, passwords["other"], users)
+            yield Installation(fixture, passwords["debug"], admin, passwords["other"], users, admin_password, secret)
         finally:
             broker.close(admin)

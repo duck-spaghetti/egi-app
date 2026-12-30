@@ -1,0 +1,47 @@
+{% if section=='ia' %}
+<section class="page"><h1>Intelligenza artificiale</h1>
+  <div class="box"><p class="note">IA disattivata. Nessun contenuto viene trasmesso a servizi esterni.</p>
+    <a class="btn" href="{{library}}{{query}}">Torna alle preparazioni</a>
+  </div>
+</section>
+{% else %}
+<section id="editorial" class="work">
+  <div class="row between wrap queue-heading">
+    <h1>{{'Coda di moderazione' if section=='moderazione' else 'Cataloghi'}}</h1>
+    <div class="row wrap">
+      {% if choices %}
+      <select id="catalog-select" aria-label="Catalogo di lavoro">
+        <option value="">Scegli un catalogo</option>
+        {% for c in choices %}
+        <option value="{{c.catalogue_id}}" {% if c.catalogue_id==selected %}selected{% endif %}>{{c.title}}</option>
+        {% endfor %}
+      </select>
+      {% endif %}
+      {% if section=='cataloghi' and admin %}<button id="new-catalogue" class="primary">＋ Nuovo catalogo</button>{% endif %}
+      {% if section=='moderazione' %}<button id="new-proposal" class="primary" hidden>＋ Proponi un servizio</button>{% endif %}
+    </div>
+  </div>
+  <div id="desk-message" role="status" hidden></div>
+  {% if not choices %}
+  <div class="box"><h2>Nessun catalogo assegnato</h2>
+    <p>{% if admin %}Puoi creare il primo catalogo in Cataloghi.{% else %}Un amministratore può assegnarti un catalogo. Nel frattempo puoi lavorare su una preparazione privata.{% endif %}</p>
+    <a class="btn" href="{{library}}">Apri le preparazioni →</a>
+  </div>
+  {% else %}
+  <p id="choose-hint">Scegli un catalogo per iniziare. Le modifiche restano private fino alla pubblicazione.</p>
+  <div id="desk-view" class="split" hidden>
+    <section class="rail" aria-label="Selezione">
+      {% if section=='moderazione' %}
+      <div class="row between wrap"><h2 id="total">Da valutare</h2>
+        <select id="scope" aria-label="Destinazione"><option value="all">Tutte le aree</option><option value="general">Generale</option></select>
+      </div>
+      <input id="query" type="search" placeholder="Cerca per tipo o data" aria-label="Cerca nella coda">
+      <div id="kinds" class="tools"><button data-filter="open" aria-pressed="true">Aperte</button><button data-filter="deferred">Rinviate</button><button data-filter="closed">Archivio</button><button data-filter="all">Tutte</button></div>
+      {% endif %}
+      <div id="groups"></div>
+    </section>
+    <article id="review" class="paper" aria-live="polite"></article>
+  </div>
+  {% endif %}
+</section>
+{% endif %}

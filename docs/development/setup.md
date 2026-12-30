@@ -105,6 +105,20 @@ password. Use **Nuova preparazione** to create a private sheet, edit an
 organization and **Salva versione** to freeze a private selection.
 **Esci** ends the server session. The library survives a new login.
 
+Add `--example` for a completely private synthetic Roma catalogue. The
+test operator outside the web app provisions its permissions. Sign in as
+above. Open **Coda**, select Roma and use **Proponi un servizio**.
+Review the proposal with **Verifica e correggi** using a synthetic online
+service and a public test URL such as `https://example.invalid`. Save, then
+**Accogli**. Open **Segnalazioni**, save its private version and choose
+**Aggiungi pronte**. Inspect the selection and confirm adoption. Choose
+**Prepara pubblicazione**, check the candidate, approve and publish it.
+Reopen the wizard in a separate visitor window. The selection becomes
+visible only on activation. Each step is a separate authorized operation.
+This first form handles Italian online services. Physical sites, arbitrary
+file imports and opening a standalone worksheet from a receipt still need
+their respective parity checks.
+
 This command owns one disposable synthetic catalogue. It never uses the
 shared adapter. Stopping it removes the trial database. Use no personal
 or production data. To verify a full web process restart against the same

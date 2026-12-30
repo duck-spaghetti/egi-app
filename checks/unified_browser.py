@@ -62,7 +62,10 @@ def main():
         print("Browser passed creation, save, server restart, reopening and denial.")
         cid, release = publish_sample(site.fixture.target, site.admin)
         browser(site, "published", cid=str(cid), release=release)
-        print("Browser passed published choice, Map menu, Community card and CSV.")
+        print("Browser passed published choice, Map menu, Community card, CSV and private intake retry.")
+    with installation() as site:
+        browser(site, "review", cid=site.example())
+        print("Browser passed the private queue, adoption, approval and public activation.")
 
 
 if __name__ == "__main__":

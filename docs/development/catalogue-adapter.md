@@ -300,3 +300,22 @@ after the real commit, reloads and retries, then checks the private status.
 The dedicated `test_egi_baseline_*` PostgreSQL rehearsals are reported
 separately by the ordinary check profiles. Run their explicit commands
 against private synthetic clusters before considering a ticket verified.
+
+### Scope of the editorial rehearsal
+
+Run `python -B -m unittest -v tests.test_egi_baseline_reconciliation`
+and `python -B -m checks.unified_browser` on separate temporary clusters.
+The protected queue and catalogue desk use the scoped editor after login.
+A manual service enters the reserved intake even with public intake closed.
+The correction and its decision share one transaction. Acceptance, private
+freeze, staging, inspection, application, release creation, review and
+activation remain separate. The original visitor report is still available
+to the moderator. No intake identifier is an ordinary worksheet. The
+history permits a new candidate from a previous activation. Reinstatement
+uses the exact withdrawal ID and rechecks support. Neither mechanism
+performs database recovery.
+
+This verifies a small reviewed service, superseded decisions, private
+visibility, withdrawal, reinstatement and an approved restoration. It does
+not qualify complex reconciliation, durable object retrieval, all binding
+variants, independent operator recovery or the entire standalone UI.

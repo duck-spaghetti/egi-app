@@ -11,9 +11,9 @@ from checks.unified_fixture import installation
 ORIGIN = {"Origin": "http://127.0.0.1"}
 
 
-def login(client, password, name="debug"):
+def login(client, password, name="debug", *, code=""):
     """Authenticate in Community and extract the per-session CSRF proof from the shell."""
-    response = client.post("/moderazione/accedi", headers=ORIGIN, data={"login": name, "password": password})
+    response = client.post("/moderazione/accedi", headers=ORIGIN, data={"login": name, "password": password, "code": code})
     if response.status_code != 303 or response.headers.get("location") != LIBRARY:
         raise AssertionError(f"Unexpected sign-in status {response.status_code}")
     shell = client.get(LIBRARY)
