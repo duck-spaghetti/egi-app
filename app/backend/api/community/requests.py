@@ -9,12 +9,12 @@ from ...http import Failure, bounded_bytes, reject_constant, unique_object
 from ..moderation.service import BrowserSession
 
 
-async def command(request, model, maximum=65536):
+async def command(request, model, maximum=65536, *, query=frozenset()):
     """Keep ambiguous keys, non-finite numbers and private codes out of URLs and logs."""
     if not BrowserSession.same_origin(request):
         raise HTTPException(403)
     media = request.headers.get("content-type", "").split(";", 1)[0].strip().lower()
-    if request.url.query or media != "application/json":
+    if request.query_params.keys() - query or media != "application/json":
         raise HTTPException(422)
     try:
         data = await bounded_bytes(request, maximum)

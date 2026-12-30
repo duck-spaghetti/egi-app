@@ -7,6 +7,18 @@ import {hasMatchingPoint} from '../features/services/site-filters.js';
 import {catalogueKeys,catalogueRuntime,isLiveCatalogue} from '../features/services/local-catalogue.js';
 import {createPreviewNavigation} from './preview-navigation.js';
 import {normalizeLang} from "../format.js";
+/** Carry a selection only to local public discovery and transport endpoints. */
+function catalogueFetch(context) {
+ return (resource,options)=>{
+  const url=new URL(resource,location.origin);
+  if(url.origin===location.origin&&/^\/api\/(public\/|preview\/transit\/)/.test(url.pathname)){
+   url.searchParams.set('catalogue_id',context.catalogueId);
+   if(context.territoryId)url.searchParams.set('territory_id',context.territoryId);
+  }
+  return globalThis.fetch(url,options);
+ };
+}
+
 /** Compose one map page; this Module alone owns shared application state. */
 import {Lifecycle,startPage} from '../lifecycle.js';
 import {createHttp} from '../http.js';
@@ -25,7 +37,7 @@ import {VIEW_KEY,saveHandoff,takeHandoff,applyHandoff,switchUrl,handoffState} fr
 
 export function createMapPage(context, dependencies={}) {
  const scope=dependencies.scope||new Lifecycle();
- const http=dependencies.http||createHttp(scope);
+ const http=dependencies.http||createHttp(scope,context.catalogueId?catalogueFetch(context):undefined);
  const i18n=dependencies.i18n||createI18n(scope,http);
  const state={
   categories: [],
@@ -84,6 +96,7 @@ export function createMapPage(context, dependencies={}) {
     const url=new URL('/community',browser.location.href);
     url.searchParams.set('catalogue_id',context.catalogueId);
     url.searchParams.set('lang',state.lang);
+    if(context.territoryId)url.searchParams.set('territory_id',context.territoryId);
     return url.href;
    }
    if(catalogue?.communityHref)return catalogue.communityHref(href);
@@ -181,7 +194,7 @@ export function createMapPage(context, dependencies={}) {
  }
  function select(id,remember=true,origin=null,bindingId=null){
   if(scope.signal.aborted)return;
-  if(isLiveCatalogue(context)){
+  if(isLiveCatalogue(context)||context.catalogueId){
    const available=resolveBindingCards([...state.pois,...(state.catalogPois||[])],id,bindingId);
    const unique=[...new Map(available.map(poi=>[poi.id,poi])).values()];
    if(unique.length>1){emit('choose',{items:unique,matched:new Set(unique.map(poi=>poi.id)),origin});return;}
@@ -219,8 +232,28 @@ export function createMapPage(context, dependencies={}) {
   const generation=languageGeneration,code=state.lang,key=`${generation}:${code}`;
   if(openingRequests.has(key))return openingRequests.get(key);
   const request=(async()=>{
-   try{if(state.filters.favoritesOnly)await services.reloadFavorites();const data=await services.load(code);scope.check();if(generation!==languageGeneration||code!==state.lang)return;Object.assign(state,data);refresh();services.refreshHours();}
-   catch(error){if(!scope.signal.aborted&&generation===languageGeneration)services.refreshHours();}
+   try{
+    if(state.filters.favoritesOnly||context.catalogueId)await services.reloadFavorites();
+    const data=await services.load(code);
+    scope.check();if(generation!==languageGeneration||code!==state.lang)return;
+    const selected=state.selectedId;
+    Object.assign(state,data);
+    if(context.catalogueId){
+     serviceHistory.length=0;serviceChooser=null;
+     if(selected&&!data.pois.some(poi=>poi.id===selected)){
+      state.selectedId=null;state.focusSiteKey=null;walking?.clear();services.clearDetail();shell.close();
+      shell.toast('Il servizio o la sede non è più disponibile in questo catalogo.');
+     }else if(selected)void services.show(selected);
+    }
+    refresh();services.refreshHours();
+   }catch(error){
+    if(scope.signal.aborted||generation!==languageGeneration)return;
+    if(context.catalogueId){
+     state.pois=[];state.selectedId=null;state.focusSiteKey=null;serviceHistory.length=0;
+     walking?.clear();services.clearDetail();shell.close();refresh();
+     shell.toast('Catalogo temporaneamente non disponibile. Riprova.');
+    }else services.refreshHours();
+   }
    finally{if(openingRequests.get(key)===request)openingRequests.delete(key);}
   })();openingRequests.set(key,request);return request;
  }
@@ -352,7 +385,8 @@ export function createMapPage(context, dependencies={}) {
     if(context.localLayers!==false){void transit.summaries();scope.every(transit.summaries,300000);}
     scope.every(()=>{refresh();services.refreshHours();void refreshOpening();},30000);
     document.addEventListener('visibilitychange',()=>{if(!document.hidden){refresh();services.refreshHours();void refreshOpening();}},{signal:scope.signal});
-    globalThis.addEventListener?.('online',()=>{if(state.filters.favoritesOnly)void services.reloadFavorites();},{signal:scope.signal});
+    if(context.catalogueId)globalThis.addEventListener?.('focus',()=>void refreshOpening(),{signal:scope.signal});
+    globalThis.addEventListener?.('online',()=>{if(context.catalogueId)void refreshOpening();else if(state.filters.favoritesOnly)void services.reloadFavorites();},{signal:scope.signal});
    }catch(error){
     if(scope.signal.aborted)return;
     document.getElementById('poi-list').innerHTML='<div class="empty-state"><p>Catalogo temporaneamente non disponibile. Riprova.</p></div>';

@@ -284,6 +284,7 @@
 <script>
   window.EGI_MAP_CONTEXT = {
     catalogueId: {{ (catalogue_id or none)|tojson }},
+    territoryId: {{ (territory_id or none)|tojson }},
     catalogueName: {{ (catalogue_name or none)|tojson }},
     localCatalogue: {{ (local_catalogues or none)|tojson }},
     apiBase: {{ (api_base or '/api/preview')|tojson }},

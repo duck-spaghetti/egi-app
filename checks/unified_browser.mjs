@@ -3,13 +3,13 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {chromium} from '@playwright/test'
 
-const {url,phase,uid,password,other}=JSON.parse(readFileSync(0,'utf8'))
+const {url,phase,uid,password,other,cid,release}=JSON.parse(readFileSync(0,'utf8'))
 const browser=await chromium.launch()
 const errors=[]
 async function session(width,height){
  const page=await browser.newPage({viewport:{width,height},locale:'it-IT'})
  page.setDefaultTimeout(7500)
- page.on('pageerror',()=>errors.push('browser JavaScript error'))
+ page.on('pageerror',error=>errors.push('browser JavaScript '+error.name+' '+error.stack?.split('\n')[1]?.slice(0,120)))
  page.on('response',res=>{
   if(res.status()>=400&&res.url().includes('/static/'))errors.push('asset '+new URL(res.url()).pathname)
  })
@@ -58,6 +58,46 @@ try{
   await page.getByRole('button',{name:'Esci',exact:true}).click()
   await page.getByRole('link',{name:'Accedi'}).waitFor()
   process.stdout.write(JSON.stringify({uid:id}))
+ }else if(phase==='published'){
+  await page.goto(url+'/')
+  await page.locator('.lang-it').click()
+  await page.locator('#cta-primary').click()
+  const loading=page.waitForResponse(res=>new URL(res.url()).pathname==='/api/cataloghi/'+cid)
+  await page.locator('.city-item').filter({hasText:'Roma'}).click()
+  await page.waitForURL('**/map?**')
+  assert.equal(new URL(page.url()).searchParams.get('catalogue_id'),cid)
+  const response=await loading
+  assert.equal(response.status(),200)
+  assert.equal((await response.json()).release_id,release)
+  await page.locator('#view-toggle').click()
+  await page.locator('#poi-list').getByText('Remote',{exact:true}).first().waitFor({state:'attached'}).catch(async error=>{
+   await capture(page,'map-first')
+   console.error('Map results',(await page.locator('#poi-list').textContent()).slice(0,160),errors)
+   throw error
+  })
+  await capture(page,'map-first')
+  await page.locator('[data-sheet=settings]').click()
+  await page.locator('#open-community').getByText('EGI Community',{exact:true}).waitFor()
+  page.once('dialog',prompt=>prompt.accept())
+  const tab=page.waitForEvent('popup')
+  await page.locator('#open-community').click()
+  const community=await tab
+  community.setDefaultTimeout(7500)
+  await community.waitForURL('**/community/cataloghi?**')
+  assert.equal(new URL(community.url()).searchParams.get('catalogue_id'),cid)
+  assert.equal(new URL(community.url()).searchParams.get('lang'),'it')
+  assert.equal(new URL(page.url()).pathname,'/map')
+  await community.getByRole('link',{name:/Consulta/}).click()
+  await community.locator('#results .record').first().waitFor()
+  assert.equal(await community.locator('#directory').getAttribute('data-release'),release)
+  await community.getByText('Remote',{exact:true}).first().click()
+  await community.locator('dialog[open]').waitFor()
+  await capture(community,'public-card')
+  await community.locator('dialog button[aria-label=Chiudi]').first().click()
+  const downloaded=community.waitForEvent('download')
+  await community.locator('#export').click()
+  assert.equal((await downloaded).suggestedFilename(),'service_at_location.csv')
+  process.stdout.write(JSON.stringify({ok:true}))
  }else{
   await page.goto(url+'/community')
   await login(page,'debug',password)

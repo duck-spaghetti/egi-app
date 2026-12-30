@@ -1,13 +1,13 @@
 import {symbolFor} from './categories.mjs'
 import {createPlaceMarker} from './egi/place-markers.mjs';
-import {egiStyle} from './egi/basemap/style-egi.mjs';
+import {localStyle} from './egi/basemap/style-egi.mjs';
 
 // Pin markup and selection use EGI's actual shared 2D/3D marker module.
 function pin(item,onOpen) {
  const p=item.projection;
  const [symbol,color]=item.members?.length>1?['multiservizi','#243f43']:symbolFor(p.category)
  const view=createPlaceMarker({onExpand:()=>{},onChoose:()=>{const v=item.visible||item.members;if(v?.length===0)return;onOpen(v?{...item,card:v[0],members:v}:item)}});
- view.update({name:p.place,compactName:p.place,serviceCount:item.members?.length||1,categories:[{color}],label:(item.members?.length>1?item.members.length+' servizi · '+p.place:p.name)+' · '+p.address,html:`<span class="place-dot" style="background:${color}"><span class="place-glyph"><img alt="" src="/static/egi/categories/${symbol}.svg"></span></span>`,choose:()=>item});
+ view.update({name:p.place,compactName:p.place,serviceCount:item.members?.length||1,categories:[{color}],label:(item.members?.length>1?item.members.length+' servizi · '+p.place:p.name)+' · '+p.address,html:`<span class="place-dot" style="background:${color}"><span class="place-glyph"><img alt="" src="${document.body.dataset.assets}/egi/categories/${symbol}.svg"></span></span>`,choose:()=>item});
  view.name.hidden=true;view.dot.setAttribute('aria-controls','service-detail');
  return view;
 }
@@ -55,10 +55,7 @@ export async function makeTestMap(items,onOpen,label){
   const maplibre=await import('./egi/maplibre/maplibre-gl.mjs');
   if(!window.pmtiles?.Protocol)throw Error('PMTiles non disponibile');
   maplibre.addProtocol('pmtiles',new window.pmtiles.Protocol().tile);
-  const base=new URL('/static/egi/basemap',location.origin).href;
-  const style=egiStyle(base);
-  style.sources={roma:style.sources.roma};
-  style.layers=style.layers.filter(layer=>!layer.source||layer.source==='roma').filter(layer=>layer.type!=='fill-extrusion');
+  const style=localStyle()
   const points=items.filter(i=>i.projection.point).map(i=>[i.projection.point[1],i.projection.point[0]]);
   map=new maplibre.Map({container:'map',style,center:points[0]||[12.49,41.89],zoom:points.length?15:11.5,maxBounds:[[12.234,41.655],[12.856,42.141]],minZoom:10,maxZoom:19,pitch:0,maxPitch:0,renderWorldCopies:false,attributionControl:{compact:false},pixelRatio:Math.min(devicePixelRatio,2)});
   map.addControl(new maplibre.NavigationControl({showCompass:false}),'top-left');map.addControl(new maplibre.ScaleControl({unit:'metric'}),'bottom-right');
@@ -90,9 +87,7 @@ export function comparePositions(container,row){
    const lib=await import('./egi/maplibre/maplibre-gl.mjs')
    if(cancelled)return
    if(!configured){lib.addProtocol('pmtiles',new window.pmtiles.Protocol().tile);configured=true}
-   const style=egiStyle(new URL('/static/egi/basemap',location.origin).href)
-   style.sources={roma:style.sources.roma}
-   style.layers=style.layers.filter(layer=>(!layer.source||layer.source==='roma')&&layer.type!=='fill-extrusion')
+   const style=localStyle()
    const reverse=([lat,lon])=>[lon,lat]
    map=new lib.Map({container,style,center:reverse(points[0][0]),zoom:16,maxZoom:19,attributionControl:false,renderWorldCopies:false})
    map.addControl(new lib.NavigationControl({showCompass:false}),'top-left')

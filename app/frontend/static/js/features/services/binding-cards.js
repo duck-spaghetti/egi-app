@@ -15,10 +15,12 @@ export function bindingCard(row, bindingId) {
  const remote=['telephone','online'].includes(row.delivery_mode);
  const declared=place.filter_facts;
  const siteActions=place.actions||[],overridden=new Set(siteActions.map(action=>action.key));
- const offers=declared&&Array.isArray(declared.prestations)?place.display_offers:row.offers;
+ const offers=place.effective_offers??(declared&&Array.isArray(declared.prestations)?place.display_offers:row.offers);
  const needs=place.filter_facts?.prestations? [...new Set((offers||[]).map(value=>value.need))]:row.needs;
  return {...row,id:bindingCardId(parent,bindingId),parent_item_id:parent,
   selected_binding_id:bindingId,place,places:[place],site_count:1,refinement:place.refinement??row.refinement,
+  ...(row.catalogue_id?{place_id:place.id,contacts:place.effective_contacts,conditions:place.effective_conditions,
+   hours_display:place.hours_display,canonical_opening:place.opening}:{}),
   offers,needs,access_tags:declared&&('access' in declared||'conditions' in declared)?place.access_tags:row.access_tags,
   ...(facts?{map_binding_facts:true,catalogue_details:{...row.catalogue_details,...facts},
    ...projected,schedules:facts.schedules,conditions:facts.conditions||[],costs:facts.costs||[],

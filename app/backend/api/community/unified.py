@@ -1,7 +1,7 @@
 """Compose the selected public and authenticated Community surfaces."""
 
 from dataclasses import dataclass
-from urllib.parse import urlencode
+from urllib.parse import urlencode, quote
 
 from fastapi import HTTPException, Request
 from fastapi.templating import Jinja2Templates
@@ -66,12 +66,17 @@ class Community:
 
     def page(self, request, section, *, digest=None, **context):
         """Render the retained shell with only the navigation allowed for its audience."""
-        query = urlencode({key: request.query_params[key] for key in ("lang", "catalogue_id")
-                           if key in request.query_params})
+        selectors = {key: request.query_params[key] for key in ("lang", "catalogue_id", "territory_id")
+                     if key in request.query_params}
+        if context.get("cid"):
+            selectors["catalogue_id"] = context["cid"]
+        query = urlencode(selectors)
+        lang = quote(request.query_params.get("lang", "it"), safe="")
         return self.templates.TemplateResponse(request=request, name="community.html", context={
             "integrated": True, "can_login": self.browser is not None, "desk": bool(digest),
             "desk_root": DESK, "library": LIBRARY, "section": section,
-            "assets": "/community/assets", "query": "?" + query if query else "",
+            "assets": "/community/assets", "query": "?" + query if query else "", "language_query": "?lang=" + lang,
+            "basemap": request.app.state.resources.map3d.summary(),
             "form_token": auth.form_token(self.browser.secret, digest) if digest else "",
             **context,
         })

@@ -251,3 +251,31 @@ local files and encrypted Restic. The importer's disk-backed `FileObjects`
 fixture stands in for the remote object SDK. This cannot certify external
 storage, real multi-client locking, visitor upload scanning or recovery on
 a different cluster. It does not complete APP-01, APP-04 or APP-07.
+
+## Unified publication reader
+
+In the two enabled Community profiles the wizard chooses an explicit
+`catalogue_id`. An unscoped catalogue is a valid choice. A territory
+selector, when present, must belong to that published configuration.
+No private selection is inferred from the cookie. The Map loader gets
+one translated bundle with the same public selection used by Community.
+Each read has its own attested `map_reader` connection, one repeatable
+read transaction and a new SQL snapshot. The SQL token stays inside the
+transaction. Public browser data carries the release, policy sequence and
+listing version. Public detail can require an exact version. On return
+to a tab, recheck the public release and discard withdrawn details.
+
+[Selection](../../app/backend/api/directory/catalogue.py) owns header, pages,
+detail, facets, supplements, CSV and HSDS reads. [Projections](../../app/backend/api/directory/published.py)
+keep one listing separate from its site associations. An omitted override
+inherits the service value. An explicit empty list clears it. CSV selection
+uses service, version and binding together and rejects a stale selection
+before emitting bytes. A null association represents a service without
+sites. No observation, private note or hidden coordinate is a fallback.
+
+Use the [private rehearsal environment](#reproduce-locally) to run
+`python -B -m unittest -v tests.test_egi_baseline_catalogue_readers` and
+`python -B -m checks.unified_browser`. The latter runs Chromium with
+synthetic users, starts independent HTTP processes and checks the menu,
+catalogue, card and CSV. These checks cover a limited release scenario.
+They do not certify every APP-05 combination or an operational cutover.

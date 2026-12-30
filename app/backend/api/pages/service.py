@@ -20,13 +20,13 @@ class Pages:
                 'profile': resolved(policy=config.policy), 'local_catalogues': self.local_catalogues,
                 'app_version': current_release().version, 'app_version_label': current_release().label}
 
-    def map(self, selection: PageSelection, territory=None, *, catalogue_id=None):
+    def map(self, selection: PageSelection, territory=None, *, catalogue_id=None, territory_id=None):
         """Resolve one map's public territory, language and bootstrap values."""
         if selection.city_id != 1:
             raise PageError(404)
         cfg = self.configuration
         if cfg.community:
-            choice = self.reader.choice(catalogue_id)
+            choice = self.reader.choice(catalogue_id, territory_id)
             territory = {}
         languages = PUBLIC_LANGUAGES if cfg.canonical else PREVIEW_LANGUAGES
         language = next((x for x in languages if x['code'] == selection.lang), languages[0])
@@ -38,6 +38,7 @@ class Pages:
         return {**self.entry(), 'city': city, 'language': SimpleNamespace(**language),
                 'catalogue_id': choice['catalogue_id'] if cfg.community else None,
                 'catalogue_name': choice['title'] if cfg.community else None,
+                'territory_id': str(territory_id) if territory_id else None,
                 'lang': language['code'], 'local_layers': cfg.local_layers if cfg.canonical else True, 'profile': public,
                 'map3d': self.map3d.summary() if self.map3d else None}
 

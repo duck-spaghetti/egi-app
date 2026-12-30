@@ -11,6 +11,7 @@ import time
 from urllib.error import URLError
 from urllib.request import urlopen
 
+from checks.catalogue_samples import publish_sample
 from checks.unified_fixture import installation
 
 
@@ -59,6 +60,9 @@ def main():
         if first["uid"] != second["uid"]:
             raise AssertionError("Wrong reopened preparation")
         print("Browser passed creation, save, server restart, reopening and denial.")
+        cid, release = publish_sample(site.fixture.target, site.admin)
+        browser(site, "published", cid=str(cid), release=release)
+        print("Browser passed published choice, Map menu, Community card and CSV.")
 
 
 if __name__ == "__main__":

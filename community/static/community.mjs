@@ -71,7 +71,31 @@ function report(){
 }
 async function directory(){
  const root=$('#directory'),mapping=root.dataset.map==='1'
- const {rows}=await api('/api/cataloghi/'+root.dataset.id)
+ const queryScope=new URLSearchParams()
+ const integrated=document.body.dataset.unified
+ if(integrated)for(const key of ['lang','territory_id'])if(params.has(key))queryScope.set(key,params.get(key))
+ const endpoint='/api/cataloghi/'+root.dataset.id
+ const data=await api(endpoint+(queryScope.size?'?'+queryScope:''))
+ const {rows}=data
+ if(integrated){
+  if(data.release_id!==root.dataset.release){location.reload();return}
+  const stamp=identity=>JSON.stringify([identity.release_id,identity.public_sequence,identity.policy_version])
+  let checking=false
+  async function revalidate(){
+   if(checking||document.hidden)return
+   checking=true
+   try{
+    const sequence=await api(endpoint+'?view=sequence')
+    if(stamp(data)!==stamp(sequence)){dialog.close();root.replaceChildren();location.reload()}
+   }catch{
+    dialog.close()
+    root.textContent='Catalogo non disponibile. Riapri la pagina per riprovare.'
+   }finally{checking=false}
+  }
+  window.addEventListener('focus',revalidate)
+  window.addEventListener('pageshow',event=>{if(event.persisted)void revalidate()})
+  document.addEventListener('visibilitychange',revalidate)
+ }
  const results=$('#results'),query=$('#query')
  let view=params.get('vista')==='table'?'table':'cards',kind=params.get('tipo')||'delivery',map,entries
  query.value=params.get('q')||''
@@ -110,6 +134,7 @@ async function directory(){
  function render(){
   const q=query.value
   const url=new URLSearchParams({q,tipo:kind,vista:view})
+  if(integrated)for(const [key,value] of queryScope)url.set(key,value)
   const accepts=filters(url)
   const included=rows.map(row=>accepts(row)&&matches(q,row.search))
   const filter=g=>g.filter(x=>x.ids.some(i=>included[i]))
@@ -123,7 +148,7 @@ async function directory(){
   const ids=new Set(entries.flatMap(e=>e.ids))
   map?.filter(ids)
   const exportIds=[...ids].map(i=>rows[i].id).filter(Boolean)
-  bindExport(root.dataset.id,exportIds,popup)
+  bindExport(root.dataset.id,exportIds,popup,queryScope)
   $('#total').textContent=entries.length+' risultati'+(exportIds.length?'':' · Nessuna erogazione esportabile')+(mapping?' · '+[...ids].filter(i=>!rows[i].point).length+' senza posizione':'')
   results.scrollTop=0
   let previous
@@ -136,7 +161,7 @@ async function directory(){
    previous=letter
    if(table)return `<tr id="line${n}"><td><button class="plain" data-index="${n}">${esc(title)}</button></td><td>${esc(grouped?meta:r.organization)}</td><td>${esc(r.address)}</td><td>${esc(r.offers.join(' · '))}</td></tr>`
    const [icon,color]=symbolFor(r.category)
-   const badge=!r.category?"":`<span class="category"><img alt="" src="/static/egi/categories/${icon}.svg">${esc(r.category)}</span>`
+   const badge=!r.category?"":`<span class="category"><img alt="" src="${esc(document.body.dataset.assets)}/egi/categories/${icon}.svg">${esc(r.category)}</span>`
    const offers=tags([...new Set(ids.flatMap(i=>rows[i].offers))].slice(0,6))
    const details=grouped?esc(meta):[r.address,r.organization].filter(Boolean).map(x=>'<span>'+esc(x)+'</span>').join('')
    return heading+`<button class="record" data-index="${n}" style="--accent:${grouped?'#c2bbad':color}">

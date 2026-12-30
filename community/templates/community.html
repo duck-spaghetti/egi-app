@@ -8,7 +8,7 @@
 <link rel="stylesheet" href="{{assets}}/{{css}}.css?v=22.11">{% endfor %}
 <script defer src="{{assets}}/egi/leaflet/leaflet.js"></script><script defer src="{{assets}}/egi/pmtiles/pmtiles.js"></script>
 <script type="module" src="{{assets}}/{{ 'operator' if section=='preparazioni' else 'community' }}.mjs?v=22.11"></script>
-</head><body data-page="{{section}}" data-assets="{{assets}}" {% if integrated %}data-unified="1"{% endif %} {% if desk %}data-library="{{library}}" data-uid="{{uid|default('')}}" data-sheet="{{1 if sheet else 0}}" data-csrf="{{form_token}}" data-desk="{{desk_root}}"{% endif %}>
+</head><body data-page="{{section}}" data-assets="{{assets}}" {% if integrated %}data-unified="1" data-basemap="{{basemap.base if basemap else ''}}"{% endif %} {% if desk %}data-library="{{library}}" data-uid="{{uid|default('')}}" data-sheet="{{1 if sheet else 0}}" data-csrf="{{form_token}}" data-desk="{{desk_root}}"{% endif %}>
 {% set sections = [('segnala','Segnala un servizio','M12 4v16M4 12h16'),('cataloghi','Cataloghi','M4 3h16v18H4z M8 8h8M8 12h8M8 16h4'),('preparazioni','Preparazioni','M3 5h7l2 2h9v13H3z'),('moderazione','Coda','M9 5H5v16h14V5h-4 M9 3h6v4H9z M9 14l2 2 4-5'),('ia','IA','M4 3v17h17 M9 15v-4 M14 15V5 M19 15V8')] %}
 {% macro icon(path) %}<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{path}}"/></svg>{% endmacro %}
 <header class="topbar"><button id="menuToggle" aria-expanded="false" aria-controls="sections" aria-label="Apri menu">{{icon("M4 6h16M4 12h16M4 18h16")}}</button><a href="/community/cataloghi{{query}}" class="brand"><img alt="EGI" src="/static/assets/icons/egi-wordmark.svg"><span>Community</span></a>
@@ -60,15 +60,15 @@
 {% for c in catalogues %}<article class="box row between"><div class="grow"><h2>{{c.name}}</h2>
 {% if c.version %}<p>{{c.count}} schede · {{'Roma · Revisione privata' if c.id=='prova' else 'Versione '+c.version|string}}</p></div>
 {% if desk and c.id!='prova' %}<a class="plain" href="{{library}}?aggiungi={{c.id}}">Aggiungi pronte</a>{% endif %}
-<a class="btn" href="/community/cataloghi/{{c.id}}/erogazioni.csv" download>Esporta CSV</a>
-<a class="btn" href="/community/cataloghi/{{c.id}}/mappa">Mappa</a>
-<a class="btn primary" href="/community/cataloghi/{{c.id}}">Consulta →</a>
+<a class="btn" href="/community/cataloghi/{{c.id}}/erogazioni.csv{{language_query}}" download>Esporta CSV</a>
+<a class="btn" href="/community/cataloghi/{{c.id}}/mappa{{language_query}}">Mappa</a>
+<a class="btn primary" href="/community/cataloghi/{{c.id}}{{language_query}}">Consulta →</a>
 {% else %}</div><span class="muted">In arrivo</span>{% endif %}</article>{% endfor %}</section>
 {% else %}
-<section class="work" id="directory" data-id="{{cid}}" data-map="{{1 if mapping else 0}}">
+<section class="work" id="directory" data-id="{{cid}}" data-release="{{release}}" data-map="{{1 if mapping else 0}}">
 <div class="row between"><div class="catalogue-title"><h1><button id="chooseCatalogue" popovertarget="catalogueList" aria-label="Cambia catalogo, {{name}}">{{name}} {{icon("M6 9l6 6 6-6")}}</button></h1>
 <div popover id="catalogueList">{% for c in catalogues %}
-{% if c.version %}<a href="/community/cataloghi/{{c.id}}{{'/mappa' if mapping else ''}}" {% if c.id==cid %}aria-current="page"{% endif %}>{{c.name}}</a>
+{% if c.version %}<a href="/community/cataloghi/{{c.id}}{{'/mappa' if mapping else ''}}{{language_query}}" {% if c.id==cid %}aria-current="page"{% endif %}>{{c.name}}</a>
 {% else %}<span>{{c.name}} · In arrivo</span>{% endif %}{% endfor %}</div></div>
 <div class="row"><button id="export" disabled>Esporta erogazioni ↓</button><a class="btn primary" id="switch" href="/community/cataloghi/{{cid}}{{'' if mapping else '/mappa'}}">{{'Consulta' if mapping else 'Mappa'}}</a></div></div>
 <div class="tools"><div id="kinds"></div>{% if not mapping %}<div id="views"></div>{% endif %}<button id="filterToggle" aria-expanded="false" aria-controls="filters">Filtri</button><input type="search" id="query" placeholder="Cerca nome, ente, indirizzo o prestazione" aria-label="Cerca nel catalogo"></div>

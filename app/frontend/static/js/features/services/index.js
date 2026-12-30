@@ -39,10 +39,18 @@ document.addEventListener('keydown',event=>{
  if(menu){event.preventDefault();event.stopPropagation();menu.open=false;menu.querySelector('summary')?.focus();}
 },{signal:scope.signal,capture:true});
 
-const territory=(context.profile?.territory_code || 'roma')+(context.localCatalogue?.selected?`:local-catalogue:${context.localCatalogue.selected}`:'');
+const territory=(context.profile?.territory_code || 'roma')+(context.catalogueId?':published:'+context.catalogueId+':'+(context.territoryId||''):'')+(context.localCatalogue?.selected?`:local-catalogue:${context.localCatalogue.selected}`:'');
 const localTrial=context.localCatalogue?.schema_version===1&&context.localCatalogue?.mode==='trial';
 const savedOptions=localTrial?{territory,catalogueContext:context.localCatalogue.selected,lookupLocal:(id,language)=>loader.detail(id,language)}:context.canonical ? {territory,prepare:prepareOffline} : {territory,
   lookupPreview:id=>(state.catalogPois || state.pois).find(poi=>String(poi.id)===id)?.raw};
+if(context.catalogueId){
+ const uuid=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
+ savedOptions.published={id:context.catalogueId,read:loader.detail,valid(id){
+  const reference=cardReference(id);
+  return uuid.test(reference.item)&&(!reference.binding||uuid.test(reference.binding));
+ }};
+}
+const savedIdentifier=poi=>context.catalogueId?poi.id:poi.raw?.parent_item_id||poi.id;
 const favorites=typeof context.canonical==='boolean' ? createFavorites(savedOptions) : null;
 const collections=favorites ? createCollections(savedOptions) : null;
 let collectionEntries=new Map();
@@ -75,7 +83,7 @@ async function showServiceOptions(control){
  optionsDialog?.remove();const dialog=document.createElement('dialog');optionsDialog=dialog;
  dialog.className='collection-dialog service-options-dialog';dialog.dataset.actionService=String(poi.id);
  dialog.setAttribute('aria-labelledby','service-options-title');dialog.setAttribute('aria-describedby','service-options-name');
- const markup=()=>`<header><h2 id="service-options-title">${escapeHtml(t('map.card.options',{},'Opzioni della scheda'))}</h2><button type="button" data-options-close aria-label="${escapeHtml(t('common.close',{},'Chiudi'))}">×</button></header><p id="service-options-name">${escapeHtml(serviceTitle(poi))}</p><div class="service-more-options">${model.renderServiceOptions(poi)}${chooseSavedList?`<button type="button" data-add-to-list="${escapeHtml(poi.raw?.parent_item_id||poi.id)}">${escapeHtml(t('lists.add',{},'Aggiungi a una lista'))}</button>`:''}${favoriteControls?.button(poi.raw?.parent_item_id||poi.id,serviceTitle(poi),'options',{quick:true})||''}</div>`;
+ const markup=()=>`<header><h2 id="service-options-title">${escapeHtml(t('map.card.options',{},'Opzioni della scheda'))}</h2><button type="button" data-options-close aria-label="${escapeHtml(t('common.close',{},'Chiudi'))}">×</button></header><p id="service-options-name">${escapeHtml(serviceTitle(poi))}</p><div class="service-more-options">${model.renderServiceOptions(poi)}${chooseSavedList?`<button type="button" data-add-to-list="${escapeHtml(savedIdentifier(poi))}">${escapeHtml(t('lists.add',{},'Aggiungi a una lista'))}</button>`:''}${favoriteControls?.button(savedIdentifier(poi),serviceTitle(poi),'options',{quick:true})||''}</div>`;
  dialog.innerHTML=markup();optionsPoi=poi;
  document.body.append(dialog);favoriteControls?.sync();
  dialog.querySelector('[data-options-close]').addEventListener('click',()=>dialog.close());
@@ -122,7 +130,7 @@ async function refreshSavedPanel() {
 /** Reuse current public cards where available; retain saved copies and scrubbed unavailable entries. */
 function savedServices(snapshot) {
   return (snapshot.filters.savedCollection && snapshot.filters.savedCollection!=='favorites' ? collectionEntries.get(snapshot.filters.savedCollection) || [] : favoriteControls?.entries() || []).flatMap(entry=>{
-   const current=entry.status==='saved'?snapshot.pois.filter(poi=>String(poi.raw?.parent_item_id||poi.id)===entry.id):[];
+   const current=entry.status==='saved'?snapshot.pois.filter(poi=>String(savedIdentifier(poi))===entry.id):[];
    return current.length?current:[projectSavedEntry(entry,snapshot.pois)];
   });
 }
@@ -146,7 +154,9 @@ async function reloadFavorites() {
     await favoriteControls.load(true);
     if(scope.signal.aborted)return;
     if(globalThis.navigator?.onLine){
-      try {const result=await favorites.refresh();scope.check();await favoriteControls.load(true);
+      try {const result=await favorites.refresh();scope.check();
+       if(context.catalogueId)for(const list of await collections.list())await collections.cards(list.id).refresh();
+       await favoriteControls.load(true);
         if(result.failures)emit('toast',{message:t('favorites.refreshError')});
       }catch(error){if(!scope.signal.aborted)emit('toast',{message:t('favorites.refreshError')});}
     }
@@ -177,6 +187,8 @@ async function shareService(poi, button) {
  const reference=cardReference(poi.id);
  url.searchParams.set('lang',state.lang);url.searchParams.set('servizio',reference.item);
  if(reference.binding)url.searchParams.set('binding',reference.binding);
+ if(context.catalogueId)url.searchParams.set('catalogue_id',context.catalogueId);
+ if(context.territoryId)url.searchParams.set('territory_id',context.territoryId);
  if(context.localCatalogue?.selected)url.searchParams.set('catalogue',context.localCatalogue.selected);
  button.disabled=true;
  try {
@@ -234,7 +246,7 @@ async function openDetail(id,bindingId=null) {
   document.getElementById("detail-content").innerHTML=[
     renderInfoSection(poi), renderHoursSection(poi,refreshTime||new Date()), renderContactsSection(poi),
     renderArriveSection(poi), renderOtherServices(poi), renderSourcesSection(poi), renderServiceEnd(poi)].join("");
-  document.getElementById("detail-bar").innerHTML=renderServiceBar(actionPoi,{favorite:favoriteControls?.button(poi.raw?.parent_item_id||poi.id,serviceTitle(poi),'detail') || '',canSave:Boolean(chooseSavedList)});
+  document.getElementById("detail-bar").innerHTML=renderServiceBar(actionPoi,{favorite:favoriteControls?.button(savedIdentifier(poi),serviceTitle(poi),'detail') || '',canSave:Boolean(chooseSavedList)});
   favoriteControls?.sync();
   document.querySelector('[data-share-service]')?.addEventListener('click',event=>void shareService(poi,event.currentTarget),{signal:scope.signal});
   bindServiceButtons();
@@ -355,7 +367,7 @@ function renderListItem(poi,{position='list',selectAttribute='data-id',showAddre
       ${raw.preview_mapping_review_count?'<small class="preview-review-warning">Corrispondenze attuali in revisione: apri i dettagli</small>':''}
       ${raw.preview_unit?`<small>${raw.preview_readiness.ready?'Pronta nel report HSDS':'Da integrare o verificare'} · ${raw.preview_readiness.problem_count} rilievi · ${raw.preview_unit.offering_count} offerte contenute</small>`:''}${savedCopyNotice(poi)}
       ${matches?'':'<em>Altro servizio nel punto · fuori dai filtri attivi</em>'}
-    </span></button>${position.startsWith('saved-')?renderServiceBar(poi,{favorite:favoriteControls?.button(poi.raw?.parent_item_id||poi.id,display.title,position,{quick:true})||'',canSave:Boolean(chooseSavedList),compact:true}):''}${showTransit?transit.badge(poi):''}</div>`;
+    </span></button>${position.startsWith('saved-')?renderServiceBar(poi,{favorite:favoriteControls?.button(savedIdentifier(poi),display.title,position,{quick:true})||'',canSave:Boolean(chooseSavedList),compact:true}):''}${showTransit?transit.badge(poi):''}</div>`;
 }
 function renderList(list) {
   document.getElementById("list-count").textContent=String(list.length);

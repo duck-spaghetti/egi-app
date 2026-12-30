@@ -3,6 +3,7 @@ from fastapi import APIRouter, Depends, Request
 from uuid import UUID
 from fastapi.responses import HTMLResponse, FileResponse, RedirectResponse
 from ...config import ROOT
+from ..directory.dependencies import selector
 from .dependencies import owner
 from .service import Pages
 from .schemas import PageSelection, Health
@@ -17,10 +18,13 @@ def entry(request: Request, module: Pages = Depends(owner)):
 def map_page(request: Request, city_id: int = 1, lang: str = 'it', catalogue_id: UUID | None = None,
              module: Pages = Depends(owner)):
     """Render the selected map without leaking reader configuration."""
-    if module.configuration.community and not catalogue_id:
-        return RedirectResponse('/', status_code=303)
+    territory_id = None
+    if module.configuration.community:
+        if not selector(request, "catalogue_id"):
+            return RedirectResponse('/', status_code=303)
+        territory_id = selector(request, "territory_id")
     selection = PageSelection(city_id=city_id, lang=lang)
-    context = module.map(selection, catalogue_id=catalogue_id)
+    context = module.map(selection, catalogue_id=catalogue_id, territory_id=territory_id)
     return request.app.state.resources.templates.TemplateResponse(request=request, name='pages/map.html', context=context)
 
 @router.get('/health', response_model=Health)

@@ -119,12 +119,16 @@ export function createStore(factory = globalThis.indexedDB) {
 /** Own favorites for one territory and mode, with bounded, coalesced public refresh. */
 export function createFavorites({territory, store = createStore(), request = globalThis.fetch,
   prepare = async () => {}, now = () => new Date().toISOString(), token = () => crypto.randomUUID(),
-  lookupPreview,lookupLocal,catalogueContext} = {}) {
+  lookupPreview,lookupLocal,catalogueContext,published} = {}) {
   if (typeof territory !== 'string' || !territory) throw Error('invalid-territory');
   if(lookupLocal&&(!catalogueContext||typeof lookupLocal!=='function'||lookupPreview))throw Error('invalid-local-context');
   const prefix=JSON.stringify(lookupLocal?[territory,'local',catalogueContext]:[territory,lookupPreview?'preview':'canonical']);
-  const validateCard=lookupLocal?(card,id)=>catalogueCard(card,id,catalogueContext):lookupPreview?previewCard:publicCard;
-  const validId=id=>lookupPreview ? typeof id==='string'&&id.length>0&&id.length<=200 : UUID.test(String(id));
+  const validateCard=published?(card,id)=>{
+    if(!card||card.id!==id||card.catalogue_id!==published.id||card.data_status!=='approved_canonical_local'||
+       !UUID.test(card.version)||!UUID.test(card.release_id)||typeof card.name!=='string')throw Error('wrong-publication');
+    return {...snapshotFields(card),...pick(card,['catalogue_id','version','release_id','policy_version','parent_item_id','selected_binding_id'])};
+  }:lookupLocal?(card,id)=>catalogueCard(card,id,catalogueContext):lookupPreview?previewCard:publicCard;
+  const validId=id=>published?published.valid(id):lookupPreview ? typeof id==='string'&&id.length>0&&id.length<=200 : UUID.test(String(id));
   const keyFor = id => {
     if (!validId(id)) throw Error('invalid-identifier');
     return `${prefix}:${id}`;
@@ -141,6 +145,7 @@ export function createFavorites({territory, store = createStore(), request = glo
     return entries.sort((a, b) => b.savedAt.localeCompare(a.savedAt));
   }
   async function read(id, language) {
+    if(published){const card=await published.read(id,language);return card?validateCard(card,id):null;}
     if(lookupLocal){const card=await lookupLocal(id,language);return card?validateCard(card,id):null;}
     if (lookupPreview) {
       const card=lookupPreview(id);
