@@ -1,4 +1,4 @@
-import {escapeHtml as esc} from '/shared/js/format.js'
+import {escapeHtml as esc} from '/static/js/format.js'
 
 export function reviewScope(proposals,visible,selected){
  const chosen=new Set(selected)

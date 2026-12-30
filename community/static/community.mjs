@@ -5,7 +5,7 @@ import {prepareFilters,bindExport} from './filters.mjs'
 import {evidence} from './evidence.mjs?v=22.6'
 import {initial,compareTitles,indexResults} from './alphabet.mjs?v=22.9'
 import {symbolFor} from './categories.mjs'
-import {escapeHtml} from '/shared/js/format.js'
+import {escapeHtml} from '/static/js/format.js'
 const esc=x=>escapeHtml(String(x??''))
 function authorLine(author,title){
  const name=String(author||'Anonimo').trim()||'Anonimo'

@@ -192,3 +192,17 @@ body>main{container-type:inline-size}
 dialog .primary.danger{background:#ad241d;color:white}
 .card>.row:first-child .grow{flex-basis:120px}
 .chapterRow a:first-child,.recent span{overflow-wrap:anywhere}
+
+/* Private selections share the library type and paper, including the empty sheet. */
+.private-sheet .empty{border:1px dashed var(--line);border-radius:12px;align-items:center;text-align:center;padding:36px 16px}
+.private-sheet .empty .row{justify-content:center}
+.private-sheet h1,.private-sheet .sheet-records strong{overflow-wrap:anywhere}
+.sheet-records>.row{padding:10px 0;border-top:1px solid var(--line);flex-wrap:wrap}
+body[data-unified] .topbar form{margin:0}
+@media(max-width:680px){
+ body[data-unified] .topbar small,body[data-unified] .topbar .crumb,body[data-unified] .topbar strong{display:none}
+ body[data-unified] .topbar form,body[data-unified] .topbar>.btn{margin-left:auto}
+ .private-sheet .box{padding:16px}
+ .private-sheet .stats{gap:4px}
+ .private-sheet .stats div+div{padding-left:6px}
+}

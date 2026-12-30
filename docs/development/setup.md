@@ -88,10 +88,47 @@ ETag. A failure during startup prevents readiness. A subsequent failed read
 returns 503 without switching origins. To return to local files, launch a new
 process with `EGI_MAP3D_SOURCE=local` and the complete matching local root.
 
+## Unified Community rehearsal
+
+Use the [pinned catalogue setup](catalogue-adapter.md#reproduce-locally)
+with the isolated provider and plan checkouts, PostgreSQL, Sqitch and no
+inherited libpq settings. From the repository root in that environment:
+
+```sh
+poetry run python -B -m checks.unified_demo --port 55149
+```
+
+Choose a private temporary password of at least 12 characters at the
+terminal prompt. Open `http://127.0.0.1:55149/`, choose the language and
+open EGI Community. Select **Accedi** and sign in as `debug` with that
+password. Use **Nuova preparazione** to create a private sheet, edit an
+organization and **Salva versione** to freeze a private selection.
+**Esci** ends the server session. The library survives a new login.
+
+This command owns one disposable synthetic catalogue. It never uses the
+shared adapter. Stopping it removes the trial database. Use no personal
+or production data. To verify a full web process restart against the same
+database, use `poetry run python -B -m checks.unified_browser` with the
+configured Node and Chromium toolchain. HTTP checks are available via
+`poetry run python -B -m unittest -v checks.unified_native`. The rehearsal
+does not provision a permanent user or a production storage path.
+
+For an already provisioned, separately authorized working installation use
+`app.backend.main:app` with `EGI_COMMUNITY_MODE=public` or `full` and
+`EGI_DATA_MODE=canonical`. Follow [.env.example](../../.env.example).
+Provide only the named libpq services and independent database, socket and
+port. Remove all legacy DSNs and fixture overrides. Full mode requires a
+private signing secret of at least 32 characters. Browser cookies are
+Secure by default. Local HTTP requires explicit opt-out on loopback.
+Startup verifies the selected service profiles and public list. An empty
+list is valid. Incompatible providers or credentials fail startup.
+The complete Map still requires the layer roots and active address data.
+
 ## Choose the composition
 
 | Composition | Source/configuration and authority |
 | --- | --- |
+| Unified catalogue | `app.backend.main:app`, canonical and explicitly `public` or `full`, six named services for full mode. See the [rehearsal](#unified-community-rehearsal). |
 | Ordinary retained preview | `app.backend.main:app`, default `EGI_DATA_MODE=preview`; source-evidence reader and retained preview runtime metadata, no canonical/public fallback |
 | Ordinary canonical | `EGI_DATA_MODE=canonical`, selected PostgreSQL public reader configuration; only approved public projections, safe failures, no fallback to source preview |
 | Local Community | Explicit `app.backend.api.community.local:build` factory; loopback operator/capabilities and separately selected optional providers; [local composition](../community/local-composition.md) |

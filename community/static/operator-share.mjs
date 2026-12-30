@@ -1,5 +1,5 @@
 // The operator chooses services, never entire fields to copy from a directory entry.
-import {escapeHtml as esc} from '/shared/js/format.js'
+import {escapeHtml as esc} from '/static/js/format.js'
 import {schedule} from './operator-values.mjs'
 
 const label=(r,lookup)=>lookup.get(r.key).prep.source+' · '+r.row

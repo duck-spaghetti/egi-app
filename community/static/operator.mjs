@@ -18,8 +18,10 @@ const b=(title,act,cl='',attrs='')=>`<button type="button" class="${cl}" data-ac
 const link=(text,path,cl='btn')=>`<a class="${cl}" href="${esc(path)}">${esc(text)}</a>`
 const close=b('×','close','close plain','aria-label="Chiudi"')
 const icon=`<span class="icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M3 9H21M3 15H21M10 9V21"/></svg></span>`
-const path=location.pathname.split('/'),section=path[2]||'preparazioni',uid=path[3],params=new URLSearchParams(location.search)
-const route=p=>'/community/preparazioni/'+p.id
+const {page:section,uid,library,desk,csrf,sheet:sheetMode,unified}=document.body.dataset
+const params=new URLSearchParams(location.search)
+const root=unified?desk+'/api/worksheet':'/api/worksheet'
+const route=p=>library+'/'+p.id
 const sheet=p=>route(p)+'/foglio'
 const names={ready:'Pronta',classify:'Prestazione',geo:'Posizione',delivery:'Accesso',evidence:'Offerta',source:'Solo fonte',duplicate:'Doppione?',later:'Rinviata',pending:'In corso'}
 const labels={name:'Nome servizio',organization:'Enti',description:'Descrizione',street:'Via',number:'Civico',city:'Comune',place:'Nome luogo',phone:'Telefoni',email:'Email',site:'Siti',access:'Accesso',hours:'Orari',audience:'Destinatari',cost:'Costi',note:'Prova o motivazione',lat:'Latitudine',lon:'Longitudine'}
@@ -35,9 +37,13 @@ const groups=[
  ['Fonte','source',[['Fonte','source'],['Edizione','edition'],['Riga','row'],['Motivo','why']]]]
 let closeMap,data,p,u,raw,visible=[],poll,timer,busy=false
 async function api(url,body){
- const res=await fetch('/api/worksheet'+url,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{}).catch(()=>{throw Error('Preview locale non raggiungibile. Le modifiche salvate restano sul computer. Riprova tra poco.')})
+ const res=await fetch(root+url,body?{method:'POST',headers:{'Content-Type':'application/json',...(unified?{'X-EGI-CSRF':csrf}:{})},body:JSON.stringify(body)}:{}).catch(()=>{throw Error('Preview locale non raggiungibile. Le modifiche salvate restano sul computer. Riprova tra poco.')})
  const result=await res.json().catch(()=>({}))
- if(!res.ok)throw Error(result.detail||'Operazione non riuscita. Riprova.')
+ if(!res.ok){
+  if(unified&&res.status===409)throw Error('La preparazione è cambiata. Riaprila prima di confermare.')
+  if(unified&&[401,403].includes(res.status))throw Error('Accesso non disponibile. Controlla la sessione e i permessi.')
+  throw Error(result.detail||'Operazione non riuscita. Riprova.')
+ }
  return result
 }
 function loadProof(c,prep,cat){
@@ -68,12 +74,12 @@ function prepMenu(p){
  const id='menu-'+p.id
  return `<button class="prepMore" type="button" aria-label="Azioni per ${esc(prepName(p))}" popovertarget="${esc(id)}" style="anchor-name:--${esc(id)}">•••</button>
  <div popover id="${esc(id)}" class="prepMenu" style="position-anchor:--${esc(id)}">
- ${b('Rinomina','rename:'+p.id,'plain')}${b('Elimina','trash:'+p.id,'plain danger')}</div>`
+ ${unified?'':b('Rinomina','rename:'+p.id,'plain')}${b('Elimina','trash:'+p.id,'plain danger')}</div>`
 }
 function card(p){
  const k=next(p),n=included(p).size
  return `<article class="card"><div class="row">${icon}<div class="grow"><h2>${link(prepName(p),route(p),'')}</h2><small>${p.rows.length} righe originali ${p.edition?' · '+esc(p.edition):''}</small></div><span class="badge ${p.pending?'pending':n?'ready':''}">${p.pending?'Analisi':n?n+' nei cataloghi':'In lavorazione'}</span>${prepMenu(p)}</div>${stats(p)}
- <div class="row between"><span>${p.pending?'Controllo degli indirizzi in corso…':k?esc(data.actions[k]):'Tutto pronto'}</span>${!p.pending&&k?link(p.counts[k]+' →',sheet(p)+'?group='+k,'plain'):''}</div>
+ <div class="row between"><span>${p.pending?'Controllo degli indirizzi in corso…':k?esc(data.actions[k]):!p.rows.length?'Preparazione vuota':'Tutto pronto'}</span>${!p.pending&&k?link(p.counts[k]+' →',sheet(p)+'?group='+k,'plain'):''}</div>
  <footer class="row between">${link('Consulta',route(p),'plain')}${link('Apri foglio →',sheet(p),'btn primary')}</footer></article>`
 }
 function home(){
@@ -90,21 +96,29 @@ function home(){
  const progress=stage?'Analisi di '+stage+' fogli ancora in corso':count+' pronte su '+active.reduce((a,x)=>a+counts(x).total,0)+' schede · '+original.toLocaleString('it')+' righe originali'
  const menu=guides.length?`<section class="guideShelf"><div class="row between"><div class="grow"><h2>DOVE 2027</h2><small>${guides.length} capitoli · ${guides.reduce((a,x)=>a+x.rows.length,0).toLocaleString('it')} righe originali</small></div></div>
  ${guides.map(x=>`<div class="chapterRow">${link(x.displayName||x.source.split(' · ').at(-1),route(x),'plain')}<span>${counts(x).total} schede</span><strong>${x.pending?'Analisi…':counts(x).ready+(counts(x).ready===1?' pronta':' pronte')}</strong><span>${counts(x).left} da lavorare</span>${link('Apri foglio →',sheet(x),'plain')}${prepMenu(x)}</div>`).join('')}</section>`:''
- main.innerHTML=`<div class="page"><div class="row between"><div><h1>Preparazioni</h1><p class="intro">${active.length?progress:'Carica il primo file per iniziare.'}</p></div>${active.length?b('＋ Nuova preparazione','upload','primary'):''}</div>
+ main.innerHTML=`<div class="page"><div class="row between"><div><h1>Preparazioni</h1><p class="intro">${active.length?progress:unified?'Crea un foglio privato per iniziare.':'Carica il primo file per iniziare.'}</p></div>${active.length||unified?b('＋ Nuova preparazione','upload','primary'):''}</div>
  <details class="recent"><summary>Segnalazioni individuali · ${data.inboxes.reduce((n,x)=>n+x.count,0)} assegnazioni in attesa</summary>
- ${data.inboxes.map(x=>link(x.label+' · '+x.count,'/community/moderazione?inbox='+encodeURIComponent(x.id),'btn')).join(' ')}</details>
+ ${data.inboxes.map(x=>link(x.label+' · '+x.count,(unified?desk+'/coda':'/community/moderazione')+'?inbox='+encodeURIComponent(x.id),'btn')).join(' ')}</details>
  ${last?`<div class="recent row between"><span>Ultimo foglio · <b>${esc(prepName(last))}</b></span>${link('Continua →',sheet(last),'plain')}</div>`:''}
- ${active.length?`<div class="cards">${sources.map(card).join('')}</div>`:`<div class="box empty">${icon}<h2>Inizia da un file</h2><p class="muted">EGI prepara le schede e ti mostra cosa resta da decidere. L’originale resta intatto.</p>${b('＋ Carica file','upload','primary')}<p class="muted">CSV o JSON</p></div>`}
+ ${active.length?`<div class="cards">${sources.map(card).join('')}</div>`:`<div class="box empty">${icon}${unified?'<h2>La tua libreria è vuota</h2><p class="muted">Solo chi ha i permessi può aprire il foglio. Salvare una versione non la pubblica.</p>':`<h2>Inizia da un file</h2><p class="muted">EGI prepara le schede e ti mostra cosa resta da decidere. L’originale resta intatto.</p>${b('＋ Carica file','upload','primary')}<p class="muted">CSV o JSON</p>`}</div>`}
  ${shared.length||reviewCount?`<section class="shortcuts">
  ${shared.length?`<details><summary>Fonti condivise · ${shared.length}</summary>
  <p>Apri una voce per vedere le schede collegate e le informazioni ancora da attribuire.</p>
  ${shared.map(({x,r})=>`<a class="sourceJump" href="${sheet(x)}?focus=${r.row}&amp;panel=source"><span><strong>${esc(r.name)}</strong><small>${esc(x.source)} · Riga ${r.row}</small></span><span>${Object.keys(r.sharedWith).length} schede →</span></a>`).join('')}</details>`:''}
- ${reviewCount?link('Ultimo controllo · '+reviewCount+' da classificare →','/community/preparazioni/tassonomia','plain'):''}</section>`:''}
+ ${reviewCount?link('Ultimo controllo · '+reviewCount+' da classificare →',library+'/tassonomia','plain'):''}</section>`:''}
  ${menu}
  ${trash.length?`<details class="recent"><summary>Cestino · ${trash.length}</summary>${trash.map(x=>`<div class="row between"><span>${esc(prepName(x))}</span>${b('Ripristina','restore:'+x.id,'plain')}</div>`).join('')}</details>`:''}
  <div class="row between spaced wrap"><small>Salvataggio automatico</small></div></div>`
 }
 function upload(){
+ if(unified){
+  modal('Nuova preparazione',`<p>Inizia con un foglio vuoto. Potrai aggiungere fonti e schede in seguito.</p>
+   <label>Nome della preparazione<input id="prepName" maxlength="120" required autocomplete="off"></label>
+   <p class="muted">Il caricamento di nuovi file richiede l’archivio verificato.</p>${actions('Crea e apri il foglio','blank')}`)
+  $('#prepName').dataset.request=crypto.randomUUID()
+  $('#prepName').focus()
+  return
+ }
  modal('Nuova preparazione',`<p>Carica il file originale. Puoi controllare e correggere le schede prima di aggiungerle al catalogo.</p><label>File CSV, JSON o GeoJSON<input type="file" id="file" accept=".csv,.json,.geojson" multiple></label><small>Puoi selezionare insieme il file dei servizi e la sua mappa, se disponibile.</small>${actions('Prepara schede','import')}`)
 }
 async function send(){
@@ -115,14 +129,14 @@ async function send(){
   return {name:f.name,data}
  }))
  const x=await api('/import',{files})
- location.assign('/community/preparazioni/'+x.id+'/foglio'+(x.existing?'?resume=1':''))
+ location.assign(library+'/'+x.id+'/foglio'+(x.existing?'?resume=1':''))
 }
 function overview(){
  const orgs=[...new Set(p.rows.map(r=>r.organization).filter(Boolean))].sort()
- main.innerHTML=`<div class="page">${link('‹ Preparazioni','/community/preparazioni','plain')}<div class="row between"><h1>${esc(prepName(p))}</h1>${link('Apri foglio →',sheet(p),'btn primary')}</div>
+ main.innerHTML=`<div class="page">${link('‹ Preparazioni',library,'plain')}<div class="row between"><h1>${esc(prepName(p))}</h1>${link('Apri foglio →',sheet(p),'btn primary')}</div>
  <article class="box stack">${stats(p)}<p>${p.rows.length} righe originali · ${p.counts.source||0} senza scheda · ${p.rows.filter(r=>r.point&&r.name).length} schede con posizione</p>
  ${Object.keys(p.counts).map(k=>link(data.actions[k]+' ('+p.counts[k]+')',sheet(p)+'?group='+k,'line')).join('')}
- <details><summary>File e provenienza</summary>${link(p.filename,'/api/worksheet/file/'+p.id)} ${p.extra?link('Mappa della fonte','/api/worksheet/file/'+p.extra):''}<p>${esc(p.edition)} · ${esc(p.recipe)} · ${esc(p.rows.length)} righe</p>${p.extra?['Univoco','Ambiguo','Assente'].map(k=>esc(k)+' · '+p.rows.filter(r=>r.crosswalk===k).length).join(' / '):''}</details>
+ <details><summary>File e provenienza</summary>${link(p.filename,root+'/file/'+p.id)} ${p.extra?link('Mappa della fonte',root+'/file/'+p.extra):''}<p>${esc(p.edition)} · ${esc(p.recipe)} · ${esc(p.rows.length)} righe</p>${p.extra?['Univoco','Ambiguo','Assente'].map(k=>esc(k)+' · '+p.rows.filter(r=>r.crosswalk===k).length).join(' / '):''}</details>
  <details><summary>Enti citati (${orgs.length})</summary>${orgs.map(x=>link(x,sheet(p)+'?q='+encodeURIComponent(x),'line')).join('')}</details>
  <details><summary>Cronologia</summary>${p.history.slice().reverse().map(h=>`<p>${new Date(h.at).toLocaleString('it')} · ${({rename:'Rinominata',trash:'Spostata nel cestino',restore:'Ripristinata',reading:'Prestazioni dal testo',excerpt:'Attività da collegare',reread:'Aggiornamento delle regole',interpret:'Revisione prestazioni',anchor:'Collegamento alla fonte',edit:'Correzione',import:'Caricamento',classify:'Prestazione',map:'Associazioni colonne',link:'Collegamento',merge:'Unione',share:'Fonte condivisa',unshare:'Fonte scollegata',separate:'Schede distinte',update:'Modifica collettiva',undo:'Annullamento',resume:'Ripresa',defer:'Rinvio'})[h.action]} ${esc(h.term)} · ${h.rows.length?'Righe '+h.rows.join(', '):''} ${esc(h.note)}</p>`).join('')}</details></article></div>`
 }
@@ -213,7 +227,7 @@ function renderSheet(){
  const {total,ready,left}=counts(p),guide=guidance()
  localStorage.setItem('lastSheet',p.id)
 
- main.innerHTML=`<div class="sheet"><div class="sheetTop row between"><div class="grow"><div class="row">${link('‹','/community/preparazioni','btn close')}<h1>${esc(prepName(p))}</h1></div>
+ main.innerHTML=`<div class="sheet"><div class="sheetTop row between"><div class="grow"><div class="row">${link('‹',library,'btn close')}<h1>${esc(prepName(p))}</h1></div>
  <small>${total} schede · <strong class="good">${ready} pronte</strong> · ${left} da lavorare · ${p.rows.length} righe originali</small></div>
  <div class="row">${b(u.guide?'Disattiva guida':'Attiva guida','guide',u.guide?'guided':'')}${b('↶ Annulla','undo','',p.canUndo?'':'disabled')}${ready&&!guide.includes('data-action="add"')?b('Aggiungi pronte','add',u.guide?'':'primary'):''}</div></div>
  ${guide}<div class="tools">${b('Filtri'+(u.group!=='all'?' · 1':''),'filters',u.filters?'active':'')}<div class="tabs">${[['egi','Schede EGI'],['work','Copia di lavoro'],['raw','Originale']].map(([k,t])=>b(t,'tab:'+k,u.tab===k?'on':'')).join('')}</div>
@@ -570,6 +584,13 @@ async function run(action){
     return
    }
    case 'upload':return upload()
+   case 'blank':{
+    const title=$('#prepName').value.trim()
+    if(!title)throw Error('Inserisci il nome della preparazione.')
+    const created=await api('/create',{title,request_id:$('#prepName').dataset.request})
+    location.assign(sheet(created))
+    return
+   }
    case 'import':$('.actions .primary').textContent='Analisi…';return await send()
    case 'add':return add(arg)
    case 'reviewCard':return inspectSaved(decorated(p.rows[+arg-1],p),'Riga '+arg,p)
@@ -679,7 +700,8 @@ document.addEventListener('change',e=>{
 })
 async function refresh(){
  clearTimeout(poll)
- const fresh=await api(uid==='tassonomia'?'?moderation=true':path[4]==='foglio'?(raw?'?moderation=true':'?original='+encodeURIComponent(uid)):'')
+ const selected=uid?'?uid='+encodeURIComponent(uid)+(params.has('version')?'&version='+encodeURIComponent(params.get('version')):''):''
+ const fresh=await api(unified?selected:uid==='tassonomia'?'?moderation=true':sheetMode==='1'?(raw?'?moderation=true':'?original='+encodeURIComponent(uid)):'')
  if(u&&p&&u.detail&&$('#correction')&&sessionStorage.getItem('edit:'+p.id+':'+u.detail+':'+p.rev)){
   poll=setTimeout(refresh,1200);return
  }
@@ -704,7 +726,11 @@ async function refresh(){
   if(params.has('aggiungi')){add(params.get('aggiungi'));params.delete('aggiungi');history.replaceState(null,'',location.pathname)}
   return
  }
- if(path[4]!=='foglio')return overview()
+ if(unified){
+  const {renderPrivateSheet}=await import('./unified.mjs')
+  return renderPrivateSheet({p,api,sheet,main,dialog,modal,toast,refresh,esc,link,library,sheetMode,params,stats})
+ }
+ if(sheetMode!=='1')return overview()
  const firstVisit=!u
  if(!u){
   const stored=JSON.parse(localStorage.getItem('operator:'+p.id)||'{}')
@@ -739,4 +765,4 @@ async function refresh(){
   history.replaceState(null,'',location.pathname)
  }
 }
-refresh().catch(e=>{main.innerHTML=`<div class="page"><p>${esc(e.message)}</p>${link('Riprova',location.pathname,'btn primary')} ${link('Torna alle preparazioni','/community/preparazioni')}</div>`})
+refresh().catch(e=>{main.innerHTML=`<div class="page"><p>${esc(e.message)}</p>${link('Riprova',location.pathname,'btn primary')} ${link('Torna alle preparazioni',library)}</div>`})

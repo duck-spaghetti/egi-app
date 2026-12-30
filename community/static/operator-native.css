@@ -1,6 +1,6 @@
 /* Local EGI type and color tokens. Keep the spreadsheet dense. */
-@font-face{font-family:"Fraunces";font-weight:100 900;font-display:swap;src:url("/shared/fonts/fraunces/Fraunces[SOFT,WONK,opsz,wght].ttf")}
-@font-face{font-family:"IBM Plex Sans";font-weight:100 700;font-display:swap;src:url("/shared/fonts/ibmplexsans/IBMPlexSans[wdth,wght].ttf")}
+@font-face{font-family:"Fraunces";font-weight:100 900;font-display:swap;src:url("/static/fonts/fraunces/Fraunces[SOFT,WONK,opsz,wght].ttf")}
+@font-face{font-family:"IBM Plex Sans";font-weight:100 700;font-display:swap;src:url("/static/fonts/ibmplexsans/IBMPlexSans[wdth,wght].ttf")}
 :root{--ink:#1a1a1a;--ink-soft:#4a4a4a;--ink-faint:#69645b;--paper:#fbf9f3;--bg:#f4f1ea;--line:#d9d3c5;--green:#8e341d;--mint:#f2e9df;--soft:#f4f1ea;--muted:#615e57;color:var(--ink);font-family:"IBM Plex Sans",system-ui,sans-serif;background:var(--bg)}
 body>header{background:var(--paper);gap:3vw;padding-inline:2vw}
 .brand img{width:45px;height:40px;object-fit:contain}

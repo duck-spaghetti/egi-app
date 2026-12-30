@@ -2,7 +2,9 @@
 import asyncio
 from contextlib import AsyncExitStack, asynccontextmanager
 import logging
+import psycopg
 from fastapi import FastAPI, Request
+from .db.catalogue import Unavailable
 from fastapi.exceptions import RequestValidationError
 from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException
@@ -75,6 +77,20 @@ def create_app(configuration=None, overrides=None):
         """Use only the requesting application's safe diagnostic writer."""
         return safe_response(status, code, error, request.app.state.resources.diagnostics)
 
+    @application.exception_handler(Unavailable)
+    async def unavailable(request: Request, error: Unavailable):
+        """Fail closed on a changed contract, identity or recovery fence."""
+        return respond(request, 503, 'directory_unavailable')
+
+    @application.exception_handler(psycopg.Error)
+    async def sql_failure(request: Request, error: psycopg.Error):
+        """Do not put server detail, bound arguments or diagnostic SQL in responses."""
+        if not request.app.state.resources.community:
+            return respond(request, 500, 'internal_error', error)
+        status = {'42501': 403, '40001': 409, 'P0002': 404, '23505': 409, '23514': 422,
+                  '22000': 422, '22023': 422, '22P02': 422, '22001': 422, 'P0001': 422}.get(error.sqlstate, 503)
+        return respond(request, status, 'invalid_request' if status == 422 else 'directory_unavailable')
+
     @application.exception_handler(RequestValidationError)
     async def invalid_request(request: Request, error: RequestValidationError):
         """Discard all input-bearing validation diagnostics."""
@@ -104,13 +120,30 @@ def create_app(configuration=None, overrides=None):
     @application.middleware('http')
     async def private_responses(request: Request, call_next):
         """Contain unexpected failures and identify the selected data mode."""
+        module = request.app.state.resources.community
+        private = module and (request.url.path.startswith('/moderazione') or
+                              request.url.path.startswith('/api/community/segnalazioni'))
         try:
-            response = await call_next(request)
+            if (private and module.browser and not module.browser.settings.secure_cookie
+                    and (not request.client or request.client.host not in ('127.0.0.1', '::1'))):
+                response = respond(request, 403, 'invalid_request')
+            else:
+                response = await call_next(request)
         except Exception as error:
             response = respond(request, 500, 'internal_error', error)
         if not (request.url.path.startswith('/map3d/') and response.status_code in (200, 206)
                 and request.url.path != '/map3d/active'):
             response.headers['Cache-Control'] = 'no-store'
+        if module:
+            response.headers['X-Content-Type-Options'] = 'nosniff'
+            if private or request.url.path.startswith('/community'):
+                response.headers['Referrer-Policy'] = 'same-origin'
+                response.headers['X-Frame-Options'] = 'DENY'
+                response.headers.setdefault('Content-Security-Policy',
+                    "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; "
+                    "worker-src 'self' blob:; form-action 'self'; frame-ancestors 'none'; base-uri 'none'")
+            if private:
+                response.headers['X-EGI-Data-Status'] = 'private-community'
         if 'X-EGI-Data-Status' not in response.headers:
             response.headers['X-EGI-Data-Status'] = ('approved-canonical-local' if request.app.state.resources.configuration.canonical else 'unreviewed-source-preview')
         return response
@@ -128,7 +161,14 @@ def mount_selected(application, configuration):
     from .api.address_catalog import router as address_catalog
     application.include_router(address_catalog)
     application.include_router(pages)
-    application.include_router(contribute)
+    if configuration.community:
+        from .api.community.public import router as public
+        application.include_router(public)
+        if configuration.community.session:
+            from .api.community.desk import router as desk
+            application.include_router(desk)
+    else:
+        application.include_router(contribute)
     application.include_router(search)
     application.include_router(map3d)
     if configuration.canonical:

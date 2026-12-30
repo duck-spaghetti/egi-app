@@ -21,14 +21,15 @@ HEADERS = {'X-Frame-Options': 'DENY', 'Referrer-Policy': 'same-origin',  # 'no-r
                                       "form-action 'self' https:; frame-ancestors 'none'"}
 
 
-class Moderation:
-    """Own the moderation resources of one application instance."""
+class BrowserSession:
+    """Share browser protection and localization without constructing a database login."""
 
-    def __init__(self, settings, templates: Jinja2Templates, catalog, oidc=None, desk: Desk | None = None):
-        """Keep settings, the editorial desk, the optional OIDC provider and the catalog."""
+    paths = (PATH,)
+
+    def __init__(self, settings, templates: Jinja2Templates, catalog, oidc=None):
+        """Keep the signing secret and renderer local to one application."""
         self.settings = settings
         self.secret = settings.cookie_secret.get_secret_value()
-        self.desk = desk or Desk(settings.database_url.get_secret_value())
         self.templates, self.catalog, self.oidc = templates, catalog, oidc
 
     def text(self, key: str, **values) -> str:
@@ -40,10 +41,6 @@ class Moderation:
         token = request.cookies.get(COOKIE)
         return auth.token_hash(token) if token else None
 
-    def person(self, request: Request) -> dict | None:
-        """Return the person of a valid session, or None."""
-        return self.desk.person(self.session_hash(request))
-
     def render(self, request: Request, name: str, person: dict | None = None, status: int = 200, **context):
         """Render a moderation template with its text lookup, person and form token."""
         session = self.session_hash(request)
@@ -54,22 +51,24 @@ class Moderation:
         return response
 
     def start_session(self, response, token: str):
-        """Set narrowly scoped cookies for moderation and the dedicated Geocoder."""
-        for path in (PATH, '/api/geocoder/v1'):
+        """Issue cookies only for the selected desk paths."""
+        for path in self.paths:
             response.set_cookie(COOKIE, token, max_age=14 * 24 * 3600, path=path, httponly=True,
                                 secure=self.settings.secure_cookie, samesite='strict')
 
     def end_session(self, response):
-        """Remove both narrowly scoped cookies for this same database session."""
-        for path in (PATH, '/api/geocoder/v1'):
+        """Remove all cookies for this database session."""
+        for path in self.paths:
             response.delete_cookie(COOKIE, path=path, httponly=True, secure=self.settings.secure_cookie, samesite='strict')
 
     @staticmethod
     async def form(request: Request) -> dict[str, str]:
         """Parse a urlencoded form body without a multipart dependency; last value wins."""
-        body = await request.body()
-        if len(body) > MAX_FORM:
-            raise HTTPException(413)
+        body = bytearray()
+        async for part in request.stream():
+            if len(body) + len(part) > MAX_FORM:
+                raise HTTPException(413)
+            body.extend(part)
         return {key: values[-1] for key, values in parse_qs(body.decode('utf-8', 'replace')).items()}
 
     @staticmethod
@@ -85,3 +84,18 @@ class Moderation:
         if signed_in:
             from ..geocoder.evidence import confirmation
             confirmation(self.secret, self.session_hash(request), form)
+
+
+class Moderation(BrowserSession):
+    """Own legacy moderation resources only when that desk is selected."""
+
+    paths = (PATH, '/api/geocoder/v1')
+
+    def __init__(self, settings, templates: Jinja2Templates, catalog, oidc=None, desk: Desk | None = None):
+        """Keep the historical desk separate from catalogue authentication."""
+        super().__init__(settings, templates, catalog, oidc)
+        self.desk = desk or Desk(settings.database_url.get_secret_value())
+
+    def person(self, request: Request) -> dict | None:
+        """Return the person of a valid session, or None."""
+        return self.desk.person(self.session_hash(request))

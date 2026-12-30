@@ -1,4 +1,4 @@
-import {escapeHtml} from '/shared/js/format.js'
+import {escapeHtml} from '/static/js/format.js'
 import {pendingText} from './operator-reading.mjs'
 import {linkSummary} from './operator-share.mjs'
 const esc=x=>escapeHtml(String(x??''))

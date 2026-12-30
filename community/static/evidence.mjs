@@ -1,4 +1,4 @@
-import {escapeHtml as esc} from '/shared/js/format.js'
+import {escapeHtml as esc} from '/static/js/format.js'
 
 function sourceLink(source){
  try{

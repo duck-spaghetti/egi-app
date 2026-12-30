@@ -1,4 +1,4 @@
-import {escapeHtml} from '/shared/js/format.js'
+import {escapeHtml} from '/static/js/format.js'
 import {egiStyle} from './egi/basemap/style-egi.mjs'
 const esc=x=>escapeHtml(String(x??''))
 export function mappingDialog({p,raw,fields,labels,modal,actions,options}){

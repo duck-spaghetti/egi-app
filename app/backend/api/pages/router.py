@@ -1,6 +1,7 @@
 """Render page shells from prepared contexts and expose selected-reader health."""
 from fastapi import APIRouter, Depends, Request
-from fastapi.responses import HTMLResponse, FileResponse
+from uuid import UUID
+from fastapi.responses import HTMLResponse, FileResponse, RedirectResponse
 from ...config import ROOT
 from .dependencies import owner
 from .service import Pages
@@ -13,9 +14,14 @@ def entry(request: Request, module: Pages = Depends(owner)):
     return request.app.state.resources.templates.TemplateResponse(request=request, name='pages/entry.html', context=module.entry())
 
 @router.get('/map', response_class=HTMLResponse)
-def map_page(request: Request, city_id: int = 1, lang: str = 'it', module: Pages = Depends(owner)):
+def map_page(request: Request, city_id: int = 1, lang: str = 'it', catalogue_id: UUID | None = None,
+             module: Pages = Depends(owner)):
     """Render the selected map without leaking reader configuration."""
-    return request.app.state.resources.templates.TemplateResponse(request=request, name='pages/map.html', context=module.map(PageSelection(city_id=city_id, lang=lang)))
+    if module.configuration.community and not catalogue_id:
+        return RedirectResponse('/', status_code=303)
+    selection = PageSelection(city_id=city_id, lang=lang)
+    context = module.map(selection, catalogue_id=catalogue_id)
+    return request.app.state.resources.templates.TemplateResponse(request=request, name='pages/map.html', context=context)
 
 @router.get('/health', response_model=Health)
 def health(module: Pages = Depends(owner)):

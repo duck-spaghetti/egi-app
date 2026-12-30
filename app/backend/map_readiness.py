@@ -31,12 +31,13 @@ def check_network(root, manifest, data):
 def check_readers(resources):
     """Exercise each reader separately, since the combined transport response can mask a gap."""
     cfg = resources.configuration
-    with checking('EGI_DATABASE_URL'):
-        snapshot = resources.reader.snapshot()
-        if (snapshot['territory']['code'] != cfg.policy.territory_code
-                or not isinstance(snapshot['services'], list)):
-            raise ValueError('invalid directory')
-    with checking('EGI_ADDRESS_CATALOG_DATABASE_URL'):
+    if not cfg.community:
+        with checking('EGI_DATABASE_URL'):
+            snapshot = resources.reader.snapshot()
+            if (snapshot['territory']['code'] != cfg.policy.territory_code
+                    or not isinstance(snapshot['services'], list)):
+                raise ValueError('invalid directory')
+    with checking('address_suggest' if cfg.community else 'EGI_ADDRESS_CATALOG_DATABASE_URL'):
         result = resources.address_catalog.suggest(query='vi')
         if result['schema_version'] != 1 or not isinstance(result['suggestions'], list):
             raise ValueError('invalid address catalogue')
@@ -62,6 +63,9 @@ def check_readers(resources):
 def validate(resources):
     """Keep the original lazy availability behavior unless a capability is required."""
     settings = resources.configuration.map_settings
+    if resources.community:
+        with checking('catalogue services and published choices'):
+            resources.community.validate()
     if settings.complete:
         check_readers(resources)
     if settings.complete or settings.tiles:

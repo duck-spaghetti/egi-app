@@ -30,7 +30,7 @@ class MapSettings:
     tiles: TileSettings | None = None
 
     @classmethod
-    def load(cls, canonical, territory):
+    def load(cls, canonical, territory, *, catalogue=False):
         """Read only explicitly enabled capabilities and reject conflicting profiles."""
         flag = os.environ.get('EGI_MAP_REQUIRE_COMPLETE', '0')
         if flag not in ('0', '1'):
@@ -42,12 +42,15 @@ class MapSettings:
         if complete or source == 'storage':
             if not canonical:
                 raise RuntimeError('Map requires EGI_DATA_MODE=canonical')
-            required('EGI_DATABASE_URL')
+            if not catalogue:
+                required('EGI_DATABASE_URL')
             required('EGI_MAP3D_ROOT')
         if complete:
             if required('EGI_LOCAL_LAYERS') != '1':
                 raise RuntimeError('Complete Map requires EGI_LOCAL_LAYERS=1')
-            for name in ('EGI_ADDRESS_CATALOG_DATABASE_URL', 'EGI_TRANSPORT_ROOT',
+            if not catalogue:
+                required('EGI_ADDRESS_CATALOG_DATABASE_URL')
+            for name in ('EGI_TRANSPORT_ROOT',
                          'EGI_RAIL_ROOT', 'EGI_OSM_RAIL_ROOT', 'EGI_CYCLEWAYS_ROOT'):
                 required(name)
         if source == 'local':

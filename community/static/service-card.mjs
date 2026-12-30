@@ -1,5 +1,5 @@
-import {createPresentation} from '/shared/js/features/services/presentation.js?v=22.6'
-import {escapeHtml as esc} from '/shared/js/format.js'
+import {createPresentation} from '/static/js/features/services/presentation.js?v=22.6'
+import {escapeHtml as esc} from '/static/js/format.js'
 
 const view=createPresentation({
  snapshot:()=>({lang:'it',categories:[],userLoc:null}),

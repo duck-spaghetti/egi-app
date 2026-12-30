@@ -80,6 +80,12 @@ export function createMapPage(context, dependencies={}) {
   confirm:message=>browser.confirm?browser.confirm(message):globalThis.confirm(message),
   open:()=>browser.open?browser.open('about:blank','_blank'):globalThis.open('about:blank','_blank'),notify:message=>shell.toast(message),
   prepare:async(href,link)=>{
+   if(context.catalogueId && link.id==='open-community'){
+    const url=new URL('/community',browser.location.href);
+    url.searchParams.set('catalogue_id',context.catalogueId);
+    url.searchParams.set('lang',state.lang);
+    return url.href;
+   }
    if(catalogue?.communityHref)return catalogue.communityHref(href);
    if(link.id==='open-community'&&!isLiveCatalogue(context))return new URL(state.selectedId?'/community?servizio='+encodeURIComponent(state.selectedId):'/community',browser.location.href).href;
    return href;

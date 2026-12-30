@@ -224,8 +224,8 @@
 
       <div class="settings-section-title" data-i18n="map.contribute">Contribuire</div>
       <div class="settings-list">
-        {% set local_community = request.app.state.community|default(false) %}
-        <a class="row" {% if local_community %}id="open-community" href="/community?city_id={{ city.id if city else 1 }}&amp;lang={{ language.code if language else 'it' }}"{% else %}href="/contribuisci?city_id={{ city.id if city else '' }}&amp;lang={{ language.code if language else 'it' }}"{% endif %}>
+        {% set local_community = unified or request.app.state.community|default(false) %}
+        <a class="row" {% if unified %}id="open-community" href="/community?catalogue_id={{catalogue_id}}&amp;lang={{lang}}"{% elif local_community %}id="open-community" href="/community?city_id={{ city.id if city else 1 }}&amp;lang={{ language.code if language else 'it' }}"{% else %}href="/contribuisci?city_id={{ city.id if city else '' }}&amp;lang={{ language.code if language else 'it' }}"{% endif %}>
           <div class="left">
             <div class="icon"><img src="/static/assets/icons/ui/square-plus.svg" alt="" aria-hidden="true" /></div>
             <div class="text">
@@ -283,6 +283,8 @@
 
 <script>
   window.EGI_MAP_CONTEXT = {
+    catalogueId: {{ (catalogue_id or none)|tojson }},
+    catalogueName: {{ (catalogue_name or none)|tojson }},
     localCatalogue: {{ (local_catalogues or none)|tojson }},
     apiBase: {{ (api_base or '/api/preview')|tojson }},
     canonical: {{ 'true' if canonical else 'false' }},

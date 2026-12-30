@@ -1,4 +1,10 @@
 {
+  "entry": {
+    "catalogue_title": "Tria un catàleg",
+    "catalogue_subtitle": "Selecciona el catàleg que vols obrir al mapa.",
+    "catalogue_empty": "Encara no s’ha publicat cap catàleg.",
+    "open_community": "Obre EGI Community"
+  },
   "accessibility": {
     "title": "Zoom del text"
   },
