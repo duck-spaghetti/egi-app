@@ -1,8 +1,9 @@
 """Own transport behavior independently of HTTP request handling."""
-from typing import Any
-from .network import transport_view_all
+from datetime import datetime
+from .network import transport_view_all, select_roots
+from .timetable import FEEDS
 from .nearby import group_by_stop, line_sort_key, lines_near_places_all, summary as transit_summary
-from .departures import next_departures_all
+from .departures import next_departures_all, ROME
 from .osm_rail import nearby_places as osm_nearby_places, rail_view as osm_rail_view
 from .schemas import Origin, TransportViewport
 MAX_DIRECTIONS = 4
@@ -10,9 +11,10 @@ from .exceptions import TransportError
 
 class Transport:
     """Hide transport orchestration behind its actual operations."""
-    def __init__(self, points, roots, osm_root, policy):
+    def __init__(self, points, roots, osm_root, policy, reader=None):
         """Accept the selected public-point provider and actual local data roots."""
         self.points, self.roots, self.osm_root, self.policy = points, roots, osm_root, policy
+        self.reader = reader
 
 
     def preview_transport(self, body: TransportViewport):
@@ -30,7 +32,7 @@ class Transport:
         if focus is not None and (not 0 < len(focus) <= 80):
             raise TransportError(422, 'Elenco linee non valido')
         bbox = [west, south, east, north]
-        result = transport_view_all(bbox, zoom, selected, self.roots, routes=focus)
+        result = transport_view_all(bbox, zoom, selected, self.roots, routes=focus, feeds=FEEDS if self.reader else None)
         osm = osm_rail_view(bbox, zoom, selected, focus, self.osm_root)
         result['features'].extend(osm['features'])
         result['sources'].append({k: v for k, v in osm.items() if k != 'features'})
@@ -46,9 +48,12 @@ class Transport:
         result['places'] = {k: transit_summary(v, stop_lines.get(k)) for k, v in result['places'].items()}
         return result
 
-    def nearby_transit(self, points: dict[str, tuple[float, float]]) -> dict:
+    def nearby_transit(self, points: dict[str, tuple[float, float]], *, day=None, selections=None) -> dict:
         """Merge nearest rows and internal complete calls, preserving source availability."""
-        result = lines_near_places_all(points, self.roots)
+        day = day or datetime.now(ROME).date().isoformat()
+        if self.reader and selections is None:
+            selections = select_roots(self.roots, day)
+        result = lines_near_places_all(points, self.roots, day, selections=selections, feeds=FEEDS if self.reader else None)
         osm = osm_nearby_places(points, self.osm_root)
         result['sources'].append({k: v for k, v in osm.items() if k not in {'places', 'stop_lines', 'method'}})
         if osm['availability'] == 'available':
@@ -88,22 +93,27 @@ class Transport:
         return result
 
     def transit_origin(self, body: Origin):
-        """Departures near an explicitly selected Rome-area origin, without DB access."""
+        """Use one clock and one pair of network snapshots for this journey."""
         self.validate_point(body.lon, body.lat)
         lat, lon = (body.lat, body.lon)
-        result = self.nearby_transit({'origin': (lon, lat)})
+        now = datetime.now(ROME)
+        day = now.date().isoformat()
+        selections = select_roots(self.roots, day) if self.reader else None
+        result = self.nearby_transit({'origin': (lon, lat)}, day=day, selections=selections)
         result['lines'] = lines = result.pop('places').get('origin', [])
         stop_lines = result.pop('stop_lines', {}).get('origin', [])
         scheduled_rows = lines + stop_lines
         timed = [row for row in scheduled_rows if not row.get('untimed')]
-        schedule = next_departures_all(sorted({stop for row in timed for stop in row['stop_ids']}), {row['route_id'] for row in timed}, 2, self.roots)
+        schedule = next_departures_all(sorted({stop for row in timed for stop in row['stop_ids']}), {row['route_id'] for row in timed}, 2, self.roots, now,
+                                       reader=self.reader, selections=selections)
         by_stop_route: dict[tuple, list] = {}
         for departure in schedule['departures']:
-            by_stop_route.setdefault((departure['stop_id'], departure['route_id']), []).append(departure)
+            key = (departure.get('feed'), departure.get('version'), departure['stop_id'], departure['route_id'])
+            by_stop_route.setdefault(key, []).append(departure)
         for row in scheduled_rows:
             directions: dict[tuple, dict] = {}
             for stop in row['stop_ids']:
-                for departure in by_stop_route.get((stop, row['route_id']), []):
+                for departure in by_stop_route.get((row.get('feed'), row.get('version'), stop, row['route_id']), []):
                     key = (departure['direction_id'], departure['headsign'])
                     if key not in directions or (departure['times'] and (not directions[key]['times'] or departure['times'][0]['in_min'] < directions[key]['times'][0]['in_min'])):
                         directions[key] = {'headsign': departure['headsign'], 'direction_id': departure['direction_id'], 'times': departure['times'], 'realtime': departure['realtime']}
@@ -111,6 +121,8 @@ class Transport:
                         directions[key]['realtime'] = departure['realtime']
             row['next'] = self.upcoming_directions(list(directions.values()))
         result['stops'] = group_by_stop(lines, stop_lines)
+        if 'sources' in schedule:
+            result['schedules'] = schedule['sources']
         result['schedule_availability'] = schedule['availability']
         result['realtime'] = schedule['realtime']
         result['alerts'] = schedule['alerts']
@@ -122,8 +134,8 @@ class Transport:
         stop_ids = [s for s in stops.split(',') if s]
         if not 0 < len(stop_ids) <= 40:
             raise TransportError(422, 'Elenco fermate non valido')
-        route_ids = {r for r in routes.split(',') if r} if routes else None
-        return next_departures_all(stop_ids, route_ids, limit, self.roots)
+        route_ids = {r for r in routes.split(',') if r} if routes is not None else None
+        return next_departures_all(stop_ids, route_ids, limit, self.roots, reader=self.reader)
 
     def validate_extent(self, bounds):
         """Enforce this application's configured search extent."""

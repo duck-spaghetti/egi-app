@@ -22,6 +22,16 @@ const TransportLayer = (() => {
   const TRAIN_GLYPH = '<svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M5 1h6a3 3 0 0 1 3 3v6a2.5 2.5 0 0 1-1.6 2.33l1.3 1.94a.75.75 0 1 1-1.25.83L10.95 13h-5.9l-1.5 2.1a.75.75 0 1 1-1.25-.83l1.3-1.94A2.5 2.5 0 0 1 2 10V4a3 3 0 0 1 3-3Zm-1 3v3h8V4a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1Zm1 5.5a1 1 0 1 0 0 2 1 1 0 0 0 0-2Zm6 0a1 1 0 1 0 0 2 1 1 0 0 0 0-2Z"/></svg>';
   const BUS_GLYPH = '<svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M4 1.5h8a2 2 0 0 1 2 2V12a1 1 0 0 1-1 1v1.25a.75.75 0 0 1-1.5 0V13h-7v1.25a.75.75 0 0 1-1.5 0V13a1 1 0 0 1-1-1V3.5a2 2 0 0 1 2-2Zm0 2v4h8v-4Zm.75 6.25a1 1 0 1 0 0 2 1 1 0 0 0 0-2Zm6.5 0a1 1 0 1 0 0 2 1 1 0 0 0 0-2Z"/></svg>';
 
+  /** A popup retains its selected source even if the feed rotates while the request is in flight. */
+  function forStop(data, props) {
+    if (!props.feed) return data;
+    const matches = item => item.feed === props.feed && item.version === props.version;
+    const source = data?.sources?.find(matches);
+    if (!source || source.availability !== "available") return null;
+    return {...data, availability:source.availability, realtime:source.realtime,
+            alerts:(data.alerts || []).filter(matches), departures:(data.departures || []).filter(matches)};
+  }
+
   function escapeHtml(value) {
     return String(value ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
   }
@@ -342,7 +352,7 @@ const TransportLayer = (() => {
       } catch (_error) { /* shown as unavailable */ }
       if (disposed || listeners.signal.aborted || !popup.isOpen()) return;
       // setContent, not DOM edits: Leaflet's popup.update() re-renders the bound HTML.
-      popup.setContent(popupHtml(props, departuresHtml(data)));refreshNames();
+      popup.setContent(popupHtml(props, departuresHtml(forStop(data, props))));refreshNames();
     }
 
     function schedule() {
@@ -412,7 +422,7 @@ const TransportLayer = (() => {
     return {setVisible, isVisible: () => visible, reload: load, focus, clearFocus, focusedRoutes: () => focused?.routeIds || null, dispose(){clearFocus(false);disposed=true;visible=false;info?.remove();info=null;listeners.abort();request?.abort();clearTimeout(timer);clearInterval(interval);for(const clean of cleanup)clean();names.dispose();layer.off?.();layer.remove?.();chip.remove?.();}};
   }
 
-  return {modeName,lineChip,transportGroup,transportGroups,lineTag,metroColor,palinaPresentation,scalePaline,pointDetail,STOP_POINT_ZOOM,ROAD_STOP_POINT_ZOOM,DETAIL_ZOOM, TRAIN_GLYPH, UNTIMED_NOTE, routePopupHtml, directionTimes, realtimeText, alertsHtml, realtimeNote, create, statusText, viewportQuery, lineStyle, focusLineStyle, lineLabelPoint, colorForLine, stopIconHtml, popupHtml, lineColor, departuresHtml, timeText, wheelchairText};
+  return {forStop,modeName,lineChip,transportGroup,transportGroups,lineTag,metroColor,palinaPresentation,scalePaline,pointDetail,STOP_POINT_ZOOM,ROAD_STOP_POINT_ZOOM,DETAIL_ZOOM, TRAIN_GLYPH, UNTIMED_NOTE, routePopupHtml, directionTimes, realtimeText, alertsHtml, realtimeNote, create, statusText, viewportQuery, lineStyle, focusLineStyle, lineLabelPoint, colorForLine, stopIconHtml, popupHtml, lineColor, departuresHtml, timeText, wheelchairText};
 })();
 
 export {TransportLayer};

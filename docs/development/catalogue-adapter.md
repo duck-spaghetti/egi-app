@@ -377,3 +377,42 @@ restore. For the new report path it checks private preparation ownership,
 contact exclusion, exact item acceptance, adoption, reopening and dismissal
 without publication. Both tests passed on 30 December. Coordinated receipt,
 upgrade, recovery and importer compatibility remain required before adoption.
+
+## APP-06 exact timetables
+
+The unified profile keeps the two configured roots in their declared order
+(`roma_mobilita`, `trenitalia`). It reads the effective calendar in Europe/Rome.
+A pending network wins only on a date it serves. The selected manifest must
+match the copy in the immutable directory. An interrupted pointer rollback
+makes that root unavailable. Full Map readiness probes active and pending
+separately. The reader never backfills or falls back to another edition.
+A missing SQL edition (`P0002`) is an outage. A complete edition with zero
+matching rows is available. The historical profile remains the SQLite control.
+
+Each App has at most two transport connections with a two-second queue wait.
+Both halves of a full 500-trip request use the same verified edition. A failed
+or interrupted read retires both connections. Every checkout repeats the
+physical identity, baseline, grant and signature preflight. Prepared binary
+calls run on idle read-only sessions. Realtime joins in this profile require
+both feed and version on the snapshot. The current unbound producer snapshot
+cannot establish that provenance across promotion. Scheduled departures
+remain usable without this overlay.
+
+Use the same isolated prerequisites as the combined handoff. Run
+`python -B -m unittest -v tests.test_egi_baseline_transport` and
+`node --experimental-vm-modules tests/test_transport_layer.cjs`. For timing,
+use a **new private directory** for each run of
+`python -B -m checks.timetable_measure --output <directory>` and retain stdout.
+The harness generates both editions with the pinned producer on a private
+cluster. It compares all results with the immutable SQLite files and saves
+raw timings in milliseconds. It includes 120 observations per case,
+alternating engine order, mixed seed 30122026, grouped orders, disjoint
+forecasts, warm series, single and two-connection pipeline controls,
+six callers, separate SQL diagnostics and loopback HTTP. The p95 is rank
+114. Query timings exclude checkout. HTTP includes preflight and serialization.
+
+D5 and D8 remain open. On the 016 synthetic cluster the mixed rail first
+500 after stops gave p95 deltas of +23.67%, +22.25% and +10.98% over three
+runs. For grouped rail the 32-trip warm-up after stops gave median deltas
+of +20.31%, +23.31% and +13.52%. Faster runs do not cancel the repeatable
+regressions. A complete production-scale rehearsal is outstanding.

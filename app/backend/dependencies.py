@@ -14,6 +14,7 @@ from .api.address_search.service import AddressSearch
 from .api.preview.service import Preview
 from .api.preview.subjects import PostgresSubjectSource, run_psql
 from .api.transport.service import Transport
+from .api.transport.timetable import Timetables
 from .api.cycleways.service import Cycleways
 from .api.map3d.service import Map3d
 from .presentation.catalog import Catalog
@@ -53,6 +54,7 @@ class Resources:
     civic_providers: tuple = ()
     address_catalog: object = None
     community: Community | None = None
+    timetables: Timetables | None = None
     _lifetime: ExitStack = field(default_factory=ExitStack, repr=False)
 
     @classmethod
@@ -100,7 +102,10 @@ class Resources:
             from .api.map3d.storage import remote_map
             with checking('EGI_MAP3D_SOURCE=storage (archive extra, EGI_STORAGE, EGI_MAP3D_RECEIPT)'):
                 map3d = remote_map(cfg.map3d_root, cfg.map_settings.tiles, lifetime, overrides.get('tile_profile'))
+        timetables = None
         if community:
+            timetables = Timetables(cfg.community.target)
+            lifetime.callback(timetables.close)
             addresses = CatalogueAddresses(cfg.community.target)
         else:
             addresses = overrides.get('address_catalog')
@@ -112,7 +117,7 @@ class Resources:
             map3d or Map3d(cfg.map3d_root),
             moderation_for(cfg.editorial, templates, overrides),
             overrides.get('intake') or (Intake(cfg.intake_url) if cfg.intake_url and cfg.canonical else None), community_geocoders,
-            civic_providers, addresses, community)
+            civic_providers, addresses, community, timetables)
 
     def close(self):
         """Release only resources owned by this application's lifecycle."""
@@ -132,4 +137,4 @@ class Resources:
                 """Supply only this request's substituted preview source points."""
                 return self.preview.points(source.latest())
         cfg = self.configuration
-        return Transport(points, cfg.transport_roots, cfg.osm_root, cfg.policy)
+        return Transport(points, cfg.transport_roots, cfg.osm_root, cfg.policy, self.timetables)

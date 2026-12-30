@@ -7,6 +7,7 @@ from zoneinfo import ZoneInfo
 
 from .api.cycleways import network as cycleways
 from .api.transport import network, osm_rail
+from .api.transport.timetable import Edition, FEEDS
 
 
 @contextmanager
@@ -42,15 +43,21 @@ def check_readers(resources):
         if result['schema_version'] != 1 or not isinstance(result['suggestions'], list):
             raise ValueError('invalid address catalogue')
     today = datetime.now(ZoneInfo('Europe/Rome')).date().isoformat()
-    for setting, root in zip(('EGI_TRANSPORT_ROOT', 'EGI_RAIL_ROOT'), cfg.transport_roots, strict=True):
+    for feed, setting, root in zip(FEEDS, ('EGI_TRANSPORT_ROOT', 'EGI_RAIL_ROOT'),
+                                   cfg.transport_roots, strict=True):
         with checking(setting):
             active = network.load_active(root)
-            check_network(root, active.manifest, active.network)
-            selected = network.load_active(root, today) if (root / 'pending.json').exists() else active
-            if selected is not active:
+            editions = [active]
+            if (root / 'pending.json').exists():
+                editions.append(network.load_pointer(root, 'pending.json'))
+                network.load_active(root, today)
+            for selected in editions:
                 check_network(root, selected.manifest, selected.network)
-            if not isinstance(selected.network['service_dates'], dict):
-                raise ValueError('invalid timetable')
+                if not isinstance(selected.network['service_dates'], dict):
+                    raise ValueError('invalid timetable')
+                if cfg.community:
+                    network.verify_pointer(root, selected)
+                    resources.timetables.probe(Edition.from_network(feed, selected.manifest, selected.network))
     with checking('EGI_OSM_RAIL_ROOT'):
         check_network(cfg.osm_root, *osm_rail.load_active(cfg.osm_root))
     with checking('EGI_CYCLEWAYS_ROOT'):

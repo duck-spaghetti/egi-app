@@ -27,7 +27,7 @@ def transit_place(place_id: str, owner: Transport=Depends(owner)):
 
 @router.post('/api/preview/transit/origin')
 def transit_origin(body: Origin, owner: Transport=Depends(owner)):
-    """Departures near an explicitly selected Rome-area origin, without DB access."""
+    """Departures near an explicitly selected Rome-area origin."""
     return owner.transit_origin(body)
 
 @router.get('/api/preview/transit/departures')

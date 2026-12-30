@@ -178,7 +178,7 @@ function create(map, elements, maplibre) {
       if (response.ok) data = await response.json();
     } catch (_error) { /* shown as unavailable */ }
     if (disposed || listeners.signal.aborted || popup !== current) return;
-    current.setHTML(TransportLayer.popupHtml(props, TransportLayer.departuresHtml(data)));if(!current.sheet)popupFitter.fit(current);refreshNames();
+    current.setHTML(TransportLayer.popupHtml(props, TransportLayer.departuresHtml(TransportLayer.forStop(data, props))));if(!current.sheet)popupFitter.fit(current);refreshNames();
   }
 
   function schedule() { if (disposed) return; clearTimeout(timer); timer = setTimeout(load, 180); }

@@ -60,6 +60,32 @@ def read_manifest(path: Path) -> dict:
     return manifest
 
 
+def load_pointer(root, filename, status=None):
+    """Read the immutable network named by one specific importer pointer."""
+    manifest = read_manifest(root / filename)
+    return ActiveNetwork(manifest, status or {}, read_network(str(root.resolve()), manifest["version"]))
+
+
+def verify_pointer(root, selection):
+    """Reject a changed or torn pointer before binding SQL to the selected immutable files."""
+    path = root / "versions" / selection.manifest["version"] / "manifest.json"
+    if read_manifest(path) != selection.manifest or (root / ".rollback-pointers.json").exists():
+        raise ValueError("unverified_edition")
+
+
+def select_roots(roots, day):
+    """Keep the same pinned network for every join within one request, isolating bad feeds."""
+    selected = []
+    for root in roots:
+        try:
+            choice = load_active(root, day)
+            verify_pointer(root, choice)
+            selected.append(choice)
+        except (OSError, KeyError, TypeError, ValueError, AttributeError):
+            selected.append(None)
+    return selected
+
+
 def load_active(root: Path, day: str | None = None) -> ActiveNetwork:
     """Read the version to serve on day from a transport runtime root.
 
@@ -72,12 +98,10 @@ def load_active(root: Path, day: str | None = None) -> ActiveNetwork:
     status = json.loads(status_path.read_text()) if status_path.exists() else {}
     pending_path = root / "pending.json"
     if day and pending_path.exists():
-        pending = read_manifest(pending_path)
-        network = read_network(str(root), pending["version"])
-        if network["service_dates"].get(day):
-            return ActiveNetwork(pending, status, network)
-    manifest = read_manifest(root / "active.json")
-    return ActiveNetwork(manifest, status, read_network(str(root), manifest["version"]))
+        pending = load_pointer(root, "pending.json", status)
+        if pending.network["service_dates"].get(day):
+            return pending
+    return load_pointer(root, "active.json", status)
 
 
 def refresh_stale(status: dict, now: datetime | None = None) -> bool:
@@ -182,6 +206,7 @@ def transport_view(
     root: Path = ROOT,
     day: str | None = None,
     routes: set[str] | None = None,
+    *, selection=None, feed=None,
 ) -> dict:
     """Return bounded, date-aware GeoJSON; expose unavailable transport separately.
 
@@ -202,7 +227,9 @@ def transport_view(
         "source_url": "https://romamobilita.it/sistemi-e-tecnologie/open-data/",
     }
     try:
-        manifest, status, network = load_active(root, today)
+        if feed is not None and selection is None:
+            return result
+        manifest, status, network = selection or load_active(root, today)
         result.update(
             manifest=manifest,
             refresh=status,
@@ -213,7 +240,7 @@ def transport_view(
         if not active_services:
             result["availability"] = "outside_calendar"
             return result
-        colors = stop_index(manifest["version"], network).colors
+        colors = stop_index(manifest["version"], network, root).colors
         stops = []
         for feature in network["features"]:
             if routes is None and not intersects(feature["bbox"], bbox):
@@ -276,21 +303,35 @@ def transport_view(
                 }
             )
         result["features"].extend(group_stations(stops, zoom))
+        if feed:
+            for feature in result["features"]:
+                identity = dict(feed=feed, version=manifest["version"])
+                feature["properties"].update(identity)
+                feature["id"] = f'{feed}:{manifest["version"]}:{feature["id"]}'
+                for route in feature["properties"].get("routes", []):
+                    route.update(identity)
         return result
     except (OSError, ValueError, KeyError, TypeError):
         result.update(availability="unavailable", features=[])
         return result
 
 
-def transport_view_all(bbox, zoom, modes, roots=ROOTS, day=None, routes=None) -> dict:
+def transport_view_all(bbox, zoom, modes, roots=ROOTS, day=None, routes=None, *, feeds=None) -> dict:
     """transport_view over several runtimes; status fields come from the first source."""
-    results = [transport_view(bbox, zoom, modes, root, day, routes) for root in roots]
+    day = day or datetime.now(ZoneInfo("Europe/Rome")).date().isoformat()
+    choices = select_roots(roots, day) if feeds else [None] * len(roots)
+    results = [transport_view(bbox, zoom, modes, root, day, routes, selection=choice,
+                              feed=feeds[i] if feeds else None)
+               for i, (root, choice) in enumerate(zip(roots, choices, strict=True))]
     merged = dict(results[0])
     merged["features"] = [f for r in results for f in r["features"]]
     merged["sources"] = [
         {"availability": r["availability"], "source_url": (r.get("manifest") or {}).get("source_url"), "refresh": r.get("refresh")}
         for r in results
     ]
+    if feeds:
+        for i, source in enumerate(merged["sources"]):
+            source.update(feed=feeds[i], version=choices[i].manifest["version"] if choices[i] else None)
     if merged["availability"] != "available" and any(r["availability"] == "available" for r in results):
         merged["availability"] = "available"
     return merged

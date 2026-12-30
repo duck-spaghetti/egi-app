@@ -159,6 +159,41 @@ def exercise(root, action, args, target):
     return {key: result[key] for key in ("revoked", "suppressed", "quarantined", "verified_copies")}
 
 
+def convert_timetable(socket, target, feed, day, pointer, label):
+    """Run the actual format converters on synthetic local captures without polling a service."""
+    from sync.transport_load import TransportLoader
+    from tests.gtfs_fixture import gtfs_zip
+    from transport.netex import netex_to_gtfs
+    from transport.transport import atomic_json, install_version, normalize_gtfs
+
+    require(feed in ("roma_mobilita", "trenitalia") and pointer in ("active.json", "pending.json"))
+    root = socket / ("test-" + feed)
+    root.mkdir(exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=root) as folder:
+        work = Path(folder)
+        gtfs = work / "source.zip"
+        if feed == "trenitalia":
+            source = Path.cwd() / "tests/fixtures/transport-netex.xml.gz"
+            content = source.read_bytes()
+            counts = netex_to_gtfs(source, gtfs)
+        else:
+            content = gtfs_zip(label, start=datetime.fromisoformat(day).date())
+            gtfs.write_bytes(content)
+            counts = {}
+        digest = hashlib.sha256(content).hexdigest()
+        capture = root / (digest + (".xml.gz" if feed == "trenitalia" else ".zip"))
+        if not capture.exists():
+            capture.write_bytes(content)
+        require(capture.read_bytes() == content)
+        network = normalize_gtfs(gtfs)
+        network["quality"].update(counts)
+        manifest = install_version(root, work, network, digest, hashlib.md5(content).hexdigest(),
+                                   gtfs, loader=TransportLoader(target, feed))
+        require(manifest["version"] == digest + "-6")
+        atomic_json(root / pointer, manifest)
+        return manifest["version"]
+
+
 def main():
     """Restrict execution to an owned, socket-only fixture and its extracted producer archive."""
     os.umask(0o077)
@@ -178,7 +213,16 @@ def main():
     action = request["action"]
     restored = action in ("close", "release") or (action == "denied" and request["restored"])
     target = baseline.Target(socket, 55437, "egi_recovered" if restored else "egi_app_trial")
-    result = exercise(socket / "archive", action, request["args"], target)
+    if action == "convert":
+        result = convert_timetable(socket, target, *request["args"])
+    elif action == "transport":
+        from sync.transport_load import TransportLoader
+        feed, manifest, relative, replay = request["args"]
+        path = (socket / relative).resolve(strict=True)
+        require(path.is_relative_to(socket) and path.suffix == ".sqlite")
+        result = TransportLoader(target, feed).ensure(manifest, path, replay=replay)
+    else:
+        result = exercise(socket / "archive", action, request["args"], target)
     print(json.dumps(result, default=str))
 
 
