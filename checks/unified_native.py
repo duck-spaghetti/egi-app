@@ -42,6 +42,28 @@ class UnifiedTests(unittest.TestCase):
             self.assertEqual(client.get("/community/assets/operator.mjs").status_code, 200)
             self.assertEqual(client.get("/community/assets/secret.json").status_code, 404)
 
+    def test_navigation(self):
+        """Keep language, catalogue and territory across login and discard all opaque redirect inputs."""
+        with self.install.client() as client:
+            context = {"lang": "fr", "catalogue_id": str(uuid4()), "territory_id": str(uuid4())}
+            query = "&".join(k + "=" + v for k, v in context.items())
+            denied = client.get("/community?catalogue_id=invalid")
+            self.assertEqual(denied.status_code, 422)
+            self.assertEqual(client.get("/community?" + query + "&lang=it").status_code, 422)
+            landing = client.get("/community?" + query + "&next=//invalid.example")
+            self.assertEqual(landing.headers["location"], "/community/cataloghi?" + query)
+            form = client.get("/moderazione?" + query)
+            for name, value in context.items():
+                self.assertIn(f'name="{name}" value="{value}"', form.text)
+            signed = client.post("/moderazione/accedi", headers=ORIGIN, data={
+                **context, "next": "//invalid.example", "login": "debug", "password": self.install.password})
+            self.assertEqual(signed.headers["location"], LIBRARY + "?" + query)
+            private = client.get(signed.headers["location"])
+            self.assertIn('/map?' + query.replace("&", "&amp;"), private.text)
+            csrf = re.search('data-csrf="([0-9a-f]{64})"', private.text)[1]
+            out = client.post("/moderazione/esci", headers=ORIGIN, data={**context, "form_token": csrf})
+            self.assertEqual(out.headers["location"], "/community/cataloghi?" + query)
+
     def test_private_restart(self):
         """Create, edit, freeze, sign out, restart, resume and deny an unrelated account."""
         with self.install.client() as client:

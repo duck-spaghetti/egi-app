@@ -15,7 +15,15 @@ const main=$('main'), dialog=$('dialog')
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
 const display=x=>Array.isArray(x)?x.join(' · '):x&&typeof x==='object'?JSON.stringify(x):String(x??'')
 const b=(title,act,cl='',attrs='')=>`<button type="button" class="${cl}" data-action="${esc(act)}" ${attrs}>${esc(title)}</button>`
-const link=(text,path,cl='btn')=>`<a class="${cl}" href="${esc(path)}">${esc(text)}</a>`
+function scoped(path){
+ if(!unified||!path.startsWith(desk+'/'))return path
+ const url=new URL(path,location.origin)
+ for(const key of ['lang','catalogue_id','territory_id']){
+  if(params.has(key)&&!url.searchParams.has(key))url.searchParams.set(key,params.get(key))
+ }
+ return url.pathname+url.search
+}
+const link=(text,path,cl='btn')=>`<a class="${cl}" href="${esc(scoped(path))}">${esc(text)}</a>`
 const close=b('×','close','close plain','aria-label="Chiudi"')
 const icon=`<span class="icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M3 9H21M3 15H21M10 9V21"/></svg></span>`
 const {page:section,uid,library,desk,csrf,sheet:sheetMode,unified}=document.body.dataset
@@ -601,7 +609,7 @@ async function run(action){
     const title=$('#prepName').value.trim()
     if(!title)throw Error('Inserisci il nome della preparazione.')
     const created=await api('/create',{title,request_id:$('#prepName').dataset.request})
-    location.assign(sheet(created))
+    location.assign(scoped(sheet(created)))
     return
    }
    case 'import':$('.actions .primary').textContent='Analisi…';return await send()

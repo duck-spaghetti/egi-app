@@ -3,7 +3,6 @@
 import csv
 from io import StringIO
 from typing import Literal
-from urllib.parse import quote
 from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Query, Request, Response
@@ -16,7 +15,7 @@ from ...presentation.languages import PUBLIC_LANGUAGES
 from ..directory.dependencies import selector
 from ..directory.published import community_card, map_card, triples, vocabulary
 from .requests import command
-from .unified import community
+from .unified import community, scope_query
 
 
 router = APIRouter()
@@ -51,9 +50,7 @@ def asset(name: str):
 @router.get("/community")
 def start(request: Request):
     """Preserve only public navigation selectors, never an arbitrary redirect."""
-    query = "&".join(key + "=" + quote(request.query_params[key], safe="")
-                     for key in ("lang", "catalogue_id", "territory_id") if key in request.query_params)
-    return RedirectResponse("/community/cataloghi" + ("?" + query if query else ""), status_code=303)
+    return RedirectResponse("/community/cataloghi" + scope_query(request.query_params), status_code=303)
 
 
 @router.get("/community/cataloghi")

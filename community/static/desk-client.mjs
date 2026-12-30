@@ -69,7 +69,7 @@ export function group(title){
 }
 export function address(path,values={}){
  const query=new URLSearchParams({catalogue_id:cid,...values})
- if(params.has('lang'))query.set('lang',params.get('lang'))
+ for(const key of ['lang','territory_id'])if(params.has(key)&&!query.has(key))query.set(key,params.get(key))
  return desk+'/'+path+'?'+query
 }
 export function record(title,subtitle,select){

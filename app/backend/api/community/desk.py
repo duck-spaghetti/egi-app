@@ -9,7 +9,7 @@ from starlette.concurrency import run_in_threadpool
 
 from ..moderation import auth
 from .requests import command
-from .unified import DESK, LIBRARY, community
+from .unified import DESK, LIBRARY, community, navigation, scope_query
 from .worksheet import Freeze, Manage, NewPreparation, Save, Worksheet
 
 
@@ -26,16 +26,17 @@ def worksheet(request):
 def login(request: Request):
     """Offer login or resume an already verified session."""
     browser = community(request).browser
+    selectors = navigation(request.query_params)
     digest = browser.session_hash(request)
     if digest:
         try:
             worksheet(request).open(digest)
         except InsufficientPrivilege:
-            response = browser.render(request, "login.html")
+            response = browser.render(request, "login.html", navigation=selectors)
             browser.end_session(response)
             return response
-        return RedirectResponse(LIBRARY, status_code=303)
-    return browser.render(request, "login.html")
+        return RedirectResponse(LIBRARY + scope_query(selectors), status_code=303)
+    return browser.render(request, "login.html", navigation=selectors)
 
 
 async def form(request, browser):
@@ -54,12 +55,13 @@ async def sign_in(request: Request):
     browser = module.browser
     module.limiter.check(request, "login")
     body = await form(request, browser)
+    selectors = navigation(body)
     try:
         token = await run_in_threadpool(module.broker.sign_in, body.get("login", ""),
                                         body.get("password", ""), body.get("code", ""))
     except (PermissionError, InsufficientPrivilege):
-        return browser.render(request, "login.html", status=401, error="wrong_credentials")
-    response = RedirectResponse(LIBRARY, status_code=303)
+        return browser.render(request, "login.html", status=401, error="wrong_credentials", navigation=selectors)
+    response = RedirectResponse(LIBRARY + scope_query(selectors), status_code=303)
     browser.start_session(response, token)
     return response
 
@@ -73,8 +75,9 @@ async def sign_out(request: Request):
     token = body.get("form_token", "")
     if not token.isascii() or not auth.form_token_matches(module.browser.secret, digest, token):
         raise HTTPException(403)
+    destination = "/community/cataloghi" + scope_query(body)
     await run_in_threadpool(module.broker.close, digest)
-    response = RedirectResponse("/community/cataloghi", status_code=303)
+    response = RedirectResponse(destination, status_code=303)
     module.browser.end_session(response)
     return response
 
@@ -83,7 +86,7 @@ async def sign_out(request: Request):
 def desk(request: Request):
     """Validate the session before following a private bookmark."""
     worksheet(request).open(community(request).digest(request))
-    return RedirectResponse(LIBRARY, status_code=303)
+    return RedirectResponse(LIBRARY + scope_query(request.query_params), status_code=303)
 
 
 @router.get(LIBRARY)

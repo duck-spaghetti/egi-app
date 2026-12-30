@@ -116,6 +116,10 @@ open EGI Community. Select **Accedi** and sign in as `debug` with that
 password. Use **Nuova preparazione** to create a private sheet, edit an
 organization and **Salva versione** to freeze a private selection.
 **Esci** ends the server session. The library survives a new login.
+Opening Community from the Map menu keeps the original tab open.
+The selected language, catalogue UUID and applicable territory follow the
+sign-in, sheet links and logout. Changing the catalogue drops the previous
+territory. These selectors never grant access to the private desk.
 
 Add `--example` for a completely private synthetic Roma catalogue. The
 test operator outside the web app provisions its permissions. Sign in as

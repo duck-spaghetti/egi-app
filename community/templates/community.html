@@ -15,8 +15,10 @@
 <span class="crumb">/</span><a href="{{desk_root if desk else '/community'}}/{{'coda' if integrated and section=='moderazione' else section}}{{query}}">{{(sections|selectattr('0','equalto',section)|first)[1]}}</a>
 {% if name %}<span class="crumb">/</span><strong>{{name}}</strong>{% endif %}
 <small>{{'Operatore' if desk else 'Visitatore'}} · Locale</small>
-{% if integrated and desk %}<form action="/moderazione/esci" method="post"><input type="hidden" name="form_token" value="{{form_token}}"><button type="submit" class="plain">Esci</button></form>
-{% elif can_login %}<a class="btn" href="/moderazione">Accedi</a>{% endif %}</header>
+{% if integrated and desk %}<form action="/moderazione/esci" method="post">
+{% for key,value in navigation.items() %}<input type="hidden" name="{{key}}" value="{{value}}">{% endfor %}
+<input type="hidden" name="form_token" value="{{form_token}}"><button type="submit" class="plain">Esci</button></form>
+{% elif can_login %}<a class="btn" href="/moderazione{{query}}">Accedi</a>{% endif %}</header>
 <aside class="sidebar">
 <nav id="sections" aria-label="Community">
 <button disabled aria-label="Home" title="Home">{{icon("M3 10l9-7 9 7v11H3z M9 21v-8h6v8")}}<span>Home</span></button>
@@ -62,15 +64,15 @@
 {% for c in catalogues %}<article class="box row between"><div class="grow"><h2>{{c.name}}</h2>
 {% if c.version %}<p>{{c.count}} schede · {{'Roma · Revisione privata' if c.id=='prova' else 'Versione '+c.version|string}}</p></div>
 {% if desk and c.id!='prova' %}<a class="plain" href="{{library}}?aggiungi={{c.id}}">Aggiungi pronte</a>{% endif %}
-<a class="btn" href="/community/cataloghi/{{c.id}}/erogazioni.csv{{language_query}}" download>Esporta CSV</a>
-<a class="btn" href="/community/cataloghi/{{c.id}}/mappa{{language_query}}">Mappa</a>
-<a class="btn primary" href="/community/cataloghi/{{c.id}}{{language_query}}">Consulta →</a>
+<a class="btn" href="/community/cataloghi/{{c.id}}/erogazioni.csv{{same_catalogue if integrated and navigation.get('catalogue_id')==c.id|string else language_query}}" download>Esporta CSV</a>
+<a class="btn" href="/community/cataloghi/{{c.id}}/mappa{{same_catalogue if integrated and navigation.get('catalogue_id')==c.id|string else language_query}}">Mappa</a>
+<a class="btn primary" href="/community/cataloghi/{{c.id}}{{same_catalogue if integrated and navigation.get('catalogue_id')==c.id|string else language_query}}">Consulta →</a>
 {% else %}</div><span class="muted">In arrivo</span>{% endif %}</article>{% endfor %}</section>
 {% else %}
 <section class="work" id="directory" data-id="{{cid}}" data-release="{{release}}" data-map="{{1 if mapping else 0}}">
 <div class="row between"><div class="catalogue-title"><h1><button id="chooseCatalogue" popovertarget="catalogueList" aria-label="Cambia catalogo, {{name}}">{{name}} {{icon("M6 9l6 6 6-6")}}</button></h1>
 <div popover id="catalogueList">{% for c in catalogues %}
-{% if c.version %}<a href="/community/cataloghi/{{c.id}}{{'/mappa' if mapping else ''}}{{language_query}}" {% if c.id==cid %}aria-current="page"{% endif %}>{{c.name}}</a>
+{% if c.version %}<a href="/community/cataloghi/{{c.id}}{{'/mappa' if mapping else ''}}{{same_catalogue if integrated and navigation.get('catalogue_id')==c.id|string else language_query}}" {% if c.id==cid %}aria-current="page"{% endif %}>{{c.name}}</a>
 {% else %}<span>{{c.name}} · In arrivo</span>{% endif %}{% endfor %}</div></div>
 <div class="row"><button id="export" disabled>Esporta erogazioni ↓</button><a class="btn primary" id="switch" href="/community/cataloghi/{{cid}}{{'' if mapping else '/mappa'}}">{{'Consulta' if mapping else 'Mappa'}}</a></div></div>
 <div class="tools"><div id="kinds"></div>{% if not mapping %}<div id="views"></div>{% endif %}<button id="filterToggle" aria-expanded="false" aria-controls="filters">Filtri</button><input type="search" id="query" placeholder="Cerca nome, ente, indirizzo o prestazione" aria-label="Cerca nel catalogo"></div>
