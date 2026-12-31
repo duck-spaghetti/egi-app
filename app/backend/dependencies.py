@@ -128,11 +128,11 @@ class Resources:
         return Pages(self.configuration, self.reader, source, self.map3d,
                      getattr(self.preview, 'local_catalogues', None))
 
-    def transport_for(self, source, directory=None):
+    def transport_for(self, source, directory=None, *, points=None):
         """Construct local-layer behavior with the selected canonical/preview points."""
-        if self.configuration.canonical:
+        if points is None and self.configuration.canonical:
             points = (directory or self.directory).points
-        else:
+        elif points is None:
             def points():
                 """Supply only this request's substituted preview source points."""
                 return self.preview.points(source.latest())

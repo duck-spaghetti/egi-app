@@ -3,6 +3,7 @@
 from contextlib import contextmanager
 from dataclasses import asdict, dataclass
 import hashlib
+import json
 import re
 from uuid import UUID, uuid5
 
@@ -84,13 +85,7 @@ class Originals:
         if len(data) != doc.size or hashlib.sha256(data).hexdigest() != doc.sha256:
             raise TransferError(422)
         key, actor, title = self.bind(digest, order)
-        media = "text/csv" if doc.format == "csv" else "application/json"
-        version = str(self.source) + "/" + doc.sha256
-        ref = ObjectRef(doc.sha256, doc.size, media, "local-test", BUCKET, version)
-        edition = dict(delivery=str(key), member=title, format=doc.format, encoding="UTF8")
-        body = dict(operation="original", resource=title, sha256=doc.sha256, byte_length=doc.size,
-                    media_type=media, acquired_at=None, edition=edition,
-                    provenance=dict(origin="editor", actor=actor, preparation=str(order.preparation)))
+        body, ref = self.description(doc, key, actor, title, str(order.preparation))
         with self.writer() as db:
             operation = db.execute("SELECT api.evidence_begin(%s,%s,%s)",
                                    (self.source, key, Jsonb(body))).fetchone()[0]
@@ -109,9 +104,54 @@ class Originals:
         self.authorize(digest, order.preparation)
         with self.writer() as db:
             receipt = db.execute("SELECT api.evidence_finish(%s,%s)", (operation, Jsonb(asdict(ref)))).fetchone()[0]
-        if (receipt["sha256"], receipt["byte_length"], receipt["media_type"]) != (doc.sha256, doc.size, media):
+        if (receipt["sha256"], receipt["byte_length"], receipt["media_type"]) != (doc.sha256, doc.size, ref.media_type):
             raise TransferError()
         return {"acquisition": receipt["acquisition_id"], "key": str(key)}
+
+    def description(self, doc, key, actor, title, preparation):
+        """Reconstruct the original immutable writer intent and its pinned object reference."""
+        media = "text/csv" if doc.format == "csv" else "application/json"
+        ref = ObjectRef(doc.sha256, doc.size, media, "local-test", BUCKET, f"{self.source}/{doc.sha256}")
+        edition = dict(delivery=str(key), member=title, format=doc.format, encoding="UTF8")
+        body = dict(operation="original", resource=title, sha256=doc.sha256, byte_length=doc.size,
+                    media_type=media, acquired_at=None, edition=edition,
+                    provenance=dict(origin="editor", actor=actor, preparation=preparation))
+        return body, ref
+
+    def reuse(self, digest, order):
+        """Verify both archived copies of a completed acquisition without touching its preparation."""
+        if order.source != self.source:
+            raise TransferError(403)
+        actor = self.authorize(digest)
+        doc = order.document
+        key = uuid5(self.source, actor + "/" + doc.sha256)
+        try:
+            binding = json.loads(read(self.primary / "bindings" / str(key), 2048))
+        except FileNotFoundError:
+            return {}
+        if binding.get("actor") != actor or binding.get("source") != str(self.source) or binding.get("key") != str(key):
+            raise TransferError()
+        title = binding["title"]
+        if not title.lower().endswith("." + doc.format):
+            raise TransferError(409)
+        body, ref = self.description(doc, key, actor, title, str(UUID(binding["preparation"])))
+        # A binding can survive an interrupted upload. Do not retain a newly opened intent.
+        with self.writer() as db, db.transaction(force_rollback=True):
+            operation = db.execute("SELECT api.evidence_begin(%s,%s,%s)",
+                                   (self.source, key, Jsonb(body))).fetchone()[0]
+            status = db.execute("SELECT api.evidence_status(%s)", (operation,)).fetchone()[0]
+        if status["status"] != "complete":
+            return {}
+        receipt = status["receipt"]
+        if (receipt["sha256"], receipt["byte_length"], receipt["media_type"]) != (doc.sha256, doc.size, ref.media_type):
+            raise TransferError()
+        for root in (self.primary, self.secondary):
+            data = read(root / "objects" / str(self.source) / doc.sha256)
+            if (len(data) != doc.size or hashlib.sha256(data).hexdigest() != doc.sha256
+                    or read(root / "versions" / str(operation), 2048) != encode(asdict(ref))):
+                raise TransferError()
+        self.authorize(digest)
+        return dict(acquisition=receipt["acquisition_id"])
 
     def descriptor(self, digest, order):
         """Bind read permission to the workspace and the exact licensed acquisition."""

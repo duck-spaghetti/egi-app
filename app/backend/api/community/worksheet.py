@@ -8,7 +8,7 @@ from fastapi import HTTPException
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, ConfigDict, Field
 
-from ...db.catalogue import Target
+from ...db.catalogue import PURGE_BASELINE, Target
 
 
 class Command(BaseModel):
@@ -34,7 +34,7 @@ class Manage(Command):
     """Guard both trash and restoration against intervening changes."""
     id: UUID
     rev: int = Field(strict=True, ge=0)
-    action: Literal["trash", "restore"]
+    action: Literal["trash", "restore", "purge"]
 
 
 class Freeze(Command):
@@ -165,7 +165,7 @@ class Worksheet:
 
     def library(self, digest, uid=None, version=None):
         """Read a library or one exact selection. A denial never becomes an empty sheet."""
-        required = ("preparation_list", "preparation_read", "preparation_history")
+        required = ("preparation_list", "preparation_read", "preparation_history", "adapter_baseline")
         with self.target.editor(digest, *required, purpose="read") as (db, _):
             preps = []
             if uid:
@@ -179,7 +179,8 @@ class Worksheet:
                         continue
                     items = [] if row["trashed_at"] else read_sheet(db, row["preparation_id"])["items"]
                     preps.append(preparation(row, items, []))
-        return dict(preps=preps, catalogs=[], inboxes=[], terms={}, actions={
+            can_purge = db.execute("SELECT * FROM api.adapter_baseline()").fetchone() == PURGE_BASELINE
+        return dict(preps=preps, can_purge=can_purge, catalogs=[], inboxes=[], terms={}, actions={
             "source": "Solo fonte", "ready": "Pronte", "later": "Da lavorare"})
 
     def create(self, digest, command: NewPreparation):
@@ -196,10 +197,15 @@ class Worksheet:
             return {"rev": db.execute("SELECT api.preparation_rename(%s,%s,%s,%s,%s)", args).fetchone()[0]}
 
     def manage(self, digest, command: Manage):
-        """Restore or trash the revision the operator actually saw."""
-        with self.target.editor(digest, "preparation_trash") as (db, _):
+        """Restore, trash or permanently retire the exact revision the operator confirmed."""
+        with self.target.editor(digest, "preparation_trash", "adapter_baseline") as (db, _):
+            remove = command.action == "trash"
+            if command.action == "purge":
+                if db.execute("SELECT * FROM api.adapter_baseline()").fetchone() != PURGE_BASELINE:
+                    raise HTTPException(409)
+                remove = None
             rev = db.execute("SELECT api.preparation_trash(%s,%s,%s,%s)",
-                             (command.id, command.rev, command.action == "trash", command.action)).fetchone()[0]
+                             (command.id, command.rev, remove, command.action)).fetchone()[0]
             return {"rev": rev}
 
     def freeze(self, digest, command: Freeze):

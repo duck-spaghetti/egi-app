@@ -56,6 +56,10 @@ def create_app(configuration=None, overrides=None):
                 raise RuntimeError("invalid_community_storage_profile")
             logging.getLogger('uvicorn.access').disabled = True
             resources.diagnostics.prune()
+            if full:
+                from .api.community.tools.geocoder import LocalJobs
+                application.state.community_tool_jobs = LocalJobs()
+                lifetime.push_async_callback(application.state.community_tool_jobs.close)
             mount_selected(application, cfg)
             projections = getattr(application.state, 'map_projections', None)
             if projections is not None:
@@ -130,8 +134,8 @@ def create_app(configuration=None, overrides=None):
     async def private_responses(request: Request, call_next):
         """Contain unexpected failures and identify the selected data mode."""
         module = request.app.state.resources.community
-        private = module and (request.url.path.startswith('/moderazione') or
-                              request.url.path.startswith('/api/community/segnalazioni'))
+        private = module and request.url.path.startswith(
+            ('/moderazione', '/api/community/segnalazioni', '/api/agent/'))
         try:
             if (private and module.browser and not module.browser.settings.secure_cookie
                     and (not request.client or request.client.host not in ('127.0.0.1', '::1'))):
@@ -178,8 +182,10 @@ def mount_selected(application, configuration):
         if configuration.community.session:
             from .api.community.desk import router as desk
             from .api.community.editorial import router as editorial
+            from .api.community.reviewer import router as reviewer
             application.include_router(desk)
             application.include_router(editorial)
+            application.include_router(reviewer)
             from .api.community.revisions import router as revisions
             from .api.community.catalogue_sources import router as sources
             application.include_router(revisions)
@@ -192,6 +198,8 @@ def mount_selected(application, configuration):
             application.include_router(document_review)
             from .api.community.document_position import router as document_position
             application.include_router(document_position)
+            from .api.community.tools.routes import router as worksheet_tools
+            application.include_router(worksheet_tools)
     else:
         application.include_router(contribute)
     application.include_router(search)

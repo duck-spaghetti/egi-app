@@ -18,7 +18,9 @@ if($('#new-catalogue'))$('#new-catalogue').onclick=()=>{
   result=>location.assign(desk+'/cataloghi?catalogue_id='+result.catalogue_id),
   'Il catalogo nasce privato, senza territori e con le segnalazioni pubbliche disattivate.')
 }
-if(cid){
+if($('#reviewer-view')){
+ await guard(async()=>{const area=await import('./reviewer.mjs');await area.start()})()
+}else if(cid){
  $('#desk-view').hidden=false
  $('#choose-hint').hidden=true
  await guard(async()=>{

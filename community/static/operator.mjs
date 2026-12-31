@@ -49,7 +49,7 @@ async function api(url,body){
  const result=await res.json().catch(()=>({}))
  if(!res.ok){
   if(unified&&res.status===422)throw Error('Controlla i valori richiesti e il formato della fonte.')
-  if(unified&&res.status===503)throw Error('Risorsa non disponibile. Riprova senza modificare la richiesta.')
+  if(unified&&res.status===503)throw Object.assign(Error('Risorsa non disponibile. Riprova senza modificare la richiesta.'),{status:503})
   if(unified&&res.status===409)throw Error('La preparazione è cambiata. Riaprila prima di confermare.')
   if(unified&&[401,403].includes(res.status))throw Error('Accesso non disponibile. Controlla la sessione e i permessi.')
   throw Error(result.detail||'Operazione non riuscita. Riprova.')
@@ -117,7 +117,10 @@ function home(){
  ${shared.map(({x,r})=>`<a class="sourceJump" href="${sheet(x)}?focus=${r.row}&amp;panel=source"><span><strong>${esc(r.name)}</strong><small>${esc(x.source)} · Riga ${r.row}</small></span><span>${Object.keys(r.sharedWith).length} schede →</span></a>`).join('')}</details>`:''}
  ${reviewCount?link('Ultimo controllo · '+reviewCount+' da classificare →',library+'/tassonomia','plain'):''}</section>`:''}
  ${menu}
- ${trash.length?`<details class="recent"><summary>Cestino · ${trash.length}</summary>${trash.map(x=>`<div class="row between"><span>${esc(prepName(x))}</span>${b('Ripristina','restore:'+x.id,'plain')}</div>`).join('')}</details>`:''}
+ ${trash.length?`<details class="recent" id="preparation-trash"><summary>Cestino · ${trash.length}</summary>
+ ${trash.map(x=>`<div class="row between wrap"><span>${esc(prepName(x))}</span><div class="row wrap">
+ ${b('Ripristina','restore:'+x.id,'plain')}${data.can_purge?b('Elimina definitivamente','purge:'+x.id,'plain danger'):''}
+ </div></div>`).join('')}</details>`:''}
  <div class="row between spaced wrap"><small>Salvataggio automatico</small></div></div>`
 }
 function upload(){
@@ -133,7 +136,15 @@ function upload(){
    const target=$('#matching')
    try{
     const {matchOriginal}=await import('./document-table.mjs')
-    await matchOriginal(event.target.files[0],{api,data,sheet,esc,link,target,scoped})
+    await matchOriginal(event.target.files[0],{api,data,sheet,esc,link,target,scoped,openTrash:async()=>{
+     dialog.close()
+     try{await refresh()}catch(error){toast(error.message);return}
+     const trash=$('#preparation-trash')
+     if(!trash)return
+     trash.open=true
+     trash.querySelector('summary').focus()
+     trash.scrollIntoView({block:'nearest'})
+    }})
    }catch(e){target.textContent=e.message}
   }
   $('#prepName').dataset.request=crypto.randomUUID()
@@ -596,16 +607,25 @@ async function run(action){
     }
     return
    }
-   case 'confirmRename':case 'confirmTrash':case 'restore':{
+   case 'purge':{
     const item=data.preps.find(x=>x.id===arg)
-    const action={confirmRename:'rename',confirmTrash:'trash',restore:'restore'}[cmd]
+    if(!item?.trashed||!data.can_purge)return
+    modal('Elimina definitivamente?',`<p>Non potrai più ripristinare «${esc(prepName(item))}». Gli originali in archivio restano disponibili.</p>
+     ${actions('Elimina definitivamente','confirmPurge:'+arg)}`)
+    dialog.querySelector('.primary').classList.add('danger')
+    return
+   }
+   case 'confirmRename':case 'confirmTrash':case 'restore':case 'confirmPurge':{
+    const item=data.preps.find(x=>x.id===arg)
+    const action={confirmRename:'rename',confirmTrash:'trash',restore:'restore',confirmPurge:'purge'}[cmd]
     if(unified&&action==='rename'){
      const input=$('#prepName')
      await api('/rename',{id:arg,rev:item.rev,title:input.value,request_id:input.dataset.request,reason:'Rinomina dalla libreria'})
     }else await api('/manage',{id:arg,rev:item.rev,action,...(unified?{}:{name:$('#prepName')?.value})})
     dialog.close()
     await refresh()
-    toast({rename:'Nome aggiornato',trash:'Preparazione spostata nel cestino',restore:'Preparazione ripristinata'}[action])
+    if(action==='purge'&&$('#preparation-trash'))$('#preparation-trash').open=true
+    toast({rename:'Nome aggiornato',trash:'Preparazione spostata nel cestino',restore:'Preparazione ripristinata',purge:'Preparazione eliminata definitivamente'}[action])
     return
    }
    case 'upload':return upload()
@@ -753,7 +773,7 @@ async function refresh(){
  }
  if(unified){
   const {renderPrivateSheet}=await import('./unified.mjs')
-  return renderPrivateSheet({p,api,sheet,main,dialog,modal,toast,refresh,esc,link,library,sheetMode,params,stats,groups,labels,names})
+  return renderPrivateSheet({p,api,sheet,main,dialog,modal,toast,refresh,esc,link,scoped,library,sheetMode,params,stats,groups,labels,names})
  }
  if(sheetMode!=='1')return overview()
  const firstVisit=!u

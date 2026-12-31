@@ -97,7 +97,8 @@ class Anncsu:
                     precision=precision, origin=self.name, attribution=self.attribution,
                     object_id=result.get('id'), retrieved_at=datetime.now(timezone.utc).isoformat(),
                     response_digest=digest, address_fields={'street': fields.get('street'),
-                        'civic': fields.get('civic'), 'city': fields.get('city'), 'country': fields.get('country')},
+                        'civic': fields.get('civic'), 'city': fields.get('city'), 'country': fields.get('country'),
+                        'zip': fields.get('zip')},
                     catalogue_evidence=evidence))
             return ProviderReply(tuple(candidates))
         except TimeoutError:

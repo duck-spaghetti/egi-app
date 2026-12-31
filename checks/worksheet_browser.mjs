@@ -14,7 +14,7 @@ export async function exerciseOriginals({page,capture,phase,uid}){
   const sheets=[]
   for(const name of ['Roma-demo.csv','Elenco.json','Fonte-comune.json']){
    await known(name)
-   const confirm=page.getByRole('button',{name:'Carica e apri il foglio'})
+   const confirm=page.getByRole('button',{name:'Carica originale'})
    await confirm.waitFor()
    if(!sheets.length)await capture(page,'transfer-confirm')
    const receipt=page.waitForResponse(r=>r.url().endsWith('/api/worksheet/upload'))
@@ -24,7 +24,7 @@ export async function exerciseOriginals({page,capture,phase,uid}){
    await page.waitForURL('**/preparazioni/*/foglio*')
    const id=new URL(page.url()).pathname.split('/').at(-2)
    assert.match(id,/^[a-f0-9-]{36}$/)
-   await page.getByRole('button',{name:'Associa colonne'}).waitFor()
+   await page.getByRole('heading',{name:'Come vuoi importare il file?'}).waitFor()
    sheets.push(id)
    await page.goto(library)
   }
@@ -65,10 +65,12 @@ export async function worksheet({page,phase,uid,capture,click,modal}){
    await page.getByRole('link',{name:'Cataloghi →'}).click()
    return
   }
-  await click('Associa colonne')
-  await modal.getByText(/4 righe di dati/).waitFor()
+  await click('Continua importazione')
+  await click('Salta e vai al mapping')
+  await click('Accetta suggerimenti')
+  await modal.getByText(/4 righe da importare/).waitFor()
   await capture(page,'mapping')
-  await click('Prepara schede')
+  await click('Conferma e apri il foglio')
   await grid.locator('tbody tr').nth(3).waitFor()
   assert.equal(await grid.locator('tbody tr').count(),4)
   await grid.locator('tr[data-row="1"] td.name .cut').first().click()
@@ -76,6 +78,7 @@ export async function worksheet({page,phase,uid,capture,click,modal}){
   await capture(page,'first-grid')
   for(const n of [1,2]){
    await click('Apri scheda '+n)
+   await click('Modifica scheda')
    await modal.locator('summary').click()
    if(n===1){
     assert.equal(await modal.locator('[name=number]').inputValue(),'1')
@@ -89,6 +92,7 @@ export async function worksheet({page,phase,uid,capture,click,modal}){
    await grid.locator('.badge.ready').nth(n-1).waitFor()
   }
   await click('Apri scheda 1')
+  await click('Modifica scheda')
   await click('Verifica indirizzo')
   await modal.getByLabel('Latitudine').fill('41.9')
   await modal.getByLabel('Longitudine').fill('12.48')
@@ -111,6 +115,7 @@ export async function worksheet({page,phase,uid,capture,click,modal}){
   await grid.locator('td[data-field=civico]').getByText('1',{exact:true}).waitFor()
   await capture(page,'literal')
   await click('Schede EGI')
+  await click('Operatore')
   await click('Salva versione')
   await page.getByRole('link',{name:'Cataloghi →'}).waitFor()
   await capture(page,'reviewed')
@@ -134,6 +139,7 @@ export async function followUp({page,visitor,cid,capture,click,modal,submit}){
  const open=name=>sheet(name).getByRole('link',{name:'Apri foglio'}).click()
  const stage=name=>sheet(name).getByRole('button',{name:'Aggiungi pronte'}).click()
  async function save(){
+  await click('Operatore')
   await click('Salva versione')
   await page.getByText('Versione privata salvata',{exact:true}).waitFor()
   await page.getByRole('link',{name:'Cataloghi →'}).click()
@@ -157,6 +163,7 @@ export async function followUp({page,visitor,cid,capture,click,modal,submit}){
  try{
   await open('Roma-demo.csv')
   await click('Apri scheda 2')
+  await click('Modifica scheda')
   await modal.locator('[name=hours]').fill('Martedì 9-13')
   await modal.locator('[name=reason]').fill('Orario aggiornato')
   await click('Salva correzione')
@@ -180,9 +187,12 @@ export async function followUp({page,visitor,cid,capture,click,modal,submit}){
   await page.getByText('Versione pubblicata.').waitFor()
   await hours('13')
   await open('Elenco.json')
-  await click('Associa colonne')
-  await click('Prepara schede')
+  await click('Continua importazione')
+  await click('Salta e vai al mapping')
+  await click('Accetta suggerimenti')
+  await click('Conferma e apri il foglio')
   await click('Apri scheda 1')
+  await click('Modifica scheda')
   await modal.locator('[name=reason]').fill('Verificato')
   await click('Conferma offerta')
   await page.locator('.grid .badge.ready').waitFor()

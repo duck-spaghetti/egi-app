@@ -115,10 +115,10 @@ def sheets(request: Request, uid: UUID | None = None, version: UUID | None = Non
     return worksheet(request).library(community(request).digest(request), uid, version)
 
 
-async def change(request, model, action):
+async def change(request, model, action, *, max_bytes=None):
     """Keep CSRF checks and command parsing ahead of blocking editorial work."""
     digest = community(request).digest(request, write=True)
-    data = await command(request, model, 2**20 if model is Save else 65536)
+    data = await command(request, model, max_bytes or (2**20 if model is Save else 65536))
     return await run_in_threadpool(action, digest, data)
 
 

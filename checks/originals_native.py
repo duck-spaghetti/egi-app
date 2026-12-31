@@ -138,6 +138,136 @@ class OriginalTests(unittest.TestCase):
             self.assertEqual(client.get(original + "/download").status_code, 403)
             self.send(client, headers, 403)
 
+    def test_upload_from_trash_prompts_for_restore(self):
+        """Report a recoverable original while leaving restoration to the editor."""
+        from checks.originals_fixture import archive
+        vault = archive(self.site)
+        with vault.running(), self.site.client() as client:
+            headers = login(client, self.site.password)
+            first = self.send(client, headers)
+            manage = {"id": first["id"], "rev": first["rev"], "action": "trash"}
+            self.assertEqual(client.post(API + "/manage", headers=headers, json=manage).status_code, 200)
+            self.assertEqual(self.send(client, headers, 409), {
+                "detail": {"code": "original_in_trash", "title": "Roma-demo.csv"},
+            })
+            preparations = client.get(API).json()["preps"]
+            self.assertEqual([(prep["id"], prep["trashed"]) for prep in preparations], [(first["id"], True)])
+            manage.update(rev=preparations[0]["rev"], action="restore")
+            self.assertEqual(client.post(API + "/manage", headers=headers, json=manage).status_code, 200)
+            original = API + "/" + first["id"] + "/originals/" + first["acquisition"]
+            self.assertEqual(client.get(original + "/download").content, self.raw)
+
+    def test_force_upload_and_purge(self):
+        """Repeat a synthetic CSV from the Cestino and preserve the original after permanent deletion."""
+        from checks.originals_fixture import archive, upgrade_preparation_purge
+
+        upgrade_preparation_purge(self.site.fixture)
+        vault = archive(self.site)
+        with vault.running(), self.site.client() as client:
+            headers = login(client, self.site.password)
+            first = self.send(client, headers)
+            manage = {"id": first["id"], "rev": first["rev"], "action": "purge"}
+            self.assertTrue(client.get(API).json()["can_purge"])
+            self.assertEqual(client.post(API + "/manage", headers=headers, json=manage).status_code, 409)
+            manage["action"] = "trash"
+            trash = client.post(API + "/manage", headers=headers, json=manage)
+            self.assertEqual(trash.status_code, 200)
+            repeated = self.intent | {"X-EGI-Request": str(uuid4()), "X-EGI-Upload-Again": "1"}
+            second = self.send(client, headers, intent=repeated)
+            self.assertNotEqual(second["id"], first["id"])
+            self.assertEqual(second["acquisition"], first["acquisition"])
+            self.assertEqual(self.send(client, headers, intent=repeated), second)
+            blank = client.post(API + "/create", headers=headers,
+                                json={"request_id": str(uuid4()), "title": "Synthetic existing worksheet"})
+            self.assertEqual(blank.status_code, 200)
+            blank_id = blank.json()["id"]
+            attachment = self.intent | headers | {"X-EGI-Request": str(uuid4()), "X-EGI-Revision": "0"}
+            attached = client.post(f"{API}/{blank_id}/upload", headers=attachment, content=self.raw)
+            self.assertEqual(attached.status_code, 200)
+            self.assertEqual(attached.json()["acquisition"], first["acquisition"])
+            manage.update(rev=trash.json()["rev"], action="purge")
+            purged = client.post(API + "/manage", headers=headers, json=manage)
+            self.assertEqual(purged.status_code, 200)
+            self.assertEqual(client.post(API + "/manage", headers=headers, json=manage).json(), purged.json())
+            manage.update(rev=purged.json()["rev"], action="restore")
+            self.assertEqual(client.post(API + "/manage", headers=headers, json=manage).status_code, 403)
+            self.assertEqual({prep["id"] for prep in client.get(API).json()["preps"]}, {second["id"], blank_id})
+            for uid in (second["id"], blank_id):
+                original = f"{API}/{uid}/originals/{first['acquisition']}"
+                self.assertEqual(client.get(original + "/download").content, self.raw)
+                self.assertEqual(client.get(original + "/table").json()["count"], 4)
+            third = self.send(client, headers, intent=repeated | {"X-EGI-Request": str(uuid4())})
+            self.assertEqual(third["acquisition"], first["acquisition"])
+            self.assertEqual(len(list(vault.primary.glob("objects/*/*"))), 1)
+
+    def test_preview_many_to_many(self):
+        """Check exact sample parity, fallback evidence and replay on an isolated original."""
+        from checks.originals_fixture import archive
+
+        raw = ('Nome,Indirizzo,Orari,Note,Offerta,Ambito,Contatti\n'
+               'Salvia,"Via Salvia, 12 00123 Roma",,Martedì 9-12,Italiano,Associazioni,info@example.invalid\n'
+               'Ulivo,"Viale Ulivo, 12 o 14 Roma",Giovedì 9-12,Martedì 9-12,Italiano,CPIA,\n'
+               ',Largo Fiore,Giovedì 9-12,,Italiano,CPIA,\n').encode()
+        checksum = hashlib.sha256(raw).hexdigest()
+        intent = self.intent | {"X-EGI-Filename": "Sedi-test.csv", "X-EGI-SHA256": checksum}
+        vault = archive(self.site)
+        with vault.running(), self.site.client() as client:
+            headers = login(client, self.site.password)
+            first = self.send(client, headers, raw=raw, intent=intent)
+            uid = first["id"]
+            associations = {key: [{"column": "Indirizzo", "mode": "address"}]
+                            for key in ("address", "street", "number", "city", "postal_code")}
+            associations.update(name=[{"column": "Nome"}], offer=[{"column": "Offerta"}],
+                                hours=[{"column": "Orari"}, {"column": "Note"}], contacts=[{"column": "Contatti"}])
+            body = dict(id=uid, acquisition=first["acquisition"], sha256=checksum,
+                        associations=associations, scope="CPIA")
+            path = API + "/columns/preview"
+            self.assertEqual(client.post(path, headers=headers, json=body | {"sha256": "0"*64}).status_code, 409)
+            selected = client.post(path, headers=headers, json=body)
+            self.assertEqual(selected.status_code, 200)
+            self.assertEqual(selected.json()["count"], 2)
+            self.assertEqual(selected.json()["rows"][0]["number"], 2)
+            body.pop("scope")
+            before = client.get(API, params={"uid": uid}).json()["preps"][0]
+            preview = client.post(path, headers=headers, json=body).json()
+            self.assertEqual(preview["count"], 3)
+            sample = {row["number"]: row["fields"] for row in preview["rows"]}
+            self.assertEqual(sample[1]["city"]["value"], "Roma")
+            self.assertEqual(sample[1]["postal_code"]["value"], "00123")
+            self.assertEqual(sample[1]["contacts"]["value"], "info@example.invalid")
+            self.assertEqual(sample[1]["hours"]["column"], "Note")
+            self.assertEqual(sample[2]["hours"]["column"], "Orari")
+            self.assertEqual(sample[2]["number"]["status"], "review")
+            self.assertEqual(sample[2]["address"]["value"], "Viale Ulivo, 12 o 14 Roma")
+            self.assertEqual(sample[2]["address"]["status"], "review")
+            self.assertEqual(sample[3]["name"]["status"], "missing")
+            self.assertEqual(client.get(API, params={"uid": uid}).json()["preps"][0], before)
+            body["request_id"] = str(uuid4())
+            committed = client.post(API + "/columns", headers=headers, json=body)
+            self.assertEqual(committed.status_code, 200)
+            self.assertEqual(client.post(API + "/columns", headers=headers, json=body).json(), committed.json())
+            head = client.get(API, params={"uid": uid}).json()["preps"][0]
+            self.assertEqual(len(head["rows"]), 3)
+            for row in head["rows"]:
+                extensions = row["body"]["extensions"]
+                document = extensions["document"]
+                number = int(row["key"].split("/")[-1])
+                self.assertEqual(extensions["worksheet"], {key: value["value"] for key, value in sample[number].items()})
+                record = client.get(f"{API}/{uid}/inputs", params={
+                    "run": document["run_id"], "offset": document["ordinal"],
+                }).json()["records"][0]
+                self.assertEqual(record["key"], row["key"])
+            first_row = next(row for row in head["rows"] if row["name"] == "Salvia")
+            document = first_row["body"]["extensions"]["document"]
+            self.assertEqual(document["columns"]["hours"], "Note")
+            review = dict(id=uid, request_id=str(uuid4()), item=first_row["item_id"], expected=first_row["version"],
+                          values=first_row["body"]["extensions"]["worksheet"], reason="Verifica sintetica", protected=False)
+            self.assertEqual(client.post(API + "/confirm", headers=headers, json=review).status_code, 200)
+            ready = next(row for row in client.get(API, params={"uid": uid}).json()["preps"][0]["rows"]
+                         if row["item_id"] == first_row["item_id"])
+            self.assertEqual(ready["body"]["contacts"][0]["value"], "info@example.invalid")
+            self.assertFalse(ready["body"]["contacts"][0]["is_public"])
+
     def test_interrupted_copy_and_lost_receipt(self):
         """Refuse a partial copy, recover its SQL intent and retry a lost response after finish."""
         from unittest.mock import patch

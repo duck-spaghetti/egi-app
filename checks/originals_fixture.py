@@ -18,6 +18,23 @@ from app.editorial_transfer import Operator
 from checks.catalogue_fixture import ROOT
 
 
+PURGE_PROVIDER = "04bce7f976c665d36d7402d5137b264b24c4c54a"
+
+
+def upgrade_preparation_purge(fixture):
+    """Deploy the pinned migration to a fixture that owns its disposable PostgreSQL cluster."""
+    fixture.check_database()
+    provider = Path(os.environ.get("EGI_PREPARATION_PURGE_PROVIDER") or os.environ["EGI_CATALOGUE_PROVIDER"])
+    git = ["git", "--no-replace-objects", "-C", str(provider)]
+    if subprocess.run([*git, "cat-file", "-e", PURGE_PROVIDER], check=False).returncode:
+        raise RuntimeError("Set EGI_PREPARATION_PURGE_PROVIDER to a repository with the pinned Database 021 commit")
+    for path in ("sqitch.plan", "deploy/021_preparation_purge.sql", "verify/021_preparation_purge.sql",
+                 "revert/021_preparation_purge.sql", "sql/preparation/trash_021.sql",
+                 "sql/preparation/trash_before_021.sql", "sql/operations/attest_021.sql"):
+        (fixture.source / path).write_bytes(subprocess.check_output([*git, "show", f"{PURGE_PROVIDER}:{path}"]))
+    fixture.sqitch("deploy", "--verify")
+
+
 @dataclass
 class Archive:
     """Let the test supervisor own every non-web credential and both isolated stores."""

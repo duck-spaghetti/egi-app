@@ -69,6 +69,14 @@ class Capture(Message):
     source: UUID
 
 
+class Reuse(Message):
+    """Resolve a completed original by its exact byte fingerprint and the current actor."""
+
+    action: Literal["reuse"] = "reuse"
+    document: Document
+    source: UUID
+
+
 class Retrieve(Message):
     """Resolve the current SQL receipt instead of accepting storage coordinates."""
 
@@ -125,7 +133,8 @@ class Order(Message):
 
     session: str = Field(pattern=r"^[0-9a-f]{64}$", repr=False)
     endpoint: tuple[str, int, str]
-    operation: Annotated[Reserve | Capture | Retrieve | Replace | Deactivate | Visibility, Field(discriminator="action")]
+    operation: Annotated[Reserve | Capture | Reuse | Retrieve | Replace | Deactivate | Visibility,
+                         Field(discriminator="action")]
 
 
 def private(path, kind):
