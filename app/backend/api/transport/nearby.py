@@ -14,6 +14,8 @@ from __future__ import annotations
 import math
 import re
 from collections import defaultdict
+from pathlib import Path
+from threading import RLock
 
 WALK_M_PER_MIN = 4000 / 60  # 4 km/h, slower than the usual 5 km/h on purpose
 DETOUR_FACTOR = 1.3  # straight line → street distance
@@ -27,7 +29,8 @@ METHOD = {
     "radius_m": RADIUS_M,
 }
 
-_indexes: dict[str, "StopIndex"] = {}
+_indexes: dict[tuple[str, str], "StopIndex"] = {}
+_index_lock = RLock()
 
 
 LOCAL_RAIL_CODES = {"REG", "RV", "MET", "SFM", "DIR"}
@@ -94,13 +97,15 @@ class StopIndex:
                         yield distance, props, [slon, slat]
 
 
-def stop_index(version: str, network: dict) -> StopIndex:
-    """Return the cached index for an immutable version, building it once."""
-    if version not in _indexes:
-        if len(_indexes) >= 4:  # two sources × (active, pending)
-            _indexes.pop(next(iter(_indexes)))
-        _indexes[version] = StopIndex(network)
-    return _indexes[version]
+def stop_index(version: str, network: dict, root: Path) -> StopIndex:
+    """Refresh the index when a new decoded generation replaces the same root and version."""
+    key = str(root.resolve()), version
+    with _index_lock:
+        if key not in _indexes or _indexes[key].routes is not network["routes"]:
+            if key not in _indexes and len(_indexes) >= 4:
+                _indexes.pop(next(iter(_indexes)))
+            _indexes[key] = StopIndex(network)
+        return _indexes[key]
 
 
 def nearby_lines(index: StopIndex, active_services: set[str], lon: float, lat: float) -> list[dict]:
@@ -185,6 +190,8 @@ def rank_stops(stops: list[dict]) -> list[dict]:
 
 def same_stop(row: dict, group: dict) -> bool:
     """Match same-named stop calls within the existing platform-group radius."""
+    if (row.get("feed"), row.get("version")) != (group.get("feed"), group.get("version")):
+        return False
     lon, lat = row["stop_point"]
     glon, glat = group["stop_point"]
     kx = 111_320 * math.cos(math.radians(lat))
@@ -216,6 +223,8 @@ def group_by_stop(rows: list[dict], stop_rows: list[dict] | None = None) -> list
                 "wheelchair": row.get("wheelchair", "unknown"),
                 "lines": [],
             }
+            if row.get("feed"):
+                group.update(feed=row["feed"], version=row["version"])
             groups.append(group)
         group["lines"].append(row)
         group["stop_ids"] += [s for s in row.get("stop_ids", [row["stop_id"]]) if s not in group["stop_ids"]]
@@ -247,12 +256,13 @@ def mode_groups(rows: list[dict], stop_rows: list[dict] | None = None) -> list[d
                 continue
             seen.add(mode)
             result.append({
+                **{k: stop[k] for k in ("feed", "version") if k in stop},
                 "mode": mode, "stop_name": stop["stop_name"],
                 "stop_ids": stop["stop_ids"], "distance_m": stop["distance_m"],
                 "walk_min": stop["walk_min"],
-                "lines": [{key: row.get(key) for key in (
+                "lines": [{**{k: row[k] for k in ("feed", "version") if k in row}, **{key: row.get(key) for key in (
                     "route_id", "mode", "code", "display_code", "color", "night", "untimed"
-                )} for row in stop["lines"] if row["mode"] == mode],
+                )}} for row in stop["lines"] if row["mode"] == mode],
             })
     return result
 
@@ -269,7 +279,7 @@ def summary(rows: list[dict], stop_rows: list[dict] | None = None) -> dict:
 
 
 def lines_near_places(
-    points: dict[str, tuple[float, float]], root, day: str | None = None
+    points: dict[str, tuple[float, float]], root, day: str | None = None, *, selection=None, feed=None
 ) -> dict:
     """Rank nearby lines for each place (place_id → (lon, lat)) on day.
 
@@ -289,15 +299,21 @@ def lines_near_places(
         "places": {},
     }
     try:
-        manifest, _status, network = load_active(root or ROOT, today)
+        if feed is not None and selection is None:
+            return result
+        manifest, _status, network = selection or load_active(root or ROOT, today)
     except (OSError, ValueError, KeyError, TypeError):
         return result
     active = set(network["service_dates"].get(today, []))
     if not active:
         result["availability"] = "outside_calendar"
         return result
-    index = stop_index(manifest["version"], network)
+    index = stop_index(manifest["version"], network, root or ROOT)
     nearby = {place_id: nearby_rows(index, active, lon, lat) for place_id, (lon, lat) in points.items()}
+    if feed:
+        for closest, calls in nearby.values():
+            for row in closest + calls:
+                row.update(feed=feed, version=manifest["version"])
     result.update(
         availability="available", source_url=manifest.get("source_url"),
         places={key: rows[0] for key, rows in nearby.items()},
@@ -306,14 +322,19 @@ def lines_near_places(
     return result
 
 
-def lines_near_places_all(points: dict[str, tuple[float, float]], roots, day: str | None = None) -> dict:
+def lines_near_places_all(points: dict[str, tuple[float, float]], roots, day: str | None = None,
+                          *, selections=None, feeds=None) -> dict:
     """lines_near_places over several runtimes (Roma Mobilità, rail), rows merged per place.
 
     Availability is "available" when any source is; per-source states are listed.
     """
-    results = [lines_near_places(points, root, day) for root in roots]
+    results = [lines_near_places(points, root, day, selection=selections[i] if feeds else None,
+                                 feed=feeds[i] if feeds else None) for i, root in enumerate(roots)]
     merged = dict(results[0])
     merged["sources"] = [{"availability": r["availability"], "source_url": r.get("source_url")} for r in results]
+    if feeds:
+        for i, source in enumerate(merged["sources"]):
+            source.update(feed=feeds[i], version=selections[i].manifest["version"] if selections[i] else None)
     states = [r["availability"] for r in results]
     merged["availability"] = "available" if "available" in states else states[0]
     places: dict[str, list] = {}

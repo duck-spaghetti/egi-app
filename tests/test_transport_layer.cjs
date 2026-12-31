@@ -32,6 +32,15 @@ async function main() {
     },
   };
   sandbox.TransportLayer=(await environment(sandbox).load('features/transport/layer.js')).TransportLayer;
+  const first={feed:'roma_mobilita',version:'a'},second={feed:'trenitalia',version:'a'};
+  const readings={sources:[{...first,availability:'available'},{...second,availability:'unavailable'}],
+    departures:[{...first,route_id:'001'},{...second,route_id:'001'}], alerts:[first,second]};
+  const shown=sandbox.TransportLayer.forStop(readings,first);
+  assert.equal(shown.departures.length,1);
+  assert.equal(shown.alerts.length,1);
+  assert.equal(shown.departures[0].feed,first.feed);
+  assert.equal(sandbox.TransportLayer.forStop(readings,second),null);
+  assert.equal(sandbox.TransportLayer.forStop(readings,{...first,version:'b'}),null);
   const layer = sandbox.TransportLayer.create(map,{});
   layer.setVisible(true);
   await layer.reload();

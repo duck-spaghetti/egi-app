@@ -253,3 +253,15 @@ export function liftBridgeLabels(map) {
   };
   map.on('move', update); update();
 }
+
+/** Resolve only the active version advertised by the canonical Map shell. */
+export function localStyle(){
+  const {unified,basemap}=document.body.dataset
+  if(unified&&!basemap)throw Error('Cartografia locale non disponibile')
+  const base=new URL(unified?basemap:'/static/egi/basemap',location.origin).href
+  const style=egiStyle(base)
+  if(unified)style.sources.roma.url='pmtiles://'+base+'/basemap.pmtiles'
+  style.sources={roma:style.sources.roma}
+  style.layers=style.layers.filter(layer=>(!layer.source||layer.source==='roma')&&layer.type!=='fill-extrusion')
+  return style
+}

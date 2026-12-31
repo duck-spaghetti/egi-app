@@ -22,6 +22,16 @@ worker and mock provider. CI installs the app wheel and loads the worker from a
 separate directory. Integration uses the app-owned resource lifecycle for native
 fixtures.
 
+## Historical transport replay
+
+The private pilot launcher starts [its own HTTP child](../../checks/pilot_http.py)
+on the pre-bound loopback socket. Its transport readers use noon in Rome on
+27 November 2026, a service day covered by the retained GTFS. Using the
+runner's date can hide all buses and trams even while metro service remains.
+The same calendar filters and zoom limits apply. A separate regression checks
+that a schedule outside its validity still returns no features. Server deadlines,
+ordinary previews and the deployed application keep their usual clocks.
+
 ## Applicability
 
 The specification makes native, retained-pilot and sibling checks mandatory when
@@ -64,9 +74,15 @@ in the workspace execution record. Native Save PDF remains separate acceptance;
 CI does not manufacture a native-dialog result or authorize final merge/deployment.
 
 The app workflow checks out the exact database provider and schema sources from the
-manifest under ignored `.local/providers/` paths. It installs the existing app
-locks, selected setuptools75.1.0/wheel0.43.0 and pinned npm lock; Chromium comes
-from the selected Playwright version. PostgreSQL18/PostGIS and Sqitch run against disposable owned fixtures. Reports,
+manifest under ignored `.local/providers/` paths. It builds and verifies the
+private wheel first. Poetry 2.5.4 checks the lock,
+installs the base, compares the pip snapshot and installs the archive extra.
+CI builds the app with setuptools 75.1.0 and wheel 0.43.0, checks installed
+metadata, assets and worker help outside source imports, then runs npm ci.
+For local reproduction, select a Reviewer interpreter with the same build
+tools via `EGI_REVIEWER_PYTHON`. The main-only app environment does not
+provide those tools. Chromium comes from the selected Playwright version.
+PostgreSQL18/PostGIS and Sqitch run against disposable owned fixtures. Reports,
 provider output, browser traces and PDFs are retained with the PR head identity.
 These automatic checks need no API keys and do not dispatch paid model requests.
 

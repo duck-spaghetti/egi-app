@@ -116,7 +116,8 @@ def create(operator=False):
         @app.get("/community/preparazioni/{uid}")
         @app.get("/community/preparazioni/{uid}/foglio")
         def preparations(request:Request):
-            return page(request,"preparazioni")
+            return page(request,"preparazioni",uid=request.path_params.get("uid", ""),
+                        sheet=request.url.path.endswith("/foglio"))
 
         @app.get("/community/moderazione")
         def review(request:Request):
@@ -134,6 +135,7 @@ def create(operator=False):
                 return page(request,"ia",ledger=budget.summary(db))
 
     for name in ("fonts","js"):
+        app.mount("/static/"+name,StaticFiles(directory=assets/name))
         app.mount("/shared/"+name,StaticFiles(directory=assets/name))
     for name in ("categories", "default", "ui", "brands"):
         app.mount("/static/assets/icons/"+name, StaticFiles(directory=assets/"assets/icons"/name))

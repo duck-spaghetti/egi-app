@@ -45,6 +45,26 @@ class EffectiveInputsTests(unittest.TestCase):
         (self.root / 'tests/.env').write_text('secret')
         self.assertEqual(before, capture(self.root)['fingerprint'])
 
+    def test_dependency_changes_and_private_environment(self):
+        """Hash only the tracked public settings example, including removal and edits."""
+        for name in ('poetry.lock', '.env.example'):
+            path = self.root / name
+            before = capture(self.root)
+            path.write_text('one')
+            self.git('add', name)
+            created = capture(self.root)
+            self.assertNotEqual(before['fingerprint'], created['fingerprint'])
+            self.assertIn(name, created['configuration'])
+            path.write_text('two')
+            updated = capture(self.root)
+            self.assertNotEqual(created['fingerprint'], updated['fingerprint'])
+            path.unlink()
+            self.assertNotEqual(updated['fingerprint'], capture(self.root)['fingerprint'])
+        before = capture(self.root)
+        for name in ('.env', '.env.local', 'tests/.env.example', 'tests/.env.json'):
+            (self.root / name).write_text('private')
+        self.assertEqual(before['fingerprint'], capture(self.root)['fingerprint'])
+
     def test_changed_during_run_blocks_final_claim(self):
         def checks():
             self.file.write_text('changed')

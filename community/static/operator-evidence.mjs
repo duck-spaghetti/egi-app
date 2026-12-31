@@ -1,5 +1,5 @@
 // Bind references to occurrences, never to a text search across the page.
-import {escapeHtml as esc} from '/shared/js/format.js'
+import {escapeHtml as esc} from '/static/js/format.js'
 import {unresolved} from './operator-card.mjs?v=22.6'
 const unique=a=>[...new Set(a)]
 const contacts=c=>['phone','email','site'].flatMap(k=>c[k].map((x,i)=>k+':'+i))

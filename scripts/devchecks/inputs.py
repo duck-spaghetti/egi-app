@@ -9,7 +9,8 @@ import shutil
 import sys
 
 ROOTS = ('app/', 'tests/', 'translations/', 'scripts/', 'checks/', '.checks/', '.github/workflows/')
-FILES = {'package.json', 'package-lock.json', 'pyproject.toml', 'requirements.lock.txt',
+FILES = {'package.json', 'package-lock.json', 'pyproject.toml', 'poetry.lock', '.env.example',
+         'requirements.lock.txt',
          'requirements-dev.lock.txt', 'playwright.config.js', 'eslint.config.mjs'}
 SUFFIXES = {'.py', '.js', '.cjs', '.mjs', '.json', '.html', '.css', '.yaml', '.yml', '.txt', '.po', '.mo', '.sql', '.svg', '.sh', '.bash', '.png', '.jpg', '.webp', '.woff', '.woff2', '.ttf', '.geojson', '.csv', '.sqlite'}
 EXCLUDED = {'.local', '__pycache__', 'node_modules', '.venv', '.git', '.pytest_cache'}
@@ -39,7 +40,10 @@ def capture(root, profile=None):
     for raw in sorted(set(names.split(b'\0')) - {b''}):
         name = os.fsdecode(raw)
         path = Path(name)
-        if any(part in EXCLUDED or part.startswith('.env') for part in path.parts) or not (name in FILES or (name.startswith(ROOTS) and (path.suffix in SUFFIXES or (not path.suffix and name.startswith(('scripts/', 'checks/')) and os.access(root / path, os.X_OK))))):
+        if name != '.env.example' and any(part in EXCLUDED or part.startswith('.env') for part in path.parts):
+            continue
+        executable = not path.suffix and name.startswith(('scripts/', 'checks/')) and os.access(root / path, os.X_OK)
+        if name not in FILES and not (name.startswith(ROOTS) and (path.suffix in SUFFIXES or executable)):
             continue
         target = root / path
         if target.is_symlink():

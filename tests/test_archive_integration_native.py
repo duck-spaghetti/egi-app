@@ -11,6 +11,7 @@ import subprocess
 import tempfile
 from types import SimpleNamespace
 import unittest
+from unittest.mock import patch
 from uuid import uuid4
 
 from botocore.exceptions import ClientError
@@ -115,6 +116,18 @@ class ArchiveIntegrationTests(unittest.TestCase):
         http=TestClient(app)
         http.get('/session')
         return http
+
+    def test_00_community_reads_without_producer(self):
+        """Guard only application reads, keeping fixture creation and recovery independent."""
+        with patch.dict('sys.modules', {'importers': None, 'sync.cli': None, 'egi_archive.jobs': None}), \
+                patch('subprocess.Popen', side_effect=AssertionError('unexpected command')) as spawn, \
+                patch.object(ArchiveSync, 'ingest', side_effect=AssertionError('unexpected ingest')) as ingest:
+            response = self.http.get('/api/source-original', params={'id': 'one'})
+            self.assertEqual((response.status_code, response.content), (200, b'original bytes'))
+            response = self.http.get('/api/source', params={'id': 'one', 'start': 3, 'end': 8})
+            self.assertEqual(response.json()['text'], 'prova')
+            spawn.assert_not_called()
+            ingest.assert_not_called()
 
     def test_01_ingest_replay_and_legacy_http(self):
         """Actual mounted routes preserve original bytes, Unicode excerpts and replay."""

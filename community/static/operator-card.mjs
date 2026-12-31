@@ -1,4 +1,4 @@
-import {escapeHtml as esc} from '/shared/js/format.js'
+import {escapeHtml as esc} from '/static/js/format.js'
 import {renderServiceCard} from './service-card.mjs?v=22.6'
 export {bindSections} from './service-card.mjs?v=22.6'
 import {intervals,contact} from './operator-values.mjs'

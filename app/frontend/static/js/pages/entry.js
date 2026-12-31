@@ -9,6 +9,7 @@ const scope=dependencies.scope||new Lifecycle();
 const http=dependencies.http||createHttp(scope);
 const i18n=dependencies.i18n||createI18n(scope,http);
 const API_BASE = window.EGI_API_BASE || "/api/preview";
+const catalogues = document.getElementById("wizard")?.dataset?.catalogues === "true";
 const state = {
   step: 1,
   cycleIdx: 0,
@@ -108,8 +109,13 @@ async function applyLanguage(lang) {
   elements.html.dir = rtl ? "rtl" : "ltr";
   setCyclerText(t("entry.language_title"), rtl);
   elements.langSubtitle.textContent = t("entry.language_subtitle");
-  elements.cityTitle.textContent = t("entry.city_title");
-  elements.citySubtitle.textContent = t("entry.city_subtitle");
+  elements.cityTitle.textContent = t(catalogues ? "entry.catalogue_title" : "entry.city_title");
+  elements.citySubtitle.textContent = t(catalogues ? (state.cities.length ? "entry.catalogue_subtitle" : "entry.catalogue_empty") : "entry.city_subtitle");
+  if (catalogues) {
+    const link = document.getElementById("community-entry");
+    link.textContent = t("entry.open_community");
+    link.href = "/community?lang=" + encodeURIComponent(lang);
+  }
   elements.backButton.textContent = t("common.back");
   elements.footerPrivacy.textContent = t("common.privacy_note");
   if (selectedCity()) {
@@ -120,6 +126,7 @@ async function applyLanguage(lang) {
 }
 
 async function preselectCity() {
+  if (catalogues) return;
   const fallback=state.cities.find(item=>item.isDefault)||state.cities[0]||null;
   if (fallback) state.cityId=fallback.id;
   elements.geoStatus.textContent="Puoi scegliere una posizione di riferimento nella mappa.";
@@ -240,6 +247,11 @@ function updateStep() {
   });
   elements.secondaryActions.style.display = state.step === 1 ? "none" : "flex";
   elements.ctaLabel.textContent = state.step === 1 ? t("common.next") : t("entry.open_map");
+  if (catalogues) {
+    const primary = document.getElementById("cta-primary");
+    primary.hidden = state.step === 2;
+    primary.style.display = primary.hidden ? "none" : "";
+  }
   elements.ctaIcon.innerHTML =
     state.step === 1
       ? `<line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline>`
@@ -265,7 +277,7 @@ function enterApp() {
   const city = selectedCity();
   if (!city) return;
   const url = new URL("/map", window.location.origin);
-  url.searchParams.set("city_id", String(city.id));
+  url.searchParams.set(catalogues ? "catalogue_id" : "city_id", String(city.id));
   url.searchParams.set("lang", state.lang);
   window.location.href = url.toString();
 }
@@ -294,6 +306,11 @@ async function readJson(response, label) {
 }
 
 function normalizeArea(area) {
+  if (catalogues) {
+    if (!area.catalogue_id || !Array.isArray(area.territories)) throw Error("invalid_catalogue");
+    return {id: area.catalogue_id, name: area.name,
+      countryCode: area.territories.map(item => item.name).join(" · ") || area.slug, isDefault: false};
+  }
   const center = pointLatLng(area.default_center);
   const bbox = bboxFromPolygon(area.geometry_bbox);
   return {

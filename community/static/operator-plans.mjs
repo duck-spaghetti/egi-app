@@ -1,5 +1,5 @@
-import {escapeHtml} from '/shared/js/format.js'
-import {egiStyle} from './egi/basemap/style-egi.mjs'
+import {escapeHtml} from '/static/js/format.js'
+import {localStyle} from './egi/basemap/style-egi.mjs'
 const esc=x=>escapeHtml(String(x??''))
 export function mappingDialog({p,raw,fields,labels,modal,actions,options}){
  const names={...labels,identity:'Riferimento fonte',labels:'Prestazioni',address:'Indirizzo'}
@@ -53,9 +53,7 @@ export function previewMap(dialog,sites){
    const lib=await import('./egi/maplibre/maplibre-gl.mjs')
    if(closed)return
    lib.addProtocol('pmtiles',new window.pmtiles.Protocol().tile)
-   const style=egiStyle(new URL('/static/egi/basemap',location.origin).href)
-   style.sources={roma:style.sources.roma}
-   style.layers=style.layers.filter(l=>(!l.source||l.source==='roma')&&l.type!=='fill-extrusion')
+   const style=localStyle()
    map=new lib.Map({container:node,style,center:[12.49,41.89],zoom:11,minZoom:9,maxZoom:18,attributionControl:false,renderWorldCopies:false})
    map.addControl(new lib.NavigationControl({showCompass:false}),'top-left')
    map.on('error',()=>{status.textContent='Cartografia locale incompleta. Verifica le schede nell’elenco.'})

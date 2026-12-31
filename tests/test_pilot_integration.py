@@ -23,6 +23,7 @@ class PilotClientSelectionTests(unittest.TestCase):
 
         def capture(command, **options):
             """Capture the actual HTTP invocation and stop without acquiring a process."""
+            self.assertEqual(command[1:], ['-m', 'checks.pilot_http', '123'])
             observed.update(options['env'])
             raise Captured()
 
@@ -41,6 +42,26 @@ class PilotClientSelectionTests(unittest.TestCase):
                     pilot_integration.run(root)
             self.assertEqual(observed['EGI_PSQL'], '/usr/lib/postgresql/18/bin/psql')
             self.assertEqual(observed['EGI_DATA_MODE'], 'preview')
+
+    def test_pilot_transport_clock_keeps_expired_calendars_closed(self):
+        """Only the historical HTTP process replays Rome at noon on the pilot date."""
+        from datetime import datetime
+        from app.backend.api.transport import departures, network, service
+        from checks.pilot_http import replay_transport
+
+        root = Path(__file__).parent / 'fixtures' / 'transport-root'
+        with replay_transport():
+            view = network.transport_view_all([12, 41, 13, 43], 16, {'bus'}, [root])
+            board = departures.next_departures_all(['missing'], None, 3, [root])
+            self.assertEqual(view['service_date'], '2026-11-27')
+            self.assertEqual(board['service_date'], view['service_date'])
+            self.assertEqual(board['now'], '12:00')
+            self.assertEqual(view['availability'], 'outside_calendar')
+            self.assertEqual(view['features'], [])
+            self.assertEqual(service.datetime.now(departures.ROME).isoformat(),
+                             '2026-11-27T12:00:00+01:00')
+        for module in (network, departures, service):
+            self.assertIs(module.datetime, datetime)
 
     def test_interruption_and_timeout_gracefully_stop_the_owned_check_group(self):
         """Catchable cancellation gives nested ResourceRun scopes time to unwind."""

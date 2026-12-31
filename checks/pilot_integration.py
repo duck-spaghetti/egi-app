@@ -80,7 +80,7 @@ def run(folder):
             web_env = {key: value for key, value in env.items() if not key.startswith(('OPENAI_', 'EGI_EDITORIAL_', 'EGI_INTAKE_'))}
             opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
             with (output / 'server.log').open('w') as log:
-                web = subprocess.Popen([sys.executable, '-m', 'uvicorn', 'app.backend.main:app', '--fd', str(listener.fileno()), '--no-access-log'],
+                web = subprocess.Popen([sys.executable, '-m', 'checks.pilot_http', str(listener.fileno())],
                                        cwd=ROOT, env=web_env, pass_fds=(listener.fileno(),), stdout=log, stderr=subprocess.STDOUT)
                 try:
                     deadline = time.monotonic() + 15

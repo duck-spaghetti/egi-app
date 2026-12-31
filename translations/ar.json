@@ -13,6 +13,10 @@
     "privacy_note": "لا يتم جمع أي بيانات شخصية."
   },
   "entry": {
+    "catalogue_title": "اختر دليلاً",
+    "catalogue_subtitle": "حدّد الدليل الذي تريد فتحه على الخريطة.",
+    "catalogue_empty": "لا توجد أدلة منشورة حتى الآن.",
+    "open_community": "افتح EGI Community",
     "title": "مرحبًا",
     "step_of": "{current} من {total}",
     "language_title": "اختر اللغة",

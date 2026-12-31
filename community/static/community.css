@@ -192,3 +192,66 @@ body>main{container-type:inline-size}
 dialog .primary.danger{background:#ad241d;color:white}
 .card>.row:first-child .grow{flex-basis:120px}
 .chapterRow a:first-child,.recent span{overflow-wrap:anywhere}
+
+/* Private selections share the library type and paper, including the empty sheet. */
+.private-sheet .empty{border:1px dashed var(--line);border-radius:12px;align-items:center;text-align:center;padding:36px 16px}
+.private-sheet .empty .row{justify-content:center}
+.private-sheet h1,.private-sheet .sheet-records strong{overflow-wrap:anywhere}
+.sheet-records>.row{padding:10px 0;border-top:1px solid var(--line);flex-wrap:wrap}
+body[data-unified] .topbar form{margin:0}
+@media(max-width:680px){
+ body[data-unified] .topbar small,body[data-unified] .topbar .crumb,body[data-unified] .topbar strong{display:none}
+ body[data-unified] .topbar form,body[data-unified] .topbar>.btn{margin-left:auto}
+ .private-sheet .box{padding:16px}
+ .private-sheet .stats{gap:4px}
+ .private-sheet .stats div+div{padding-left:6px}
+}
+
+/* Verified catalogue desk and the text-only visitor form. */
+#editorial [hidden],#visitor-form [hidden]{display:none}
+#editorial .wrap,#service-detail .desk-actions{flex-wrap:wrap}
+#editorial #groups{flex:1}
+#editorial .record[aria-current=true]{background:#f2ecdf;box-shadow:inset 3px 0 #9c3e21}
+#editorial .record small,#editorial .muted{color:#655f57;font-size:14px}
+#editorial #review{padding-bottom:32px}
+#editorial .desk-section{border-top:1px solid var(--line);margin-top:20px;padding-top:16px}
+#editorial h3{margin:10px 0}
+#editorial .desk-actions,#service-detail .desk-actions{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+#editorial .desk-actions>a{display:inline-flex;align-items:center}
+#editorial #desk-message,#service-detail .desk-error{padding:10px;border-radius:8px;color:#74200e;background:#ffefe8;overflow-wrap:anywhere}
+#editorial #desk-message.success{color:#175335;background:#e5eee0}
+#editorial .paper details{margin:12px 0;overflow-wrap:anywhere}
+#editorial .paper summary{cursor:pointer;font-weight:600}
+#service-detail.desk-modal{width:min(95vw,580px);max-height:90dvh;padding:24px;overflow:auto}
+#service-detail.desk-modal label{display:grid;gap:6px;margin:14px 0;font-weight:600}
+#service-detail.desk-modal label:has(input[type=checkbox]){display:flex;align-items:center}
+#service-detail.desk-modal :is(input:not([type=checkbox]),textarea,select){max-width:100%;width:100%;padding:10px;font-weight:400}
+#visitor-form input[type=checkbox]{display:inline;width:auto}
+#visitor-receipt{overflow-wrap:anywhere;display:block;padding:18px;background:#f2ecdf;margin:16px 0;user-select:all}
+@media(max-width:780px){
+ #editorial.work{height:auto}
+ #editorial .split,body.expanded #editorial .split{display:block}
+ #editorial .rail{max-height:48dvh;margin-bottom:12px}
+ #editorial :is(select,input){max-width:100%}
+ #editorial .row{flex-wrap:wrap}
+}
+
+/* Private previews keep the literal document and the editable form visually distinct. */
+dialog.doc-dialog{width:min(820px,96vw);max-width:96vw;max-height:90dvh;overflow:auto}
+.doc-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px 22px;margin-top:16px}
+.doc-fields label{min-width:0;font-size:14px;font-weight:650}
+.doc-fields label:not(.row){display:flex;flex-direction:column;gap:4px}
+.doc-fields :is(input:not([type=checkbox]),textarea,select){width:100%;margin:0;font-weight:400}
+.doc-fields label small{font-weight:450;overflow-wrap:anywhere}
+.doc-fields .wide{grid-column:1/-1}
+.doc-dialog .source-preview{max-height:24dvh;overflow:auto;border:1px solid var(--line);border-radius:8px;margin:12px 0}
+.doc-dialog .source-preview table{width:100%;border-collapse:collapse;font-size:13px}
+.doc-dialog .source-preview :is(th,td){white-space:pre;padding:7px 10px;text-align:left;border-bottom:1px solid var(--line)}
+.doc-dialog .source-preview th{position:sticky;top:0;background:#eeeae0}
+.doc-dialog blockquote{margin:8px 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.sheet.reviewed .tools{overflow-x:auto}
+@media(max-width:650px){
+ .doc-fields{grid-template-columns:minmax(0,1fr)}
+ .doc-fields .actions{flex-wrap:wrap}
+ .reviewed .sheetTop h1{overflow-wrap:anywhere}
+}

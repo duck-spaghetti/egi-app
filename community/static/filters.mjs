@@ -34,13 +34,13 @@ export function prepareFilters(rows,query,params,render){
  }
 }
 
-export function bindExport(cid,ids,onError){
+export function bindExport(cid,ids,onError,scope){
  const button=document.querySelector('#export')
  button.disabled=!ids.length
  button.textContent='Esporta erogazioni ('+ids.length+') ↓'
  button.onclick=async()=>{
   try{
-   const response=await fetch('/community/cataloghi/'+encodeURIComponent(cid)+'/erogazioni.csv',{
+   const response=await fetch('/community/cataloghi/'+encodeURIComponent(cid)+'/erogazioni.csv'+(scope?.size?'?'+scope:''),{
     method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(ids)
    })
    if(!response.ok)throw Error('Esportazione non riuscita. Riprova.')

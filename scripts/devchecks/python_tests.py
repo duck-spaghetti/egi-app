@@ -9,6 +9,16 @@ from .report import Check
 from .catalogue_cases import GROUPS, case_names, run_groups
 
 
+# These suites have a separate, pinned PostgreSQL/Sqitch harness. They must be
+# invoked explicitly as tests.test_egi_baseline_<ticket>, never with a legacy DSN.
+CATALOGUE_REHEARSALS = frozenset(
+    f"test_egi_baseline_{ticket}" for ticket in (
+        "identity_ai", "preparation", "reconciliation", "reports_release",
+        "catalogue_readers", "transport", "cutover",
+    )
+)
+
+
 class Results(unittest.TextTestResult):
     """Retain public unittest outcomes without parsing its human output."""
 
@@ -57,6 +67,10 @@ def check(root, profile, *, excluded_files=None, optional_skips=None):
         relative = str(path.relative_to(root))
         if relative in excluded_files:
             omitted.append({'name': relative, 'status': 'skipped', 'reason': excluded_files[relative]})
+            continue
+        if path.stem in CATALOGUE_REHEARSALS and path.parent == root / "tests":
+            omitted.append({"name": relative, "status": "skipped",
+                            "reason": f"Separate catalogue rehearsal required: python -B -m unittest -v tests.{path.stem}"})
             continue
         if integration_file(path) and profile != "integration":
             omitted.append({"name": str(path.relative_to(root)), "status": "skipped",

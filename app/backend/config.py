@@ -3,12 +3,16 @@ from dataclasses import dataclass
 import math
 import os
 from pathlib import Path
-from typing import Literal
+from typing import TYPE_CHECKING, Literal
 from zoneinfo import ZoneInfo
 from pydantic import BaseModel, ConfigDict, Field, HttpUrl, SecretStr, ValidationError, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 import yaml
 from .queries.catalogue import UniqueLoader
+from .map_settings import MapSettings, required
+
+if TYPE_CHECKING:
+    from .db.catalogue import Target
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -33,21 +37,60 @@ def settings() -> DirectorySettings:
         raise RuntimeError("Invalid canonical directory configuration") from None
 
 
-class EditorialSettings(BaseSettings):
-    """Configuration of the moderation Module; absent means moderation is not mounted.
-
-    `database_url` names the editorial login (`IN ROLE egi_editorial`). The cookie
-    secret signs form tokens and the short-lived OpenID Connect cookie. Google sign-in
-    is offered only when its client id and secret are set.
-    """
+class SessionSettings(BaseSettings):
+    """Browser policy independent of the authentication and editorial logins."""
 
     model_config = SettingsConfigDict(env_prefix="EGI_EDITORIAL_", hide_input_in_errors=True)
-    database_url: SecretStr
     cookie_secret: SecretStr = Field(min_length=32)
     secure_cookie: bool = True
     google_client_id: str | None = None
     google_client_secret: SecretStr | None = None
     google_metadata_url: str = "https://accounts.google.com/.well-known/openid-configuration"
+
+
+class EditorialSettings(SessionSettings):
+    """Legacy moderation connection, available only outside the unified runtime."""
+
+    database_url: SecretStr
+
+
+@dataclass(frozen=True)
+class CommunitySettings:
+    """Bind the physical target independently of the libpq service definitions."""
+
+    target: "Target"
+    session: SessionSettings | None
+    operator: Path | None = None
+
+    @classmethod
+    def load(cls, canonical):
+        """Refuse mixed databases, unrecognized modes or implicit credentials."""
+        from .db.catalogue import Target
+        mode = os.environ.get('EGI_COMMUNITY_MODE', 'off')
+        if mode == 'off':
+            return None
+        if mode not in ('public', 'full') or not canonical:
+            raise RuntimeError('Invalid EGI_COMMUNITY_MODE or EGI_DATA_MODE')
+        incompatible = ('EGI_DATABASE_URL', 'EGI_EDITORIAL_DATABASE_URL', 'EGI_INTAKE_DATABASE_URL',
+                        'EGI_ADDRESS_CATALOG_DATABASE_URL', 'EGI_PREVIEW_DSN',
+                        'EGI_COMMUNITY_DRAFT_MODE', 'EGI_COMMUNITY_NATIVE_CATALOGUE')
+        if any(os.environ.get(key) for key in incompatible):
+            raise RuntimeError('Incompatible legacy database or fixture settings')
+        try:
+            target = Target(Path(required('PGSERVICEFILE')), Path(required('EGI_CATALOGUE_SOCKET')),
+                            int(required('EGI_CATALOGUE_PORT')), required('EGI_CATALOGUE_DATABASE'))
+            target.service('map_reader', os.environ)
+            if not 0 < target.port < 65536 or not target.services.is_file():
+                raise ValueError()
+            session = SessionSettings() if mode == 'full' else None
+            if session:
+                required('EGI_EDITORIAL_COOKIE_SECRET')
+            operator = os.environ.get("EGI_EDITORIAL_OPERATOR")
+            if operator and (not session or not Path(operator).is_absolute()):
+                raise ValueError()
+            return cls(target, session, Path(operator) if operator else None)
+        except Exception:
+            raise RuntimeError('Invalid catalogue services or browser configuration') from None
 
 
 def editorial_settings() -> EditorialSettings | None:
@@ -176,6 +219,8 @@ class Configuration:
     community_geocoder_private_cache: Path = ROOT / '.local/geocoder-private'
 
     address_catalog_database_url: SecretStr | None = None
+    map_settings: MapSettings = MapSettings()
+    community: CommunitySettings | None = None
 
     @classmethod
     def load(cls):
@@ -184,10 +229,12 @@ class Configuration:
         if mode not in {'canonical', 'preview'}:
             raise RuntimeError('Unsupported directory data mode')
         policy = profile()
-        directory = settings() if mode == 'canonical' else None
+        community = CommunitySettings.load(mode == 'canonical')
+        map_settings = MapSettings.load(mode == 'canonical', policy.territory_code, catalogue=bool(community))
+        directory = settings() if mode == 'canonical' and not community else None
         if directory:
             directory.territory_code = policy.territory_code
-        return cls(policy=policy, canonical=mode == 'canonical',
+        return cls(policy=policy, canonical=mode == 'canonical', map_settings=map_settings, community=community,
             address_catalog_database_url=SecretStr(os.environ['EGI_ADDRESS_CATALOG_DATABASE_URL']) if os.environ.get('EGI_ADDRESS_CATALOG_DATABASE_URL') else None,
             local_layers=os.environ.get('EGI_LOCAL_LAYERS', '0') == '1', directory=directory,
             error_dir=Path(os.environ.get('EGI_ERROR_DIR', ROOT / '.local/errors')),

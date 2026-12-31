@@ -1,0 +1,5 @@
+id;nome;ente;via;civico;comune;prestazione;descrizione;orari;accesso
+1;Mensa Aurora;Ente dimostrativo;Via Nazionale;1;Roma;Pranzo;Pranzo gratuito per tutti;Lunedì 12-14;Libero
+2;Centro Blu;Associazione Blu;Via del Corso;20;Roma;Doccia;Docce disponibili su richiesta;Martedì 9-12;Su appuntamento
+3;Spazio Arcobaleno;Gruppo Arcobaleno;Via Cavour;12;Roma;Laboratorio;Incontri e ascolto;Mercoledì;Libero
+4;Spazio Verde;Gruppo Verde;Via di Prova;43;Roma;Cena;Cena gratuita;Venerdì 19;Libero

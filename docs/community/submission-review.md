@@ -1,5 +1,11 @@
 # Submit and review private cards
 
+The [016 Segnalazioni rehearsal](../development/catalogue-adapter.md#worker-and-segnalazioni)
+covers tracked text submissions, private status and linked moderation.
+The existing routes remain unchanged. The [visitor plan](../development/catalogue-port.md#visitor-contributions)
+keeps drafts in the browser for at most 24 hours and excludes public AI.
+Files remain disabled on the new path pending storage and scanner checks.
+
 EGI-111 completes the local editorial bridge. A confirmed card can be explicitly
 sent from Contribuisci. Its immutable selective snapshot enters the existing queue;
 submission creates no canonical service or publication. The response links to that

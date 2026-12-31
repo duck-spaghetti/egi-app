@@ -9,6 +9,11 @@ python3 scripts/check.py --profile complete --json
 python3 scripts/check.py --profile integration --json
 ```
 
+With a [Poetry environment](setup.md), prefix these commands with
+`poetry run`. The app tracks the lock and root `.env.example` as effective
+inputs. Private environment files remain excluded. Run the compatibility
+snapshot check before adding the archive extra or installing the project.
+
 Quick is iteration evidence, Complete the owning delivery profile, Integration the
 selected native/provider composition. Read `scripts/check.py`, `.checks/` and the
 lockfiles for actual enabled stages rather than inferring them from old counts.

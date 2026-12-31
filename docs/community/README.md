@@ -6,6 +6,10 @@ CAS, receipts and publication. App owns composition, provider-neutral interpreta
 worker dispatch and presentation. Reviewer retains legacy/manual uses; its older
 library is not the owner of current Community interpretation.
 
+For the proposed single startup, Map entry and operator access, see the
+[unified app design](unified-app.md). The current [r0.22 setup](../../community/README.md)
+still uses separate visitor and operator entry points.
+
 ## Find the owned boundary
 
 | Responsibility | Maintained reference |

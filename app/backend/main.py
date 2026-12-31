@@ -1,8 +1,11 @@
 """Compose the selected endpoint families and own each application's resources."""
 import asyncio
-from contextlib import asynccontextmanager
+from contextlib import AsyncExitStack, asynccontextmanager
 import logging
+import psycopg
 from fastapi import FastAPI, Request
+from app.editorial_transfer import TransferError
+from .db.catalogue import Unavailable
 from fastapi.exceptions import RequestValidationError
 from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException
@@ -23,51 +26,50 @@ MESSAGE_CODES = {'admin_required', 'last_admin', 'account_not_active', 'account_
 
 def create_app(configuration=None, overrides=None):
     """Create an isolated app; validate and construct dependencies in its lifespan."""
+    async def cancel(task):
+        """Wait for an owned task to finish before its resources close."""
+        task.cancel()
+        try:
+            await task
+        except asyncio.CancelledError:
+            pass
+
     @asynccontextmanager
     async def lifespan(application):
-        """Own validation, selected readers and diagnostic/cache expiry for this run."""
+        """Finish startup before scheduling cleanup and unwind partially created resources."""
         cfg = configuration or Configuration.load()
-        resources = Resources.create(cfg, overrides)
-        application.state.resources = resources
-        application.state.preparation_policy_channel = (overrides or {}).get("preparation_policy_channel")
-        application.state.preparation_storage = (overrides or {}).get("preparation_storage")
-        if cfg.editorial and application.state.preparation_storage is None:
-            import os
-            if os.environ.get("EGI_STORAGE_ENABLED", "0") != "0":
-                from egi_archive.resources import StorageResources
-                application.state.preparation_storage = StorageResources.from_env()
-                if application.state.preparation_storage.profile not in ("read", "ingest"):
-                    raise RuntimeError("invalid_editorial_storage_profile")
-        logging.getLogger('uvicorn.access').disabled = True
-        resources.diagnostics.prune()
-        cleanup = asyncio.create_task(resources.diagnostics.cleanup(resources.geocoder.expire_cache))
-        mount_selected(application, cfg)
-        projections = getattr(application.state, 'map_projections', None)
-        async def expire_map_projections():
-            """Prune ephemeral read bytes independently of user traffic."""
-            while True:
-                await asyncio.sleep(1)
-                await asyncio.to_thread(projections.expire)
-        projection_cleanup = asyncio.create_task(expire_map_projections()) if projections is not None else None
-        try:
+        async with AsyncExitStack() as lifetime:
+            resources = Resources.create(cfg, overrides)
+            lifetime.callback(resources.close)
+            application.state.resources = resources
+            application.state.preparation_policy_channel = (overrides or {}).get("preparation_policy_channel")
+            application.state.preparation_storage = (overrides or {}).get("preparation_storage")
+            full = bool(cfg.community and cfg.community.session)
+            if (cfg.editorial or full) and application.state.preparation_storage is None:
+                import os
+                if os.environ.get("EGI_STORAGE_ENABLED", "0") != "0":
+                    from egi_archive.resources import StorageResources
+                    application.state.preparation_storage = StorageResources.from_env()
+                    if application.state.preparation_storage.profile not in ("read", "ingest"):
+                        raise RuntimeError("invalid_editorial_storage_profile")
+            if full and application.state.preparation_storage and application.state.preparation_storage.profile != "read":
+                raise RuntimeError("invalid_community_storage_profile")
+            logging.getLogger('uvicorn.access').disabled = True
+            resources.diagnostics.prune()
+            mount_selected(application, cfg)
+            projections = getattr(application.state, 'map_projections', None)
+            if projections is not None:
+                async def expire_map_projections():
+                    """Prune ephemeral read bytes independently of user traffic."""
+                    while True:
+                        await asyncio.sleep(1)
+                        await asyncio.to_thread(projections.expire)
+
+                lifetime.push_async_callback(asyncio.to_thread, projections.close)
+                lifetime.push_async_callback(cancel, asyncio.create_task(expire_map_projections()))
+            cleanup = resources.diagnostics.cleanup(resources.geocoder.expire_cache)
+            lifetime.push_async_callback(cancel, asyncio.create_task(cleanup))
             yield
-        finally:
-            cleanup.cancel()
-            try:
-                await cleanup
-            except asyncio.CancelledError:
-                pass
-            if projection_cleanup is not None:
-                projection_cleanup.cancel()
-                try:
-                    await projection_cleanup
-                except asyncio.CancelledError:
-                    pass
-            try:
-                if projections is not None:
-                    await asyncio.to_thread(projections.close)
-            finally:
-                resources.close()
 
     application = FastAPI(title='EGI local directory', version=current_release().version, lifespan=lifespan)
     application.add_middleware(TrustedHostMiddleware, allowed_hosts=['127.0.0.1', 'localhost', '[::1]', 'testserver'])
@@ -78,6 +80,25 @@ def create_app(configuration=None, overrides=None):
     def respond(request, status, code, error=None):
         """Use only the requesting application's safe diagnostic writer."""
         return safe_response(status, code, error, request.app.state.resources.diagnostics)
+
+    @application.exception_handler(TransferError)
+    async def transfer_failure(request: Request, error: TransferError):
+        """Keep private archive diagnostics out of the web response and logs."""
+        return respond(request, error.status, 'operator_unavailable')
+
+    @application.exception_handler(Unavailable)
+    async def unavailable(request: Request, error: Unavailable):
+        """Fail closed on a changed contract, identity or recovery fence."""
+        return respond(request, 503, 'directory_unavailable')
+
+    @application.exception_handler(psycopg.Error)
+    async def sql_failure(request: Request, error: psycopg.Error):
+        """Do not put server detail, bound arguments or diagnostic SQL in responses."""
+        if not request.app.state.resources.community:
+            return respond(request, 500, 'internal_error', error)
+        status = {'42501': 403, '54000': 429, '40001': 409, 'P0002': 404, '23505': 409, '23514': 422,
+                  '23503': 422, '22000': 422, '22023': 422, '22P02': 422, '22001': 422, 'P0001': 422}.get(error.sqlstate, 503)
+        return respond(request, status, 'invalid_request' if status == 422 else 'directory_unavailable')
 
     @application.exception_handler(RequestValidationError)
     async def invalid_request(request: Request, error: RequestValidationError):
@@ -108,13 +129,30 @@ def create_app(configuration=None, overrides=None):
     @application.middleware('http')
     async def private_responses(request: Request, call_next):
         """Contain unexpected failures and identify the selected data mode."""
+        module = request.app.state.resources.community
+        private = module and (request.url.path.startswith('/moderazione') or
+                              request.url.path.startswith('/api/community/segnalazioni'))
         try:
-            response = await call_next(request)
+            if (private and module.browser and not module.browser.settings.secure_cookie
+                    and (not request.client or request.client.host not in ('127.0.0.1', '::1'))):
+                response = respond(request, 403, 'invalid_request')
+            else:
+                response = await call_next(request)
         except Exception as error:
             response = respond(request, 500, 'internal_error', error)
         if not (request.url.path.startswith('/map3d/') and response.status_code in (200, 206)
                 and request.url.path != '/map3d/active'):
             response.headers['Cache-Control'] = 'no-store'
+        if module:
+            response.headers['X-Content-Type-Options'] = 'nosniff'
+            if private or request.url.path.startswith('/community'):
+                response.headers['Referrer-Policy'] = 'same-origin'
+                response.headers['X-Frame-Options'] = 'DENY'
+                response.headers.setdefault('Content-Security-Policy',
+                    "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; "
+                    "worker-src 'self' blob:; form-action 'self'; frame-ancestors 'none'; base-uri 'none'")
+            if private:
+                response.headers['X-EGI-Data-Status'] = 'private-community'
         if 'X-EGI-Data-Status' not in response.headers:
             response.headers['X-EGI-Data-Status'] = ('approved-canonical-local' if request.app.state.resources.configuration.canonical else 'unreviewed-source-preview')
         return response
@@ -132,7 +170,30 @@ def mount_selected(application, configuration):
     from .api.address_catalog import router as address_catalog
     application.include_router(address_catalog)
     application.include_router(pages)
-    application.include_router(contribute)
+    if configuration.community:
+        from .api.community.public import router as public
+        from .api.community.visitors import router as visitors
+        application.include_router(public)
+        application.include_router(visitors)
+        if configuration.community.session:
+            from .api.community.desk import router as desk
+            from .api.community.editorial import router as editorial
+            application.include_router(desk)
+            application.include_router(editorial)
+            from .api.community.revisions import router as revisions
+            from .api.community.catalogue_sources import router as sources
+            application.include_router(revisions)
+            application.include_router(sources)
+            from .api.community.originals import router as originals
+            application.include_router(originals)
+            from .api.community.documentary import router as documentary
+            application.include_router(documentary)
+            from .api.community.document_review import router as document_review
+            application.include_router(document_review)
+            from .api.community.document_position import router as document_position
+            application.include_router(document_position)
+    else:
+        application.include_router(contribute)
     application.include_router(search)
     application.include_router(map3d)
     if configuration.canonical:

@@ -13,6 +13,10 @@
     "privacy_note": "Nessun dato personale viene raccolto."
   },
   "entry": {
+    "catalogue_title": "Scegli un catalogo",
+    "catalogue_subtitle": "Seleziona il catalogo da aprire nella mappa.",
+    "catalogue_empty": "Nessun catalogo pubblicato al momento.",
+    "open_community": "Apri EGI Community",
     "title": "Benvenuto",
     "step_of": "{current} di {total}",
     "language_title": "Seleziona la lingua",

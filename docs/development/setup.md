@@ -1,34 +1,190 @@
 # Setup and runtime selection
 
 Owner: App maintainers. Select the assigned checkout and approved resource scope
-before installing dependencies, loading data or launching a server. This guide
-provides setup instructions; the documentation assignment performs none of them.
-Python support/runtime requirements live in `pyproject.toml` and the existing
-runtime/dev lockfiles. Node/npm requirements and checks live in `package.json`
-and its lockfile. A fresh clone lacks private datasets, environments and fixtures.
+before installing dependencies, loading data or launching a server. Python
+support and runtime requirements live in `pyproject.toml` and the lockfiles.
+Node/npm requirements and checks live in `package.json` and its lockfile.
+A fresh clone lacks private datasets, environments and fixtures.
 
 ## Environment
 
-When installation is within scope, create a dedicated environment and use the
-existing locks; keep selected Python/build and Node versions compatible with the
-manifests. Do not copy another component's virtual environment or replace tools to
-make checks pass. The current app includes psycopg and other declared runtime
-packages; earlier preview-only “no DB driver” statements are historical.
+Use Poetry 2.5.4 outside the app environment. In a fresh checkout select a
+supported Python (3.12 locally or 3.13 as in CI). Preserve any existing
+environment. The main install needs no private wheel. Poetry can warn about
+its absent optional path on a base checkout.
 
 ```sh
-python3 -m venv .venv
-.venv/bin/python -m pip install -r requirements.lock.txt
-.venv/bin/python -m pip install -r requirements-dev.lock.txt
+poetry check --lock
+poetry install --only main --no-root
+poetry run python checks/runtime_snapshot.py
 ```
+
+Change requirements in `pyproject.toml`. Commit `poetry.lock` and regenerate
+the pip compatibility snapshot with `poetry run python checks/runtime_snapshot.py --write`
+from a clean main-only environment. Keep the development include for pip
+consumers. The setuptools backend still builds the distribution and owns its
+dynamic version. See [release identity](version.md).
+
+To re-lock or install the private extra, first stage the verified full wheel
+at the relative path in [the storage policy](../../.checks/storage-integration.json).
+Build it with the pinned tools and source via
+[the builder](../../checks/build_storage_wheel.py) in a separate build
+environment. Install with `poetry install --only main --extras archive --no-root`.
+Keep the importer process independent of the app.
+Run the development web server from the checkout. An installed web server needs
+a [prepared artifact](version.md) with its own `app/_release.json`. The worker
+help check alone does not establish web startup outside the source tree.
+
+For a development web rehearsal, export the clean committed tree into
+private temporary storage and add the [development identity](version.md)
+for its exact revision inside that export only. Build with the pinned
+setuptools and wheel versions. Install into an independent main-only
+environment. Run `python -I checks/installed_app.py "$VERSION"` with that
+interpreter. In the native trial environment run
+`python -B -m checks.installed_unified --python "$INSTALLED_PYTHON"`.
+The harness starts the isolated interpreter outside the source checkout,
+verifies package identity, signs in, creates a revision-zero sheet and
+reads the same published selection from both views. The checkout needs
+to remain at the exported revision. This command never publishes a package.
 
 Install locked development Node dependencies with `npm ci` only within the assigned
 installation scope. These commands do not provide native PostgreSQL/PostGIS/Sqitch,
 retained captures, map artifacts or a selected database. Report missing prerequisites.
 
+## Complete canonical Map
+
+In a fresh checkout copy `.env.example` to an ignored `.env` only if absent.
+Fill both explicit reader DSNs and point the five roots at provisioned layer and
+3D releases. Use separate reader roles for the directory and ANNCSU. Process
+variables override file entries. Choose an available loopback port.
+
+```sh
+EGI_MAP_REQUIRE_COMPLETE=1 poetry run python -m uvicorn app.backend.main:app \
+  --env-file .env --host 127.0.0.1 --port 8000 --workers 1 \
+  --no-proxy-headers --no-access-log
+```
+
+This launches the web app only. An explicit complete request requires canonical
+mode and all inputs. Without that request, minimal and preview setups retain
+optional layers. The file loads only with `--env-file`. Keep secrets outside
+version control and use the existing YAML profile for territory policy.
+See the [source variants](unified-app-foundations.md#configuration-contract).
+The optional storage path requires the separate compatible wheel discussed
+in the [storage decision](unified-app-foundations.md#storage-decision).
+
+A complete launch checks the directory snapshot, a local ANNCSU suggestion,
+each transport and cycleway network and all declared local assets before
+serving traffic. Correct the named prerequisite and restart on failure.
+A missing input never starts the importer. `/health` remains a directory
+probe. Inspect the individual layers and `/map3d/active` for Map readiness.
+
+### Serve the Rome PMTiles from storage
+
+Use the [verified 0.7.2 archive extra](coordinated-rehearsal.md#build-and-verification)
+in an isolated environment. Selecting storage without the compatible reader fails at startup.
+For new private originals see the [operator rehearsal](coordinated-rehearsal.md#isolated-operator-rehearsal).
+
+Copy the matching `active.json`, **original** `versions/<version>/manifest.json`
+and all non-PMTiles assets into a new private root preserving their paths.
+Obtain the trusted receipt separately from the release owner. Do not regenerate
+the manifest from the active file. Configure the storage section of
+[the template](../../.env.example) in the private environment file and select
+`EGI_MAP3D_SOURCE=storage`. Supply the provider's owner-private read profile
+outside the checkout. Restrict its prefix to `public/maps/roma/versions/<version>/`.
+Keep legacy archive settings disabled. Set `EGI_PMTILES_CACHE_MIB=0` to bypass
+the cache or choose a budget up to 128 MiB per process (default 16).
+
+The app verifies the receipt, original bytes and active metadata, then requests
+the first 127 bytes of each tile file. Every origin request carries the pinned
+ETag. A failure during startup prevents readiness. A subsequent failed read
+returns 503 without switching origins. To return to local files, launch a new
+process with `EGI_MAP3D_SOURCE=local` and the complete matching local root.
+
+## Unified Community rehearsal
+
+Use the [pinned catalogue setup](catalogue-adapter.md#reproduce-locally)
+with the isolated provider and plan checkouts, PostgreSQL, Sqitch and no
+inherited libpq settings. From the repository root in that environment:
+
+```sh
+poetry run python -B -m checks.unified_demo --port 55149
+```
+
+Choose a private temporary password of at least 12 characters at the
+terminal prompt. Open `http://127.0.0.1:55149/`, choose the language and
+open EGI Community. Select **Accedi** and sign in as `debug` with that
+password. Use **Nuova preparazione** to create a private sheet, edit an
+organization and **Salva versione** to freeze a private selection.
+**Esci** ends the server session. The library survives a new login.
+Opening Community from the Map menu keeps the original tab open.
+The selected language, catalogue UUID and applicable territory follow the
+sign-in, sheet links and logout. Changing the catalogue drops the previous
+territory. These selectors never grant access to the private desk.
+
+Add `--example` for a completely private synthetic Roma catalogue. The
+test operator outside the web app provisions its permissions. Sign in as
+above. Open **Coda**, select Roma and use **Proponi un servizio**.
+Review the proposal with **Verifica e correggi** using a synthetic online
+service and a public test URL such as `https://example.invalid`. Save, then
+**Accogli**. Open **Segnalazioni**, save its private version and choose
+**Aggiungi pronte**. Inspect the selection and confirm adoption. Choose
+**Prepara pubblicazione**, check the candidate, approve and publish it.
+Reopen the wizard in a separate visitor window. The selection becomes
+visible only on activation. Each step is a separate authorized operation.
+This first form handles Italian online services. Physical sites, arbitrary
+file imports and opening a standalone worksheet from a receipt still need
+their respective parity checks.
+
+Use `--samples` instead to prepare three synthetic originals with the
+[separate producer and verified storage wheel](catalogue-adapter.md#documentary-worksheet-rehearsal).
+It includes the private Roma example. After login, choose **Nuova preparazione**
+and select [Roma-demo.csv](../../tests/fixtures/worksheet/Roma-demo.csv)
+under **Riprendi da un file già acquisito**. Only a local fingerprint
+is compared. Open the recognized sheet, choose **Associa colonne**, verify
+the sample and choose **Prepara schede**. Click the eye on each of the
+first two rows, review the source, supply a reason and confirm the offer.
+To correct Mensa Aurora use Via del Corso 22, Roma. Reopen its eye to
+record and evaluate a synthetic manual position. Keep the remaining
+two rows private. Use **Salva versione**, **Cataloghi**, select Roma and
+**Aggiungi pronte** on the row for Roma-demo.csv. Continue as above.
+Use **Riepilogo** for versions, history, sources and original download.
+This path recognizes previously acquired files. A new arbitrary file
+is never sent to an importer from the web process.
+
+For the explicitly selected local map, supply the existing, authorized
+`EGI_MAP3D_ROOT`, `EGI_OSM_RAIL_ROOT` and `EGI_CYCLEWAYS_ROOT` directories
+and add `--layers` to the demo command. This requires the separate combined
+producer fixture as well. The trial reads the map files in place. The
+test operator prepares a synthetic ANNCSU package and two synthetic
+schedules before starting the web server. The published services,
+addresses and departure times are only for testing. Open the map menu
+and select **Torna alla mappa completa** to switch from the lightweight
+renderer. Use the 2D and 3D controls to change perspective.
+
+This command owns one disposable synthetic catalogue. It never uses the
+shared adapter. Stopping it removes the trial database. Use no personal
+or production data. To verify a full web process restart against the same
+database, use `poetry run python -B -m checks.unified_browser` with the
+configured Node and Chromium toolchain. HTTP checks are available via
+`poetry run python -B -m unittest -v checks.unified_native`. The rehearsal
+does not provision a permanent user or a production storage path.
+
+For an already provisioned, separately authorized working installation use
+`app.backend.main:app` with `EGI_COMMUNITY_MODE=public` or `full` and
+`EGI_DATA_MODE=canonical`. Follow [.env.example](../../.env.example).
+Provide only the named libpq services and independent database, socket and
+port. Remove all legacy DSNs and fixture overrides. Full mode requires a
+private signing secret of at least 32 characters. Browser cookies are
+Secure by default. Local HTTP requires explicit opt-out on loopback.
+Startup verifies the selected service profiles and public list. An empty
+list is valid. Incompatible providers or credentials fail startup.
+The complete Map still requires the layer roots and active address data.
+
 ## Choose the composition
 
 | Composition | Source/configuration and authority |
 | --- | --- |
+| Unified catalogue | `app.backend.main:app`, canonical and explicitly `public` or `full`, six named services for full mode. See the [rehearsal](#unified-community-rehearsal). |
 | Ordinary retained preview | `app.backend.main:app`, default `EGI_DATA_MODE=preview`; source-evidence reader and retained preview runtime metadata, no canonical/public fallback |
 | Ordinary canonical | `EGI_DATA_MODE=canonical`, selected PostgreSQL public reader configuration; only approved public projections, safe failures, no fallback to source preview |
 | Local Community | Explicit `app.backend.api.community.local:build` factory; loopback operator/capabilities and separately selected optional providers; [local composition](../community/local-composition.md) |
@@ -44,7 +200,7 @@ Use a free assignment-owned loopback port and the selected existing environment.
 For ordinary composition, after provisioning its approved reader prerequisites:
 
 ```sh
-.venv/bin/python -m uvicorn app.backend.main:app --host 127.0.0.1 --port 55140 --no-access-log
+poetry run python -m uvicorn app.backend.main:app --host 127.0.0.1 --port 55140 --no-access-log
 ```
 
 55140 is an example, not a reservation or availability claim. Preserve existing
