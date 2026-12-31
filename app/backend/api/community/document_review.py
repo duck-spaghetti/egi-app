@@ -10,14 +10,16 @@ from psycopg.types.json import Jsonb
 from pydantic import Field, StrictBool
 
 from .desk import API
+from .document_mapping import address_parts
 from .document_rows import ALIAS
-from .revisions import sheet_action, sheet_db
+from .revisions import reading, sheet_action, sheet_db
 from .worksheet import Command
 
 router = APIRouter()
 WEEKDAYS = ("lunedì", "martedì", "mercoledì", "giovedì", "venerdì", "sabato", "domenica")
 HOURS = re.compile(r"(\w+)\s+([01]?\d|2[0-3])(?:[:.]([0-5]\d))?\s*[-–]\s*([01]?\d|2[0-3])(?:[:.]([0-5]\d))?")
 Text = Annotated[str, Field(max_length=4000)]
+ADDRESS_KEYS = ("street", "number", "postal_code", "city")
 
 
 def schedule(text):
@@ -62,12 +64,38 @@ def record_for(db, uid, item, document):
             raise ValueError()
         initial = prior_body(db, uid, item, record["proposal"]["selected_version"])
         selected = initial["extensions"]["document"]
-        for field in ("run_id", "ordinal", "record", "columns", "acquisition_id"):
-            if selected[field] != document[field]:
+        for field in ("run_id", "ordinal", "record", "columns", "acquisition_id", "associations", "derived"):
+            if selected.get(field) != document.get(field):
                 raise ValueError()
         return record
     except (ValueError, KeyError, TypeError, AttributeError):
         raise HTTPException(403) from None
+
+
+@router.get(API + "/{uid}/document-preview/{item}/{version}")
+def document_preview(request: Request, uid: UUID, item: UUID, version: UUID):
+    """Check the exact private row and resolve its display address without saving or geocoding."""
+    with reading(request, uid, "preparation_inputs", "preparation_history") as db:
+        current = db.execute("SELECT * FROM api.preparation_history(%s,%s,1,0)", (uid, item)).fetchone()
+        if not current or current[0]["item_version"] != str(version) or current[0]["state"] == "trash":
+            raise HTTPException(409)
+        extension = current[0]["body"].get("extensions", {})
+        document = extension.get("document")
+        values = extension.get("worksheet")
+        if not isinstance(document, dict) or not isinstance(values, dict):
+            raise HTTPException(422)
+        record_for(db, uid, item, document)
+        if document.get("protected"):
+            return {"address": "", "original_address": ""}
+        literal = values.get("address", "")
+        parts = address_parts(literal) if literal else values
+        address = ""
+        if parts.get("street") and parts.get("city"):
+            street = " ".join(filter(None, (parts["street"], parts.get("number"))))
+            town = " ".join(filter(None, (parts.get("postal_code"), parts["city"])))
+            address = f"{street}, {town}"
+        return {"address": address, "original_address": "" if address else literal or
+                " ".join(filter(None, (values.get("street"), values.get("number"), values.get("city"))))}
 
 
 def support(record, document, values, fields):
@@ -78,7 +106,7 @@ def support(record, document, values, fields):
     if not chosen or any(values[f] != original.get(f) for f in chosen):
         return None
     ids = [assertions.get(document["columns"].get(f)) for f in chosen]
-    return {"mode": "source", "assertions": ids} if all(ids) else None
+    return {"mode": "source", "assertions": list(dict.fromkeys(ids))} if all(ids) else None
 
 
 def save(db, uid, intent, entry, reason):
@@ -129,40 +157,115 @@ class ReviewContext:
             body.pop("places", None)
             body["delivery_mode"] = "unknown"
             return
-        if not v.get("street") or not v.get("city"):
+        address_fields = ("address",) if "address" in v else ADDRESS_KEYS
+        parts = address_parts(v["address"]) if "address" in v else v
+        if not parts.get("street") or not parts.get("city"):
             raise HTTPException(422)
         original = self.record["subject"]["normalized"]
         address = dict(address_id=str(uuid5(self.command.item, "address")),
-                       line1=" ".join(filter(None, [v["street"], v.get("number")])), city=v["city"],
-                       original=" ".join(filter(None, [original.get(k) for k in ("street", "number", "city")])))
+                       line1=" ".join(filter(None, [parts["street"], parts.get("number")])), city=parts["city"],
+                       original=original.get("address") or " ".join(filter(None, [original.get(k) for k in ADDRESS_KEYS])))
+        if parts.get("postal_code"):
+            address["postal_code"] = parts["postal_code"]
         if not address["original"]:
             address.pop("original")
         location = dict(name=v["name"], original_language="it", location_type="physical", addresses=[address])
-        decisions = {"name": self.choose("name"), "addresses": self.choose("street", "number", "city")}
-        pin = self.dependency("location", location, decisions, ("name", "street", "number", "city"))
+        decisions = {"name": self.choose("name"), "addresses": self.choose(*address_fields)}
+        pin = self.dependency("location", location, decisions, ("name", *address_fields))
         doc["address_id"] = address["address_id"]
         body["delivery_mode"] = "in_person"
         body["places"] = [dict(binding_id=str(uuid5(self.command.item, "binding")), location_revision=pin)]
 
+    def worksheet_offerings(self, extension):
+        """Use reviewed working offerings while retaining the imported text as evidence."""
+        from .tools.information import existing_codes
+        from .tools.routes import common_offer, offering_terms
+
+        rule = common_offer(self.db, self.command.id)
+        if "offering_rule" in self.command.model_fields_set:
+            if (rule and rule["id"] or None) != (str(self.command.offering_rule) if self.command.offering_rule else None):
+                raise HTTPException(409)
+        selection = extension.get("worksheet_prestations", {})
+        inherited = rule and rule["label"]
+        additions = selection.get("additions", [])
+        if not inherited and not additions:
+            return None
+        labels = list(additions)
+        if inherited and selection.get("excluded_rule") != rule["id"]:
+            labels.insert(0, inherited)
+        elif not labels:
+            # An independently entered offer can still qualify the card after an exclusion.
+            raw = [value.strip() for value in self.command.values.get("offer", "").split(";") if value.strip()]
+            excluded = {inherited.casefold(), (rule["offer"] or "").casefold()}
+            labels = [value for value in raw if value.casefold() not in excluded
+                      and rule["offer"] not in existing_codes([value])]
+            if labels == raw:
+                return None
+        codes = {entry["label"].casefold(): entry["code"] for entry in offering_terms()}
+        return [dict(code=codes.get(label.casefold(), label), label=label) for label in labels]
+
+    def worksheet_contacts(self, extension):
+        """Keep unchanged extracted and mapped contacts private on confirmation."""
+        origin = extension.get("worksheet_tool_origins", {}).get("contacts", {})
+        parsed = origin.get("parsed", []) if origin.get("tool") == "wand-v1" else []
+        mapped = extension.get("worksheet_mapping", {}).get("contact_fields", [])
+        extra_notes = []
+        if mapped:
+            from .tools.wand import contacts
+            _, mapped_text = contacts(self.previous.get("contacts", ""))
+            extra_notes = [field for field in mapped_text if field["label"] == "Nota o referente"]
+        channels = {"Telefono": "phone", "Email": "email", "Sito": "web", "Nota o referente": "other"}
+        values = {}
+        for field in (*parsed, *mapped, *extra_notes):
+            if (channel := channels.get(field.get("label"))) and (value := field.get("value")):
+                values[channel, value] = None
+                if field.get("note"):
+                    values["other", field["note"]] = None
+        return [dict(channel=channel, value=value, is_public=False) for channel, value in values] or None
+
     def confirm(self, body):
         """Turn supported work into a complete, explicitly checked private service."""
         v = self.command.values
-        if not v.get("name") or not v.get("offer"):
+        worksheet = body["extensions"]
+        selected = self.worksheet_offerings(worksheet)
+        prestations = selected if selected is not None else [
+            dict(code=label, label=label) for entry in v.get("offer", "").split(";") if (label := entry.strip())
+        ]
+        if not v.get("name") or not prestations:
             raise HTTPException(422)
         self.references(body)
         body["name"] = v["name"]
-        body["prestations"] = [dict(code=label, label=label) for entry in v["offer"].split(";")
-                               if (label := entry.strip())]
-        if not body["prestations"]:
-            raise HTTPException(422)
+        body["prestations"] = prestations
         for key, field in (("description", "description"), ("application_process", "access"), ("schedules", "hours")):
             if v.get(field):
                 body[key] = schedule(v[field]) if field == "hours" else v[field]
             else:
                 body.pop(key, None)
+        contacts = None
+        if "contacts" in v:
+            unchanged = v["contacts"] == self.previous.get("contacts", "")
+            if not unchanged:
+                worksheet.get("worksheet_mapping", {}).pop("contact_fields", None)
+            contacts = self.worksheet_contacts(worksheet) if unchanged else None
+            if contacts:
+                body["contacts"] = contacts
+            elif not unchanged or v["contacts"] and "contacts" not in body:
+                if v["contacts"]:
+                    body["contacts"] = [dict(channel="other", value=v["contacts"], is_public=False)]
+                else:
+                    body.pop("contacts", None)
         mapping = {"name": "name", "description": "description", "application_process": "access",
-                   "prestations": "offer", "schedules": "hours"}
+                   "prestations": "offer", "schedules": "hours", "contacts": "contacts"}
         choices = {k: decision for k, f in mapping.items() if k in body and (decision := self.choose(f))}
+        if selected is not None:
+            choices.pop("prestations", None)
+        if contacts:
+            choices.pop("contacts", None)
+        website = (worksheet["worksheet_website"].get("value") if "worksheet_website" in worksheet
+                   else self.previous.get("site"))
+        if website and not any(contact.get("value") == website for contact in body.get("contacts", [])):
+            body.setdefault("contacts", []).append(dict(channel="web", value=website, is_public=False))
+            choices.pop("contacts", None)
         if "schedules" in choices:
             choices["schedules.1"] = choices["schedules"]
             day = body["schedules"][0]["days"][0]["weekday"]
@@ -171,7 +274,9 @@ class ReviewContext:
             raise HTTPException(422)
         self.document["confirmed"] = True
         self.document["protected"] = self.command.protected
-        body["extensions"]["worksheet"] = v
+        worksheet["worksheet"] = {**v, **{key: self.previous[key] for key in ("site", "course_levels") if key in self.previous}}
+        body["extensions"].pop("worksheet_geocoding", None)
+        body["extensions"].pop("worksheet_tool_origins", None)
         body["extensions"].pop("deferred", None)
         return choices
 
@@ -186,10 +291,13 @@ class Review(Command):
     values: dict[str, Text]
     reason: str = Field(min_length=1, max_length=500)
     protected: StrictBool
+    offering_rule: UUID | None = None
 
     def perform(self, target, digest):
         """Check evidence and commit all dependent entities and the service in one transaction."""
         if self.values.keys() - ALIAS.keys():
+            raise HTTPException(422)
+        if len(self.values.get("contacts", "")) > 2048:
             raise HTTPException(422)
         with sheet_db(target, digest, self.id, "preparation_inputs", "preparation_history",
                       "preparation_save", write=True) as db:

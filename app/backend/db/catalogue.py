@@ -13,6 +13,7 @@ from psycopg.pq import TransactionStatus
 
 PROVIDER = "2ff96666f5d74ad798aed4b21a3635f44745f790"
 BASELINE = ("egi_catalogue", "020_retained_decisions", "4d472cb80eb825efc35ae5030dea3bd6b4de8e5c")
+PURGE_BASELINE = ("egi_catalogue", "021_preparation_purge", "2aac7ffe6c3095d423b3f14806472863a7a1351f")
 API_SIZE = 165
 # Derived from the pinned SQL inventory and checked again by checks/catalogue_preflight.py.
 SIGNATURES_SHA256 = "fbe83f67589996e017ade575b6fddb93ebfb5116b7f7e6f886e48efc2f9066d5"
@@ -76,9 +77,10 @@ def require_signatures(signatures):
         raise Unavailable("wrong_signatures")
 
 
-def require_baseline(columns, rows):
+def require_baseline(columns, rows, *, profile=None):
     """Reject missing, extra, renamed, mistyped or mismatched attestation results."""
-    if tuple(columns) != COLUMNS or rows != [BASELINE]:
+    accepted = (BASELINE, PURGE_BASELINE) if profile == "app_editor" else (BASELINE,)
+    if tuple(columns) != COLUMNS or len(rows) != 1 or rows[0] not in accepted:
         raise Unavailable("baseline_mismatch")
 
 
@@ -130,7 +132,8 @@ class Target:
                 db.execute("SET TRANSACTION READ ONLY")
                 self._identity(db, profile)
                 result = db.execute("SELECT * FROM api.adapter_baseline()")
-                require_baseline(((col.name, col.type_code) for col in result.description), result.fetchall())
+                require_baseline(((col.name, col.type_code) for col in result.description), result.fetchall(),
+                                 profile=profile)
                 permissions = db.execute("""
                     SELECT p.proname, pg_get_function_arguments(p.oid), pg_get_function_result(p.oid),
                            has_function_privilege(p.oid, 'EXECUTE'),

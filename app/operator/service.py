@@ -10,7 +10,7 @@ from pydantic import ValidationError
 
 from app.backend.api.moderation.catalogue_access import apply_rights
 from app.backend.db.catalogue import Unavailable
-from app.editorial_transfer import Capture, Order, Reserve, Retrieve, TransferError, receive, send
+from app.editorial_transfer import Capture, Order, Reserve, Retrieve, Reuse, TransferError, receive, send
 
 
 def change(operator, digest, operation):
@@ -65,6 +65,8 @@ def execute(connection, stream, operator):
         operator.bind(digest, operation)
         data = transfer(connection, stream, operation.document.size)
         result = operator.capture(digest, operation, data)
+    elif isinstance(operation, Reuse):
+        result = operator.reuse(digest, operation)
     elif isinstance(operation, Retrieve):
         data = operator.retrieve(digest, operation)
         send(connection, {"status": 200, "size": len(data)})

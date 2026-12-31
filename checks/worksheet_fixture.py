@@ -1,5 +1,6 @@
 """Supply reviewed sample acquisitions from a separate producer in disposable trials only."""
 
+from contextlib import asynccontextmanager
 import json
 import os
 from pathlib import Path
@@ -37,10 +38,8 @@ def stores(path):
     return StorageResources("read", PrivateStore(path, "originals"), PrivateStore(path, "extractions"))
 
 
-def application():
-    """Limit this browser-test factory to the disposable cluster that owns the originals."""
-    from app.backend.config import Configuration
-    from app.backend.main import create_app
+def owned_socket():
+    """Refuse fixture use outside the disposable cluster that owns the originals."""
     from checks.catalogue_fixture import DATABASE, PORT
     socket = Path(os.environ["EGI_CATALOGUE_SOCKET"]).resolve(strict=True)
     record = json.loads((socket / "resource.json").read_text())
@@ -49,7 +48,68 @@ def application():
             or os.environ["EGI_CATALOGUE_DATABASE"] != DATABASE or os.environ["EGI_CATALOGUE_PORT"] != str(PORT)
             or Path(os.environ["PGSERVICEFILE"]) != socket / "app.conf"):
         raise RuntimeError("The test storage needs an owned temporary cluster")
-    return create_app(Configuration.load(), {"preparation_storage": stores(socket)})
+    return socket
+
+
+def application():
+    """Connect the disposable original stores for the worksheet browser test."""
+    from app.backend.config import Configuration
+    from app.backend.main import create_app
+
+    return create_app(Configuration.load(), {"preparation_storage": stores(owned_socket())})
+
+
+def tool_application():
+    """Keep the live workflow native while supplying known local geography results."""
+    from app.backend.main import create_app
+    from tests.test_geocoder_anncsu import Catalogue
+
+    owned_socket()
+    app = create_app()
+    lifespan = app.router.lifespan_context
+
+    class Civic(Catalogue):
+        """Locate the synthetic Salvia address in the selected fixture snapshot."""
+
+        names = {"123": "Via Salvia", "234": "Via Carlo Ulivo", "345": "Via Pietro Ulivo"}
+
+        def suggest(self, **values):
+            """Offer competing full names for one shortened synthetic address."""
+            query = values["query"].casefold()
+            keys = [key for key, name in self.names.items()
+                    if name.casefold()+" 12" == query]
+            if query == "via ulivo 12":
+                keys = ["234", "345"]
+            return {"snapshot_id": "snapshot-one", "suggestions": [
+                {"kind": "civic", "street_id": key, "snapshot_id": "snapshot-one",
+                 "address": {"street": self.names[key], "civic": "12"}} for key in keys]}
+
+        def map_point(self, **values):
+            """Replace only the fixture street name, preserving point and attribution."""
+            point = super().map_point(**values)
+            point["address"]["street"] = self.names[values["street_id"]]
+            return point
+
+    class Transit:
+        """Return one nearby synthetic line from a known position."""
+
+        def nearby_transit(self, points):
+            """Require the geocoder's exact EPSG:4326 candidate."""
+            if points != {"row": (12.50001, 41.90001)}:
+                raise AssertionError("Unexpected point for the transport fixture")
+            return dict(availability="available", places={"row": [{"code": "8", "stop_name": "Salvia"}]})
+
+    @asynccontextmanager
+    async def geography(application):
+        """Inject only the two local data readers after the native app starts."""
+        async with lifespan(application):
+            resources = application.state.resources
+            resources.address_catalog = Civic()
+            resources.transport_for = lambda _, **selection: Transit()
+            yield
+
+    app.router.lifespan_context = geography
+    return app
 
 
 def originals(site, *, files=FILES, partner=None):

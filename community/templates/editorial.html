@@ -5,9 +5,11 @@
   </div>
 </section>
 {% else %}
+{% set reviewer = section=="moderazione" and request.query_params.get("reviewer")=="1" %}
 <section id="editorial" class="work">
   <div class="row between wrap queue-heading">
     <h1>{{'Coda di moderazione' if section=='moderazione' else 'Cataloghi'}}</h1>
+    {% if not reviewer %}
     <div class="row wrap">
       {% if choices %}
       <select id="catalog-select" aria-label="Catalogo di lavoro">
@@ -20,8 +22,42 @@
       {% if section=='cataloghi' and admin %}<button id="new-catalogue" class="primary">＋ Nuovo catalogo</button>{% endif %}
       {% if section=='moderazione' %}<button id="new-proposal" class="primary" hidden>＋ Proponi un servizio</button>{% endif %}
     </div>
+    {% endif %}
   </div>
   <div id="desk-message" role="status" hidden></div>
+  {% if section=='moderazione' %}
+  <div class="queue-controls">
+  <nav class="queue-views" aria-label="Vista della coda">
+    <a class="btn" href="{{desk_root}}/coda{{query}}" {% if not reviewer %}aria-current="page"{% endif %}>Segnalazioni</a>
+    <a class="btn" href="{{desk_root}}/coda{{query}}{{'&' if query else '?'}}reviewer=1" {% if reviewer %}aria-current="page"{% endif %}>Revisore EGI</a>
+  </nav>
+  {% if reviewer %}
+  <div class="reviewer-filters">
+    <div>
+      <label for="reviewer-kind">Ambito</label>
+      <select id="reviewer-kind"><option value="all">Tutti</option><option value="catalogue">Cataloghi</option><option value="preparation">Preparazioni</option></select>
+    </div>
+    <div>
+      <label for="reviewer-scope">Destinazione</label>
+      <select id="reviewer-scope"><option value="">Tutte le destinazioni</option></select>
+    </div>
+    <div>
+      <label for="reviewer-type">Tipo</label>
+      <select id="reviewer-type"><option value="all">Tutti i rilievi</option><option value="alert">Alert</option><option value="correction">Correzioni</option></select>
+    </div>
+  </div>
+  {% endif %}
+  </div>
+  {% endif %}
+  {% if reviewer %}
+  <div id="reviewer-view" class="split">
+    <section class="rail" aria-labelledby="reviewer-reports-title">
+      <h2 id="reviewer-reports-title">Rilievi</h2>
+      <div id="reviewer-reports" aria-live="polite"></div>
+    </section>
+    <article id="reviewer-detail" class="paper" aria-label="Dettaglio del rilievo" aria-live="polite"></article>
+  </div>
+  {% else %}
   {% if not choices %}
   <div class="box"><h2>Nessun catalogo assegnato</h2>
     <p>{% if admin %}Puoi creare il primo catalogo in Cataloghi.{% else %}Un amministratore può assegnarti un catalogo. Nel frattempo puoi lavorare su una preparazione privata.{% endif %}</p>
@@ -42,6 +78,7 @@
     </section>
     <article id="review" class="paper" aria-live="polite"></article>
   </div>
+  {% endif %}
   {% endif %}
 </section>
 {% endif %}

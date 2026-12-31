@@ -1,6 +1,6 @@
 /** Attach versioned operations to the retained Community library and dialogs. */
 import {bindHistory,bindSources} from './worksheet-tools.mjs'
-import {connectOriginals} from './document-table.mjs'
+import {chooseOriginal,connectOriginals} from './document-table.mjs'
 import {reviewedGrid} from './reviewed-grid.mjs'
 import {editService} from './document-form.mjs'
 const kinds={organization:'Ente',location:'Luogo',record:'Solo fonte',service:'Servizio'}
@@ -10,6 +10,8 @@ const field=(key,label,value,esc)=>`<label>${label}<input name="${key}" value="$
 
 /** Keep only a worksheet identifier between visits. Recheck access on every opening. */
 export function renderPrivateSheet(options){
+ const menuActions=document.querySelector('#worksheet-menu-actions')
+ if(menuActions){menuActions.hidden=true;menuActions.replaceChildren()}
  const {p,api,sheet,main,dialog,modal,toast,refresh,esc,link,library,sheetMode,params,stats}=options
  const selected=params.get('version')
  const current=sheet(p)
@@ -35,6 +37,12 @@ export function renderPrivateSheet(options){
    ${selected?link('Torna alla copia di lavoro',current,'btn primary'):'<button type="button" id="freeze" class="primary">Salva versione</button>'}</div></div>
   <h1>${esc(p.displayName)}</h1>
   <p class="intro">${selected?'Versione salvata in sola lettura.':p.version?'Le modifiche alla copia di lavoro non cambiano la versione salvata.':'Preparazione salvata. Le modifiche restano private fino alla pubblicazione.'}</p>
+  ${selected?'':`<article class="box stack"><div class="row between wrap"><h2>Originale</h2>
+   <div class="row wrap">${document.body.dataset.archive&&!p.rows.length?
+    '<button type="button" class="primary" id="upload-source">Carica CSV o JSON</button>':''}
+    <button type="button" id="link-source">Collega originale</button>
+    <button type="button" id="sources">Consulta fonti</button></div></div>
+   <div id="mapping-sources" aria-live="polite"><p>Controllo degli originali collegati…</p></div><div id="source-list"></div></article>`}
   <article class="box">${stats(p)}
    ${params.has('riepilogo')&&!selected?link('Torna al foglio →',current,'btn primary'):''}</article>
   <article class="box stack"><div class="row between wrap"><h2>Schede EGI</h2>${p.rows.length&&!selected?newItems:''}</div>
@@ -45,15 +53,12 @@ export function renderPrivateSheet(options){
     <button type="button" data-open="${index}" aria-label="Apri scheda ${esc(row.name||row.key)}">Consulta →</button></div>`).join('')}</div>`:
     `<div class="empty stack"><h3>Il foglio è vuoto</h3>${selected?'':`<p>Puoi aggiungere un ente o conservare una riga di lavoro senza pubblicarla.</p>${newItems}`}</div>`}
   </article>
-  ${selected?'':`<article class="box stack"><div class="row between wrap"><h2>Originale</h2>
-   <div class="row wrap"><button type="button" id="sources">Consulta fonti</button>
-    <button type="button" id="link-source">Collega acquisizione</button></div></div>
-   <p class="muted">L’originale è in sola lettura. Le modifiche al foglio non cambiano la fonte.</p>
-   <div id="mapping-sources"></div><div id="source-list"></div></article>`}
   ${history}
  </section>`
  bindHistory(options)
  if(!selected){
+  const upload=main.querySelector('#upload-source')
+  if(upload)upload.onclick=()=>chooseOriginal(options)
   bindSources(options)
   connectOriginals(options)
  }

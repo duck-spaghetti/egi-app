@@ -47,10 +47,10 @@ export function drawGrid({g,visible,raw,p,u,groups,labels,names,decorated,lookup
   const n=visible.filter(r=>flagged[r.state]?.includes(key)).length
   if(n)profiles.set(key,'<span class="quality">'+n+' da verificare</span>')
  }
- const heads=cols?cols.map(([l,k])=>`<th>${clipped(l)}${add(l,k)}</th>`).join(''):groups.map(([label,compact,list],i)=>{
+ const heads=cols?cols.map(([l,k])=>`<th data-tool-column="${esc(k)}">${clipped(l)}${add(l,k)}</th>`).join(''):groups.map(([label,compact,list],i)=>{
   let open=u.open.includes(i)
-  if(open)sub+=list.map(([l,k])=>`<th>${clipped(l)}${add(l,k,label)}</th>`).join('')
-  return `<th class="${open?'group':''}" rowspan="${open?1:span}" colspan="${open?list.length:1}"><button data-action="expand:${i}" aria-expanded="${open}">${clipped(label+(open?'  −':'  ＋'))}${open?'':profiles.get(compact)||''}</button>${open?'':add(label,compact)}</th>`
+  if(open)sub+=list.map(([l,k])=>`<th data-tool-column="${esc(k)}">${clipped(l)}${add(l,k,label)}</th>`).join('')
+  return `<th data-tool-column="${esc(compact)}" class="${open?'group':''}" rowspan="${open?1:span}" colspan="${open?list.length:1}"><button data-action="expand:${i}" aria-expanded="${open}">${clipped(label+(open?'  −':'  ＋'))}${open?'':profiles.get(compact)||''}</button>${open?'':add(label,compact)}</th>`
  }).join('')
  const selected=new Set(visible.map(r=>r.key))
  const blocks=cols?visible.map(r=>[r]):clusters(visible,lookup)
@@ -72,7 +72,7 @@ export function drawGrid({g,visible,raw,p,u,groups,labels,names,decorated,lookup
     ${fields.map(k=>`<td data-field="${esc(k)}" class="${pair&&diff(k)?'diff':''} ${!original&&!guest&&flagged[r.state]?.includes(k)?'attention':''}">${original?clipped(cellText(v[k])):k==='addressLine'&&pair&&difference.has('place')?clipped(v.place)+'<small class="cut">'+esc(v.addressLine)+'</small>':formatted(v,k,true)}</td>`).join('')}</tr>`
   }).join('')
  }).join('')
- g.innerHTML=`<table><colgroup><col style="width:34px">${defs.map(d=>`<col style="width:${d.width}px">`).join('')}</colgroup><thead><tr><th class="fixed check" rowspan="${span}"><input type="checkbox" aria-label="Seleziona righe visibili" id="all"></th><th class="fixed state" rowspan="${span}">Stato${state}</th><th class="fixed name" rowspan="${span}">${clipped(original?'Riga':'Nome servizio')}${name}</th>${heads}</tr>${expanded?'<tr>'+sub+'</tr>':''}</thead><tbody>${body}</tbody></table>`
+ g.innerHTML=`<table><colgroup><col style="width:34px">${defs.map(d=>`<col style="width:${d.width}px">`).join('')}</colgroup><thead><tr><th class="fixed check" rowspan="${span}"><input type="checkbox" aria-label="Seleziona righe visibili" id="all"></th><th class="fixed state" rowspan="${span}">Stato${state}</th><th class="fixed name" ${original?'':'data-tool-column="name"'} rowspan="${span}">${clipped(original?'Riga':'Nome servizio')}${name}</th>${heads}</tr>${expanded?'<tr>'+sub+'</tr>':''}</thead><tbody>${body}</tbody></table>`
  const table=g.querySelector('table')
  function size(){
   table.style.width=defs.reduce((n,d)=>n+d.width,34)+'px'

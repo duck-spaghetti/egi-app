@@ -38,7 +38,7 @@ def worker():
         entry = client.get("/community")
         require(entry.status_code == 303 and entry.headers["location"] == "/community/cataloghi")
         require(client.get(entry.headers["location"]).status_code == 200)
-        for name in ("operator", "unified", "document-table", "reconciliation", "editorial", "visitors"):
+        for name in ("operator", "unified", "document-table", "column-mapping", "reconciliation", "editorial", "visitors"):
             require(client.get("/community/assets/" + name + ".mjs").status_code == 200)
         headers = {"Origin": origin}
         login = client.post("/moderazione/accedi", headers=headers, data={"login": "debug", "password": data["password"]})

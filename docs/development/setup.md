@@ -140,14 +140,113 @@ Use `--samples` instead to prepare three synthetic originals with the
 It includes the private Roma example. After login, choose **Nuova preparazione**
 and select [Roma-demo.csv](../../tests/fixtures/worksheet/Roma-demo.csv)
 under **Riprendi da un file già acquisito**. Only a local fingerprint
-is compared. Open the recognized sheet, choose **Associa colonne**, verify
-the sample and choose **Prepara schede**. Click the eye on each of the
-first two rows, review the source, supply a reason and confirm the offer.
+is compared. Open the recognized sheet and choose **Continua importazione**
+in **Originale**. Choose a scope when the file has recognizable groups in
+**Ambito**, and optionally indicate how you want to organize the worksheet.
+**Salta e vai al mapping** selects all rows. Review the sample, mapped fields
+and selected row count. The horizontally scrollable grid shows the original
+cell contents. Use a column’s eye button to browse its original cells in source
+order. Accept the suggestions explicitly or select a source column and
+add it to one or more EGI fields. When a field has multiple sources, the first
+non-empty cell has priority. **Indirizzo** groups the address inputs and keeps
+ambiguous values for review. **Contatti** retains the original contact text as
+private working material. **Anteprima** shows the
+proposed values and their supporting source excerpts before **Conferma e apri
+il foglio** creates the private rows. Editing the associations makes the
+previous sample stale.
+The organization preference is recorded with the import. Each selected source
+row produces one private worksheet row. In **Schede EGI**, **Descrizione**
+follows **Prestazioni**. **Strumenti → Bacchetta magica** activates column
+selection. Click a heading or use Enter to review original values and the
+proposed EGI field. Escape or **Annulla bacchetta** cancels column selection.
+The local rules format explicit addresses, recognize contact channels and
+extract hours by course label where present. For ambiguous day dashes, review
+the endpoints-only and inclusive-range interpretations. Assign a per-row
+override or save the general choice with the preparation when applying the
+proposals. A recognized contact retains the source note. Description
+proposals strip recognised markup and page boilerplate while keeping
+the source prose available in the original.
+The proposed value sets the default comparison row height. Click the
+source cell to expand it, then click elsewhere to collapse it.
+Applying selected proposals creates a private working revision. The card
+labels applied values as Wand-processed and the grid shows extracted
+phone, email and website values as contact tags.
+
+**Strumenti** also contains **Associa colonne**, the guide toggle and
+**Intervista**. On a populated documentary worksheet, open the question
+directly and use the question navigator to skip or revisit it. For the
+shared offering, choose different offerings or select an
+enabled offering from the local Map taxonomy. The interview previews the
+count of cards that inherit it before saving the preparation rule.
+**Gestisci prestazioni** on a card records individual
+additions and exclusions or restores inheritance. These working choices
+retain the imported offering text and the card review state.
+To combine source columns after import, open **Associa colonne → Modifica
+associazioni**. Link **URL sede** as an additional source of **Contatti**.
+Text fields support additional sources and fallbacks. Review the sample
+and count before saving. The change keeps manually edited values and review
+states. Extra contact sources can supplement previously normalized contacts.
+Use **Proponi livelli dei corsi** to inspect levels explicitly stated in
+Prestazioni and Orari through the Wand, then select which proposals to save.
+**Verifica prossima scheda** opens the next card still awaiting review.
+**Strumenti → Individua informazioni** previews offerings for the chosen cards.
+It starts with the current selection, or all visible cards if none are selected.
+Use **Seleziona tutte** to include all cards in the current view. Review the
+questions in descending order of the number of cards they
+cover. Each proposal includes its original column and passage. The review
+allows per-card decisions and an explicit, optional extension to cards with
+no evidence. The final review shows the additions per card before saving.
+An offering already listed or inherited appears as present and is not added
+again. Per-card exclusions from the preparation rule are retained.
+The worksheet toolbar can undo or redo recent changes made with the Wand,
+Geocoder, and row deferral controls in that tab.
+**Strumenti → Geocoder** opens the selection for a batch of up to 200 rows.
+The local Rome catalogue provides civic candidates and the Map transport
+reader supplies nearby stops and lines. **Lavori in coda**, beside **Operatore**, shows
+progress and opens the results. Click a breakdown category to filter to its
+matching rows. **Mostra tutti** clears the filter. An uncatalogued civic can
+have an explicitly labelled representative street estimate, which requires
+separate acceptance. The postcode is retained when the source or catalogue
+actually supplies it. Nearby transport details can be expanded from the stop count.
+Discarding a job clears its queue entry and stops remaining work. Accepted
+worksheet evidence stays in the revision. An
+abbreviated street with matching censused civics offers candidate addresses.
+Selecting one previews its position and nearby transit before applying it.
+Accepted results stay as private worksheet evidence and fill the detailed
+location columns. The job list survives a browser reload and expires after an hour
+or when the local web process restarts. Confirming an offering follows its
+ordinary editorial path and leaves the private tool observations in its
+working history.
+Click the eye on each of the
+first two rows to preview the card. **Tieni sul foglio** opens a movable compact
+preview that follows the row you select. Drag its toolbar to move it, scroll
+or choose **Mostra dettagli** to expand it, or drag the lower corner to resize
+it. The floating preview controls also minimize the card to its buttons or
+return it to the dialog. In the dialog, **Modifica scheda** makes the fields
+editable in the same card. Use
+**Anteprima** to return without saving, or supply a reason and confirm the
+offer.
 To correct Mensa Aurora use Via del Corso 22, Roma. Reopen its eye to
 record and evaluate a synthetic manual position. Keep the remaining
 two rows private. Use **Salva versione**, **Cataloghi**, select Roma and
 **Aggiungi pronte** on the row for Roma-demo.csv. Continue as above.
 Use **Riepilogo** for versions, history, sources and original download.
+If the upload points to a preparation in **Cestino**, restore that
+preparation to reopen its already archived original, or choose **Carica
+comunque** to start a new preparation with the verified bytes. An empty
+worksheet also offers **Carica CSV o JSON** directly. Both upload paths
+open the import interview without an acquisition identifier.
+With provider 021, **Elimina definitivamente** removes one trashed
+preparation from the library after explicit confirmation. The archive and
+other preparations keep their original acquisitions.
+
+To run the disposable `checks.unified_browser --repeat-upload` and
+`--reviewer` scenarios against 021, set `EGI_PREPARATION_PURGE_PROVIDER`
+to a Database repository containing the pinned
+`04bce7f976c665d36d7402d5137b264b24c4c54a` commit. The generic fixture
+starts on the pinned 020 provider before applying the 021 migration
+from that commit. Use the existing catalogue and storage fixture settings for the
+rest of the environment.
 This path recognizes previously acquired files. A new arbitrary file
 is never sent to an importer from the web process.
 

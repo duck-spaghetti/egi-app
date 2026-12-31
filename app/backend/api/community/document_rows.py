@@ -13,13 +13,17 @@ from ...http import reject_constant, unique_object
 ALIAS = {
     "name": ("nome", "name", "denominazione", "servizio"),
     "organization": ("ente", "organization", "organizzazione"),
-    "street": ("via", "street", "indirizzo"),
+    "address": ("indirizzo", "address"),
+    "street": ("via", "street"),
     "number": ("civico", "number", "numero"),
     "city": ("comune", "city", "città"),
+    "postal_code": ("cap", "postal code", "postal_code"),
     "offer": ("prestazione", "prestazioni", "offerta", "offer"),
     "description": ("descrizione", "description"),
     "hours": ("orari", "orario", "hours"),
     "access": ("accesso", "access", "modalità di accesso"),
+    "contacts": ("contatti", "contacts", "recapiti", "contatto"),
+    "site": ("url sede", "sito web", "website"),
 }
 MAX_ROWS = 3000
 MAX_COLUMNS = 200
