@@ -22,6 +22,16 @@ worker and mock provider. CI installs the app wheel and loads the worker from a
 separate directory. Integration uses the app-owned resource lifecycle for native
 fixtures.
 
+## Historical transport replay
+
+The private pilot launcher starts [its own HTTP child](../../checks/pilot_http.py)
+on the pre-bound loopback socket. Its transport readers use noon in Rome on
+27 November 2026, a service day covered by the retained GTFS. Using the
+runner's date can hide all buses and trams even while metro service remains.
+The same calendar filters and zoom limits apply. A separate regression checks
+that a schedule outside its validity still returns no features. Server deadlines,
+ordinary previews and the deployed application keep their usual clocks.
+
 ## Applicability
 
 The specification makes native, retained-pilot and sibling checks mandatory when
